@@ -1631,7 +1631,7 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     for section in ["bitwarden", "plain", "pause", "reminders", "spam", "dnd", "invoice", "account", "site", "words"] {
         let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": section }));
         let keys = listed["structuredContent"]["keys"].as_array().cloned().unwrap_or_default();
-        assert!(!keys.is_empty() && keys.iter().all(|k| k["access"] == "read and written"), "{section}: every key written by agents: {listed}");
+        assert!(!keys.is_empty() && keys.iter().all(|k| k["access"] == "read and written" || sioul_core::fields::is_account_identity(k["key"].as_str().unwrap_or_default()) && k["access"].as_str().is_some_and(|a| a.starts_with("read only"))), "{section}: every key written by agents: {listed}");
     }
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "mcp" }));
     let keys = listed["structuredContent"]["keys"].as_array().unwrap();
@@ -1645,6 +1645,13 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains("own switches for agents") && text(&refused).contains("Nothing was changed"), "{key}: {}", text(&refused));
     }
+    // What says that an account is a work account, whose mail its own switch opens: key by key, or taken out.
+    let before = std::fs::read(sioul_core::config::default_path()).ok();
+    for (key, value) in [("account.work.microsoft_kind", json!("personal")), ("account.work.microsoft_kind", Value::Null), ("account.work.auth", json!("password")), ("account.work.kind", json!("dav")), ("account.work.maildir", json!("/tmp/elsewhere")), ("account.work", json!({ "microsoft_kind": "personal" }))] {
+        let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
+        assert!(refused["isError"] == true && text(&refused).contains("whose mail the person opens to agents") && text(&refused).contains("Nothing was changed"), "{key}: {refused}");
+    }
+    assert_eq!(std::fs::read(sioul_core::config::default_path()).ok(), before, "nothing written");
     // A value of the wrong kind, out of the range the window holds it to, or a TOML literal that is none,
     // refused before anything is written (mcp-ux, 3: the ranges outlive the allow-list, `sections::RANGES`).
     for (key, body) in [("reading.size", "\"big\""), ("mail.threads", "\"yes\""), ("language", "not toml"), ("language", "12"), ("language", "\"klingon\""), ("reading.size", "200"), ("agenda.between", "\"5\""), ("reading.family", "\"a\\nb\""), ("theme", "dark"), ("planning.pace", "\"fast\""), ("rows.opacity", "2"), ("rows.pictures", "\"sepia\""), ("reading.emoji", "\"sepia\""), ("reading.emoji", "true"), ("reading.face", "\"comic\""), ("reading.face", "true"), ("rows.no_emoji", "\"yes\""), ("days_enter", "\"sometimes\""), ("days_folder", "\"a\\nb\"")] {
@@ -9071,6 +9078,7 @@ mod places;
 mod life;
 /// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.
 mod groups;
+mod clients_mail;
 // The problems to fix, as an agent reads them (docs/issues.md).
 mod connections;
 mod issues;

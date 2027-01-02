@@ -1053,6 +1053,21 @@ pub const SCANS_FOLDER: &str = "letters.inbox";
 /// Why an agent never sets `SCANS_FOLDER`.
 pub const SCANS_FOLDER_KEPT: &str = "Where scans arrive is the person's own to choose (the Letters page's ⚙): every PDF and picture there is read as a letter, whose text agents get. Agents read it, never change it.";
 
+/// What says which mail an account holds and whether it is a work account
+/// (`config::Account::is_microsoft_work`, `maildir_path`): written by the
+/// account's sign-in and by the person. An agent that changed one would open
+/// to itself the mail the work accounts' switch keeps.
+pub const ACCOUNT_IDENTITY: [&str; 4] = ["kind", "maildir", "auth", "microsoft_kind"];
+
+/// Why an agent never sets one of `ACCOUNT_IDENTITY`.
+pub const ACCOUNT_IDENTITY_KEPT: &str = "What an account is, how it signs in and where its mail lies are written by its sign-in in Settings ▸ Accounts: they say whether it is a work account, whose mail the person opens to agents or not. Agents read them, never change them.";
+
+/// Whether a setting's key is one of `ACCOUNT_IDENTITY`, in the file
+/// (`account.<id>.auth`) or in the catalogue (`account[].auth`).
+pub fn is_account_identity(key: &str) -> bool {
+    key.strip_prefix("account.").or_else(|| key.strip_prefix("account[].")).and_then(|rest| rest.rsplit('.').next()).is_some_and(|last| ACCOUNT_IDENTITY.contains(&last.trim().trim_matches(['"', '\''])))
+}
+
 /// Whether a setting's key is the health mark of a folder, a kind of record
 /// or a field of the clients' files (`clients.folder.<id>.health`…): what it
 /// marks is kept from agents with it, so that it is the person's alone.
@@ -1104,6 +1119,7 @@ fn setting_table() -> Vec<Field> {
             Some((_, why)) => (Internal, (*why).to_string(), String::new()),
             None if is_access_switch(&name) => (ReadOnly, ACCESS_SWITCH.to_string(), String::new()),
             None if name == SCANS_FOLDER => (ReadOnly, SCANS_FOLDER_KEPT.to_string(), String::new()),
+            None if is_account_identity(&name) => (ReadOnly, ACCOUNT_IDENTITY_KEPT.to_string(), String::new()),
             None if name.starts_with("device.") => (ReadWrite, String::new(), "Through devices, as Settings ▸ Devices writes a device's line (device_said).".to_string()),
             None => (ReadWrite, String::new(), String::new()),
         };
@@ -1786,12 +1802,16 @@ mod tests {
         let settings = table("setting").unwrap();
         assert!(settings.len() > 100, "every key of config.toml: {}", settings.len());
         for field in &settings {
-            let theirs = is_access_switch(&field.name) || field.name == SCANS_FOLDER;
+            let theirs = is_access_switch(&field.name) || field.name == SCANS_FOLDER || is_account_identity(&field.name);
             assert_eq!(field.access == ReadOnly, theirs, "{}: read only exactly when it is one of the person's switches for agents, or where scans arrive", field.name);
         }
         for switch in ["mcp.texts", "mcp.outside_projects", "mcp.spam", "mcp.work_accounts", SCANS_FOLDER] {
             assert!(settings.iter().any(|f| f.name == switch && f.access == ReadOnly), "{switch}");
         }
+        for key in ACCOUNT_IDENTITY {
+            assert!(settings.iter().any(|f| f.name == format!("account[].{key}") && f.access == ReadOnly) && is_account_identity(&format!("account.work.{key}")), "{key}");
+        }
+        assert!(!is_account_identity("account.work.host") && !is_account_identity("site.work.kind") && !is_account_identity("account"));
         for key in ["reading.size", "language", "invoice.terms_days", "dnd.code_fetch"] {
             assert!(settings.iter().any(|f| f.name == key && f.access == ReadWrite), "{key}");
         }

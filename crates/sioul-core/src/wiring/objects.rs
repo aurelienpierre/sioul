@@ -183,7 +183,13 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK, LETTER_STATE, LETTER_DAY, DONE_AT];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK, LETTER_STATE, LETTER_DAY, DONE_AT, SESSION];
+
+/// An event's event and memo (phase 39): the times of a client's appointment
+/// that are over without a record, each as its name, its start and its end
+/// (`mark_sessions`). Marked only while a rule is hooked on it, and never in
+/// this device's memory of what it saw (`Mark::of`).
+pub const SESSION: &str = "session-unwritten";
 
 /// A task's field (phase 38): the places of the person it can be done at, each by its id, its
 /// label, and the word it is written by ("home", "computer"); none when anywhere will do.
@@ -1397,6 +1403,10 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     for (rid, start) in times_coming(item, moment) {
         out.push(Happening::of("time-comes", start, moment_object(&item.address, "time-comes", &rid)));
     }
+    // A client's, over, its session not written (phase 39): each time once, stamped with its end.
+    for (object, _, end) in sessions_of(item) {
+        out.push(Happening::of(SESSION, end, object));
+    }
     out
 }
 
@@ -1423,6 +1433,26 @@ pub fn times_coming(item: &Item, moment: &Moment) -> Vec<(String, i64)> {
 /// The time a `time-comes` object names (`event_happened`): its RECURRENCE-ID's form.
 pub fn time_of(object: &str) -> Option<&str> {
     object.rsplit_once("#time-comes-").map(|(_, rid)| rid).filter(|rid| !rid.is_empty())
+}
+
+/// Each appointment's times over without a record (`SESSION`), from `times` by the event's address.
+/// A time of a series is named by its `RECURRENCE-ID`, which stays when it is moved; one of a
+/// single appointment by its day, so that its hour corrected later names the same one.
+pub fn mark_sessions(items: &mut [Item], times: &BTreeMap<String, Vec<crate::agenda::Occurrence>>, zone: &jiff::tz::TimeZone) {
+    for item in items.iter_mut().filter(|i| i.kind == "event") {
+        let Some(times) = times.get(&item.address) else { continue };
+        let name = |o: &crate::agenda::Occurrence| if o.rid.is_empty() { crate::agenda::rid_of_start(o.start, true, zone) } else { o.rid.clone() };
+        item.memo.insert(SESSION, times.iter().map(|o| format!("{} {} {}", name(o), o.start, o.end.max(o.start))).collect::<Vec<_>>().join(","));
+    }
+}
+
+/// The times `mark_sessions` marked: each one's object, its start, its end.
+pub fn sessions_of(item: &Item) -> Vec<(String, i64, i64)> {
+    let read = |line: &str| {
+        let mut parts = line.split(' ');
+        Some((moment_object(&item.address, SESSION, parts.next()?), parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+    };
+    item.memo.get(SESSION).map(|m| m.split(',').filter_map(read).collect()).unwrap_or_default()
 }
 
 /// A note: made, changed, a box ticked in it (more ticked than this device saw).
@@ -1578,7 +1608,7 @@ impl Mark {
             title: if whole { item.title.clone() } else { String::new() },
             projects: item.projects.clone(),
             contacts: item.contacts.clone(),
-            memo: item.memo.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
+            memo: item.memo.iter().filter(|(k, _)| **k != SESSION).map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
             // A task's notes stay out: their words are long, and theirs.
             fields: if whole { item.fields.iter().filter(|(k, _)| **k != "notes").map(|(k, v)| ((*k).to_string(), v.clone())).collect() } else { BTreeMap::new() },
             ahead: None,

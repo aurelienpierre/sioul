@@ -3268,7 +3268,7 @@ set-ai-reach-off = Kept from agents
 set-ai-reach-read = Read only
 set-ai-reach-write = Read and change
 set-ai-open-unsaid = What you have not set yet
-set-ai-open-unsaid-help = What follows this until you set it: each type of thing, things in no project, your own health and each new project. Kept: nothing opens before you open it. Open: what you have not set is open, as before 15 December 2026.
+set-ai-open-unsaid-help = What follows this until you set it: each type of thing but your texts, things in no project, your own health and each new project. Kept: nothing opens before you open it. Open: what you have not set is open, as before 15 December 2026.
 # The Porch's card, once, on a profile from before 15 December 2026, and its two buttons.
 agents-kept-said = This profile is from before 15 December 2026. Whatever you have not set is still open to the AI agents you connect, as it was then, your texts aside. A profile made since starts closed. You can choose what they reach.
 agents-kept-see = See what they reach
@@ -3302,6 +3302,7 @@ set-ai-projects = Each project
 set-ai-projects-help = Kept: an agent sees nothing of the project, neither its name nor what is tied to it. Open: it sees its name and what is tied to it (its mail, tasks, notes, time, invoices and letters), as far as the types above let it. A new project starts as “What you have not set yet” says, unless its form says otherwise.
 set-ai-people = Each person of your household
 set-ai-people-help = Kept until you open them. Open: an agent sees their name, their relation, their phones, e-mail addresses, places and date of birth, and what is tied to them, never their cards. Their health too: their health papers, and the health and dentist appointments of their agendas. You are always open.
+set-ai-person-gone = { $name } (removed)
 set-ai-people-printed = Opened, their health papers and appointments are read too.
 set-ai-clients = Each client
 set-ai-clients-help = Kept: an agent sees nothing of the client, nor what is tied to them: their cards, their mail, their appointments, tasks, time and invoices.
@@ -3311,7 +3312,7 @@ set-ai-open-health = Open, their health too
 set-ai-clients-files = Clients' files
 set-ai-clients-files-help = Kept until you open them: your clients' files, and the invoices marked for health, stay closed to agents.
 set-ai-clients-tied = Keep every client from agents
-set-ai-clients-tied-help = On, everything tied to any client is kept from agents, whatever is chosen for each client.
+set-ai-clients-tied-help = On, the mail, appointments, tasks, time and invoices tied to any client are kept from agents, whatever is chosen for each client.
 set-ai-protect-group = Protections
 set-ai-codes = One-time codes and passwords
 set-ai-codes-help = Hidden: an agent sees [code hidden] where a code was written, and a message that gives a password reaches it without its words. Shown: it reads them as they were written, to use them when you ask.
@@ -3321,6 +3322,7 @@ set-ai-purge-trash = Delete mail from the trash for good
 set-ai-purge-trash-help = Off: an agent may put a message in the trash, where it stays until you empty it. On: when you ask, it may also delete for good a message already there, which cannot be brought back.
 set-ai-calls = Calls
 set-ai-calls-help = Your phones' calls: who, when, how long, answered or missed. Until you set it, it follows your texts. Kept, a missed call you are to return still reaches an agent as its task.
+set-ai-calls-follow = Your calls open with them, read and changed, until you choose for the calls.
 set-ai-own-health = Your own health
 set-ai-own-health-help = Your medicines, prescriptions, meals, naps and nights, the pharmacy and renewal errands Sioul makes, and your health papers. Until you set it, it follows "What you have not set yet".
 set-ai-own-health-lost = Your list of people could not be read here, so your health stays kept. If your other devices share their settings, Sioul waits for them to bring it back; otherwise, setting this starts a new list with only you.
@@ -3333,7 +3335,7 @@ set-ai-unsubscribe-help = Unsubscribing sends a message, or opens a link of the 
 set-ai-ring = Reminders that ring
 set-ai-ring-help = A reminder that rings breaks the calm. On: when you ask, an agent may set one on an event or a task. A reminder that only tells you needs none.
 set-ai-share-availability = Share your availabilities
-set-ai-share-availability-help = On: when you ask, an agent may change who sees an availability, its copies in other calendars, its agendas, its words, how far ahead it shows, and what counts as busy. Off: it only reads them.
+set-ai-share-availability-help = On: when you ask, an agent may change who sees an availability, its copies, agendas, words, rounding, how far ahead it shows, and what counts as busy. Off: it reads them, and changes only the name.
 set-ai-limits-group = What never changes
 set-ai-limits = Whatever this page says, an agent sends no mail but what you opened above (an automatic reply, an unsubscription), and never writes, moves nor deletes a meeting with others, since its server would tell every guest. Drafts wait in Sioul until you send them yourself. No agent can change this page.
 set-ai-reach-press = Press a word to change it.
@@ -3362,9 +3364,9 @@ set-ai-word-files-off = Clients' files: kept
 set-ai-word-files-on = Clients' files: open
 set-ai-word-autoreplies-alone = Automatic replies, once rules may be turned on
 set-ai-word-codes-off = Codes hidden
-set-ai-word-codes-on = Codes shown
+set-ai-word-codes-on = Codes and passwords shown
 set-ai-word-numbers-off = Account numbers hidden
-set-ai-word-numbers-on = Account numbers shown
+set-ai-word-numbers-on = Account numbers and sign-in links shown
 # Whose things, counted: the projects, people and clients open to agents.
 set-ai-projects-open = Projects: { $open } open of { $all }
 set-ai-people-open = Household: { $open } open of { $all }
@@ -3671,6 +3673,7 @@ link-undone = The tie is undone.
 link-is-plan = This tie is a step or a wait: change it in the task.
 link-in-text = This link is written in the note's text: edit the note to take it out.
 link-is-guest = This person is a guest of the event: change it in the event.
+link-client-elsewhere = What still ties them is in a record, a card, a project or an invoice: change it there.
 link-not-found = This tie is no longer there.
 link-kept-in-meeting = This tie is written in a meeting with others: it stays there, as its guests would hear of any change to the event.
 link-not-made = It could not be made.
@@ -12963,6 +12966,7 @@ rules-event-event-is-made = is made
 rules-event-event-moves = moves
 rules-event-event-starts-soon = starts soon
 rules-event-event-time-comes = has a time within a week
+rules-event-event-session-unwritten = is over with a client, its session not written
 rules-event-event-is-over = is over
 rules-event-movement-appears = appears
 rules-event-movement-did-not-leave = did not leave on its day
@@ -13573,6 +13577,7 @@ rule-heading-event-is-made = When an event is made
 rule-heading-event-moves = When an event moves
 rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
+rule-heading-event-session-unwritten = When an appointment of a client is over and its session isn’t written
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
 rule-heading-event-journey-planned = When you plan a journey
@@ -14160,6 +14165,7 @@ rules-tell-body-item = { $event ->
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
+        [event-session-unwritten] An appointment is over, its session not written
         [event-is-cancelled] An event was cancelled: { $title }
         [event-journey-planned] A journey is planned: { $title }
         [event-is-restored] A cancelled event is back: { $title }
@@ -15060,6 +15066,8 @@ clients-unread = { $n ->
     [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
    *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
 }
+clients-unread-which = Damaged: { $which }.
+clients-unread-folder = the one kept in { $folder }
 clients-maybe-unread = Perhaps a client that does not open on this device.
 clients-none-found = Nothing in your clients' files holds these words.
 clients-found-damaged = A part of a client's file does not open: it was not searched.
@@ -15081,6 +15089,10 @@ clients-card-gone = A card that is no longer in your contacts
 clients-note-untitled = Untitled note
 clients-session-write = Write the session
 clients-session-open = Open the session
+clients-session-write-of = Write the session of { $day }
+clients-session-open-of = Open the session of { $day }
+clients-session-written = Session written
+clients-save-first = What was changed here is not saved yet: save it first, or cancel.
 clients-billing = Billing details
 clients-tied = Tied to this client
 clients-file = Their file
@@ -15644,6 +15656,8 @@ rules-refused-no-letter = No letter is tied to it.
 rules-refused-paper-gone = The paper is no longer there.
 rules-refused-infected-file = The antivirus refused its file: it is not kept.
 rules-tell-title-item = For one of your rules
+rules-tell-session = Write the session
+rules-tell-session-body = An appointment is over: { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject }: { $paper } was in Papers already.
        *[yes] { $Subject }: { $paper } is in Papers now.
@@ -16850,6 +16864,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.
+note-clients-not-followed = The clients' files did not open: a client tied to it keeps its old name.
 note-tasks-not-followed = { $n ->
     [one] One task still links to its old place: its file could not be written.
    *[other] { $n } tasks still link to its old place: their files could not be written.
@@ -17004,6 +17019,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
 rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.
+rule-preset-name-session-to-write = Tell me to write a client’s session
+rule-preset-session-to-write = When an appointment of a client is over and its session isn’t written, Sioul says so once: « Write the session ». Neither the client nor the title is named.
 
 # A journey made from an event's card (journeys J2).
 journey-no-way = Choose how you go there.

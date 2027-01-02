@@ -1858,13 +1858,35 @@ fn each_preset_off_makes_nothing() {
     }
 }
 
+/// A strength is the same however its number and its unit are written.
+#[test]
+fn a_strength_is_found_in_a_name() {
+    for (name, amount, holds) in [
+        ("EXEMPLINE 1 000 mg, comprimé", "1 g", true),
+        ("EXEMPLINE 1\u{202f}000 mg, comprimé", "1000mg", true),
+        ("EXEMPLINE 75 microgrammes, comprimé", "75 µg", true),
+        ("EXEMPLINE 0,075 mg, comprimé", "75 µg", true),
+        ("EXEMPLINE 100 000 U.I., solution", "100000 UI", true),
+        ("EXEMPLINE 500 mg/30 mg, comprimé", "500 mg", true),
+        ("EXEMPLINE 500 mg, comprimé", "1000 mg", false),
+        ("EXEMPLINE 1500 mg, comprimé", "500 mg", false),
+        ("EXEMPLINE 500 UI, comprimé", "500 mg", false),
+        ("EXEMPLINE, comprimé", "500 mg", false),
+        ("EXEMPLINE, comprimé", "2 comprimés", true),
+    ] {
+        assert_eq!(holds_strength(name, amount), holds, "{name}: {amount}");
+    }
+}
+
 /// A supply made from a box the official list names takes its label and its
 /// count, in the unit the medicine's own amount says, or the list's when it
-/// says none; an amount in another unit keeps its own, and no count.
+/// says none; an amount in another unit keeps its own, and no count; nor one
+/// that is another strength than the box's.
 #[test]
 fn a_supply_made_takes_its_count_from_the_list() {
     let listed = crate::medicine_list::Named { name: "EXEMPLINE 500 mg, comprimé".into(), label: "plaquette(s) PVC de 30 comprimé(s)".into(), ..crate::medicine_list::Named::default() };
-    for (amount, unit, per_pack) in [("2 comprimés", "comprimés", Some("30")), ("500 mg", "comprimés", Some("30")), ("10 ml", "ml", None)] {
+    let cases = [("2 comprimés", "comprimés", Some("30")), ("500 mg", "comprimés", Some("30")), ("0,5 g", "comprimés", Some("30")), ("", "comprimés", Some("30")), ("10 ml", "ml", None), ("1000 mg", "", None), ("1 g", "", None), ("500 µg", "", None)];
+    for (amount, unit, per_pack) in cases {
         let root = folder("listed");
         let shelves = Shelves::load(None, Some(&root)).unwrap();
         let id = shelves.add_for_box(&medicine("thyrolan", amount, &["08:00"]), "3400930000120", "", Some(&listed), stamp(1, 0, 0)).unwrap();

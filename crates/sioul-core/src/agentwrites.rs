@@ -151,6 +151,18 @@ impl Said {
     /// its own writer, entry by entry, under its lock: another meeting's entry
     /// changed since stops nothing (third review of the organizer's door, R9).
     pub fn undo(&self) -> Undone {
+        // The clients' ties that followed a note to its new name (`clients::linked::followed_change`)
+        // follow it back once the rest is as it was.
+        let followed: Vec<(String, String)> = self.files.iter().filter_map(crate::clients::linked::followed_back).collect();
+        if !followed.is_empty() {
+            let Ok(door) = crate::clients::door::opened() else { return Undone::Not };
+            let rest: Vec<FileChange> = self.files.iter().filter(|f| crate::clients::linked::followed_back(f).is_none()).cloned().collect();
+            let undone = if rest.is_empty() { Undone::Whole } else { Said { at: self.at, line: self.line.clone(), files: rest }.undo() };
+            if undone != Undone::Not && let Err(e) = crate::clients::linked::follow(door.as_ref(), &followed) {
+                eprintln!("sioul: agents: the clients' ties to a note put back keep its other name: {e}");
+            }
+            return undone;
+        }
         // A client's record lives in the store (`clients::record::undo_path`): put back through its door.
         let client = |f: &FileChange| crate::clients::record::undone_record(&f.path);
         let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
@@ -311,6 +323,9 @@ impl Said {
     pub fn undoable(&self) -> bool {
         !self.files.is_empty()
             && self.files.iter().all(|f| {
+                if crate::clients::linked::followed_back(f).is_some() {
+                    return crate::clients::door::opened().is_ok();
+                }
                 if let Some(path) = crate::clients::record::undone_record(&f.path) {
                     return crate::clients::door::opened().ok().and_then(|door| door.read_text(&path).ok()).is_some_and(|now| now.map(|(text, _)| text) == f.after);
                 }

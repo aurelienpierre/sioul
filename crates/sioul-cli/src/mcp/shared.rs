@@ -209,8 +209,9 @@ fn naming(vault: &Vault, path: &str) -> Vec<(PathBuf, String)> {
 
 /// What names a renamed note by its address follows it, as the window's
 /// rename does: the tasks' links (their files), and the ties Sioul keeps
-/// itself. Each file changed, as it was before and after.
-fn retarget(loaded: &Loaded, old_uri: &str, new_uri: &str) -> Result<Vec<FileChange>, String> {
+/// itself. Each file changed, as it was before and after, the clients' own ties among them; and
+/// what to say when those could not follow.
+fn retarget(s: &Session, loaded: &Loaded, old_uri: &str, new_uri: &str) -> Result<(Vec<FileChange>, String), String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
     let mut files = Vec::new();
@@ -245,7 +246,11 @@ fn retarget(loaded: &Loaded, old_uri: &str, new_uri: &str) -> Result<Vec<FileCha
     if moved {
         files.push(FileChange::of(&path, before));
     }
-    Ok(files)
+    let (followed, left) = super::folders::clients_follow(s, &[(old_uri.to_string(), new_uri.to_string())]);
+    if followed > 0 {
+        files.push(sioul_core::clients::linked::followed_change(old_uri, new_uri));
+    }
+    Ok((files, left))
 }
 
 pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -318,6 +323,7 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let mut files = Vec::new();
     let mut new_path = note.path.clone();
+    let mut left = String::new();
     if let Some(name) = &name {
         let others = naming(vault, &note.path);
         let (renamed, _) = notes::with_lock(|| notes::rename(vault, &note.path, name))?;
@@ -335,7 +341,9 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
                     files.push(FileChange { path: other, before: Some(before), after });
                 }
             }
-            files.extend(retarget(&loaded, &notes::uri_of(&note.path), &notes::uri_of(&new_path))?);
+            let (followed, unfollowed) = retarget(s, &loaded, &notes::uri_of(&note.path), &notes::uri_of(&new_path))?;
+            files.extend(followed);
+            left = unfollowed;
         }
     }
     if new_path == note.path {
@@ -343,7 +351,7 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     files.retain(|f| f.before != f.after);
     let line = (!files.is_empty()).then(|| {
-        if new_path == note.path { s.say("agent-note-changed", &[("title", one_line(&note.title))]) } else { s.say("agent-note-renamed", &[("title", one_line(&note.title)), ("path", one_line(&new_path))]) }
+        if new_path == note.path { s.say("agent-note-changed", &[("title", one_line(&note.title))]) } else { s.say("agent-note-renamed", &[("title", one_line(&note.title)), ("path", one_line(&new_path))]) + &left }
     });
     if let Some(line) = &line {
         super::items::say_in_window(line.clone(), files);

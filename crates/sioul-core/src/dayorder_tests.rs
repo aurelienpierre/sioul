@@ -257,6 +257,13 @@ fn what_a_move_takes_from_others_is_named() {
     let mut day = Day::of(vec![due("soon", 30, "2026-10-05T09:30"), task("long", 90)], vec![]);
     assert_eq!(day.said(), ["09:00 soon", "09:35 long"]);
     assert_eq!(day.put_losing("long", "before soon"), [Lost { title: "soon".into(), late: Some((on("09:30"), on("11:05"))) }], "{:?}", day.said());
+    // A step of what is asked for today, and a task already late.
+    let part = Task { relations: vec![Relation { uid: "big".into(), kind: "PARENT".into(), ..Default::default() }], ..task("part", 60) };
+    for (big, asked, title) in [(Some(due("big", 0, "2026-10-05")), part, "part"), (None, due("late", 60, "2026-10-02"), "late")] {
+        let mut day = Day::of([big, Some(asked), Some(task("a", 90)), Some(task("e", 120))].into_iter().flatten().collect(), vec![event("meeting", "11:30", "16:00")]);
+        assert_eq!(day.said()[0], format!("09:00 {title}"));
+        assert_eq!(day.put_losing("e", &format!("before {title}")), [Lost { title: title.into(), late: None }], "{:?}", day.said());
+    }
     // Nothing asked for today: nothing to name.
     let mut day = Day::of(vec![task("a", 30), task("b", 60)], vec![]);
     assert!(day.put_losing("b", "before a").is_empty());

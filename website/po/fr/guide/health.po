@@ -59,8 +59,8 @@ msgstr "**Un seul premier rappel, d’un seul appareil.** Seul l’appareil où 
 
 #. item
 #: docs/guide/health.md:21
-msgid "**A medicine's box is read on your device.** Its code is never looked up anywhere, and its batch and serial number stay with your health."
-msgstr "**La boîte d’un médicament se lit sur votre appareil.** Son code n’est jamais cherché nulle part, et son lot et son numéro de série restent avec votre santé."
+msgid "**A medicine's box is read on your device.** Its code is never sent to a website: the name of a box sold in France comes from a list kept on your device. Its batch and serial number stay with your health."
+msgstr "**La boîte d’un médicament se lit sur votre appareil.** Son code n’est jamais envoyé à un site : le nom d’une boîte vendue en France vient d’une liste gardée sur votre appareil. Son lot et son numéro de série restent avec votre santé."
 
 #. item
 #: docs/guide/health.md:22

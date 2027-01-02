@@ -35,7 +35,7 @@ const SHIPPED: &[u8] = include_bytes!("../data/medicines-FR.tsv.gz");
 const FORMAT: &str = "sioul-medicines-1";
 /// The source's name, as it is credited.
 pub const SOURCE: &str = "Base de données publique des médicaments";
-/// Where its files are, unless the settings say another address (`[medicines] address`).
+/// Where its files are. No setting says another place: who could write it could name every box.
 pub const ADDRESS: &str = "https://base-donnees-publique.medicaments.gouv.fr/download/file/";
 /// The files read there: the medicines, then the boxes.
 pub const FILES: [&str; 2] = ["CIS_bdpm.txt", "CIS_CIP_bdpm.txt"];
@@ -75,8 +75,10 @@ pub enum Refused {
     Columns(&'static str, usize),
     /// Boxes whose code is not 13 digits starting with 3400.
     Codes(usize),
-    /// Far fewer boxes than the list before: (how many, how many before).
-    Few(usize, usize),
+    /// Far fewer boxes than the shipped list, or far more: (how many, how many there).
+    Number(usize, usize),
+    /// Boxes of the shipped list that are gone, or have another name or count: (how many, how many there).
+    Other(usize, usize),
     Write(String),
 }
 
@@ -85,7 +87,8 @@ impl std::fmt::Display for Refused {
         match self {
             Refused::Columns(file, lines) => write!(f, "{file}: {lines} lines without its columns"),
             Refused::Codes(lines) => write!(f, "{lines} boxes without a code of 13 digits"),
-            Refused::Few(now, before) => write!(f, "{now} boxes, {before} before"),
+            Refused::Number(now, shipped) => write!(f, "{now} boxes, {shipped} in the shipped list"),
+            Refused::Other(boxes, shipped) => write!(f, "{boxes} of the {shipped} boxes of the shipped list are gone or say something else"),
             Refused::Write(e) => f.write_str(e),
         }
     }
@@ -216,12 +219,17 @@ pub fn find(path: &Path, gtin: &str) -> Option<(Option<Named>, Edition)> {
     Some((found, edition))
 }
 
-/// A file's text: UTF-8 when it is, else Windows-1252, as the source mixes them.
+/// A file's text, line by line: UTF-8 when the line is, else Windows-1252.
+/// The source mixes them, and one wrong byte spoils its own line alone.
 fn text_of(bytes: &[u8]) -> String {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text.trim_start_matches('\u{feff}').to_string(),
-        Err(_) => bytes.iter().map(|b| windows_1252(*b)).collect(),
+    let mut text = String::with_capacity(bytes.len());
+    for line in bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes).split_inclusive(|b| *b == b'\n') {
+        match std::str::from_utf8(line) {
+            Ok(line) => text.push_str(line),
+            Err(_) => text.extend(line.iter().map(|b| windows_1252(*b))),
+        }
     }
+    text
 }
 
 /// A byte of Windows-1252: Latin-1 but for 0x80 to 0x9F.
@@ -246,10 +254,11 @@ fn few(wrong: usize, all: usize) -> bool {
 }
 
 /// A file's rows, each its columns; refused when it is not that file.
-fn rows<'a>(text: &'a str, which: usize) -> Result<Vec<Vec<&'a str>>, Refused> {
-    let lines: Vec<Vec<&str>> = text.lines().filter(|l| !l.trim().is_empty()).map(|l| l.split('\t').collect()).collect();
-    let all = lines.len();
-    let good: Vec<Vec<&str>> = lines.into_iter().filter(|c| c.len() == COLUMNS[which]).collect();
+fn rows(text: &str, which: usize) -> Result<Vec<Vec<&str>>, Refused> {
+    let lines = || text.lines().filter(|l| !l.trim().is_empty());
+    // Counted before a line's columns are kept: a file of short lines stays small in memory.
+    let good: Vec<Vec<&str>> = lines().filter(|l| l.split('\t').count() == COLUMNS[which]).map(|l| l.split('\t').collect()).collect();
+    let all = lines().count();
     if good.is_empty() || !few(all - good.len(), all) {
         return Err(Refused::Columns(FILES[which], all - good.len()));
     }
@@ -257,9 +266,8 @@ fn rows<'a>(text: &'a str, which: usize) -> Result<Vec<Vec<&'a str>>, Refused> {
 }
 
 /// The table of the source's two files, read on `day`, as its text. Refused
-/// when a file does not have its columns, when codes are not CIP13, or when
-/// it names fewer than nine boxes in ten of `before`.
-fn table(medicines: &[u8], boxes: &[u8], day: Date, before: usize) -> Result<String, Refused> {
+/// when a file does not have its columns, or when codes are not CIP13.
+fn table(medicines: &[u8], boxes: &[u8], day: Date) -> Result<String, Refused> {
     let (medicines, boxes) = (text_of(medicines), text_of(boxes));
     let (medicines, boxes) = (rows(&medicines, 0)?, rows(&boxes, 1)?);
     let named: BTreeMap<&str, (String, String)> = medicines.iter().map(|c| (c[0].trim(), (words(c[1]), words(c[2])))).filter(|(_, (name, _))| !name.is_empty()).collect();
@@ -276,9 +284,6 @@ fn table(medicines: &[u8], boxes: &[u8], day: Date, before: usize) -> Result<Str
         if named.contains_key(medicine) && seen.insert(code) {
             of.entry(medicine).or_default().insert(code, words(row[2]));
         }
-    }
-    if seen.is_empty() || seen.len() * 10 < before * 9 {
-        return Err(Refused::Few(seen.len(), before));
     }
     let mut order: Vec<(&(String, String), &str)> = of.keys().map(|m| (&named[m], *m)).collect();
     order.sort();
@@ -301,16 +306,42 @@ fn table(medicines: &[u8], boxes: &[u8], day: Date, before: usize) -> Result<Str
     Ok(text)
 }
 
+/// A table held against the shipped one, whatever list is in use, so that no
+/// list taken once can shut the true one out nor lead to another by small
+/// steps: nine boxes in ten as many at least, one and a half times at most;
+/// and of the shipped boxes, seven in ten still there with the same name and,
+/// where both labels say a count, the same count.
+fn like_shipped(table: &[u8], boxes: usize) -> Result<(), Refused> {
+    let mut there: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let Some(shipped) = scan(SHIPPED, |medicine, digits, label| {
+        there.insert(digits.to_string(), (medicine.to_string(), label.to_string()));
+    }) else {
+        return Ok(());
+    };
+    if boxes * 10 < shipped.boxes * 9 || boxes * 2 > shipped.boxes * 3 {
+        return Err(Refused::Number(boxes, shipped.boxes));
+    }
+    let name = |medicine: &str| medicine.split('\t').next().unwrap_or_default().to_string();
+    let mut same = 0;
+    scan(table, |medicine, digits, label| {
+        let Some((before, labelled)) = there.get(digits) else { return };
+        let counts = (count_of(labelled), count_of(label));
+        same += usize::from(name(before) == name(medicine) && (counts.0.is_none() || counts.1.is_none() || counts.0 == counts.1));
+    });
+    if same * 10 < shipped.boxes * 7 { Err(Refused::Other(shipped.boxes - same, shipped.boxes)) } else { Ok(()) }
+}
+
 /// A new list made of the source's two files, read on `day`, put in the
-/// place of the device's own once it is checked (`table`, against the list
-/// in use) and reads back; refused, nothing changes.
+/// place of the device's own once it is checked (`table`, `like_shipped`)
+/// and reads back; refused, nothing changes.
 pub fn renew(path: &Path, medicines: &[u8], boxes: &[u8], day: Date) -> Result<Edition, Refused> {
-    let text = table(medicines, boxes, day, edition(path).map_or(0, |e| e.boxes))?;
+    let text = table(medicines, boxes, day)?;
     let failed = |e: std::io::Error| Refused::Write(e.to_string());
     let mut packed = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
     packed.write_all(text.as_bytes()).map_err(failed)?;
     let packed = packed.finish().map_err(failed)?;
     let edition = scan(&packed, |_, _, _| {}).ok_or_else(|| Refused::Write("the list made does not read".into()))?;
+    like_shipped(&packed, edition.boxes)?;
     if let Some(folder) = path.parent() {
         crate::files::create_dir_all(folder).map_err(failed)?;
     }
@@ -362,9 +393,45 @@ pub fn take_turn(path: &Path, today: Date) -> bool {
     })
 }
 
-/// A list was renewed on `today`: the next one in a month.
+/// A list was renewed on `today`, or the source's files were refused (the
+/// same ones are there tomorrow): the next look in a month.
 pub fn renewed(path: &Path, today: Date) {
     crate::filelock::with_lock_or_unlocked(path, || note_next(path, later(today, DAYS)));
+}
+
+/// The source's files as the tests of every crate make them.
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod stand_in {
+    use super::{BTreeMap, SHIPPED, scan};
+
+    /// The source's two files with the shipped list's boxes, and `more` invented
+    /// ones of « EXEMPLINE 500 mg », each file as the source writes it. `change`
+    /// has each shipped box's rank, name and label in hand; none leaves it out.
+    pub fn files(more: usize, mut change: impl FnMut(usize, &str, &str) -> Option<(String, String)>) -> (Vec<u8>, Vec<u8>) {
+        let (mut named, mut boxes, mut rank) = (BTreeMap::new(), String::new(), 0);
+        let mut add = |name: &str, label: &str, digits: &str| {
+            let next = 90_000_001 + named.len();
+            let medicine = *named.entry(name.to_string()).or_insert(next);
+            boxes.push_str(&format!("{medicine}\t9000000\t{label}\tx\tx\tx\t3400{digits}\toui\t\t\t\t\t\n"));
+        };
+        scan(SHIPPED, |medicine, digits, label| {
+            if let Some((name, label)) = change(rank, medicine.split('\t').next().unwrap(), label) {
+                add(&name, &label, digits);
+            }
+            rank += 1;
+        })
+        .unwrap();
+        for n in 0..more {
+            add("EXEMPLINE 500 mg, comprimé", "plaquette(s) PVC de 30 comprimé(s)", &format!("9{n:08}"));
+        }
+        let medicines = named.iter().map(|(name, medicine)| format!("{medicine}\t{name}\t\torale\tx\tx\tx\tx\t\t\tx\tNon\r\n")).collect::<String>();
+        (medicines.into_bytes(), boxes.into_bytes())
+    }
+
+    /// Every box as the shipped list says it.
+    pub fn same(_: usize, name: &str, label: &str) -> Option<(String, String)> {
+        Some((name.to_string(), label.to_string()))
+    }
 }
 
 #[cfg(test)]

@@ -36,6 +36,7 @@ ColumnLayout {
     property string asked: ""
     // The word to give the keyboard back to once its choices close, where it stands then.
     property string moved: ""
+    readonly property alias popupItem: popup
     property int movedBy: Qt.OtherFocusReason
 
     readonly property var general: tab.row("features.ai")
@@ -130,11 +131,16 @@ ColumnLayout {
         }
         return null
     }
+    // What follows something else until it is chosen: a choice pressed there is written though it
+    // is the one shown, so that it no longer follows.
+    function follows(key) {
+        return key.startsWith("mcp.reach.") || tab.asThings.indexOf(key) >= 0 || key === "mcp.outside_projects" || key === "mcp.open_unsaid"
+    }
     // A choice made in the pop-up: saved, unless it is the one it had.
     function choose(key, value, now, shown, reason) {
         tab.moved = key
         tab.movedBy = reason
-        if (value !== now)
+        if (value !== now || tab.follows(key))
             tab.save(key, value, shown)
         popup.close()
     }
@@ -444,6 +450,29 @@ ColumnLayout {
 
         // The word pressed; gone to another heading, the pop-up keeps to the page.
         property Item opener: null
+        // Its word made again elsewhere by another change: by it still, closed when it is gone.
+        onOpenerChanged: {
+            if (popup.opener === null && popup.opened)
+                Qt.callLater(() => {
+                    if (!popup.opened || popup.opener !== null)
+                        return
+                    const item = tab.wordItem(tab, tab.asked)
+                    if (item !== null)
+                        popup.opener = item
+                    else
+                        popup.close()
+                })
+        }
+        // What is said before the choices, read with the one that has the keyboard first.
+        readonly property string said: popup.setting === null || popup.listed ? "" : [popup.title, popup.setting.help || "", popup.note].filter(t => t !== "").join(" ")
+        readonly property string title: popup.type !== "" ? tab.sioul.text("set-ai-type-" + popup.type) : popup.setting !== null ? popup.setting.label : ""
+        // What a type opens besides itself: the settings, the list of problems; the texts, the calls not chosen yet.
+        readonly property string note: {
+            if (popup.type === "settings")
+                return tab.sioul.text("set-ai-settings-note")
+            const calls = popup.type === "texts" ? tab.row("mcp.calls") : null
+            return calls !== null ? calls.line || "" : ""
+        }
         readonly property string type: tab.grid !== null && tab.asked.startsWith("mcp.reach.") ? tab.asked.slice("mcp.reach.".length) : ""
         readonly property var setting: popup.type !== "" ? tab.grid : tab.row(tab.asked)
         readonly property bool listed: popup.setting !== null && popup.type === "" && popup.setting.kind === "radios"
@@ -482,7 +511,7 @@ ColumnLayout {
         Heading {
             objectName: "agentWordTitle"
             visible: !popup.listed
-            text: popup.type !== "" ? tab.sioul.text("set-ai-type-" + popup.type) : popup.setting !== null ? popup.setting.label : ""
+            text: popup.title
         }
         Label {
             objectName: "agentWordHelp"
@@ -493,11 +522,11 @@ ColumnLayout {
             wrapMode: Text.Wrap
             color: tab.theme.text
         }
-        // What the settings open besides themselves, said before they are opened.
         Label {
-            visible: popup.type === "settings"
+            objectName: "agentWordNote"
+            visible: popup.note !== ""
             Layout.fillWidth: true
-            text: tab.sioul.text("set-ai-settings-note")
+            text: popup.note
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: tab.theme.text
@@ -517,6 +546,7 @@ ColumnLayout {
                 text: choice.modelData.label
                 checked: choice.modelData.value === popup.now
                 Accessible.name: choice.modelData.label
+                Accessible.description: choice.checked ? popup.said : ""
                 onClicked: tab.choose(tab.asked, choice.modelData.value, popup.now, popup.setting.value, choice.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
                 Keys.onReturnPressed: choice.click()
                 Keys.onEnterPressed: choice.click()

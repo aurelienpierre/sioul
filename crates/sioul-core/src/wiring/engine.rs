@@ -550,8 +550,9 @@ pub fn presets_from(config: &Config, since: i64, moved: &Moved) -> Vec<Rule> {
         .filter(|p| off.is_empty() || !(off.contains(&p.rule.when.kind) || off.contains(&p.rule.then.kind)))
         .map(|p| {
             let since = if declare::moved_in(p.id).is_some() { since.max(moved.since(p.id).unwrap_or(i64::MAX)) } else { since };
-            // One off until you turn it on acts on what comes from then, never on the week before.
-            let since = if declare::OFF_UNTIL_SAID.contains(&p.id) { since.max(crate::wiring::call::preset_settings(config, p.id).since.unwrap_or(0)) } else { since };
+            // One off until you turn it on acts on what comes from then, never on the week before; so does
+            // the session to write, turned on again.
+            let since = if declare::OFF_UNTIL_SAID.contains(&p.id) || p.id == declare::SESSION_TO_WRITE { since.max(crate::wiring::call::preset_settings(config, p.id).since.unwrap_or(0)) } else { since };
             Rule { since, ..preset_with_params(config, &p) }
         })
         .collect()
@@ -639,6 +640,12 @@ pub fn preset_with_params(config: &Config, preset: &declare::Preset) -> Rule {
 /// before, fetched late). Written the first time it is asked.
 pub fn presets_since() -> i64 {
     since_in(&crate::config::state_dir().join("rules").join("presets-since"))
+}
+
+/// The moment this device first looked for sessions to write, the person having a kind of record
+/// that appointments make: what was over before is never told, on an update as for a first kind.
+pub(crate) fn sessions_since() -> i64 {
+    since_in(&crate::config::state_dir().join("rules").join("sessions-since"))
 }
 
 /// The moment a file of the rules' state says, written now when there is none.
@@ -1416,6 +1423,18 @@ impl<'a> Engine<'a> {
                 }
                 // Open last: a phone's notice keeps it alone (its verbs are the window's).
                 said.action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
+            }
+            // A client's appointment over (phase 39): when it was, never its title nor the client.
+            Subject::Item(item) if c.event == crate::wiring::objects::SESSION => {
+                let start = crate::wiring::objects::sessions_of(item).into_iter().find(|(o, _, _)| *o == object).map(|(_, start, _)| start);
+                let at = start.and_then(|s| jiff::Timestamp::from_second(s).ok()).map(|t| t.to_zoned(self.zone.clone()));
+                let all_day = item.field("all-day").first().is_some_and(|y| y == "yes");
+                let time = at.as_ref().filter(|_| !all_day).map(|at| at.strftime("%H:%M").to_string());
+                let day = at.as_ref().filter(|at| at.date() != self.now.date()).map(|at| tr.day_in(at.date(), self.now.date()));
+                let mut args = crate::i18n::args();
+                args.set("when", day.into_iter().chain(time).collect::<Vec<_>>().join(", "));
+                let heading = if Self::fixed(rule, "words").is_some() { title.clone() } else { tr.text("rules-tell-session", None) };
+                Notice::new(object.clone(), notice::Kind::Own(row), heading, tr.text("rules-tell-session-body", Some(&args))).action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() }).of_rule(rule.id.clone(), None)
             }
             Subject::Item(item) => {
                 let mut args = crate::i18n::args();

@@ -416,6 +416,119 @@ fn a_task_in_the_background_asks_for_you_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Phase 39 (preset `session-to-write`): a client's appointment over without its
+/// session is told once for each of its times, by its hour alone; never one written while the
+/// notice waited, by a device that keeps no notices, nor to an agent's rule.
+#[test]
+fn a_session_to_write_is_told_once_for_each_time_and_names_nobody() {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-session-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut config = crate::config::Config::default();
+    for id in declare::BY_ENGINE {
+        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(*id == declare::SESSION_TO_WRITE), since: Some(1), ..Default::default() });
+    }
+    let occurrence = |day: &str, rid: &str| crate::agenda::Occurrence { rid: rid.into(), start: at(&format!("{day}T09:00")), end: at(&format!("{day}T10:00")), ..Default::default() };
+    let pass = |device: &str, when: &str, free: bool, times: Vec<crate::agenda::Occurrence>, rules: Rules, memory: &mut Memory| {
+        let now = when.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+        let mut engine = Engine::of(&config, device, &now, rules, None, crate::porch::Senders::default(), Vec::new());
+        engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+        engine.acts = Acts::read(&dir.join("acts"));
+        engine.presets_since = 0;
+        engine.moved = engine::Moved::at(0);
+        engine.tells_here = device == "desk";
+        engine.moment = Box::new(move |_: &crate::notice::Notice| free);
+        let mut items = vec![event_item(&EVENT.replace("SUMMARY:Dentist", "SUMMARY:Marie Exemple, skin"))];
+        // In a project agents may see.
+        engine.rules.open_to_agents.insert("site".into());
+        items[0].projects = vec!["site".into()];
+        items[0].fields.insert("project", vec!["site".into()]);
+        let times = [(items[0].address.clone(), times)].into();
+        crate::wiring::objects::mark_sessions(&mut items, &times, &jiff::tz::TimeZone::UTC);
+        engine.on_items(&items, &kinds_of(&items), memory, &Translator::new("en"))
+    };
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    memory.looked.insert("event".into(), at("2026-11-22T12:00"));
+    let (first, second) = (occurrence("2026-11-22", "20261122T090000Z"), occurrence("2026-11-23", "20261123T090000Z"));
+    // An agent's rule on the same moment does nothing.
+    let mut agents = Rules::default();
+    agents.rules = vec![Rule { by: crate::wiring::store::BY_AGENT.into(), ..rule("r-agent", "event", crate::wiring::objects::SESSION, vec![condition("project", "is", &["site"])], ("none", "tell"), &[("level", "now"), ("words", "By an agent")]) }];
+    agents.open_to_agents.insert("site".into());
+    assert_eq!(agents.running().count(), 1, "a rule that would run");
+    let mut other = Memory::load(&dir.join("other.json"));
+    other.looked.insert("event".into(), at("2026-11-22T12:00"));
+    let elsewhere = pass("laptop", "2026-11-23T10:04", true, vec![first.clone(), second.clone()], Rules::default(), &mut other);
+    assert!(elsewhere.notices.is_empty(), "one device tells");
+    // In do-not-disturb both wait; the first one's session is written meanwhile.
+    let held = pass("desk", "2026-11-23T10:05", false, vec![first.clone(), second.clone()], Rules::default(), &mut memory);
+    assert!(held.notices.is_empty() && held.refused.iter().any(|r| r.why == "rules-refused-moment"), "{:?}", held.refused);
+    let told = pass("desk", "2026-11-23T10:30", true, vec![second.clone()], agents, &mut memory);
+    assert_eq!(told.notices.iter().map(|n| (n.title.as_str(), n.body.as_str())).collect::<Vec<_>>(), [("Write the session", "An appointment is over: 09:00")]);
+    assert!(pass("desk", "2026-11-23T10:45", true, vec![second.clone()], Rules::default(), &mut memory).notices.is_empty(), "once");
+    // A day later: its day is said; the one told stays told.
+    let third = occurrence("2026-11-24", "20261124T090000Z");
+    let late = pass("desk", "2026-11-25T08:00", true, vec![second, third], Rules::default(), &mut memory);
+    assert_eq!(late.notices.iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), ["An appointment is over: Tuesday 24 November, 09:00"]);
+    // What is over is no change of the appointment, and this device's memory keeps nothing of it.
+    assert!(memory.seen.values().all(|m| !m.memo.contains_key(crate::wiring::objects::SESSION)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A single appointment's hour corrected within its day names the same session; on another day,
+/// another one. What an agent previews never shows a notice that waits: its items are not marked.
+#[test]
+fn a_session_keeps_its_name_within_its_day_and_waits_unseen() {
+    crate::config::stand_ins_only();
+    let named = |start: &str| {
+        let mut items = vec![event_item(EVENT)];
+        let at = at(start);
+        let times = [(items[0].address.clone(), vec![crate::agenda::Occurrence { start: at, end: at + 3600, ..Default::default() }])].into();
+        crate::wiring::objects::mark_sessions(&mut items, &times, &jiff::tz::TimeZone::UTC);
+        crate::wiring::objects::sessions_of(&items[0]).remove(0).0
+    };
+    assert_eq!(named("2026-11-22T14:00"), named("2026-11-22T14:10"));
+    assert_ne!(named("2026-11-22T14:00"), named("2026-11-23T14:00"));
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-session-preview-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = crate::config::Config::default();
+    let now = "2026-11-23T10:05".parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+    let own = rule("r-session", "event", crate::wiring::objects::SESSION, Vec::new(), ("none", "tell"), &[("level", "now")]);
+    let object = named("2026-11-22T14:00");
+    let waiting = Act { at: (now.timestamp().as_second() - 60) * 1000, rule: own.id.clone(), object, pending: "rules-refused-moment".into(), ..Act::default() };
+    let mut engine = Engine::of(&config, "desk", &now, Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+    engine.place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("links.toml"), topics: dir.join("topics") };
+    acts::append(&engine.place.log(), &[waiting]).unwrap();
+    engine.acts = Acts::read(&dir.join("acts"));
+    assert_eq!(engine.acts.pending(now.timestamp().as_millisecond()).len(), 1, "a notice waits");
+    let memory = Memory::load(&dir.join("memory.json"));
+    assert!(engine.preview_items(&own, &[event_item(EVENT)], &memory, &Translator::new("en")).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The reminder is on for whoever did not say otherwise, acts from the moment it is turned on
+/// again, and looks for nothing where no kind of record is one appointments make, nor on a device
+/// that tells nothing.
+#[test]
+fn the_session_to_write_is_on_and_looked_for_where_it_can_be_told() {
+    crate::config::stand_ins_only();
+    let fresh = crate::config::Config::default();
+    assert!(crate::wiring::call::preset_on(&fresh, declare::SESSION_TO_WRITE));
+    let preset = |config: &crate::config::Config| engine::presets_from(config, 5, &engine::Moved::at(0)).into_iter().find(|r| r.preset == declare::SESSION_TO_WRITE);
+    assert_eq!(preset(&fresh).unwrap().since, 5);
+    let said: crate::config::Config = toml::from_str("[presets.session-to-write]\non = true\nsince = 900\n").unwrap();
+    assert_eq!(preset(&said).unwrap().since, 900, "never what was over while it was off");
+    let off: crate::config::Config = toml::from_str("[presets.session-to-write]\non = false\n").unwrap();
+    assert!(preset(&off).is_none());
+    let kind: crate::config::Config = toml::from_str("[clients.kind.visit]\nname = \"Visit\"\nappointments = true\n").unwrap();
+    for (config, tells, looked) in [(&fresh, true, false), (&kind, true, true), (&kind, false, false)] {
+        let mut engine = Engine::of(config, "desk", &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
+        engine.tells_here = tells;
+        assert_eq!(engine.needs_sessions(&preset(config).unwrap()), looked);
+    }
+}
+
 /// Phase 18 (conditions §4, preset `dry-gone-told`, off): a task « Par temps sec » whose dry
 /// slot to come goes with a new forecast raises « its dry weather changes », once a day each
 /// way; without a forecast nothing; a task followed hours first raises « it follows hours »;

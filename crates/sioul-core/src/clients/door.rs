@@ -234,6 +234,8 @@ pub struct Memory {
     damaged: Mutex<BTreeSet<String>>,
     /// Every path purged, in order: what a test checks an erase reached.
     pub purged: Mutex<Vec<String>>,
+    /// How many times each file was read and each folder listed: what a test checks a pass spares.
+    pub asked: Mutex<BTreeMap<String, usize>>,
     next: Mutex<u64>,
 }
 
@@ -261,6 +263,7 @@ impl Memory {
 impl Door for Memory {
     fn read(&self, path: &str) -> Result<Option<Opened>, Error> {
         let path = checked(path)?;
+        *self.asked.lock().expect("lock").entry(path.to_string()).or_default() += 1;
         if self.damaged.lock().expect("lock").contains(path) {
             return Err(Error::Damaged(path.to_string()));
         }
@@ -294,6 +297,7 @@ impl Door for Memory {
 
     fn list(&self, folder: &str) -> Result<Vec<String>, Error> {
         let folder = checked(folder)?;
+        *self.asked.lock().expect("lock").entry(folder.to_string()).or_default() += 1;
         Ok(self.files.lock().expect("lock").keys().filter(|p| folder_of(p) == folder && checked(p).is_ok()).cloned().collect())
     }
 

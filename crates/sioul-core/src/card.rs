@@ -32,6 +32,8 @@ pub struct Card {
     pub from_address: Option<String>,
     /// To whom it went: names, else addresses.
     pub to: Vec<String>,
+    /// Every other address it names as written from or to (`parties_of`), lowercase.
+    pub parties: Vec<String>,
     pub subject: String,
     /// The Date header, as Unix seconds.
     pub date: Option<i64>,
@@ -81,6 +83,7 @@ impl Card {
             from_name: from.and_then(|a| a.name()).map(str::to_string),
             from_address: from.and_then(|a| a.address()).map(|a| a.to_ascii_lowercase()),
             to: message.to().map(|a| a.iter().filter_map(|p| p.name().or(p.address()).map(str::to_string)).collect()).unwrap_or_default(),
+            parties: parties_of(message),
             subject,
             date: message.date().map(|d| d.to_timestamp()),
             message_id: message.message_id().map(str::to_string),
@@ -175,6 +178,24 @@ const STUB: usize = 160;
 /// much less than the HTML version ("View this email in your browser", or
 /// nothing but links), the HTML read as text after it, so that the code or
 /// the link a site sent is read where it is.
+/// The addresses a message is from or to beside its first sender: From, Sender,
+/// Reply-To, To, Cc and Bcc, lowercase, each once, a thousand at most.
+fn parties_of(message: &mail_parser::Message<'_>) -> Vec<String> {
+    let first = message.from().and_then(|a| a.first()).and_then(|a| a.address()).map(str::to_ascii_lowercase);
+    let mut out: Vec<String> = Vec::new();
+    for list in [message.from(), message.sender(), message.reply_to(), message.to(), message.cc(), message.bcc()].into_iter().flatten() {
+        for address in list.iter().filter_map(|a| a.address()).map(|a| a.trim().to_ascii_lowercase()).filter(|a| !a.is_empty()) {
+            if out.len() == 1000 {
+                return out;
+            }
+            if first.as_ref() != Some(&address) && !out.contains(&address) {
+                out.push(address);
+            }
+        }
+    }
+    out
+}
+
 fn excerpt_of(message: &mail_parser::Message<'_>) -> String {
     start_of(&message.body_text(0).unwrap_or_default(), || message.body_html(0).map(|html| mail_parser::decoders::html::html_to_text(&html)))
 }

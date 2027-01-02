@@ -46,6 +46,8 @@ Popup {
     // (StatusLine.qml), else the anchor.
     property Item edgeItem: null
     readonly property Item edge2: popup.edgeItem ? popup.edgeItem : popup.anchor
+    // None for a moment when what it was opened from is made again.
+    readonly property real edge2Height: popup.edge2 ? popup.edge2.height : 0
     readonly property point edgeAt: popup.opened || popup.visible || popup.room > 0 ? popup.placeOf(popup.edge2) : Qt.point(0, 0)
 
     // An item's place in the window. mapToItem tells no change: each place read on the way up does
@@ -59,7 +61,7 @@ Popup {
     // The window's safe area (its system bars, a notch), as SioulMenu.qml keeps to it.
     readonly property var safe: popup.overlay ? popup.overlay.SafeArea.margins : null
     // The room under the anchor (a title bar) and above it (a bottom line).
-    readonly property real spaceUnder: popup.roomHeight - (popup.edgeAt.y + popup.edge2.height + 6) - popup.edge - (popup.safe ? popup.safe.bottom : 0)
+    readonly property real spaceUnder: popup.roomHeight - (popup.edgeAt.y + popup.edge2Height + 6) - popup.edge - (popup.safe ? popup.safe.bottom : 0)
     readonly property real spaceOver: popup.floorOver - popup.edge - (popup.safe ? popup.safe.top : 0)
     // Where it ends above its anchor: never behind what covers the window's bottom (a phone's keyboard).
     readonly property real floorOver: Math.min(popup.edgeAt.y - 6, popup.roomHeight - popup.edge - (popup.safe ? popup.safe.bottom : 0))
@@ -75,7 +77,7 @@ Popup {
     width: popup.sheet ? popup.room - 2 * popup.edge : Math.min(popup.wanted, popup.room - 2 * popup.edge)
     x: popup.sheet ? popup.edge : Math.max(popup.edge, Math.min(popup.at.x, popup.room - popup.width - popup.edge))
     height: Math.max(0, Math.min(popup.needed, popup.space))
-    y: popup.under ? popup.edgeAt.y + popup.edge2.height + 6 : popup.floorOver - popup.height
+    y: popup.under ? popup.edgeAt.y + popup.edge2Height + 6 : popup.floorOver - popup.height
     padding: 12
     modal: false
     // Escape, and a phone's Back, close it first (SafePopup.qml); Back also when the focus went
@@ -84,6 +86,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     // What held the focus in it lets it go as it closes: kept, a field would raise a phone's
     // keyboard the next time it opens (docs/qt-quick.md, "The focus and a phone's keyboard").
+    onOpened: flick.settle()
     onClosed: {
         if (popup.background) {
             popup.background.focus = true
@@ -104,6 +107,37 @@ Popup {
         contentHeight: column.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        // What has the keyboard is always in view; what stands above it too, where both fit.
+        readonly property Item held: flick.Window.activeFocusItem
+        // Scrolled by hand since, it stays where it was put while what it holds changes.
+        property bool scrolled: false
+        onMovementStarted: flick.scrolled = true
+        onHeldChanged: {
+            flick.scrolled = false
+            flick.reveal()
+        }
+        onHeightChanged: flick.settle()
+        onContentHeightChanged: flick.settle()
+        function settle() {
+            if (!flick.scrolled)
+                Qt.callLater(flick.reveal)
+        }
+        function reveal() {
+            let on = flick.held
+            while (on && on !== column)
+                on = on.parent
+            if (!on || flick.held === column)
+                return
+            const top = flick.held.mapToItem(column, 0, 0).y
+            const bottom = top + flick.held.height
+            if (bottom <= flick.height)
+                flick.contentY = 0
+            else if (bottom > flick.contentY + flick.height)
+                flick.contentY = bottom - flick.height
+            else if (top < flick.contentY)
+                flick.contentY = top
+        }
 
         Shortcut {
             id: back

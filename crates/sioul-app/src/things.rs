@@ -1546,7 +1546,7 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
         .iter()
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty() && seen.insert(t.clone()))
-        .filter_map(|tie| crate::work::link_checked(qt, shared, &tie, &address).err())
+        .filter_map(|tie| crate::work::link_offered(qt, shared, &tie, &address).err())
         .filter(|p| !p.is_empty())
         .collect();
     crate::mail::fold_backs(qt, shared, &mark, line);

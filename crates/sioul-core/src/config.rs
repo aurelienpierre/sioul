@@ -490,9 +490,6 @@ pub struct MedicineListSettings {
     /// Renewed by itself once a month: unsaid, on where the country is France.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub renew: Option<bool>,
-    /// The folder on the web its two files are in, over https; unsaid, the official site's (`medicine_list::ADDRESS`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub address: Option<String>,
 }
 
 impl Config {
@@ -501,11 +498,6 @@ impl Config {
     /// boxes sold in France alone.
     pub fn medicines_renewed(&self) -> bool {
         self.medicines.renew.unwrap_or_else(|| crate::reach::region(self).is_some_and(|r| r.code == "FR"))
-    }
-
-    /// Where the medicines' list is asked for.
-    pub fn medicines_address(&self) -> &str {
-        self.medicines.address.as_deref().map(str::trim).filter(|a| !a.is_empty()).unwrap_or(crate::medicine_list::ADDRESS)
     }
 }
 

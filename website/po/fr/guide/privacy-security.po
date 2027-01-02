@@ -1374,8 +1374,8 @@ msgstr "une demande de la liste entière, la même pour tout le monde, avec le n
 #. cell
 #: docs/guide/privacy-security.md:253
 msgctxt "column: When"
-msgid "once a month while Health is on, where your country is France; the Health page's ⚙ ▸ **Names of medicines** turns it off ([Supplies](supplies.md#a-medicines-boxes))"
-msgstr "une fois par mois quand Santé est allumée, là où votre pays est la France ; ⚙ ▸ **Noms des médicaments**, sur la page Santé, l’arrête ([Les stocks](supplies.md#a-medicines-boxes))"
+msgid "once a month while Health is on, where your country is France; the Health page's ⚙ ▸ **Names of medicines** turns it off; on a phone, only on an unmetered network, on a computer as you chose for large downloads ([Supplies](supplies.md#a-medicines-boxes))"
+msgstr "une fois par mois quand Santé est allumée, là où votre pays est la France ; ⚙ ▸ **Noms des médicaments**, sur la page Santé, l’arrête ; sur un téléphone, seulement sur un réseau non limité, sur un ordinateur selon votre choix pour les gros téléchargements ([Les stocks](supplies.md#a-medicines-boxes))"
 
 #. paragraph
 #: docs/guide/privacy-security.md:255

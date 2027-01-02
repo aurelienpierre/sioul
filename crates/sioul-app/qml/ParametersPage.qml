@@ -406,11 +406,13 @@ Item {
                 devices.reveal(toSetting.key.slice("devices.".length))
                 return
             }
-            const item = page.rowItem(column, toSetting.key)
+            // Said in the clients' own list.
+            const key = toSetting.key === "clients.protect.keep_tied" ? "client" : toSetting.key
+            const item = page.rowItem(column, key)
             // A project's or a person's page leads to its choice: their list opened where it is.
             const agents = agentsLoader.item as AgentsTab
-            if (item && agents && ["project", "person", "client"].includes(toSetting.key))
-                Qt.callLater(() => agents.openWord(toSetting.key))
+            if (item && agents && ["project", "person", "client"].includes(key))
+                Qt.callLater(() => agents.openWord(key))
             const flick = scroll.contentItem as Flickable
             if (item && flick)
                 flick.contentY = Math.max(0, Math.min(item.mapToItem(column, 0, 0).y - 12, flick.contentHeight - flick.height))

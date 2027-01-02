@@ -3296,7 +3296,7 @@ set-ai-reach-off = Gardé des agents
 set-ai-reach-read = Lire seulement
 set-ai-reach-write = Lire et changer
 set-ai-open-unsaid = Ce que vous n’avez pas encore réglé
-set-ai-open-unsaid-help = Ce qui suit ce choix tant que vous ne l’avez pas réglé : chaque type de chose, ce qui n’est dans aucun projet, votre santé et chaque nouveau projet. Gardé : rien ne s’ouvre avant vous. Ouvert : ce que vous n’avez pas réglé est ouvert, comme avant le 15 décembre 2026.
+set-ai-open-unsaid-help = Ce qui suit ce choix tant que vous ne l’avez pas réglé : chaque type de chose sauf vos SMS, ce qui n’est dans aucun projet, votre santé et chaque nouveau projet. Gardé : rien ne s’ouvre avant vous. Ouvert : ce que vous n’avez pas réglé est ouvert, comme avant le 15 décembre 2026.
 # La carte du Porche, une fois, sur un profil d’avant le 15 décembre 2026, et ses deux boutons.
 agents-kept-said = Ce profil date d’avant le 15 décembre 2026. Ce que vous n’avez pas réglé reste ouvert aux agents d’IA que vous connectez, comme alors, vos SMS mis à part. Un profil créé depuis commence fermé. Vous pouvez choisir ce qu’ils atteignent.
 agents-kept-see = Voir ce qu’ils atteignent
@@ -3330,6 +3330,7 @@ set-ai-projects = Chaque projet
 set-ai-projects-help = Gardé : un agent ne voit rien du projet, ni son nom ni ce qui lui est lié. Ouvert : il voit son nom et ce qui lui est lié (ses courriels, tâches, notes, temps, factures et lettres), autant que les types ci-dessus le permettent. Un nouveau projet commence comme « Ce que vous n’avez pas encore réglé » le dit, sauf si son formulaire dit le contraire.
 set-ai-people = Chaque personne de votre foyer
 set-ai-people-help = Gardée tant que vous ne l’ouvrez pas. Ouverte : un agent voit son nom, son lien avec vous, ses téléphones, adresses électroniques, lieux et sa date de naissance, et ce qui lui est lié, jamais ses contacts. Sa santé aussi : ses papiers de santé, et les rendez-vous de santé et de dentiste de ses agendas. Votre propre fiche est toujours ouverte.
+set-ai-person-gone = { $name } (hors du foyer)
 set-ai-people-printed = Une fois ouverts, leurs papiers et rendez-vous de santé se lisent aussi.
 set-ai-clients = Chaque client
 set-ai-clients-help = Gardé : un agent ne voit rien du client, ni de ce qui lui est lié : ses contacts, ses courriels, ses rendez-vous, tâches, temps et factures.
@@ -3339,7 +3340,7 @@ set-ai-open-health = Ouvert, sa santé aussi
 set-ai-clients-files = Les dossiers des clients
 set-ai-clients-files-help = Gardés tant que vous ne les ouvrez pas : les dossiers de vos clients, et les factures marquées pour la santé, restent fermés aux agents.
 set-ai-clients-tied = Garder tous les clients des agents
-set-ai-clients-tied-help = Activé, tout ce qui est lié à un client est gardé des agents, quoi qui soit choisi pour chaque client.
+set-ai-clients-tied-help = Activé, les courriels, rendez-vous, tâches, temps et factures liés à un client sont gardés des agents, quel que soit le choix fait pour chaque client.
 set-ai-protect-group = Protections
 set-ai-codes = Codes à usage unique et mots de passe
 set-ai-codes-help = Cachés : un agent voit [code hidden] là où un code était écrit, et un message qui donne un mot de passe lui parvient sans ses mots. Montrés : il les lit tels qu’ils ont été écrits, pour s’en servir quand vous le demandez.
@@ -3349,6 +3350,7 @@ set-ai-purge-trash = Supprimer définitivement un courriel de la corbeille
 set-ai-purge-trash-help = Désactivé : un agent peut mettre un message à la corbeille, où il reste jusqu’à ce que vous la vidiez. Activé : quand vous le demandez, il peut aussi supprimer pour de bon un message qui y est déjà, et qui ne revient pas.
 set-ai-calls = Appels
 set-ai-calls-help = Les appels de vos téléphones : qui, quand, combien de temps, répondu ou manqué. Tant que vous ne le réglez pas, il suit vos SMS. Gardés, un appel manqué à rendre parvient toujours à un agent comme sa tâche.
+set-ai-calls-follow = Vos appels s’ouvrent avec eux, lus et changés, tant que vous ne choisissez pas pour les appels.
 set-ai-own-health = Votre propre santé
 set-ai-own-health-help = Vos médicaments, ordonnances, repas, siestes et nuits, les courses de pharmacie et de renouvellement que Sioul crée, et vos papiers de santé. Tant que vous ne le réglez pas, il suit « Ce que vous n’avez pas encore réglé ».
 set-ai-own-health-lost = Votre liste de personnes n’a pas pu être lue ici : votre santé reste gardée. Si vos autres appareils partagent leurs réglages, Sioul attend qu’ils la rapportent ; sinon, régler ceci commence une nouvelle liste avec vous seulement.
@@ -3361,7 +3363,7 @@ set-ai-unsubscribe-help = Se désabonner envoie un message, ou ouvre un lien de 
 set-ai-ring = Rappels qui sonnent
 set-ai-ring-help = Un rappel qui sonne passe le calme. Activé : quand vous le demandez, un agent peut régler un rappel « Sonner » sur un rendez-vous ou une tâche. Un rappel « Me prévenir » n’en a pas besoin.
 set-ai-share-availability = Partager vos disponibilités
-set-ai-share-availability-help = Activé : quand vous le demandez, un agent peut changer qui voit une disponibilité, ses copies dans d’autres agendas, ses agendas, ses mots, jusqu’où elle montre et ce qui compte comme occupé. Désactivé : il les lit seulement.
+set-ai-share-availability-help = Activé : quand vous le demandez, un agent peut changer qui voit une disponibilité, ses copies, agendas, mots et arrondis, jusqu’où elle montre et ce qui compte comme occupé. Désactivé : il les lit, et ne change que le nom.
 set-ai-limits-group = Ce qui ne change jamais
 set-ai-limits = Quoi que dise cette page, un agent n’envoie aucun courriel hors de ce que vous avez ouvert plus haut (une réponse automatique, un désabonnement), et n’écrit, ne déplace ni ne supprime jamais une réunion avec d’autres, car son serveur le dirait à chaque invité. Les brouillons attendent dans Sioul jusqu’à ce que vous les envoyiez vous-même. Aucun agent ne peut changer cette page.
 set-ai-reach-press = Appuyez sur un mot pour le changer.
@@ -3390,9 +3392,9 @@ set-ai-word-files-off = Dossiers des clients : gardés
 set-ai-word-files-on = Dossiers des clients : ouverts
 set-ai-word-autoreplies-alone = Réponses automatiques, une fois les règles permises
 set-ai-word-codes-off = Codes cachés
-set-ai-word-codes-on = Codes montrés
+set-ai-word-codes-on = Codes et mots de passe montrés
 set-ai-word-numbers-off = Numéros de compte cachés
-set-ai-word-numbers-on = Numéros de compte montrés
+set-ai-word-numbers-on = Numéros de compte et liens de connexion montrés
 # Whose things, counted: the projects, people and clients open to agents.
 set-ai-projects-open = Projets : { $open } ouverts sur { $all }
 set-ai-people-open = Foyer : { $open } ouverts sur { $all }
@@ -3699,6 +3701,7 @@ link-undone = Le lien est défait.
 link-is-plan = Ce lien est une étape ou une attente : il se change dans la tâche.
 link-in-text = Ce lien est écrit dans le texte de la note : modifiez la note pour l’enlever.
 link-is-guest = Cette personne est invitée à l’événement : cela se change dans l’événement.
+link-client-elsewhere = Ce qui les lie encore est dans une fiche, une carte, un projet ou une facture : cela se change là.
 link-not-found = Ce lien n’existe plus.
 link-kept-in-meeting = Ce lien est écrit dans une réunion avec d’autres : il y reste, car ses invités seraient prévenus de tout changement de l’événement.
 link-not-made = Cela n’a pas pu être fait.
@@ -13456,6 +13459,7 @@ rules-event-event-is-made = est créé
 rules-event-event-moves = est déplacé
 rules-event-event-starts-soon = commence bientôt
 rules-event-event-time-comes = a une date dans la semaine
+rules-event-event-session-unwritten = est terminé, avec un client, sa séance pas écrite
 rules-event-event-is-over = est terminé
 rules-event-movement-appears = apparaît
 rules-event-movement-did-not-leave = n’est pas parti à son jour
@@ -14066,6 +14070,7 @@ rule-heading-event-is-made = Quand un événement est créé
 rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
+rule-heading-event-session-unwritten = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
 rule-heading-event-journey-planned = Quand vous prévoyez un trajet
@@ -14653,6 +14658,7 @@ rules-tell-body-item = { $event ->
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
+        [event-session-unwritten] Un rendez-vous est terminé, sa séance n’est pas écrite
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-journey-planned] Un trajet est prévu : { $title }
         [event-is-restored] Un événement annulé est rétabli : { $title }
@@ -15549,6 +15555,8 @@ clients-unread = { $n ->
     [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
    *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
 }
+clients-unread-which = Abîmé : { $which }.
+clients-unread-folder = celui gardé dans { $folder }
 clients-maybe-unread = Peut-être un client dont la fiche ne s’ouvre pas sur cet appareil.
 clients-none-found = Rien dans les dossiers de vos clients ne contient ces mots.
 clients-found-damaged = Une partie du dossier d’un client ne s’ouvre pas : rien n’y a été cherché.
@@ -15570,6 +15578,10 @@ clients-card-gone = Une carte qui n’est plus dans vos contacts
 clients-note-untitled = Note sans titre
 clients-session-write = Écrire la séance
 clients-session-open = Ouvrir la séance
+clients-session-write-of = Écrire la séance du { $day }
+clients-session-open-of = Ouvrir la séance du { $day }
+clients-session-written = Séance écrite
+clients-save-first = Ce qui a été changé ici n’est pas encore enregistré : enregistrez d’abord, ou annulez.
 clients-billing = Coordonnées de facturation
 clients-tied = Lié à ce client
 clients-file = Son dossier
@@ -16133,6 +16145,8 @@ rules-refused-no-letter = Aucune lettre ne lui est liée.
 rules-refused-paper-gone = Le papier n’est plus là.
 rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
 rules-tell-title-item = Pour l’une de vos règles
+rules-tell-session = Écrire la séance
+rules-tell-session-body = Un rendez-vous est terminé : { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject } : { $paper } était déjà dans Papiers.
        *[yes] { $Subject } : { $paper } est maintenant dans Papiers.
@@ -17346,6 +17360,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent, sans dossier.
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
 note-moved = « { $title } » déplacée.
+note-clients-not-followed = Les fichiers des clients ne se sont pas ouverts : un client lié à elle garde son ancien nom.
 note-tasks-not-followed = { $n ->
     [one] Une tâche pointe encore vers son ancienne place : son fichier n’a pas pu être écrit.
    *[other] { $n } tâches pointent encore vers son ancienne place : leurs fichiers n’ont pas pu être écrits.
@@ -17500,6 +17515,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
 rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.
+rule-preset-name-session-to-write = Me dire d’écrire la séance d’un client
+rule-preset-session-to-write = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul le dit une fois : « Écrire la séance ». Ni le client ni le titre n’est nommé.
 
 # Un trajet créé depuis la fiche d’un événement (trajets J2).
 journey-no-way = Choisissez comment vous y allez.

@@ -60,7 +60,33 @@ pub fn read(kinds: &BTreeSet<&'static str>) -> Vec<Item> {
     kinds.iter().filter_map(|k| declare::of(k).and_then(|t| t.read)).flat_map(|read| read()).collect()
 }
 
+/// Whether a rule waits for a client's appointment over without its session.
+fn hooks_sessions(rule: &Rule) -> bool {
+    rule.when.kind == "event" && rule.when.event == objects::SESSION
+}
+
 impl Engine<'_> {
+    /// The appointments whose session isn't written, marked for the rules hooked on it
+    /// (`objects::SESSION`): the clients' files are opened only when there is one. Not done for what
+    /// an agent previews, which could name a client kept from it.
+    pub fn mark_sessions<'r>(&self, rules: impl IntoIterator<Item = &'r Rule>, items: &mut [Item]) {
+        if rules.into_iter().any(hooks_sessions) {
+            objects::mark_sessions(items, &self.sessions(0), &self.zone);
+        }
+    }
+
+    /// The times over within the week, and after `from`, without their session, by the event's address.
+    fn sessions(&self, from: i64) -> std::collections::BTreeMap<String, Vec<crate::agenda::Occurrence>> {
+        let now = self.now.timestamp().as_second();
+        crate::clients::view::unwritten_here(from.max(now - engine::NEWEST), now)
+    }
+
+    /// Whether a pass on this device can do something of a session not written: a notice is told
+    /// by the one device that keeps them, which looks a week back itself.
+    fn needs_sessions(&self, rule: &Rule) -> bool {
+        hooks_sessions(rule) && crate::clients::view::session_kind(&self.config.clients).is_some() && (self.tells_here || rule.then.action != "tell" || Engine::fixed(rule, "level").is_some_and(|level| level != "now"))
+    }
+
     /// What a rule would do to the current snapshot of one phase-3 object
     /// type, against this device's event memory. The memory and objects are
     /// only read; action callbacks run in Preview mode and write nothing.
@@ -136,6 +162,10 @@ impl Engine<'_> {
             let base = objects::base_of(&act.object);
             let Some(item) = items.iter().find(|item| item.address == base && item.kind == kind) else { continue };
             let Some(event) = declare::of(kind).and_then(|decl| decl.event(&rule.when.event)).map(|event| event.id) else { continue };
+            // As in `on_items`: a session written since, or never marked (what an agent previews), is not said.
+            if event == objects::SESSION && !objects::sessions_of(item).iter().any(|(object, _, _)| *object == act.object) {
+                continue;
+            }
             let signal = Signal { kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
             let hooked = self.hooked(&signal, &rules, Mode::Preview, &pass.work);
             if !hooked.is_empty() {
@@ -337,6 +367,10 @@ impl Engine<'_> {
             let kept = memory.gone.get(base).filter(|gone| gone.confirmed && rule.then.action == "cancel-preparation").map(|gone| gone.item(base));
             let Some(item) = items.iter().find(|i| i.address == base && kinds.contains(i.kind)).or(kept.as_ref()) else { continue };
             let Some(event) = declare::of(item.kind).and_then(|t| t.event(&rule.when.event)).map(|e| e.id) else { continue };
+            // A session written since, its appointment cancelled: no longer to say.
+            if event == objects::SESSION && !objects::sessions_of(item).iter().any(|(object, _, _)| *object == act.object) {
+                continue;
+            }
             // A moment's own act (`dispatch::once_object`) keeps its moment: what it stamps is the same at each try.
             let signal = Signal { kind: item.kind, event, object: act.object.clone(), at: Some(objects::at_of(&act.object).unwrap_or(act.at / 1000)), only: None };
             let hooked = self.hooked(&signal, &[(*rule, same.clone())], Mode::Retry, &pass.work);
@@ -412,12 +446,16 @@ impl Engine<'_> {
         if kinds.is_empty() {
             return Outcome::default();
         }
+        // Before the lock: the clients' files are many.
+        let sessions = if self.rules.running().chain(&presets).any(|r| self.needs_sessions(r)) { self.sessions(engine::sessions_since()) } else { Default::default() };
         let path = Memory::path();
         // Refused, nothing acts this time: the next pass, a minute later,
         // sees the same memory and acts once.
         let acted: Result<Outcome, crate::filelock::LockRefused> = crate::filelock::with_lock(&path, || {
             let mut memory = Memory::load(&path);
-            Ok(self.on_items(&(self.reread)(&kinds), &kinds, &mut memory, tr))
+            let mut items = (self.reread)(&kinds);
+            objects::mark_sessions(&mut items, &sessions, &self.zone);
+            Ok(self.on_items(&items, &kinds, &mut memory, tr))
         });
         acted.unwrap_or_else(|refused| {
             eprintln!("sioul: rules: {refused}");

@@ -4,6 +4,7 @@
 //! The medicines' list, on invented medicines and codes
 //! (`tests/fixtures/medicines/`) and on the shipped table as a whole.
 
+use super::stand_in::{files, same};
 use super::*;
 
 const MEDICINES: &[u8] = include_bytes!("../tests/fixtures/medicines/CIS_bdpm.txt");
@@ -21,21 +22,12 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-/// As many invented boxes as the shipped list has, and `more`, each file as
-/// the source writes it; `label` the boxes' own.
-fn many(more: usize, label: &str) -> (Vec<u8>, Vec<u8>) {
-    let count = edition(Path::new("/nowhere")).unwrap().boxes + more;
-    let medicines = "90000001\tEXEMPLINE 500 mg, comprimé\tcomprimé\torale\tx\tx\tx\tx\t\t\tx\tNon\r\n".chars().map(|c| c as u8).collect();
-    let boxes = (0..count).map(|n| format!("90000001\t9{n:06}\t{label}\tx\tx\tx\t34009{n:08}\toui\t\t\t\t\t\n")).collect::<String>();
-    (medicines, boxes.into_bytes())
-}
-
 /// The two official files become the table the tool writes, byte for byte:
 /// both encodings read, spaces put right, the form said when the name does
 /// not, a box of no medicine left out.
 #[test]
 fn the_files_make_the_table_the_tool_makes() {
-    let made = table(MEDICINES, BOXES, day("2027-01-02"), 0).unwrap();
+    let made = table(MEDICINES, BOXES, day("2027-01-02")).unwrap();
     assert_eq!(made, include_str!("../tests/fixtures/medicines/table.tsv"));
 }
 
@@ -89,7 +81,7 @@ fn a_count_is_read_only_when_the_label_says_it_clearly() {
 fn a_box_is_found_by_its_code() {
     let dir = folder("find");
     let path = path_in(&dir);
-    let (medicines, boxes) = many(0, "plaquette(s) PVC de 30 comprimé(s)");
+    let (medicines, boxes) = files(1000, same);
     renew(&path, &medicines, &boxes, day("2027-02-02")).unwrap();
     // The invented code of rank 120 has no right check digit but one in ten: one that has it.
     let code = (0..10).map(|n| format!("34009000001{n}0")).chain((0..100).map(|n| format!("34009000001{n:02}"))).find(|c| crate::barcodes::gtin(c).is_some()).unwrap();
@@ -111,7 +103,7 @@ fn a_box_is_found_by_its_code() {
 fn a_wrong_list_never_takes_the_place_of_a_good_one() {
     let dir = folder("wrong");
     let path = path_in(&dir);
-    let (medicines, boxes) = many(5, "plaquette(s) PVC de 30 comprimé(s)");
+    let (medicines, boxes) = files(5, same);
     let good = renew(&path, &medicines, &boxes, day("2027-02-02")).unwrap();
     let held = std::fs::read(&path).unwrap();
     let tell = |medicines: &[u8], boxes: &[u8]| renew(&path, medicines, boxes, day("2027-03-04")).unwrap_err();
@@ -122,14 +114,43 @@ fn a_wrong_list_never_takes_the_place_of_a_good_one() {
     assert!(matches!(tell(&boxes, &medicines), Refused::Columns(..)), "one file for the other");
     let text = String::from_utf8(boxes.clone()).unwrap();
     assert!(matches!(tell(&medicines, text.replace('\n', "\tone more\n").as_bytes()), Refused::Columns(..)), "a column more");
-    assert!(matches!(tell(&medicines, text.replace("\t34009", "\t4009").as_bytes()), Refused::Codes(_)), "codes of 12 digits");
-    assert!(matches!(tell(&medicines, &boxes[..boxes.len() / 2]), Refused::Few(..)), "cut halfway");
-    assert!(matches!(tell(MEDICINES, BOXES), Refused::Few(5, _)));
+    assert!(matches!(tell(&medicines, text.replace("\t3400", "\t400").as_bytes()), Refused::Codes(_)), "codes of 12 digits");
+    assert!(matches!(tell(&medicines, &boxes[..boxes.len() / 2]), Refused::Number(..)), "cut halfway");
+    assert!(matches!(tell(MEDICINES, BOXES), Refused::Number(5, _)));
     assert_eq!((edition(&path), std::fs::read(&path).unwrap()), (Some(good), held), "the good list stays");
     // One line that does not read among thousands is passed over.
     let edition = renew(&path, &medicines, format!("{text}a broken line\n").as_bytes(), day("2027-03-04")).unwrap();
     assert_eq!((edition.boxes, edition.day), (good.boxes, day("2027-03-04")));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The shipped list is the measure, whatever is in use: far more boxes, other
+/// names or other counts are refused; some boxes gone, renamed or labelled
+/// anew are not, and a larger list taken before never shuts the next one out.
+#[test]
+fn a_list_is_held_against_the_shipped_one() {
+    let dir = folder("shipped");
+    let path = path_in(&dir);
+    let count = edition(&path).unwrap().boxes;
+    let take = |(medicines, boxes): (Vec<u8>, Vec<u8>), on: &str| renew(&path, &medicines, &boxes, day(on));
+    assert!(matches!(take(files(count, same), "2027-02-01"), Err(Refused::Number(..))), "twice as many");
+    assert!(matches!(take(files(0, |_, _, label| Some(("EXEMPLINE".into(), label.into()))), "2027-02-01"), Err(Refused::Other(..))), "one name for all");
+    let other_count = |_: usize, name: &str, label: &str| Some((name.to_string(), if count_of(label).is_some() { "plaquette(s) PVC de 7777 comprimé(s)".to_string() } else { label.to_string() }));
+    assert!(matches!(take(files(0, other_count), "2027-02-01"), Err(Refused::Other(..))), "one count for all");
+    assert!(!path.exists());
+    take(files(count * 2 / 5, same), "2027-02-01").expect("larger");
+    let on = take(files(0, |rank, name, label| (rank % 20 != 0).then(|| (if rank % 20 == 1 { format!("{name} X") } else { name.to_string() }, label.to_string()))), "2027-03-04").expect("a few gone, a few renamed");
+    assert_eq!(edition(&path), Some(on));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// One byte of another encoding spoils its own line alone.
+#[test]
+fn a_wrong_byte_spoils_one_line() {
+    let mut text = "a\tcomprimé\nb\tcomprimé\n".as_bytes().to_vec();
+    text[0] = 0xe9;
+    assert_eq!(text_of(&text), "é\tcomprimÃ©\nb\tcomprimé\n");
+    assert_eq!(text_of(b"\xef\xbb\xbfa\r\nb"), "a\r\nb");
 }
 
 /// No list of the device's own, one that is broken, cut or older: the
@@ -139,7 +160,7 @@ fn a_missing_or_broken_list_leaves_the_shipped_one() {
     let dir = folder("broken");
     let path = path_in(&dir);
     let shipped = edition(&path).expect("nothing here: the shipped one");
-    let (medicines, boxes) = many(0, "1 flacon(s) en verre");
+    let (medicines, boxes) = files(0, same);
     renew(&path, &medicines, &boxes, day("2026-06-01")).unwrap();
     assert_eq!(edition(&path), Some(shipped), "an older one of the device's");
     let newer = renew(&path, &medicines, &boxes, day("2027-06-01")).unwrap();
