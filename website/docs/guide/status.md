@@ -200,6 +200,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only.
 - **An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only.
 - **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
+- **Formatting above what you write**: bold, italic, strikethrough, lists with bullets, numbers or boxes to tick, a link and headings, one press each, in notes, tasks, events, mail, letters and signatures ([Formatting a text](notes.md#formatting-a-text)). Tried with stand-ins only, not yet on a phone.
+- **An AI agent writes a task's or an event's notes whole**, with as many lists as they hold; what was ticked stays ticked, it says which items it took out, and a code or a link the notes hide from it stays where it is ([An AI agent](ai-agent.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

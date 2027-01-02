@@ -416,7 +416,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             // The turns kept in the record (review 22 R22-17): the newest twenty, with their minutes.
             "turns" => {
                 let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();
-                json!(all[all.len().saturating_sub(20)..])
+                json!(super::items::turns_read(s, task, all[all.len().saturating_sub(20)..].to_vec()))
             }
             // Put back for later today (« Pas maintenant », tasks-availability §7.4): its moment, else null.
             "put_back" => {

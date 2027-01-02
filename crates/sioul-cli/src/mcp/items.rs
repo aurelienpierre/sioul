@@ -296,7 +296,7 @@ fn named_as_read(s: &Session, args: &Args, names: &[&str], record: &serde_json::
 }
 
 pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
-    let moved = notes_from_fields(args);
+    let moved = notes_from_fields(args)?;
     let args = &Args::of(&moved);
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
@@ -1050,18 +1050,58 @@ fn item_named(s: &Session, notes: &str, wanted: &str) -> Result<checklist::Item,
     }
 }
 
-/// Whether notes changed from `before` to `after`, a line put in or taken out, would show agents a
-/// line hidden until now: the words that hide it taken away, or put further from it.
-fn shows_hidden(s: &Session, before: &str, after: &str) -> bool {
-    let count = |notes: &str| hidden_lines(s, notes).iter().filter(|h| **h).count();
-    count(after) < count(before)
+/// Whether notes hide anything from agents. Their items are then made tasks or steps, and a step
+/// made one of them, in the window alone: a line taken out or put in can part a code from the words
+/// that hide it, in more ways than can be counted.
+fn hides(s: &Session, notes: &str) -> bool {
+    read_as(s, notes) != notes
 }
 
-/// Whether an item, or a line under it, is hidden from agents: taken out of its notes, it would
-/// lose the words that hide it.
-fn item_hidden(s: &Session, notes: &str, item: &checklist::Item) -> bool {
-    let shown = checklist::items(&read_as(s, notes));
-    shown.len() != checklist::items(notes).len() || shown.iter().find(|i| i.number == item.number) != Some(item)
+/// The numbers and words of a text that could be a code, by their letters and figures: four
+/// figures or more, together or apart as a code is printed (« 73 19 », one on each line), or
+/// capitals and figures. More than the mask takes for one: said of a right guess and a wrong one alike.
+fn like_codes(text: &str) -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut figures = String::new();
+    for c in text.chars().chain(std::iter::once('a')) {
+        if c.is_ascii_digit() {
+            figures.push(c);
+        } else if c.is_alphanumeric() || (c.is_ascii_punctuation() && !matches!(c, '-' | '.')) {
+            if figures.len() >= 4 {
+                found.insert(figures.clone());
+            }
+            figures.clear();
+        }
+    }
+    for word in text.split(|c: char| !(c.is_alphanumeric() || c == '-')) {
+        let bare: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
+        if bare.chars().count() >= 4 && bare.chars().any(|c| c.is_ascii_digit()) && bare.chars().any(char::is_uppercase) {
+            found.insert(bare);
+        }
+    }
+    found
+}
+
+/// A task as agents find it by a query: its title and notes as they read them, else a hidden code is
+/// found by asking for its figures one after the other.
+pub(super) fn as_read(s: &Session, task: &Task) -> Task {
+    let title = mask::text_as(&task.title, mask::of(s));
+    Task { title, notes: read_as(s, &task.notes), ..task.clone() }
+}
+
+/// A task's past turns as agents read them. An item ticked in one is its words alone, out of the
+/// notes that may have hidden them: shown when the notes show it now, or when it can be no secret.
+pub(super) fn turns_read(s: &Session, task: &Task, mut turns: Vec<sioul_core::turns::Ended>) -> Vec<sioul_core::turns::Ended> {
+    let words = |notes: &str| -> std::collections::BTreeSet<String> { checklist::items(notes).iter().map(|i| sioul_core::words::folded(&i.text)).collect() };
+    let (real, read) = (words(&task.notes), words(&read_as(s, &task.notes)));
+    for item in turns.iter_mut().flat_map(|t| t.ticked.iter_mut()) {
+        let folded = sioul_core::words::folded(item);
+        let hidden = !read.contains(&folded) && (real.contains(&folded) || (mask::of(s).codes && !like_codes(item).is_empty()));
+        if hidden {
+            *item = mask::CODE.to_string();
+        }
+    }
+    turns
 }
 
 /// Said when a hidden part of the notes would be read, moved or taken out.
@@ -1069,6 +1109,10 @@ const HIDDEN_STAYS: &str = "These notes hold what Sioul hides from agents. Give 
 
 /// Said when several of them read alike.
 const HIDDEN_ALIKE: &str = "These notes hold several parts that Sioul hides from agents and that read alike: nothing tells which is which. Give back every line as it was read, in the same order, and only add lines. The rest is changed in Sioul's window. Nothing was written.";
+
+/// Said when what hides a part of the notes would no longer, or would hide what was added: the same
+/// for any number, or a refusal would tell the right one from the others.
+const HIDDEN_AROUND: &str = "These notes hold what Sioul hides from agents. The words that say what it is stay beside it, and an agent adds no link there, no number of four figures or more, and no word of capitals and figures: leave those out, or say them to the person, to be written in Sioul's window. Nothing was written.";
 
 /// The notes an agent gives, each line it read masked taken back to the person's own. Those lines
 /// are all there, as read and in their order: never one erased, moved to other words (two codes
@@ -1078,6 +1122,9 @@ fn notes_unmasked(s: &Session, given: &str, real: &str) -> Result<String, String
     let shown = read_as(s, real);
     if given == shown {
         return Ok(real.to_string());
+    }
+    if shown.contains(mask::CODE) && !like_codes(given).is_subset(&like_codes(&shown)) {
+        return Err(HIDDEN_AROUND.into());
     }
     let (real_lines, shown_lines): (Vec<&str>, Vec<&str>) = (real.split('\n').collect(), shown.split('\n').collect());
     let own = if real_lines.len() == shown_lines.len() {
@@ -1116,8 +1163,7 @@ fn notes_unmasked(s: &Session, given: &str, real: &str) -> Result<String, String
     };
     // What agents read next is what was given, or the same words hiding it all. New words the mask hides by themselves are the agent's own.
     let read = read_as(s, &own);
-    let hides = |notes: &str| hidden_lines(s, notes).contains(&true);
-    if !hides(real) || read == given || read == shown { Ok(own) } else { Err(HIDDEN_STAYS.into()) }
+    if !hides(s, real) || read == given || read == shown { Ok(own) } else { Err(HIDDEN_AROUND.into()) }
 }
 
 /// What is said of the lists of notes written whole over `before`: the items taken out, those
@@ -1140,17 +1186,19 @@ fn lists_said(s: &Session, args: &Args, before: &str) -> Vec<String> {
     said
 }
 
-/// The arguments with `notes` of `fields` as the named one: the same text, by one way.
-fn notes_from_fields(args: &Args) -> serde_json::Map<String, Value> {
+/// The arguments with `notes` of `fields` as the named one: the same text, by one way; null is none.
+fn notes_from_fields(args: &Args) -> Result<serde_json::Map<String, Value>, String> {
     let mut out = args.joined(serde_json::Map::new());
-    if !args.has("notes")
-        && let Some(Value::Object(fields)) = out.get_mut("fields")
-        && fields.get("notes").is_some_and(Value::is_string)
-        && let Some(notes) = fields.remove("notes")
-    {
-        out.insert("notes".into(), notes);
+    let Some(Value::Object(fields)) = out.get_mut("fields") else { return Ok(out) };
+    if !fields.get("notes").is_some_and(|notes| notes.is_string() || notes.is_null()) {
+        return Ok(out);
     }
-    out
+    if args.has("notes") {
+        return Err("“notes” is given twice, in “fields” and as “notes”: give it once.".into());
+    }
+    let notes = fields.remove("notes").filter(Value::is_string).unwrap_or_else(|| json!(""));
+    out.insert("notes".into(), notes);
+    Ok(out)
 }
 
 /// Files changed twice in one call: the first before, the last after (Undo
@@ -1198,7 +1246,7 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
         "item" => {
             let step = find_open_task(s, &desk, &args.needed("step")?)?;
             may_change(&desk.consent, &links::task_uri(&step.uid))?;
-            if read_as(s, &step.notes) != step.notes {
+            if hides(s, &step.notes) {
                 return Err("This step's notes hold something Sioul hides from agents: it is made an item in Sioul's window. Nothing was written.".into());
             }
             // The bigger task's list is written too: never one kept from agents.
@@ -1207,8 +1255,7 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
             }
             let bigger = step.parent().and_then(|p| all.iter().find(|t| t.uid == p));
             let whole = bigger.map(|t| t.title.clone()).unwrap_or_default();
-            let detail: Vec<String> = step.notes.lines().map(str::to_string).collect();
-            if bigger.is_some_and(|t| shows_hidden(s, &t.notes, &checklist::appended(&t.notes, &step.title, Mark::Open, &detail))) {
+            if bigger.is_some_and(|t| hides(s, &t.notes)) {
                 return Err("The bigger task's notes hold something Sioul hides from agents: the step is made an item in Sioul's window. Nothing was written.".into());
             }
             let chosen = s.config.tasks.blocks.clone().unwrap_or_default();
@@ -1221,8 +1268,8 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
             let notes = holder.notes();
             let wanted = args.needed("item")?;
             let item = item_named(s, &notes, &wanted).map_err(|_| format!("No item “{}” alone in the list of “{}”: its items now: {}.", one_line(&wanted), one_line(&holder.title()), checklist_lines(&masked_notes(s, &notes)).join("; ")))?;
-            if item_hidden(s, &notes, &item) || checklist::removed(&notes, item.line).is_ok_and(|after| shows_hidden(s, &notes, &after)) {
-                return Err("This item holds, or labels, something Sioul hides from agents: it is made a step or a task in Sioul's window. Nothing was written.".into());
+            if hides(s, &notes) {
+                return Err("These notes hold something Sioul hides from agents: an item of theirs is made a step or a task in Sioul's window. Nothing was written.".into());
             }
             let said = s.say(if to == "step" { "agent-item-step" } else { "agent-item-task" }, &[("title", one_line(&item.text))]);
             let planned = match (&holder, to.as_str()) {
@@ -1532,7 +1579,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // instant (review 23: every turn readable, not only the last twenty).
     if let Some(before) = args.raw("turns_before").and_then(Value::as_i64) {
         let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid && t.at < before).collect();
-        record.insert("turns".into(), json!(all[all.len().saturating_sub(20)..]));
+        record.insert("turns".into(), json!(turns_read(s, &task, all[all.len().saturating_sub(20)..].to_vec())));
     }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
@@ -1894,7 +1941,7 @@ pub(super) fn unpin(s: &Session, task: &Task) -> Result<Vec<FileChange>, String>
 }
 
 pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
-    let moved = notes_from_fields(args);
+    let moved = notes_from_fields(args)?;
     let args = &Args::of(&moved);
     let desk = Desk::read(s);
     let task = find_open_task(s, &desk, &args.needed("task")?)?;

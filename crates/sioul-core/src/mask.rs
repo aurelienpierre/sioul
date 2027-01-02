@@ -28,7 +28,7 @@ use serde_json::Value;
 /// which rules use too for what they copy from a message.
 use crate::masking::{NIR, card_at, gap, iban_at, nir_at};
 
-const CODE: &str = "[code hidden]";
+pub const CODE: &str = "[code hidden]";
 const LINK: &str = "[link hidden]";
 const PASSWORD: &str = "[This message gives a password: its words stay in Sioul's window.]";
 

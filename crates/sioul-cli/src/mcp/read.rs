@@ -1400,7 +1400,16 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
     // `assigned` asks (`assigned_filter`): those not the person's are listed
     // only for "anyone" or the person they are assigned to (14 December 2026:
     // `now` and `today` follow the plan, which never takes them).
-    let mut view = taskview::list(&desk.context_with(s, every), by, done, query, taskview::Fold::Open);
+    let context = desk.context_with(s, every);
+    // Looked up by the words an agent reads, never by those hidden from it.
+    let read: Vec<Task>;
+    let context = if query.trim().is_empty() {
+        context
+    } else {
+        read = desk.loaded.tasks.iter().map(|t| super::items::as_read(s, t)).collect();
+        taskview::Context { tasks: &read, ..context }
+    };
+    let mut view = taskview::list(&context, by, done, query, taskview::Fold::Open);
     // Tasks kept from agents, and a group that held only them: left out, counted.
     let mut closed = 0;
     for group in &mut view.groups {

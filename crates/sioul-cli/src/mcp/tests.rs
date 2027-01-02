@@ -5353,6 +5353,47 @@ fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
     }
     assert_eq!(answers[0], answers[1]);
     assert_eq!(call(&mut server, "check_item", json!({ "of": uid, "item": "1", "state": "open" }))["isError"], false);
+
+    // Nor does the refusal of an added number, or a search by its figures.
+    plain_notes(&uid, "Your access code:\n7319\n\nThird floor, call 0140506070.");
+    let shown = read(&mut server, &uid);
+    let long = "Ring the bell and wait for the porter. ".repeat(8);
+    let tried: Vec<(bool, String)> = ["7318", "7319"].iter().map(|n| {
+        let said = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\n{long}\nRoom {n}") }));
+        (said["isError"] == true, text(&said).to_string())
+    }).collect();
+    assert!(tried[0].0 && tried[0] == tried[1], "{tried:?}");
+    let link = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\nRecipe: https://example.org/cake") }));
+    assert!(link["isError"] == true && text(&link).contains("no link"), "{link}");
+    let plain = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown} Ring at 14:30, room 12.") }));
+    assert_eq!(plain["isError"], false, "a number there already, an hour: {plain}");
+    let found = |server: &mut Server, query: &str| call(server, "list_tasks", json!({ "query": query }))["structuredContent"].to_string().contains(&uid);
+    assert!(found(&mut server, "third floor") && !found(&mut server, "7319") && !found(&mut server, "731"));
+
+    // Nothing said, nothing erased: by `fields`, null or beside notes given as read.
+    let before = notes_now(&uid);
+    let shown = read(&mut server, &uid);
+    for given in [json!({ "task": uid, "fields": { "notes": null } }), json!({ "task": uid, "notes": shown, "fields": { "notes": "Gone" } })] {
+        assert_eq!(call(&mut server, "update_task", given)["isError"], true);
+        assert_eq!(notes_now(&uid), before);
+    }
+
+    // A step with a code of its own folded in between, to hide itself in the first one's place.
+    plain_notes(&uid, "Your access code:\n- [ ] thing\n7319");
+    let step = call(&mut server, "add_task", json!({ "title": "Your access code:", "parent": uid, "notes": format!("5555\n{long}") }));
+    assert_eq!(step["isError"], false, "{step}");
+    let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": step["structuredContent"]["uid"], "confirm": true }));
+    assert_eq!(folded["isError"], true, "{folded}");
+    assert_eq!(notes_now(&uid), "Your access code:\n- [ ] thing\n7319");
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": step["structuredContent"]["uid"] }))["isError"], true);
+
+    // What was ticked in a turn gone by: out of the notes that hid it, hidden all the same.
+    plain_notes(&uid, "Your access code:\n- [x] 7319\n\nBring:\n- [x] Milk");
+    let task = sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
+    let turn = |ticked: &[&str]| sioul_core::turns::Ended { task: uid.clone(), ticked: ticked.iter().map(|t| t.to_string()).collect(), ..Default::default() };
+    let session = session();
+    let turns = super::items::turns_read(&session, &task, vec![turn(&["7319", "Milk"]), turn(&["8842", "Bread"])]);
+    assert_eq!(turns.iter().flat_map(|t| t.ticked.clone()).collect::<Vec<_>>(), [mask::CODE, "Milk", mask::CODE, "Bread"]);
     assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
 }
 
