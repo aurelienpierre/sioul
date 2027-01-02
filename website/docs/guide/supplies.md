@@ -14,7 +14,7 @@ description: Supplies in Sioul - what you use up or sell (stamps, envelopes, car
 - Between your devices they travel sealed through Sioul's sharing, in **Projects and money**: the folder and its server see that something changed, never what ([Sharing](sharing.md)). Each device writes only its own file of movements, so two devices never write over each other.
 - What a task plans to use and what it used are written in the task itself, so they travel with it to your calendar server: other programs keep those lines, Google Tasks does not.
 - The tasks to resupply go to the list you choose: if that list is on your calendar server, their titles ("Resupply: Stamps") are there too.
-- A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never looked up nor compared ([A medicine's boxes](#a-medicines-boxes)).
+- A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never sent to a website ([A medicine's boxes](#a-medicines-boxes)).
 
 ## The page {#the-page}
 

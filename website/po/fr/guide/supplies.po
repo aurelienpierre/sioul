@@ -55,8 +55,8 @@ msgstr "Les tâches pour réapprovisionner vont dans la liste que vous choisisse
 
 #. item
 #: docs/guide/supplies.md:17
-msgid "A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never looked up nor compared ([A medicine's boxes](#a-medicines-boxes))."
-msgstr "Les boîtes d’un médicament sont gardées à part de vos autres articles, avec votre santé : entre vos appareils, elles voyagent scellées dans **Santé**, jamais dans Projets et argent, et le code d’un médicament n’est jamais cherché ni comparé ([Les boîtes d’un médicament](#a-medicines-boxes))."
+msgid "A medicine's boxes are kept apart from your other supplies, with your health: between your devices they travel sealed in **Health**, never in Projects and money, and a medicine's code is never sent to a website ([A medicine's boxes](#a-medicines-boxes))."
+msgstr "Les boîtes d’un médicament sont gardées à part de vos autres articles, avec votre santé : entre vos appareils, elles voyagent scellées dans **Santé**, jamais dans Projets et argent, et le code d’un médicament n’est jamais envoyé à un site ([Les boîtes d’un médicament](#a-medicines-boxes))."
 
 #. heading
 #: docs/guide/supplies.md:19

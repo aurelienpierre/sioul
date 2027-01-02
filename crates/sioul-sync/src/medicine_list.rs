@@ -11,6 +11,7 @@
 
 use crate::http::{Policy, Said};
 use sioul_core::medicine_list::{self as list, Edition};
+use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
 
@@ -33,25 +34,35 @@ pub fn renew(address: &str, path: &Path, today: jiff::civil::Date) -> Result<Edi
     renew_at(address, path, today)
 }
 
+/// A file read whole, its length counted as it comes out of any unpacking (none is asked for).
+fn read_capped(reader: impl Read) -> Result<Vec<u8>, String> {
+    let mut body = Vec::new();
+    reader.take(LARGEST + 1).read_to_end(&mut body).map_err(|e| e.to_string())?;
+    if body.len() as u64 > LARGEST { Err("too large".into()) } else { Ok(body) }
+}
+
 fn renew_at(address: &str, path: &Path, today: jiff::civil::Date) -> Result<Edition, String> {
     let agent = agent();
     let file = |name: &str| -> Result<Vec<u8>, String> {
-        let mut answer = agent.get(&format!("{}/{name}", address.trim_end_matches('/'))).header("User-Agent", crate::suggest::AGENT).call().map_err(|e| format!("{name}: {e}"))?;
+        let mut answer = agent.get(&format!("{}/{name}", address.trim_end_matches('/'))).header("User-Agent", crate::suggest::AGENT).header("Accept-Encoding", "identity").call().map_err(|e| format!("{name}: {e}"))?;
         match answer.status().as_u16() {
-            200 => answer.body_mut().with_config().limit(LARGEST).read_to_vec().map_err(|e| format!("{name}: {e}")),
+            200 => read_capped(answer.body_mut().as_reader()).map_err(|e| format!("{name}: {e}")),
             other => Err(format!("{name}: {other}")),
         }
     };
     let (medicines, boxes) = (file(list::FILES[0])?, file(list::FILES[1])?);
-    let edition = list::renew(path, &medicines, &boxes, today).map_err(|e| e.to_string())?;
-    list::renewed(path, today);
-    Ok(edition)
+    let made = list::renew(path, &medicines, &boxes, today);
+    if !matches!(made, Err(list::Refused::Write(_))) {
+        list::renewed(path, today);
+    }
+    made.map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use sioul_core::medicine_list::stand_in::{files, same};
+    use std::io::Write;
 
     /// A stand-in site that answers each of `answers` in turn, and gives back the requests it read.
     fn site(answers: Vec<(&'static str, Vec<u8>)>) -> (String, std::thread::JoinHandle<Vec<String>>) {
@@ -74,14 +85,6 @@ mod tests {
         (address, served)
     }
 
-    /// Invented files, as many boxes as the shipped list names.
-    fn files(path: &Path) -> (Vec<u8>, Vec<u8>) {
-        let count = list::edition(path).unwrap().boxes;
-        let medicines = "90000001\tEXEMPLINE 500 mg, comprimé\tcomprimé\torale\tx\tx\tx\tx\t\t\tx\tNon\r\n".chars().map(|c| c as u8).collect();
-        let boxes = (0..count).map(|n| format!("90000001\t9{n:06}\tplaquette(s) PVC de 30 comprimé(s)\tx\tx\tx\t34009{n:08}\toui\t\t\t\t\t\n")).collect::<String>();
-        (medicines, boxes.into_bytes())
-    }
-
     fn state(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("sioul-medicine-list-sync-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -93,7 +96,7 @@ mod tests {
     fn the_whole_list_is_fetched_and_nothing_of_a_box_leaves() {
         let dir = state("whole");
         let path = list::path_in(&dir);
-        let (medicines, boxes) = files(&path);
+        let (medicines, boxes) = files(0, same);
         let (address, served) = site(vec![("200 OK", medicines), ("200 OK", boxes)]);
         let today: jiff::civil::Date = "2027-02-03".parse().unwrap();
         let edition = renew_at(&address, &path, today).unwrap();
@@ -114,7 +117,7 @@ mod tests {
     fn a_failure_keeps_the_list_there_is() {
         let dir = state("kept");
         let path = list::path_in(&dir);
-        let (before, (medicines, boxes)) = (list::edition(&path), files(&path));
+        let (before, (medicines, boxes)) = (list::edition(&path), files(0, same));
         let today: jiff::civil::Date = "2027-02-03".parse().unwrap();
         let page = b"<html>This site is closed</html>".to_vec();
         for answers in [vec![("404 Not Found", page.clone())], vec![("200 OK", page.clone()), ("200 OK", page.clone())], vec![("200 OK", medicines.clone()), ("503 Service Unavailable", page.clone())], vec![("200 OK", medicines), ("200 OK", boxes[..boxes.len() / 2].to_vec())]] {
@@ -124,6 +127,30 @@ mod tests {
             assert!(list::edition(&path) == before && !path.exists());
         }
         assert!(renew_at("http://127.0.0.1:9/never", &path, today).is_err(), "no answer");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A small packed answer never becomes a large one in memory, and none is asked for; files that are not the list are not
+    /// asked for again before a month, a site that does not answer before three days.
+    #[test]
+    fn a_packed_or_refused_answer_waits() {
+        let dir = state("packed");
+        let path = list::path_in(&dir);
+        let today: jiff::civil::Date = "2027-02-03".parse().unwrap();
+        let mut packer = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        std::io::copy(&mut std::io::repeat(b'a').take(LARGEST * 2), &mut packer).unwrap();
+        let packed = packer.finish().unwrap();
+        assert!((packed.len() as u64) < LARGEST / 100);
+        let (address, served) = site(vec![("200 OK\r\nContent-Encoding: gzip", packed)]);
+        let said = renew_at(&address, &path, today).unwrap_err();
+        assert!(said.ends_with("too large"), "{said}");
+        assert!(served.join().unwrap()[0].to_lowercase().contains("accept-encoding: identity"));
+        assert!(!list::waits(&path, today), "a site's fault: the turn's own three days hold");
+        let page = b"<html>This site is closed</html>".to_vec();
+        let (address, served) = site(vec![("200 OK", page.clone()), ("200 OK", page)]);
+        assert!(renew_at(&address, &path, today).is_err());
+        served.join().unwrap();
+        assert!(list::waits(&path, today.checked_add(jiff::Span::new().days(list::DAYS - 1)).unwrap()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

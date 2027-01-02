@@ -59,7 +59,7 @@ pub(crate) fn step() {
     if config.unread || !config.medicines_renewed() || !sioul_core::features::on(&config, sioul_core::features::Feature::Health) || !network_allows(&config) || !list::take_turn(&path, today) {
         return;
     }
-    if let Err(e) = sioul_sync::medicine_list::renew(config.medicines_address(), &path, today) {
+    if let Err(e) = sioul_sync::medicine_list::renew(list::ADDRESS, &path, today) {
         eprintln!("sioul: the medicines' list stays as it is: {e}");
     }
 }
