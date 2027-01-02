@@ -353,6 +353,8 @@ pub fn of_places(book: &crate::whereabouts::Book, file: &crate::whereabouts::Fil
             if stay.left > 0 {
                 item.memo.insert("until", (stay.left + FRESH).to_string());
             }
+        } else if stay.is_none() && !book.places().iter().any(|p| p.id == id && (!p.networks.is_empty() || p.point.is_some())) {
+            item.memo.insert("unseen", "1".to_string());
         }
         item
     };
@@ -381,7 +383,8 @@ pub fn place_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
         return Vec::new();
     }
     let mut out = Vec::new();
-    if let Some(was) = was {
+    // A place without a sign, only said: that word's end is no leaving, unless they are elsewhere.
+    if let Some(was) = was.filter(|_| !item.memo.contains_key("unseen")) {
         out.push(Happening { event: "you-leave", at: moment.now, object: moment_object(&item.address, "you-leave", &was.to_string()) });
     }
     let today = |at: i64| jiff::Timestamp::from_second(at).is_ok_and(|t| t.to_zoned(moment.zone.clone()).date() == moment.today);

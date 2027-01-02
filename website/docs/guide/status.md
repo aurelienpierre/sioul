@@ -201,6 +201,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only.
 - **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
 - **The chores Sioul offers are sorted anew**: hand laundry is apart from machine laundry, and the everyday cleaning (vacuum or sweep, dishes, bins…) is apart from the deep cleaning, where the toilet, floors, shower, fridge, windows, and the descaling or cleaning of the coffee machine, washing machine, dishwasher and dryer each come back at their own rhythm. A search looks in the groups and the steps too, and unfolds the list. A chore you already took stays as it is ([Tasks](tasks.md)). Tried with stand-ins only.
+- **Expired medicines go back to the pharmacy.** The day after a box's expiry date, if it still holds something, Sioul makes one task, "Take expired medicines back to a pharmacy", with a line for each box; the next box that expires joins it. Once the task is done, its boxes are counted at zero, with Undo; if you ticked some lines, only those boxes are. Each has its switch on the Rules page. Tried with stand-ins only.
+- **A file saved from a site just before Sioul quits** is never lost: one that could not reach its place goes to Downloads at the next start, and Sioul says so. Tried with stand-ins only.
 
 ## Systems {#systems}
 
