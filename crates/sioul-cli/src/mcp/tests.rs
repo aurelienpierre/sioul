@@ -1636,7 +1636,11 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "mcp" }));
     let keys = listed["structuredContent"]["keys"].as_array().unwrap();
     assert!(keys.iter().any(|k| k["key"] == "mcp.outside_projects") && keys.iter().all(|k| k["access"].as_str().unwrap().starts_with("read only")), "{listed}");
-    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true)), ("clients.folder.consents.health", json!(false)), ("clients.folder.consents", Value::Null), ("clients.kind.visit.field", json!({ "skin": { "health": false } }))] {
+    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true)), ("clients.folder.consents.health", json!(false)), ("clients.folder.consents", Value::Null), ("clients.kind.visit.field", json!({ "skin": { "health": false } })),
+        // A table emptied or taken out takes what it holds with it.
+        ("clients", json!({})), ("clients", Value::Null), ("features", json!({})), ("clients.protect", json!({})), ("clients.folder", json!({})), ("clients.folder.consents", json!({})), ("clients.kind", json!({})), ("clients.kind.visit", json!({})), ("clients.kind.visit.field", json!({})), ("clients.kind.visit.field.skin", json!({})), ("clients.kind.visit.field.skin", Value::Null),
+        // What keeps a client's file from being erased too soon.
+        ("clients.protect.health_profession", json!("")), ("clients.protect.health_marked", json!(false)), ("clients.protect.kept_years", json!(0))] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains("own switches for agents") && text(&refused).contains("Nothing was changed"), "{key}: {}", text(&refused));
@@ -1961,7 +1965,7 @@ fn an_agent_never_moves_a_folder_of_the_person_s_inside_sioul_s_own() {
     assert!(as_table["isError"] == true && text(&as_table).contains("“letters.folder”"), "{as_table}");
     // Where scans arrive is the person's alone to choose, wherever it points, Sioul's default included.
     let elsewhere = home.root.join("scans").display().to_string();
-    for (key, value) in [("letters.inbox", json!(elsewhere)), ("letters.inbox", Value::Null), ("letters", json!({ "inbox": elsewhere })), ("letters", Value::Null)] {
+    for (key, value) in [("letters.inbox", json!(elsewhere)), ("letters.inbox", Value::Null), ("letters", json!({ "inbox": elsewhere })), ("letters", json!({})), ("letters", Value::Null)] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "file": "config.toml", "key": key, "value": value }));
         assert!(refused["isError"] == true && text(&refused).contains("is the person's own to choose"), "{key}: {refused}");
     }

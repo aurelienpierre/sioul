@@ -308,7 +308,7 @@ fn field_shown(kind: &template::KindDef, id: &str, f: &template::FieldDef) -> Va
 fn templates_of(settings: &template::Settings) -> Value {
     // The one appointments make now, chosen or the first (`view::session_kind`).
     let default = view::session_kind(settings).map(|(id, _)| id.as_str());
-    let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0, "health": f.health, "by": !f.parent.is_empty() && settings.folder.get(&f.parent).is_some_and(|up| up.health) })).collect();
+    let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0, "health": f.health, "by": !f.parent.is_empty() && settings.folder.get(&f.parent).is_none_or(|up| up.health) })).collect();
     let kinds: Vec<Value> = settings
         .kinds()
         .into_iter()
@@ -353,6 +353,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "attach" => attach(&asked),
         "move" => move_attachment(qt, shared, &asked),
         "health" => mark_attachment(qt, shared, &asked),
+        // The page leads to the question of the health profession: it has its place there from now on.
+        "health-asked" => settings_for(Some(true)).map(|_| (text(&asked, "client"), Value::Null)),
         "join" => join(&asked),
         "open" => open(&asked),
         "save-as" => save_as(&asked),
@@ -469,20 +471,24 @@ fn note_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     }
     note.title = title;
     note.text = if body.is_empty() || body.ends_with('\n') { body } else { format!("{body}\n") };
-    if asked["folder"].is_string() {
-        note.folder = text(asked, "folder");
-    }
     let health = asked["health"].as_bool();
+    let settings = settings_for(health)?;
+    if asked["folder"].is_string() {
+        let from = std::mem::replace(&mut note.folder, text(asked, "folder"));
+        // Out of what made it health, a form that says nothing of it did not know: the note takes the mark.
+        note.health |= !id.is_empty() && file::move_keeps_health(door.as_ref(), &client, &from, &note.folder, &settings).map_err(|e| words(&e))?;
+    }
     note.health = health.unwrap_or(note.health);
     let before = if id.is_empty() { None } else { file::part_text(door.as_ref(), &file::note_path(&client, &id)).map_err(|e| words(&e))? };
-    let made = file::write_note(door.as_ref(), &client, &note, &settings_for(health)?).map_err(|e| words(&e))?;
+    let made = file::write_note(door.as_ref(), &client, &note, &settings).map_err(|e| words(&e))?;
     write_part(qt, shared, &file::note_path(&client, &made.id), before, tr().text("clients-said-note", None), |_| {})?;
     Ok((made.id, Value::Null))
 }
 
 /// A row written from its form: `{client, kind, id, day, time, fields: {id: value}, health,
 /// generation, event, start}`; only the fields the form sends are written, its day and hour only
-/// when it sends a day, its health mark only when it sends one, and then over the row it read alone. A new
+/// when it sends a day, its health mark only when it sends one, and over the row it read alone when it
+/// says which (`generation`: a mark taken off). A new
 /// one with no field filled is not kept; one made for an appointment (`event`, its address; `start`,
 /// when it begins) is tied to it and to its projects. A tie that fails is said beside the row's id:
 /// the row stands, and the form saved again ties it.
@@ -511,7 +517,7 @@ fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
         let path = file::row_path(&client, &kind, &id);
         let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
         let change = file::RowChange { fields, when, health, read: health.and(generation(asked)), ..file::RowChange::default() };
-        file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings).map_err(|e| words(&e))?;
+        file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings).map_err(|e| if e == Error::Changed { tr().text("clients-row-changed", None) } else { words(&e) })?;
         write_part(qt, shared, &path, before, say("clients-said-row", &[("kind", def.name.clone())]), |_| {})?;
         let (_, failed) = tie_row(shared, door.as_ref(), &Address::Row { client, kind, row: id.clone() }, asked);
         return Ok((id, failed.map_or(Value::Null, |problem| json!({ "problem": problem }))));
@@ -798,7 +804,8 @@ fn export_count(shared: &Shared, asked: &Value) -> Made {
     Ok((String::new(), json!({ "said": saved })))
 }
 
-/// What erasing says before it is confirmed: what goes and when, what stays
+/// What erasing says before it is confirmed: until when it should be kept, while the question of the
+/// health profession has no answer (`keep::said_kept_until`), what goes and when, what stays
 /// (issued invoices, drafts, projects, cards, appointments), a line each.
 fn erase_asks(shared: &Shared, asked: &Value) -> Made {
     let door = door()?;
@@ -807,6 +814,9 @@ fn erase_asks(shared: &Shared, asked: &Value) -> Made {
         let client = base.clients.iter().find(|c| c.id == id).ok_or(Error::NotFound)?;
         let stays = keep::stays(client, base.index);
         let mut says = vec![tr().text("clients-erase-says", None)];
+        if let Some(end) = keep::said_kept_until(door.as_ref(), &id, base.settings, base.index, base.today)? {
+            says.insert(0, say("clients-erase-kept-said", &[("day", base.day_words(end))]));
+        }
         for (n, word) in [(stays.invoices.len(), "clients-stays-invoices"), (stays.drafts.len(), "clients-stays-drafts"), (stays.projects.len(), "clients-stays-projects"), (stays.cards.len(), "clients-stays-cards"), (stays.events.len(), "clients-stays-events")] {
             if n > 0 {
                 says.push(tr().text(word, Some(&tr().counted(n))));
@@ -1059,9 +1069,10 @@ mod tests {
         act(json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "choices" }));
         assert_eq!(shown()["kinds"][1]["fields"][2]["type"], "choices");
         // A type not offered is said as it is, and is no choice of another field.
-        let odd = template::Settings::of(&toml::from_str("[kind.visit.field.used]\ntype = \"supply\"\n[kind.visit.field.later]\ntype = \"hologram\"\n").unwrap());
+        let odd = template::Settings::of(&toml::from_str("[kind.visit.field.used]\ntype = \"supply\"\n[kind.visit.field.later]\ntype = \"hologram\"\n[folder.signed]\nname = \"Signed\"\nparent = \"gone\"\n").unwrap());
         let odd = templates_of(&odd);
         assert_eq!((&odd["kinds"][0]["fields"][0]["type"], &odd["kinds"][0]["fields"][1]["type"]), (&json!("hologram"), &json!("supply")));
+        assert_eq!(odd["folders"][0]["by"], true, "in a folder this device does not know: health, and not by its own mark");
         assert!(odd["types"].as_array().unwrap().iter().all(|t| t["id"] != "supply" && t["id"] != "hologram"));
         let _ = std::fs::remove_dir_all(&dir);
     }

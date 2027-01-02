@@ -148,7 +148,10 @@ ColumnLayout {
             visible: (view.file.asks || "") !== ""
             flat: true
             text: view.sioul.text(view.file.asks === "agreed" ? "clients-agreed-note" : "clients-health-profession")
-            onClicked: view.file.asks === "agreed" ? view.window.openCard({ kind: "client", itemId: view.file.id, title: view.file.name || "" }) : view.page.openSettings(true, "clients.protect.health_profession")
+            onClicked: view.file.asks === "agreed" ? view.window.openCard({ kind: "client", itemId: view.file.id, title: view.file.name || "" }) : view.page.act("health-asked", { client: view.file.id }, answer => {
+                if (answer.problem === "")
+                    view.page.openSettings(true, "clients.protect.health_profession")
+            })
         }
     }
     Label {

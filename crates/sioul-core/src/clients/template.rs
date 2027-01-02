@@ -335,9 +335,22 @@ fn edit(path: &Path, which: &str, change: impl FnOnce(&mut dyn TableLike, u32) -
         let (id, part) = change(sub(clients, which)?, version)?;
         let mut keys = Vec::new();
         differs(&mut vec![which.to_string()], before.as_ref(), clients.get(which), &mut keys);
+        if keys.iter().any(|k| k.at.last().is_some_and(|key| key == "health")) {
+            note_marked(clients);
+        }
         let wrote = !keys.is_empty();
         Ok((Evolved { id, part: format!("{which}.{part}"), keys }, wrote))
     })
+}
+
+/// That a health mark was set or taken off, noted beside it (`protect::Protect::health_marked`), so that
+/// the question of the health profession keeps its place once the mark is off; no part of what an Undo puts back.
+fn note_marked(clients: &mut dyn TableLike) {
+    if let Ok(protect) = sub(clients, "protect")
+        && protect.get("health_marked").and_then(Item::as_bool) != Some(true)
+    {
+        protect.insert("health_marked", toml_edit::value(true));
+    }
 }
 
 /// `[clients]` of the configuration at `path` changed under the file's lock,

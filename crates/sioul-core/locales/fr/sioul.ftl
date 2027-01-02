@@ -15304,6 +15304,8 @@ clients-health = Santé
 clients-health-by-folder = Santé, par son dossier
 clients-health-by-kind = Santé, comme toute fiche « { $kind } »
 clients-health-by-field = Santé, par « { $field } »
+clients-health-unknown = Santé, tant que cet appareil n’a pas tout votre modèle
+clients-health-unmark-says = Ce qui comptait comme santé par cela seul ne le sera plus, dans le dossier de chaque client.
 clients-health-mark = Marquer comme santé
 clients-health-unmark = Retirer la marque de santé
 clients-said-health = Marqué comme santé.
@@ -15312,12 +15314,15 @@ clients-health-profession = Exercez-vous une profession de santé ?
 clients-agreed-note = Noter le jour de son accord
 clients-proposed = Des protections à activer si vous le souhaitez
 clients-propose-keep-tied = Garder des agents d’IA ce qui est lié à un client : ses fiches de contact, rendez-vous, messages, tâches et factures sont laissés hors de ce que les agents reçoivent.
-clients-propose-stay-here = Les dossiers des clients restent sur cet appareil : ils ne vont plus vers vos autres appareils, et une facture pour l’un de ces clients ne peut alors être faite qu’ici.
+clients-propose-stay-here = Les dossiers des clients restent sur cet appareil : ils ne vont plus vers vos autres appareils, qui gardent ce qu’ils ont déjà, tel quel. Faites ici les factures de ces clients : un autre appareil peut ignorer ce qui a changé depuis.
+clients-share-again = Pour ce qui a changé ici entre-temps, ce que gardent vos autres appareils prend sa place. Votre version reste à côté, et vous choisissez sur la page du client.
 clients-propose-keeping = Durées de conservation et archivage automatique : Sioul archive un client de lui-même quand la durée choisie est passée depuis le dernier contact, et n’efface jamais rien de lui-même.
 clients-erase-says = Sur cet appareil, le dossier part tout de suite, avec ses versions précédentes. Vos autres appareils qui gardent vos clients le retirent, avec les leurs, à leur prochain échange ; celui dont la partie Dossiers des clients est désactivée le garde jusqu’à ce que vous l’y activiez, puis le retire. Ses copies scellées restent dans votre dossier de partage jusqu’à deux semaines, illisibles sans votre clé ; ce que votre hébergeur garde dans sa corbeille ou ses sauvegardes, et toute sauvegarde à vous, Sioul ne peut pas l’atteindre.
+clients-erase-kept-said = Par la durée de conservation que vous avez choisie, ce dossier devrait être gardé jusqu’au { $day }. Vous pouvez tout de même l’effacer.
 clients-erase-kept-until = Ce dossier est gardé jusqu’au { $day } par les durées de conservation que vous avez choisies.
 clients-error-damaged = Une partie du dossier de ce client ne s’ouvre pas : ce qui a pu être lu est affiché.
-clients-error-changed = Il a été changé ailleurs entre-temps : le voici tel qu’il est maintenant.
+clients-error-changed = Il a été changé ailleurs entre-temps, et rien n’a été écrit.
+clients-row-changed = Elle a été changée ailleurs entre-temps, et rien n’a été écrit. Ce que vous avez saisi est toujours là : Enregistrer l’écrit.
 clients-error-not-found = Il n’est plus là.
 clients-error-empty = Rien n’a été rempli, donc rien n’a été gardé.
 clients-error-not-here = Le dossier de ce client n’est pas sur cet appareil.
@@ -15523,7 +15528,7 @@ set-clients-kept-years = { $count ->
    *[other] { $count } ans après le dernier contact
 }
 set-clients-health = Exercez-vous une profession de santé tenue au secret ?
-set-clients-health-help = Oui : Sioul refuse d’effacer le dossier d’un client avant la fin de sa durée de conservation. Non : la page d’un client propose de noter le jour de son accord.
+set-clients-health-help = Oui : Sioul refuse d’effacer le dossier d’un client avant la fin de sa durée de conservation. Sans réponse : il vous le dit, et vous laisse faire. Non : la page d’un client propose de noter le jour de son accord.
 set-clients-health-none = Sans réponse
 clients-kept-over = { $n ->
     [one] Un client archivé a dépassé les { $years } ans pendant lesquels vous gardez un dossier. L’effacer dépend de vous.

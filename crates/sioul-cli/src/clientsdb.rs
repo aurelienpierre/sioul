@@ -84,10 +84,11 @@ fn cell(def: Option<&FieldDef>, schema: u32, value: &toml::Value, names: &Names)
 }
 
 /// A kind's rows as a table: `id`, `when`, `health` (the row's own mark, or
-/// its kind's or a filled field's), then each field of the
+/// its kind's or a filled field's, or one this template cannot tell), then each field of the
 /// template in its place (removed ones too, when a row holds them), then the
 /// fields a row holds that this template does not know, by their ids.
-fn table(kind: &str, def: Option<&KindDef>, rows: &[Row], taken: &mut BTreeSet<String>, names: &Names) -> Table {
+fn table(kind: &str, settings: &Settings, rows: &[Row], taken: &mut BTreeSet<String>, names: &Names) -> Table {
+    let def = settings.kind.get(kind);
     let name = unique(taken, def.map_or(kind, |k| k.name.as_str()), kind);
     let held: BTreeSet<&String> = rows.iter().flat_map(|r| r.fields.keys()).collect();
     let mut fields: Vec<(&String, Option<&FieldDef>)> = def.map(|k| k.field.iter().filter(|(id, f)| f.removed == 0 || held.contains(id)).map(|(id, f)| (id, Some(f))).collect()).unwrap_or_default();
@@ -105,7 +106,7 @@ fn table(kind: &str, def: Option<&KindDef>, rows: &[Row], taken: &mut BTreeSet<S
         .map(|r| {
             // What the row used (a treatment's products), by their names: "Cream × 2; Mask × 1".
             let supplies = r.supplies.iter().map(|s| used(names, &s.id, s.quantity)).collect::<Vec<_>>().join("; ");
-            let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(def, &r.fields).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
+            let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(settings, r).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
             cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, r.schema, v, names))));
             cells
         })
@@ -159,7 +160,7 @@ pub fn write(door: &dyn Door, out: &Path, settings: &Settings, supplies: &BTreeM
         for kind in &kinds {
             let rows = file::rows_of_kind(door, &id, kind).map_err(|e| e.to_string())?;
             written.left_out += rows.damaged;
-            tables.push(table(kind, settings.kind.get(kind), &rows.items, &mut taken, &names));
+            tables.push(table(kind, settings, &rows.items, &mut taken, &names));
         }
         let folder = out.join(&id);
         crate::files::create_dir_all(folder.join("records")).map_err(|e| format!("{}: {e}", folder.display()))?;

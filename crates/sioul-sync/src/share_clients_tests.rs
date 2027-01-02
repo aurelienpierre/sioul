@@ -205,6 +205,54 @@ fn a_client_s_file_travels_sealed_and_an_erase_reaches_every_device() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// "Clients' files stay on this device", then no longer: the part joins as a new device does. Of what
+/// was changed here meanwhile, the version the other device holds stands on both, older as it is, and
+/// this one's is beside it, to settle: what the window says before it is switched on again
+/// (`clients-share-again`). What only this one holds goes.
+#[test]
+fn switched_on_again_the_other_devices_version_stands_and_this_one_s_is_beside() {
+    let base = scratch("client-files-again");
+    let folder = base.join("Sync").join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, laptop) = (Computer::new(&base, "desk"), Computer::new(&base, "laptop"));
+    let (_desk_mount, desk_door) = sealed(&base, "desk", 9);
+    let (_laptop_mount, laptop_door) = sealed(&base, "laptop", 10);
+    let (desk_notes, laptop_notes) = (base.join("desk-notes"), base.join("laptop-notes"));
+    for (c, notes) in [(&desk, &desk_notes), (&laptop, &laptop_notes)] {
+        std::fs::create_dir_all(notes).unwrap();
+        says_every_store(c, &folder, &key);
+        says_client_files(c, &folder, &key, CLIENT_FILES_HELD);
+    }
+    let rounds = |mut now: i64, n: usize, stays: bool| {
+        for _ in 0..n {
+            for (c, notes) in [(&desk, &desk_notes), (&laptop, &laptop_notes)] {
+                let config = Config { notes_root: Some(notes.display().to_string()), ..Config::default() };
+                let stores = stores_of(&config, &c.roots, &|part| PARTS.contains(&part) && !(stays && c.id == desk.id && part == CLIENT_FILES_PART));
+                exchange(&Sharing { folder: &folder, computer: &c.id, key: &key, memory: &c.memory, files: true, hurry: None }, &stores, now).unwrap();
+                now += MINUTE;
+            }
+        }
+        now
+    };
+    let id = a_client_with_a_file(&desk_door);
+    let now = rounds(NOW, 3, false);
+    let now = rounds(now, 1, true);
+    file::write_description(&desk_door, &id, "Prefers evenings.", None, &Settings::default()).unwrap();
+    let note = file::write_note(&desk_door, &id, &file::Note { title: "Called".into(), text: "New.\n".into(), ..Default::default() }, &Settings::default()).unwrap().id;
+    let now = rounds(now, 3, true);
+    let stands = |door: &Sealed| file::description(door, &id).unwrap().unwrap().text;
+    assert_eq!((stands(&desk_door).as_str(), stands(&laptop_door).as_str()), ("Prefers evenings.", "Prefers mornings. Allergic to latex."), "nothing travels while it stays");
+    assert!(file::note(&laptop_door, &id, &note).unwrap().is_none());
+    rounds(now, 3, false);
+    for door in [&desk_door, &laptop_door] {
+        assert_eq!(stands(door), "Prefers mornings. Allergic to latex.");
+        let beside: Vec<_> = door.copies(&record::folder(&id)).unwrap().into_iter().filter(|p| p.contains("description")).map(|p| String::from_utf8(door.read_copy(&p).unwrap().unwrap()).unwrap()).collect();
+        assert_eq!(beside, ["Prefers evenings."]);
+        assert_eq!(file::note(door, &id, &note).unwrap().unwrap().text, "New.\n");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Two devices that change one client's record at once keep both changes
 /// (docs/clients.md, "Between devices"): kept from agents here and renamed
 /// there, joined here and renamed there; one same key changed on both, the

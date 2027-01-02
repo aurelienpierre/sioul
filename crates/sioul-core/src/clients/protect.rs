@@ -42,14 +42,15 @@ impl Default for Protect {
 }
 
 impl Protect {
-    /// Whether the person said theirs is a health profession bound by secrecy.
+    /// Whether the person said theirs is a health profession bound by secrecy; an answer that does not read is a yes (`of`).
     pub fn health_profession(&self) -> bool {
         self.health_profession == "yes"
     }
 
     /// `[clients.protect]` as written, key by key, **failing closed**: a key
     /// that does not read takes its protective value (nothing to agents,
-    /// nothing done by rules, what is tied kept), never the default of all.
+    /// nothing done by rules, what is tied kept, a health profession, the
+    /// longest keeping time offered), never the default of all.
     pub fn of(value: &toml::Value) -> Protect {
         let closed = Protect { agents_files: false, rules_files: false, keep_tied: true, ..Protect::default() };
         let Some(t) = value.as_table() else { return closed };
@@ -57,23 +58,26 @@ impl Protect {
             None => default,
             Some(v) => v.as_bool().unwrap_or(protective),
         };
-        let years = |key: &str| t.get(key).and_then(toml::Value::as_integer).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+        let years = |key: &str, protective: u32| t.get(key).map_or(0, |v| v.as_integer().and_then(|n| u32::try_from(n).ok()).unwrap_or(protective));
+        let profession = t.get("health_profession").map_or("", |v| v.as_str().filter(|answer| matches!(*answer, "" | "yes" | "no")).unwrap_or("yes"));
         let d = Protect::default();
         Protect {
             agents_files: flag("agents_files", d.agents_files, false),
             rules_files: flag("rules_files", d.rules_files, false),
             keep_tied: flag("keep_tied", d.keep_tied, true),
-            health_profession: t.get("health_profession").and_then(toml::Value::as_str).unwrap_or("").to_string(),
+            health_profession: profession.to_string(),
             health_marked: flag("health_marked", d.health_marked, true),
             archive_by_itself: flag("archive_by_itself", d.archive_by_itself, false),
-            active_years: years("active_years"),
-            kept_years: years("kept_years"),
+            active_years: years("active_years", 0),
+            kept_years: years("kept_years", super::keep::KEPT_YEARS.into_iter().max().unwrap_or(0)),
         }
     }
 }
 
-/// Noted before the first note, record or attachment is marked health, once
-/// (`Protect::health_marked`).
+/// Noted before the first note, record or attachment is marked health, and
+/// when a file's page leads to the question of the health profession, once
+/// (`Protect::health_marked`); a folder, a kind and a field marked note it
+/// with their mark, set or taken off (`template`).
 pub fn health_first_used(config_path: &std::path::Path, protect: &Protect) -> Result<(), String> {
     if protect.health_marked { Ok(()) } else { crate::config::set_toml_literal(config_path, "clients.protect.health_marked", "true") }
 }
@@ -154,14 +158,16 @@ pub fn health_invoice(door: &dyn super::door::Door, client: &str, settings: &sup
 /// **Cannot know is health**: the store waiting for its keyring, a record,
 /// part of a file or the configuration that does not read all answer true,
 /// so that the invoice is named by its number alone and kept from agents;
-/// false only where no client is kept (no store) or none is named.
+/// so does the address of a client this device does not hold (its file stays
+/// on another, or no store is here). False only where none is named, or no
+/// client is kept here (no store) and none is named by its address.
 pub fn health_at_issue(opening: &super::door::Opening, reference: &str, contact: &str, profiles: Option<&super::Clients>) -> bool {
+    let reference = reference.trim();
     let door = match opening {
         super::door::Opening::Open(door) => door.clone(),
         super::door::Opening::Wait => return true,
-        super::door::Opening::NoStore => return false,
+        super::door::Opening::NoStore => return super::address::Address::parse(reference).is_some(),
     };
-    let reference = reference.trim();
     let Ok(read) = super::record::every(door.as_ref()) else { return true };
     if read.damaged > 0 && !reference.is_empty() {
         return true;
@@ -180,8 +186,7 @@ pub fn health_at_issue(opening: &super::door::Opening, reference: &str, contact:
     let Some(id) = id else { return false };
     let client = match super::record::find(door.as_ref(), &id) {
         Ok(Some(c)) => c,
-        Ok(None) => return false,
-        Err(_) => return true,
+        Ok(None) | Err(_) => return true,
     };
     // The templates' marks: none without a configuration; one that does not read cannot be told.
     let path = crate::config::default_path();
@@ -317,6 +322,11 @@ mod tests {
         let p = Protect::of(&read);
         assert!(p.keep_tied && !p.agents_files);
         assert_eq!(Protect::of(&toml::Value::Table(Default::default())), Protect::default(), "lean when unsaid");
+        // An answer that does not read is a yes, a keeping time the longest offered.
+        for (written, health, years) in [("", false, 0), ("health_profession = \"no\"\nkept_years = 7", false, 7), ("health_profession = true", true, 0), ("health_profession = \"Yes\"", true, 0), ("kept_years = \"20\"", false, 30), ("kept_years = -1", false, 30)] {
+            let p = Protect::of(&toml::from_str(written).unwrap());
+            assert_eq!((p.health_profession(), p.kept_years), (health, years), "{written}");
+        }
     }
 
     /// The keyring locked or late (the store sealed here and not open yet):
@@ -347,7 +357,8 @@ mod tests {
     /// At issue, an invoice for a client whose file holds a health mark is
     /// marked health however its draft names the client: its address, a
     /// profile's id or name (what 0.1.0 writes), a bare card UID beside it.
-    /// What cannot be read counts as health; no store, no client.
+    /// What cannot be read counts as health, and a client named by its address
+    /// that is not here; no store, no client.
     #[test]
     fn an_invoice_is_marked_health_at_issue_however_its_draft_names_the_client() {
         use crate::clients::door::Opening;
@@ -367,6 +378,9 @@ mod tests {
         assert!(!health_at_issue(&open, "sioul:contact/c-plain", "", None), "no mark, no health");
         assert!(!health_at_issue(&open, "Nobody", "", Some(&profiles)), "no client named");
         assert!(!health_at_issue(&Opening::NoStore, "p-care", "", Some(&profiles)), "no store, no client");
+        // The address of a client whose file stays on another device: cannot be told.
+        assert!(health_at_issue(&open, "sioul:client/absent", "", None), "not here");
+        assert!(health_at_issue(&Opening::NoStore, "sioul:client/absent", "", None), "not here, and no store");
         assert!(health_at_issue(&Opening::Wait, "p-care", "", Some(&profiles)), "cannot know: health");
         // A note of the plain client that does not open: cannot be told free of a mark.
         let note = crate::clients::file::write_note(door.as_ref(), &plain.id, &crate::clients::file::Note { text: "x".into(), ..Default::default() }, &settings).unwrap();

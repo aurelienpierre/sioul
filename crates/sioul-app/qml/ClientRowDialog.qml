@@ -29,11 +29,12 @@ SafeDialog {
     property var changed: ({})
     property string problem: ""
     property bool saving: false
-    // Its own health mark as the form holds it, as it is kept, and the version read that a change of
-    // it goes over; then what makes it health already, in words: its kind, or a marked field filled.
+    // Its own health mark as the form holds it, as it is kept, and the version read that taking it
+    // off goes over; then what makes it health already, in words: its kind, or a marked field filled.
     property bool health: false
     property bool healthKept: false
     property string read: ""
+    property bool rereads: false
     readonly property string healthBy: {
         if (dialog.row === null)
             return ""
@@ -48,10 +49,19 @@ SafeDialog {
     readonly property Asked rowAsk: Asked {
         sioul: dialog.sioul
         onArrived: text => {
-            // Read once: an answer made again while it is written never takes what was typed.
-            if (!dialog.visible || dialog.row !== null)
+            // Read once: an answer made again while it is written never takes what was typed. Once
+            // more after a refusal, for the version and the mark there now alone.
+            if (!dialog.visible || dialog.row !== null && !dialog.rereads)
                 return
             const got = JSON.parse(text)
+            if (dialog.rereads) {
+                dialog.rereads = false
+                if (!got.gone) {
+                    dialog.healthKept = got.health === true
+                    dialog.read = got.read || ""
+                }
+                return
+            }
             if (got.gone) {
                 dialog.problem = got.problem || ""
                 return
@@ -78,6 +88,7 @@ SafeDialog {
         dialog.changed = {}
         dialog.problem = ""
         dialog.saving = false
+        dialog.rereads = false
         dialog.open()
         dialog.rowAsk.kind = "client-row"
         dialog.rowAsk.args = JSON.stringify({ client: asked.client, kind: asked.kind, id: asked.id, start: asked.visit ? asked.visit.start : 0 })
@@ -110,8 +121,9 @@ SafeDialog {
         if (dialog.asked.id === "" || day !== dialog.day || time !== dialog.time)
             Object.assign(asked, { day: day, time: time })
         const health = dialog.health
-        if (dialog.healthBy === "" && health !== dialog.healthKept)
-            Object.assign(asked, { health: health, generation: dialog.read })
+        // What was ticked, in sight or under what says it too; only taken off, over the one read alone.
+        if (health !== dialog.healthKept)
+            Object.assign(asked, health ? { health: true } : { health: false, generation: dialog.read })
         dialog.page.act("row", asked, answer => {
             dialog.saving = false
             if (answer.problem === "") {
@@ -123,6 +135,9 @@ SafeDialog {
             if ((answer.id || "") !== "") {
                 dialog.healthKept = health
                 dialog.read = ""
+            } else if (asked.generation !== undefined) {
+                dialog.rereads = true
+                dialog.rowAsk.again(true)
             }
             if (dialog.asked.id === "" && (answer.id || "") !== "") {
                 dialog.asked = Object.assign({}, dialog.asked, { id: answer.id })

@@ -136,7 +136,7 @@ SafeDialog {
         BareButton {
             objectName: "templateMore"
             Layout.preferredWidth: 40
-            visible: line.opens && !line.removed
+            visible: line.opens
             text: line.open ? "▾" : "▸"
             Accessible.name: dialog.sioul.text("clients-field-settings") + ": " + line.name
             Accessible.checkable: true
@@ -145,20 +145,62 @@ SafeDialog {
         }
     }
     // Marked as health, or not: what it holds is then kept from AI agents with its client's invoices.
-    component HealthBox: WrapCheckBox {
+    // Taken off, what relied on it alone is health no longer: said, and kept until said so.
+    component HealthBox: ColumnLayout {
         id: healthBox
 
         property string name: ""
         property bool on: false
+        // Beside others of its kind, its name is in sight.
+        property bool named: false
+        property bool asks: false
 
         signal marked(bool on)
 
-        objectName: "templateHealth"
+        onOnChanged: healthBox.asks = false
         Layout.fillWidth: true
-        text: dialog.sioul.text("clients-health")
-        Accessible.name: text + ": " + healthBox.name
-        checked: healthBox.on
-        onToggled: healthBox.marked(checked)
+        spacing: 2
+
+        Connections {
+            target: dialog
+
+            function onRefused() {
+                healthBox.asks = false
+            }
+        }
+        WrapCheckBox {
+            id: healthTick
+
+            objectName: "templateHealth"
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-health") + (healthBox.named ? ": " + healthBox.name : "")
+            Accessible.name: dialog.sioul.text("clients-health") + ": " + healthBox.name
+            checked: healthBox.on && !healthBox.asks
+            onToggled: {
+                healthBox.asks = healthBox.on && !checked
+                if (checked && !healthBox.on)
+                    healthBox.marked(true)
+            }
+        }
+        Label {
+            objectName: "templateHealthSays"
+            visible: healthBox.asks
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-health-unmark-says")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.muted
+        }
+        Button {
+            objectName: "templateUnmark"
+            visible: healthBox.asks
+            text: dialog.sioul.text("clients-health-unmark")
+            Accessible.name: text + ": " + healthBox.name
+            onClicked: {
+                healthTick.forceActiveFocus(Qt.TabFocusReason)
+                healthBox.marked(false)
+            }
+        }
     }
     // Its place among the others, by one at a time.
     component MoveLine: Flow {
@@ -480,6 +522,7 @@ SafeDialog {
                     required property int index
                     required property int rowKey
                     readonly property var modelData: kindRows.entry(kind.rowKey)
+                    property bool open: false
 
                     objectName: "templateKind"
                     Layout.fillWidth: true
@@ -487,11 +530,49 @@ SafeDialog {
 
                     NameLine {
                         name: kind.modelData.name
-                        says: kind.modelData.health === true ? dialog.sioul.text("clients-health") : ""
+                        says: kind.modelData.health === true && !(kind.open && kind.modelData.removed) ? dialog.sioul.text("clients-health") : ""
                         removed: kind.modelData.removed
+                        // Put away, its health marks alone: they still count in what it holds.
+                        opens: kind.modelData.removed
+                        open: kind.open
+                        onToggled: kind.open = !kind.open
                         onRenamed: name => dialog.evolve("kind", "rename", { id: kind.modelData.id, name: name })
                         onRemoveAsked: dialog.evolve("kind", "remove", { id: kind.modelData.id })
                         onBackAsked: dialog.evolve("kind", "back", { id: kind.modelData.id })
+                    }
+                    Loader {
+                        active: kind.open && kind.modelData.removed
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.leftMargin: dialog.theme.indent
+
+                        sourceComponent: Component {
+                            ColumnLayout {
+                                spacing: 2
+
+                                HealthBox {
+                                    name: kind.modelData.name
+                                    on: kind.modelData.health === true
+                                    onMarked: on => dialog.evolve("kind", "health", { id: kind.modelData.id, on: on })
+                                }
+                                KeptRows {
+                                    id: markedRows
+
+                                    keyOf: field => field.id
+                                    list: kind.modelData.fields.filter(f => f.health === true)
+
+                                    delegate: HealthBox {
+                                        required property int rowKey
+                                        readonly property var modelData: markedRows.entry(rowKey)
+
+                                        name: modelData.name
+                                        named: true
+                                        on: modelData.health === true
+                                        onMarked: on => dialog.evolve("field", "health", { "in": kind.modelData.id, id: modelData.id, on: on })
+                                    }
+                                }
+                            }
+                        }
                     }
                     Fold {
                         objectName: "templateFields"
@@ -561,7 +642,7 @@ SafeDialog {
                                     }
 
                                     // A list without a choice yet: where they are written shows.
-                                    Component.onCompleted: field.open = field.lists && field.choices.length === 0
+                                    Component.onCompleted: field.open = field.lists && field.choices.length === 0 && !field.modelData.removed
 
                                     objectName: "templateField"
                                     Layout.fillWidth: true
@@ -570,7 +651,7 @@ SafeDialog {
                                     NameLine {
                                         name: field.modelData.name
                                         // Open, the box under it says it.
-                                        says: field.open && !field.modelData.removed ? "" : [field.modelData.type_words, field.modelData.health === true ? dialog.sioul.text("clients-health") : ""].filter(t => t !== "").join("  ·  ")
+                                        says: field.open ? "" : [field.modelData.type_words, field.modelData.health === true ? dialog.sioul.text("clients-health") : ""].filter(t => t !== "").join("  ·  ")
                                         removed: field.modelData.removed
                                         opens: true
                                         open: field.open
@@ -592,12 +673,26 @@ SafeDialog {
                                         color: dialog.theme.muted
                                     }
                                     Loader {
-                                        active: field.open && !field.modelData.removed
+                                        active: field.open
                                         visible: active
                                         Layout.fillWidth: true
                                         Layout.leftMargin: dialog.theme.indent
 
-                                        sourceComponent: Component {
+                                        // Put away, its health mark alone.
+                                        sourceComponent: field.modelData.removed ? fieldMark : fieldSettings
+
+                                        Component {
+                                            id: fieldMark
+
+                                            HealthBox {
+                                                name: field.modelData.name
+                                                on: field.modelData.health === true
+                                                onMarked: on => field.change("health", { on: on })
+                                            }
+                                        }
+                                        Component {
+                                            id: fieldSettings
+
                                             FieldSettings {
                                                 entry: field.modelData
                                                 kindId: kind.modelData.id
@@ -659,7 +754,7 @@ SafeDialog {
                         onBackAsked: dialog.evolve("folder", "back", { id: folder.modelData.id })
                     }
                     Loader {
-                        active: folder.open && !folder.modelData.removed
+                        active: folder.open
                         visible: active
                         Layout.fillWidth: true
                         Layout.leftMargin: dialog.theme.indent

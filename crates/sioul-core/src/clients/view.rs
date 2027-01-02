@@ -273,7 +273,7 @@ pub struct RowView {
     pub day_words: String,
     /// Its own mark.
     pub health: bool,
-    /// Its kind marks every record of it, in words; "" else.
+    /// Its kind marks every record of it, or this device's template cannot tell, in words; "" else.
     pub health_by: String,
     /// The generation it was read at, as a text; "" for one not written yet.
     pub read: String,
@@ -294,7 +294,7 @@ impl Base<'_> {
         self.tr.text(id, Some(&args))
     }
 
-    pub(super) fn day_words(&self, day: Date) -> String {
+    pub fn day_words(&self, day: Date) -> String {
         self.tr.day_in(day, self.today)
     }
 
@@ -705,16 +705,22 @@ fn databases(base: &Base, id: &str, files: &BTreeMap<String, String>, history: &
             if let Some(d) = day {
                 history.push(Moment { when: base.start_of(d), date: words.clone(), kind: "row".into(), title: name.clone(), detail: line.clone(), uri: row.uri(id), key: format!("{kind}/{}", row.id), coming: d > base.today });
             }
-            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line, health: row.health || file::row_health_by(def, &row.fields).is_some() });
+            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line, health: row.health || file::row_health_by(base.settings, row).is_some() });
         }
         out.push(Database { id: kind, name, adds: def.is_some_and(|d| d.archived == 0), rows: lines });
     }
     Ok(out)
 }
 
-/// What a record says of its health by its kind's mark; "" for none.
-fn kind_words(base: &Base, def: Option<&KindDef>) -> String {
-    def.filter(|d| d.health).map(|d| base.say("clients-health-by-kind", "kind", d.name.clone())).unwrap_or_default()
+/// What a record says of its health by its kind: marked, or one this device's template does not
+/// have as it was written; "" for none, and for what a field it fills says (`FieldView::health_by`).
+fn kind_words(base: &Base, row: &file::Row) -> String {
+    let def = base.settings.kind.get(&row.kind);
+    match file::row_health_by(base.settings, row) {
+        Some(file::RowHealth::Kind) => base.say("clients-health-by-kind", "kind", def.map(|d| d.name.clone()).unwrap_or_default()),
+        Some(file::RowHealth::Unknown) if def.is_none() || row.schema > base.settings.kinds_version => base.tr.text("clients-health-unknown", None),
+        _ => String::new(),
+    }
 }
 
 /// The folders, the file's root first: the loose notes and attachments, then each folder's.
@@ -735,9 +741,11 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         ..FolderFile::default()
     }));
     for f in &mut out {
-        if file::folder_health(base.settings, &client.own_folders, &f.id) {
-            f.health_by = base.tr.text("clients-health-by-folder", None);
-        }
+        f.health_by = match file::folder_health_by(base.settings, &client.own_folders, &f.id) {
+            Some(file::FolderHealth::Marked) => base.tr.text("clients-health-by-folder", None),
+            Some(file::FolderHealth::Unknown) => base.tr.text("clients-health-unknown", None),
+            None => String::new(),
+        };
     }
     for n in notes {
         let day = made(&n.made);
@@ -887,7 +895,7 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
         .collect();
     for id in row.fields.keys().filter(|id| def.is_none_or(|d| !d.field.contains_key(*id))) {
         let value = row.value(def, id);
-        out.push(FieldView { id: id.clone(), name: id.clone(), words: value_words(base, &value, None, files), value: held(&value), says: base.tr.text("clients-fields-newer", None), ..FieldView::default() });
+        out.push(FieldView { id: id.clone(), name: id.clone(), words: value_words(base, &value, None, files), value: held(&value), says: base.tr.text("clients-fields-newer", None), health_by: base.tr.text("clients-health-unknown", None), ..FieldView::default() });
     }
     out
 }
@@ -912,7 +920,7 @@ pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, E
         time,
         day_words: day.map(|d| base.day_words(d)).unwrap_or_default(),
         health: row.health,
-        health_by: kind_words(base, def),
+        health_by: kind_words(base, &row),
         read: row.generation.to_string(),
         read_only: row.read_only(base.settings),
         fields: field_views(base, &row, def, &files),
@@ -936,7 +944,7 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
         day: day.to_string(),
         time: at.map(|at| at.strftime("%H:%M").to_string()).unwrap_or_default(),
         day_words: base.day_words(day),
-        health_by: kind_words(base, Some(def)),
+        health_by: kind_words(base, &row),
         fields: field_views(base, &row, Some(def), &BTreeMap::new()),
         ..RowView::default()
     })
@@ -1110,6 +1118,10 @@ mod tests {
             let said = (whole.databases[0].rows[0].health, at("consents").notes[0].health, at("").files[0].health);
             (said, whole.asks.clone(), form, blank, at("").files[0].clone(), at("consents"))
         };
+        let read_row = |settings: &Settings, clients: &[Client]| {
+            let index = Index::build(&door, clients, &Sources::default());
+            super::row(&Base { door: &door, settings, clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &TimeZone::UTC, tr: &tr, describe: &describe }, &marie.id, "treatment", &row.id).unwrap()
+        };
         let clients = || record::list(&door).unwrap().items;
         let (said, asks, form, blank, ..) = read(&plain, &clients());
         assert_eq!((said, asks.as_str(), form.health, form.health_by.as_str(), blank.health), ((false, false, false), "", false, "", false));
@@ -1124,6 +1136,17 @@ mod tests {
         marked.kind.get_mut("treatment").unwrap().health = true;
         let (_, _, form, blank, ..) = read(&marked, &clients());
         assert_eq!((form.health_by.as_str(), blank.health_by.as_str(), form.health), ("Health, as every “Treatment”", "Health, as every “Treatment”", false));
+
+        // A template this device does not have whole: said, on the page and in the form.
+        let mut short = plain.clone();
+        short.folder.remove("consents");
+        short.kind.get_mut("treatment").unwrap().field.remove("skin");
+        let unknown = "Health, while this device does not have your whole template";
+        let (said, asks, form, _, _, folder) = read(&short, &clients());
+        assert_eq!((said, asks.as_str(), folder.health_by.as_str(), form.health_by.as_str()), ((true, true, false), "profession", unknown, ""));
+        assert_eq!(form.fields.last().map(|f| (f.id.as_str(), f.health_by.as_str())), Some(("skin", unknown)));
+        short.kind.remove("treatment");
+        assert_eq!(read_row(&short, &clients()).health_by, unknown);
 
         // Its own mark; then the question's answer, and the day they agreed.
         let generation = file::attachments(&door, &marie.id).unwrap().items[0].generation;

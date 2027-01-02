@@ -37,6 +37,9 @@ ColumnLayout {
     }
     // Whether the files stay here, as answered and not read again yet; null else.
     property var staysHeld: null
+    readonly property bool stays: protections.staysHeld !== null ? protections.staysHeld : protections.shown.stays_here === true
+    // « Stay here » unticked: what switching on again does is said, and waits for a word.
+    property bool sharesAsks: false
     property var keeping: []
     readonly property Asked keepingAsk: Asked {
         sioul: protections.sioul
@@ -56,6 +59,15 @@ ColumnLayout {
             protections.readAsked()
     }
 
+    function stay(stays) {
+        protections.shareActs.act("part", { part: "clients", on: !stays }, () => protections.sioul.setSharePart("clients", !stays), problem => {
+            if (problem === "")
+                protections.staysHeld = stays
+            else
+                protections.refused(problem)
+            protections.readAsked()
+        })
+    }
     function save(key, value) {
         protections.pendingSettings.asked(key, value)
         const problem = protections.sioul.setSetting(key, JSON.stringify(value))
@@ -107,16 +119,30 @@ ColumnLayout {
         enabled: asked === null
         Layout.fillWidth: true
         text: protections.sioul.text("clients-propose-stay-here")
-        checked: asked !== null ? asked.on === false : protections.staysHeld !== null ? protections.staysHeld : protections.shown.stays_here === true
+        checked: asked !== null ? asked.on === false : protections.stays && !protections.sharesAsks
         onToggled: {
-            const stays = checked
-            protections.shareActs.act("part", { part: "clients", on: !stays }, () => protections.sioul.setSharePart("clients", !stays), problem => {
-                if (problem === "")
-                    protections.staysHeld = stays
-                else
-                    protections.refused(problem)
-                protections.readAsked()
-            })
+            protections.sharesAsks = !checked
+            if (checked && !protections.stays)
+                protections.stay(true)
+        }
+    }
+    // Travelling again, said first: whose version stands.
+    Label {
+        objectName: "protectShareSays"
+        visible: protections.sharesAsks
+        Layout.fillWidth: true
+        text: protections.sioul.text("clients-share-again")
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: protections.theme.muted
+    }
+    Button {
+        objectName: "protectShare"
+        visible: protections.sharesAsks
+        text: protections.sioul.text("share-switch-on")
+        onClicked: {
+            protections.sharesAsks = false
+            protections.stay(false)
         }
     }
     Label {

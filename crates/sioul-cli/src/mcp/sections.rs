@@ -16,8 +16,10 @@
 //!
 //! What stays the person's alone: their switches for agents
 //! (`fields::ACCESS_SWITCHES`: `[mcp]`, the clients' files and what is tied
-//! to a client, the general switch of AI agents) are read, never written,
-//! and a table holding one is written key by key, never whole. A device's
+//! to a client, how long a client's file is kept, the general switch of AI
+//! agents) are read, never written, and a table holding one is written key by
+//! key, never whole nor emptied; nor does a change take a health mark off the
+//! clients' template by another way (`marks_kept`). A device's
 //! line goes through `devices`, as Settings ▸ Devices writes it. Each value
 //! is checked against the whole configuration before anything is written:
 //! one that would leave it unreadable is refused, nothing changed; then
@@ -299,17 +301,23 @@ pub(super) const AVAILABILITY_CARD_CLOSED: &str = "Writing a calendar's address 
 /// letters' folder inside Sioul's own folders (`settings::own_folder_refused`).
 fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String> {
     if table::is_access_switch(key) {
-        return Some(format!("“{key}” is one of the person's own switches for agents (Settings ▸ AI agents): agents read it, never change it. The person changes it there."));
+        let place = if key.trim().starts_with("clients.") { "Clients, or Settings ▸ AI agents" } else { "Settings ▸ AI agents" };
+        return Some(format!("“{key}” is one of the person's own switches for agents ({place}): agents read it, never change it. The person changes it there."));
     }
-    if table::holds_access_switch(key) && !value.is_object() {
+    // A table with something in it came apart before (`leaves`): here it is emptied, or taken out.
+    if table::holds_access_switch(key) {
         return Some(format!("“{key}” holds the person's own switches for agents: give its other keys one by one (as {key}.<key>), never the table whole."));
     }
     // A field's type changes only where what is written keeps its meaning, which its own tool checks.
     if matches!(key.split('.').collect::<Vec<_>>().as_slice(), ["clients", "kind", _, "field", _, "type" | "retyped"]) {
         return Some("The type of a field of the clients' records is changed by client_template (retype-field, add-field), which refuses what would change the meaning of what is already written. Nothing was changed.".to_string());
     }
+    // A list's choices emptied or taken out: what the records hold of them would lose its name.
+    if matches!(key.split('.').collect::<Vec<_>>().as_slice(), ["clients", "kind", _, "field", _, "choice"] | ["clients", "kind", _, "field", _, "choice", _]) {
+        return Some("A choice of the clients' records is added, renamed or put away by client_template, never taken out. Nothing was changed.".to_string());
+    }
     // The table written whole would set it, or put it back to Sioul's default.
-    if key == table::SCANS_FOLDER || (key == "letters" && !value.as_object().is_some_and(|map| !map.contains_key("inbox"))) {
+    if key == table::SCANS_FOLDER || key == "letters" {
         return Some(format!("“{}”: {} Nothing was changed.", table::SCANS_FOLDER, table::SCANS_FOLDER_KEPT));
     }
     if key == "device" || key.starts_with("device.") {
@@ -339,6 +347,20 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
         _ => {}
     }
     None
+}
+
+/// Whether the clients' template still marks as health what it did: the same
+/// folders, each in the same one, kinds and fields, each with the same mark and
+/// each still read (what does not read, or is not there, counts as health:
+/// `file::folder_health_by`), and the versions records are read against.
+fn marks_kept(before: &toml::Value, after: &toml::Value) -> bool {
+    let marks = |file: &toml::Value| {
+        let settings = file.get("clients").map(sioul_core::clients::template::Settings::of).unwrap_or_default();
+        let folders: Vec<_> = settings.folder.into_iter().map(|(id, f)| (id, f.parent, f.health)).collect();
+        let kinds: Vec<_> = settings.kind.into_iter().map(|(id, k)| (id, k.health, k.field.into_iter().map(|(id, f)| (id, f.health)).collect::<Vec<_>>())).collect();
+        (folders, kinds, settings.folders_version, settings.kinds_version)
+    };
+    marks(before) == marks(after)
 }
 
 /// One field of one availability (`agenda.availabilities.<id>.<field>`, a key
@@ -675,6 +697,7 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
     let entries = catalogue();
     let source = crate::files::read_to_string(path).unwrap_or_default();
     let mut file = toml::Value::Table(source.parse::<toml::Table>().map_err(|e| format!("config.toml cannot be read as TOML: {e}"))?);
+    let as_it_is = file.clone();
     for (key, value) in &given {
         if let Some(why) = refusal(key, value, sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability)) {
             return Err(format!("{why} Nothing was changed."));
@@ -706,6 +729,9 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
     }
     // The whole configuration, as it would be: one value of the wrong kind would leave it unreadable.
     file.clone().try_into::<Config>().map_err(|e| format!("The configuration would not read with that: {e}. Nothing was changed."))?;
+    if !marks_kept(&as_it_is, &file) {
+        return Err("That would change what counts as health in the clients' files (a folder's place, a folder, a kind or a field added, taken out or no longer read): client_template changes the template, and a health mark is the person's alone. Nothing was changed.".into());
+    }
     // Each value in the range the window holds it to; null is Sioul's default again.
     for (key, value) in &mut given {
         if let Some(refusal) = range_of(key).filter(|_| !value.is_null()).and_then(|takes| takes.refusal(key, value)) {

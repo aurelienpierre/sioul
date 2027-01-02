@@ -757,11 +757,11 @@ pub fn add_row_marked(door: &dyn Door, id: &str, kind: &str, when: &str, fields:
     let at = written_on(door, id)?;
     let id = at.as_str();
     let def = settings.kind.get(checked(kind)?).filter(|k| k.archived == 0).ok_or(Error::NotFound)?;
+    // What its kind or a field makes of it is read each time, never written as its own mark.
     let fields: BTreeMap<String, toml::Value> = fields.into_iter().filter(|(k, v)| def.field.contains_key(k) && !blank(v)).collect();
     if fields.is_empty() {
         return Err(Error::Empty);
     }
-    let health = health || row_health_by(Some(def), &fields).is_some();
     let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, supplies: Vec::new(), fields };
     let text = toml::to_string(&file).map_err(|_| Error::Refused("row"))?;
     let generation = door.write(&row_path(id, kind, &file.id), text.as_bytes(), Expect::Absent)?;
@@ -1005,7 +1005,8 @@ fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, m
         row: row.to_string(),
         media: media.to_string(),
         size: bytes.len() as u64,
-        health: folder_health(settings, &own_folders(door, id)?, folder),
+        // Its own mark alone: its folder's is read each time.
+        health: false,
         made: jiff::Timestamp::now().to_string(),
         has_text: false,
         source: source.replace(['\n', '\r'], " ").trim().to_string(),
@@ -1064,13 +1065,13 @@ fn change_attachment_read(door: &dyn Door, id: &str, file: &str, generation: Opt
     out.ok_or(Error::NotFound)
 }
 
-/// An attachment put in folder `to` ("" the file's root); a folder marked as
-/// health marks what enters it, as one attached there would be.
+/// An attachment put in folder `to` ("" the file's root); health by the folder
+/// it leaves and not by the one it enters, it takes the mark as its own.
 pub fn move_attachment(door: &dyn Door, id: &str, file: &str, to: &str, settings: &Settings) -> Result<Attachment, Error> {
-    let health = folder_health(settings, &own_folders(door, id)?, to);
+    let own = own_folders(door, id)?;
     change_attachment(door, id, file, &|a| {
+        a.health |= leaves_health(settings, &own, &a.folder, to);
         a.folder = to.to_string();
-        a.health |= health;
     })
 }
 
@@ -1114,8 +1115,10 @@ fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {
 /// ("" the file's root). How many moved.
 pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<usize, Error> {
     let mut moved = 0;
+    let health = move_keeps_health(door, id, from, to, settings)?;
     for head in notes(door, id)?.items.into_iter().filter(|n| n.folder == from) {
         if let Some(mut n) = note(door, id, &head.id)? {
+            n.health |= health;
             n.folder = to.to_string();
             write_note(door, id, &n, settings)?;
             moved += 1;
@@ -1135,12 +1138,45 @@ fn own_folders(door: &dyn Door, id: &str) -> Result<BTreeMap<String, FolderDef>,
     Ok(super::record::read(door, id)?.map(|c| c.own_folders).unwrap_or_default())
 }
 
-/// Whether what is in `folder` is health by it: the folder, or the one it is
-/// in, is marked, in the template or among the client's own (`own`).
-pub fn folder_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> bool {
+/// What makes what is in a folder health.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderHealth {
+    /// The folder, or the one it is in, is marked.
+    Marked,
+    /// One of the two is not in this device's template, or does not read there: its mark cannot be told.
+    Unknown,
+}
+
+/// What makes what is in `folder` health, in the template or among the
+/// client's own folders (`own`); None at the file's root.
+pub fn folder_health_by(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> Option<FolderHealth> {
+    if folder.is_empty() {
+        return None;
+    }
     let of = |id: &str| [settings.folder.get(id), own.get(id)].into_iter().flatten().collect::<Vec<_>>();
     let mine = of(folder);
-    mine.iter().any(|f| f.health) || mine.iter().any(|f| !f.parent.is_empty() && of(&f.parent).iter().any(|up| up.health))
+    let above: Vec<_> = mine.iter().filter(|f| !f.parent.is_empty()).map(|f| of(&f.parent)).collect();
+    if mine.iter().chain(above.iter().flatten()).any(|f| f.health) {
+        Some(FolderHealth::Marked)
+    } else {
+        (mine.is_empty() || above.iter().any(Vec::is_empty)).then_some(FolderHealth::Unknown)
+    }
+}
+
+/// Whether what is in `folder` is health by it (`folder_health_by`).
+pub fn folder_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> bool {
+    folder_health_by(settings, own, folder).is_some()
+}
+
+/// Whether a thing moved from a folder to another is no longer health by what it is in.
+fn leaves_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, from: &str, to: &str) -> bool {
+    folder_health(settings, own, from) && !folder_health(settings, own, to)
+}
+
+/// Whether a thing of client `id` moved from folder `from` to `to` takes a
+/// health mark of its own: what made it health stays behind.
+pub fn move_keeps_health(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<bool, Error> {
+    Ok(leaves_health(settings, &own_folders(door, id)?, from, to))
 }
 
 /// What makes a row health beside its own mark.
@@ -1149,34 +1185,42 @@ pub enum RowHealth<'a> {
     Kind,
     /// A marked field it holds a value of, by its definition.
     Field(&'a FieldDef),
+    /// Its kind, or a field it fills, is not in this device's template or does
+    /// not read there, or the row was written with a newer one: what is marked
+    /// cannot be told.
+    Unknown,
 }
 
-/// What of its kind makes a row holding `fields` health: the kind marked, or
-/// one of the fields filled (one removed from the template since too).
-pub fn row_health_by<'a>(kind: Option<&'a KindDef>, fields: &BTreeMap<String, toml::Value>) -> Option<RowHealth<'a>> {
-    let kind = kind?;
+/// What of its kind makes a row health: the kind marked, one of the fields
+/// filled (one removed from the template since too), or a template this
+/// device does not have whole.
+pub fn row_health_by<'a>(settings: &'a Settings, row: &Row) -> Option<RowHealth<'a>> {
+    let Some(kind) = settings.kind.get(&row.kind) else { return Some(RowHealth::Unknown) };
     if kind.health {
         return Some(RowHealth::Kind);
     }
-    fields.iter().filter(|(_, v)| !blank(v)).find_map(|(id, _)| kind.field.get(id).filter(|f| f.health)).map(RowHealth::Field)
+    let filled = || row.fields.iter().filter(|(_, v)| !blank(v)).map(|(id, _)| kind.field.get(id));
+    let unknown = || row.schema > settings.kinds_version || filled().any(|f| f.is_none());
+    filled().flatten().find(|f| f.health).map(RowHealth::Field).or_else(|| unknown().then_some(RowHealth::Unknown))
 }
 
-/// A health mark set on, or taken off, a note, a row or an attachment, over
-/// the version read (`read`, its generation): one changed since is
-/// `Error::Changed`, nothing written.
+/// A health mark set on, or taken off, a note, a row or an attachment. Taken
+/// off, it goes over the version read alone (`read`, its generation): one
+/// changed since is `Error::Changed`, nothing written. Set on, it goes over
+/// whatever is there: in doubt, it is health.
 pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bool, read: u64, settings: &Settings) -> Result<(), Error> {
     use super::address::Address as A;
     match address {
         A::Note { client, note } => {
             let mut n = self::note(door, client, note)?.ok_or(Error::NotFound)?;
-            if n.generation != read {
+            if !health && n.generation != read {
                 return Err(Error::Changed);
             }
             n.health = health;
             write_note(door, client, &n, settings).map(|_| ())
         }
-        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), read: Some(read), ..Default::default() }, settings).map(|_| ()),
-        A::File { client, file } => change_attachment_read(door, client, file, Some(read), &|a| a.health = health).map(|_| ()),
+        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), read: (!health).then_some(read), ..Default::default() }, settings).map(|_| ()),
+        A::File { client, file } => change_attachment_read(door, client, file, (!health).then_some(read), &|a| a.health = health).map(|_| ()),
         _ => Err(Error::Refused("a health mark goes on a note, a row or an attachment")),
     }
 }
@@ -1185,12 +1229,27 @@ pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bo
 /// attachment, or a part of the template its contents use (a kind, a field
 /// filled, a folder holding something, or the one that folder is in); the
 /// other version of one of them, kept by the sharing until the person
-/// settles it, too.
+/// settles it, too; and what a client joined into this one still holds
+/// under its own folder (a part that did not open then).
 ///
-/// **Fails closed**: a note, an attachment or a row that does not open
-/// cannot be told free of a health mark, so it counts as one (what a health
-/// mark protects is then protected: an invoice named by its number alone).
+/// **Fails closed**: a note, an attachment or a row that does not open, and
+/// a folder, a kind or a field this device's template does not have or does
+/// not read, cannot be told free of a health mark, so each counts as one (what
+/// a health mark protects is then protected: an invoice named by its number alone).
 pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bool, Error> {
+    if folder_holds_health(door, id, settings)? {
+        return Ok(true);
+    }
+    for c in super::record::joined_into(door, id)? {
+        if folder_holds_health(door, &c.id, settings)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `holds_health` of what lies under client `id`'s own folder.
+fn folder_holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bool, Error> {
     let own = own_folders(door, id)?;
     let notes = notes(door, id)?;
     if notes.damaged > 0 || notes.items.iter().any(|n| n.health || folder_health(settings, &own, &n.folder)) {
@@ -1205,12 +1264,11 @@ pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bo
         return Ok(true);
     }
     for head in rows.items {
-        let kind = settings.kind.get(&head.kind);
-        if kind.is_some_and(|k| k.health) {
+        if settings.kind.get(&head.kind).is_none_or(|k| k.health) {
             return Ok(true);
         }
         match row(door, id, &head.kind, &head.id) {
-            Ok(Some(r)) if r.health || row_health_by(kind, &r.fields).is_some() => return Ok(true),
+            Ok(Some(r)) if r.health || row_health_by(settings, &r).is_some() => return Ok(true),
             Ok(_) => {}
             Err(_) => return Ok(true),
         }

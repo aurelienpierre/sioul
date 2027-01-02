@@ -20,7 +20,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 
 **Clients** is the last of the places. **⚙** ▸ **What you call them** gives it your own word: patients, members, students. **Archive a client by itself** puts away those you have not seen for the years you choose (never, until you say so). Sioul leaves in the list a client with an appointment to come or one that repeats, a project still open, or a newer note, and tells you how many it archived, with **Undo**. It never erases anything. A client you take out of the archive stays out for as many years again.
 
-**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
+**How long you keep a client's file**, in the same place, is for what the law or your profession asks of you: the years after the last contact. The last appointment counts even once you deleted it or ended a series: Sioul notes its day, once a day, while your calendar holds it. Once an archived client is past them, **All** says so, and erasing their file stays your own choice. If you say that yours is a health profession bound by secrecy, Sioul refuses to erase a file before its time; while you have not answered, it tells you until when a file that holds health should be kept, and lets you erase it. Which time applies to you depends on your country and your trade; in France, the CNIL gives twenty years after the last care for a patient's file.
 
 - **Today**: the clients of today's and tomorrow's appointments. When an appointment's title holds one client's name and nothing else says who comes, Sioul asks **With…?**: press it to tie the two.
 - **All**: every client, with whose business they are and the last day something happened (an appointment, a record, an invoice); the archived ones are folded at the end. **Search** looks everywhere at once: names, cards, descriptions, notes, records, attachments' names, and the text of the PDF files attached on a computer. Each result says where the words are, and opens it.
@@ -33,7 +33,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, each one press away.
-- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders, marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders (out of a folder marked as health, it stays health), marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
 - **History**: what happened, on one line of time.
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
@@ -78,17 +78,17 @@ The arrow at the end of a field's row opens its settings:
 
 A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**.
 
-Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again.
+Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again. Until then, its row opens on its health mark alone.
 
 ## Health {#health}
 
 Mark what is about someone's health, and Sioul keeps the invoices you issue to that client from AI agents until you let them into your clients' files, and their name out of the name of the printed copy. In **Folders and records…**, mark a folder, a kind of record or a field: the arrow at the end of its row, or **Its settings and fields** for a kind. In a client's file, mark one note or one record by **Health** in its form, and one attachment by its **⋮**.
 
-What is marked says **Health** on its line. What is in a marked folder, a record of a marked kind and a record that fills a marked field are health too: Sioul says which makes it so, and you take the mark off there. An invoice you already issued stays as it was.
+What is marked says **Health** on its line. What is in a marked folder, a record of a marked kind and a record that fills a marked field are health too: Sioul says which makes it so, and you take the mark off there, once Sioul has told you that what relied on it is no longer health. What leaves a marked folder stays health, until you say otherwise. A device that does not have all your folders and kinds of record yet counts what it cannot place as health. An invoice you already issued stays as it was.
 
 Once something is marked, **⚙** asks whether yours is a health profession bound by secrecy. If you answer no, the page of a client whose file holds a mark offers to note the day they agreed, on their card.
 
-**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times).
+**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times). If clients' files stay on this device, make those clients' invoices here: your other devices keep what they already had, and may not know what changed since. When you let the files travel again, what your other devices hold takes its place for anything changed on both sides; your version stays beside it, and you choose.
 
 ## Not there yet {#not-there-yet}
 

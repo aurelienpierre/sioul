@@ -396,6 +396,30 @@ Item {
             mock.shareAct = null
         }
 
+        // Clients' files switched on again: whose version stands is said first, and nothing is
+        // switched until it is confirmed. The sync app's question is not theirs.
+        function test_clients_files_switched_on_say_whose_version_stands() {
+            const held = []
+            mock.shareAct = (token, name, json) => held.push({ token: token, name: name, args: JSON.parse(json) })
+            mock.parts = [{ id: "clients", name: "Clients' files", on: false, refused: "" }]
+            panel.reload()
+            wait(50)
+            const part = () => walk(panel, i => i.objectName === "sharePart:clients", [])[0]
+            const says = () => walk(panel, i => i.text === panel.sioul.text("clients-share-again") && i.visible, []).length
+            compare(says(), 0)
+            part().toggle()
+            part().toggled()
+            tryVerify(() => says() === 1, 2000)
+            tryVerify(() => !part().checked, 2000, "off until then")
+            compare(held.length, 0)
+            walk(panel, i => i.text === panel.sioul.text("share-switch-on") && i.visible && i.clicked !== undefined, [])[0].clicked()
+            compare(held.map(h => [h.name, h.args.part, h.args.on]), [["part", "clients", true]])
+            tryVerify(() => says() === 0, 2000)
+            mock.shareActed(held[0].token, "")
+            mock.parts = []
+            mock.shareAct = null
+        }
+
         // Review 97 R97-12: a part switched with no problem keeps the value asked until a status
         // read agrees: a read made before the write (still « off ») does not flip it back. Once a
         // read agrees, the switch follows the status again; a second read that still disagrees

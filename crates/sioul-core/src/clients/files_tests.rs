@@ -140,14 +140,16 @@ fn the_folder_tree_evolves_without_rewriting_files() {
     assert_eq!(file::move_folder_contents(&door, &client.id, "pictures", "consents", &s).unwrap(), 2);
     assert!(file::notes(&door, &client.id).unwrap().items.iter().all(|n| n.folder == "consents"));
     assert!(file::attachments(&door, &client.id).unwrap().items.iter().all(|a| a.folder == "consents"));
-    // One attachment alone, out of its folder and into another: a folder marked for health marks it, and leaving keeps the mark.
+    // One attachment alone, out of its folder and into another: health by the folder while it is there,
+    // and by its own mark once it leaves; the folder entered writes none.
     let one = file::attachments(&door, &client.id).unwrap().items[0].id.clone();
     let mut marked = s.clone();
     marked.folder.get_mut("consents").unwrap().health = true;
-    let moved = file::move_attachment(&door, &client.id, &one, "", &marked).unwrap();
+    let moved = file::move_attachment(&door, &client.id, &one, "", &s).unwrap();
     assert_eq!((moved.folder.as_str(), moved.health), ("", false));
-    assert!(file::move_attachment(&door, &client.id, &one, "consents", &marked).unwrap().health);
-    assert!(file::move_attachment(&door, &client.id, &one, "", &marked).unwrap().health, "never unmarked by a move");
+    assert!(!file::move_attachment(&door, &client.id, &one, "consents", &marked).unwrap().health);
+    assert!(file::move_attachment(&door, &client.id, &one, "", &marked).unwrap().health, "the mark leaves with it");
+    assert!(file::move_attachment(&door, &client.id, &one, "pictures", &marked).unwrap().health, "never unmarked by a move");
     // Undo puts the part back, the version raised again.
     let removed = template::remove_folder(&path, "consents").unwrap();
     template::undo(&path, &removed).unwrap();
@@ -709,9 +711,9 @@ fn marked(what: &str) -> Settings {
     Settings::of(&toml::from_str(&text).unwrap())
 }
 
-/// A health mark set on a note, a record and an attachment goes over the version read: one
-/// changed since is refused, the mark and the change both as they were; set or taken off, the
-/// client's file holds health, or no longer, at once.
+/// A health mark taken off a note, a record or an attachment goes over the version read: one
+/// changed since is refused, the mark and the change both as they were. Set on, it goes over
+/// whatever is there. Either way, the client's file holds health, or no longer, at once.
 #[test]
 fn a_health_mark_goes_over_what_was_read_and_counts_at_once() {
     use super::address::Address;
@@ -735,10 +737,9 @@ fn a_health_mark_goes_over_what_was_read_and_counts_at_once() {
         assert!(!file::holds_health(&door, &client, &s).unwrap());
         let (_, before) = read(&what);
         change(&what).unwrap();
-        assert_eq!(file::set_health(&door, &what, true, before, &s), Err(super::Error::Changed), "{what:?}");
         let (health, now) = read(&what);
-        assert!(!health);
-        file::set_health(&door, &what, true, now, &s).unwrap();
+        assert!(!health && now != before);
+        file::set_health(&door, &what, true, before, &s).unwrap();
         assert!(read(&what).0 && file::holds_health(&door, &client, &s).unwrap(), "{what:?}");
         assert_eq!(file::set_health(&door, &what, false, now, &s), Err(super::Error::Changed), "taken off over the marked one alone");
         file::set_health(&door, &what, false, read(&what).1, &s).unwrap();
@@ -771,7 +772,9 @@ fn a_mark_of_the_template_reaches_what_uses_it() {
         file::write_note(&door, &client, &file::Note { folder: folder.into(), ..now }, &plain).unwrap();
         assert!(holds(&marked("folder")) && !holds(&plain), "{folder}");
     }
-    assert!(file::attach(&door, &client, "Plan.pdf", "signed", "", "application/pdf", b"%PDF", &marked("folder")).unwrap().health, "one attached in a folder of a marked one");
+    file::remove_note(&door, &client, &note.id).unwrap();
+    let pdf = file::attach(&door, &client, "Plan.pdf", "signed", "", "application/pdf", b"%PDF", &marked("folder")).unwrap();
+    assert!(!pdf.health && holds(&marked("folder")) && !holds(&plain), "one attached in a folder of a marked one: by it alone");
     // A folder of this client's alone.
     let other = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap().id;
     file::write_note(&door, &other, &file::Note { folder: "x-rays".into(), text: "x".into(), ..Default::default() }, &plain).unwrap();
@@ -780,6 +783,166 @@ fn a_mark_of_the_template_reaches_what_uses_it() {
     assert!(!file::holds_health(&door, &other, &plain).unwrap());
     own(true);
     assert!(file::holds_health(&door, &other, &plain).unwrap());
+}
+
+/// What is made while its kind, a field it fills or its folder is marked takes no mark of its own:
+/// once that mark is off, the new ones and the older ones are alike, none of them health.
+#[test]
+fn a_mark_of_the_template_is_written_on_nothing() {
+    for what in ["kind", "field", "folder"] {
+        let door = Memory::new();
+        let (on, off) = (marked(what), marked(""));
+        let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+        let add = |s: &Settings| file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("skin", "Dry".into())]), s).unwrap();
+        let attach = |s: &Settings| file::attach(&door, &client, "Plan.pdf", "consents", "", "application/pdf", b"%PDF", s).unwrap();
+        assert!(!add(&off).health && !attach(&off).health);
+        assert!(!add(&on).health && !attach(&on).health, "{what}");
+        assert!(file::holds_health(&door, &client, &on).unwrap(), "{what}");
+        assert!(!file::holds_health(&door, &client, &off).unwrap(), "{what}: unmarked, none is");
+        // The person's own tick is theirs.
+        assert!(file::add_row_marked(&door, &client, "visit", "2026-11-04", fields(&[("skin", "Dry".into())]), true, &on).unwrap().health);
+        assert!(file::holds_health(&door, &client, &off).unwrap(), "{what}");
+    }
+}
+
+/// A note and an attachment put in a folder before it was marked, then filed in one that is not:
+/// each takes the mark with it, one alone or all that the folder holds. From a marked folder to
+/// one in it, they need none of their own.
+#[test]
+fn what_leaves_a_marked_folder_stays_health() {
+    let door = Memory::new();
+    let (on, off) = (marked("folder"), marked(""));
+    for whole in [false, true] {
+        let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+        let note = file::write_note(&door, &client, &file::Note { folder: "consents".into(), text: "x".into(), ..Default::default() }, &off).unwrap().id;
+        let pdf = file::attach(&door, &client, "Plan.pdf", "consents", "", "application/pdf", b"%PDF", &off).unwrap().id;
+        let own = || (file::note(&door, &client, &note).unwrap().unwrap().health, file::attachments(&door, &client).unwrap().items[0].health);
+        let go = |from: &str, to: &str| {
+            if whole {
+                assert_eq!(file::move_folder_contents(&door, &client, from, to, &on).unwrap(), 2);
+            } else {
+                file::move_attachment(&door, &client, &pdf, to, &on).unwrap();
+            }
+        };
+        assert!(!file::move_keeps_health(&door, &client, "consents", "signed", &on).unwrap() && file::move_keeps_health(&door, &client, "consents", "", &on).unwrap());
+        go("consents", "signed");
+        assert_eq!(own(), (false, false), "still health by its folder");
+        go("signed", "");
+        assert_eq!(own(), (whole, true));
+        assert!(file::holds_health(&door, &client, &off).unwrap());
+    }
+}
+
+/// What this device's template does not have, or does not read, cannot be told free of a mark: the
+/// folder of a note or an attachment, the one it is in, a record's kind, a field it fills, and a
+/// record of a newer template. In the other version of each too. A folder of the client's own is known.
+#[test]
+fn what_the_template_cannot_tell_counts_as_health() {
+    let plain = marked("");
+    let without = |change: &dyn Fn(&mut Settings)| {
+        let mut s = plain.clone();
+        change(&mut s);
+        s
+    };
+    let unread = |from: &str, to: &str| {
+        let text = "folders_version = 1\nkinds_version = 1\n[folder.consents]\nname = \"Consents\"\nplace = 1\n[folder.signed]\nname = \"Signed\"\nparent = \"consents\"\n[kind.visit]\nname = \"Visit\"\nplace = 1 # kind\n[kind.visit.field.skin]\nname = \"Skin\"\ntype = \"line\"\n";
+        assert!(text.contains(from));
+        Settings::of(&toml::from_str(&text.replacen(from, to, 1)).unwrap())
+    };
+    let cases: Vec<(&str, &str, Settings)> = vec![
+        ("no template", "note", Settings::default()),
+        ("no template", "file", Settings::default()),
+        ("no template", "row", Settings::default()),
+        ("no folder", "note", without(&|s| drop(s.folder.remove("signed")))),
+        ("no folder", "file", without(&|s| drop(s.folder.remove("signed")))),
+        ("no parent", "note", without(&|s| drop(s.folder.remove("consents")))),
+        ("no kind", "row", without(&|s| drop(s.kind.remove("visit")))),
+        ("no field", "row", without(&|s| drop(s.kind.get_mut("visit").unwrap().field.remove("skin")))),
+        ("older", "row", without(&|s| s.kinds_version = 0)),
+        ("a folder that does not read", "note", unread("place = 1", "place = \"x\"")),
+        ("a kind that does not read", "row", unread("place = 1 # kind", "place = \"x\"")),
+    ];
+    for (why, what, s) in &cases {
+        let door = Memory::new();
+        let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+        let path = match *what {
+            "note" => file::note_path(&client, &file::write_note(&door, &client, &file::Note { folder: "signed".into(), text: "x".into(), ..Default::default() }, &plain).unwrap().id),
+            "file" => file::attachment_paths(&client, &file::attach(&door, &client, "Plan.pdf", "signed", "", "application/pdf", b"%PDF", &plain).unwrap().id).1,
+            _ => file::row_path(&client, "visit", &file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("skin", "Dry".into())]), &plain).unwrap().id),
+        };
+        assert!(!file::holds_health(&door, &client, &plain).unwrap(), "{what}");
+        assert!(file::holds_health(&door, &client, s).unwrap(), "{why}: {what}");
+        // The same as the other version of a part that is plain itself.
+        let (stem, extension) = path.rsplit_once('.').unwrap();
+        let text = file::part_text(&door, &path).unwrap().unwrap();
+        door.write_copy(&format!("{stem} (conflict 2026-11-05 16.05).{extension}"), text.as_bytes()).unwrap();
+        assert!(!super::copies::hold_health(&door, &client, &plain, &BTreeMap::new()).unwrap(), "{what}");
+        assert!(super::copies::hold_health(&door, &client, s, &BTreeMap::new()).unwrap(), "{why}: {what}, its other version");
+    }
+    // At the file's root, or in a folder of the client's own, nothing is unknown.
+    let door = Memory::new();
+    let client = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap().id;
+    record::change(&door, &client, &record::Change { own_folders: vec![("x-rays".into(), Some(template::FolderDef { name: "X-rays".into(), ..Default::default() }))], ..Default::default() }).unwrap();
+    for folder in ["", "x-rays"] {
+        file::write_note(&door, &client, &file::Note { folder: folder.into(), text: "x".into(), ..Default::default() }, &plain).unwrap();
+    }
+    assert!(!file::holds_health(&door, &client, &Settings::default()).unwrap());
+}
+
+/// A folder renamed here, marked health by another device meanwhile: undoing the name leaves the mark.
+#[test]
+fn undoing_a_folder_s_name_leaves_its_mark() {
+    let path = config_file("undo-mark");
+    let id = template::add_folder(&path, "Consents", "").unwrap().id;
+    let renamed = template::rename_folder(&path, &id, "Signed").unwrap();
+    template::mark_folder(&path, &id, true).unwrap();
+    template::undo(&path, &renamed).unwrap();
+    let folder = settings(&path).folder[&id].clone();
+    assert_eq!((folder.name.as_str(), folder.health), ("Consents", true));
+}
+
+/// A folder, a kind or a field marked, or one a start marks: the question of the health
+/// profession has its place from then on, also once the mark is off or undone.
+#[test]
+fn a_mark_of_the_template_gives_the_question_its_place() {
+    let asked = |path: &std::path::Path| {
+        let config: crate::config::Config = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        crate::settings::for_view("clients", &config, &crate::i18n::Translator::new("en"), &[], None).iter().any(|s| s.key == crate::settings::HEALTH_PROFESSION)
+    };
+    type Mark = fn(&std::path::Path, bool) -> template::Evolved;
+    let marks: [(&str, Mark); 3] = [
+        ("folder", |path, on| template::mark_folder(path, "consents", on).unwrap()),
+        ("kind", |path, on| template::set_kind(path, "visit", &template::KindChange { health: Some(on), ..Default::default() }).unwrap()),
+        ("field", |path, on| template::set_field(path, "visit", "skin", &template::FieldChange { health: Some(on), ..Default::default() }).unwrap()),
+    ];
+    for (what, mark) in marks {
+        let path = config_file(&format!("asks-{what}"));
+        template::add_folder(&path, "Consents", "").unwrap();
+        template::add_kind(&path, "Visit").unwrap();
+        template::add_field(&path, "visit", "Skin", "line").unwrap();
+        assert!(!asked(&path), "{what}");
+        mark(&path, true);
+        assert!(asked(&path), "{what}");
+        mark(&path, false);
+        assert!(asked(&path), "{what}: unmarked");
+        let again = mark(&path, true);
+        template::undo(&path, &again).unwrap();
+        assert!(asked(&path), "{what}: undone");
+    }
+    let path = config_file("asks-start");
+    template::start_from(&path, "care", "en").unwrap();
+    let by_it: Vec<String> = settings(&path).folder.into_iter().filter(|(_, f)| f.health).map(|(id, _)| id).collect();
+    assert!(!by_it.is_empty() && asked(&path) && !settings(&path).protect.health_marked, "the start sets nothing of the person's");
+    for (id, kind) in settings(&path).kind {
+        template::set_kind(&path, &id, &template::KindChange { health: Some(false), ..Default::default() }).unwrap();
+        for field in kind.field.keys() {
+            template::set_field(&path, &id, field, &template::FieldChange { health: Some(false), ..Default::default() }).unwrap();
+        }
+    }
+    for id in by_it {
+        template::mark_folder(&path, &id, false).unwrap();
+    }
+    assert!(asked(&path), "its marks taken off");
 }
 
 /// A note, a record or an attachment marked on one device while another changed it: the two

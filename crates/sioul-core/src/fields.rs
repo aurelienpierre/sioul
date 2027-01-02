@@ -1028,8 +1028,18 @@ const MOVEMENT_FACTS: &[Fact] = &[
 /// work accounts, the spam filter's tools; the clients' files and what is
 /// tied to a client; the master switch of AI agents; the person's own
 /// health, whose row writes the persons' store). Agents never change their
-/// own access.
-pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai", crate::agents::OWN_HEALTH_KEY];
+/// own access; nor what keeps a client's file from being erased too soon
+/// (the keeping time, the answer on the health profession and what has it asked).
+pub const ACCESS_SWITCHES: &[&str] = &[
+    "mcp",
+    "clients.protect.agents_files",
+    "clients.protect.keep_tied",
+    "clients.protect.health_profession",
+    "clients.protect.health_marked",
+    "clients.protect.kept_years",
+    "features.ai",
+    crate::agents::OWN_HEALTH_KEY,
+];
 
 /// Where scans arrive: every PDF and picture there is read as a letter, whose
 /// text agents get. Set by the person alone, in Settings (the owner's yes of

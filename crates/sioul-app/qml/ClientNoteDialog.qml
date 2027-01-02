@@ -32,7 +32,23 @@ SafeDialog {
     readonly property var folderIds: [""].concat(dialog.folders.map(f => f.id))
     // Its own health mark, as the form holds it; its folder's, in words, which it can't take off ("" none).
     property bool health: false
-    readonly property string healthBy: (dialog.folders.find(f => f.id === dialog.folder) || {}).health_by || ""
+    readonly property string healthBy: dialog.byFolder(dialog.folder)
+    // The mark was ticked by leaving the folder that says it, not by hand: back in it, it goes.
+    property bool carried: false
+
+    function byFolder(id) {
+        return (dialog.folders.find(f => f.id === id) || {}).health_by || ""
+    }
+    // Out of the folder that made it health, the note keeps the mark as its own, ticked in sight.
+    function choose(folder) {
+        const was = dialog.healthBy
+        dialog.folder = folder
+        dialog.chosen = true
+        if (was !== "" && dialog.healthBy === "" && !dialog.health && dialog.byFolder(dialog.note.folder || "") !== "")
+            dialog.health = dialog.carried = true
+        else if (dialog.healthBy !== "" && dialog.carried)
+            dialog.health = dialog.carried = false
+    }
 
     readonly property Asked noteAsk: Asked {
         sioul: dialog.sioul
@@ -53,6 +69,7 @@ SafeDialog {
         textField.show(note.text)
         dialog.folder = note.folder || ""
         dialog.health = note.health === true
+        dialog.carried = false
         dialog.chosen = note.id === ""
         dialog.place()
         Qt.callLater(() => (note.title === "" ? titleField : textField).forceActiveFocus())
@@ -87,7 +104,8 @@ SafeDialog {
         const asked = { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), generation: dialog.note.generation }
         if (dialog.chosen)
             asked.folder = dialog.folder
-        if (dialog.healthBy === "" && dialog.health !== (dialog.note.health === true))
+        // Said too when the folder no longer says it: unticked there, it is not health.
+        if (dialog.health !== (dialog.note.health === true) || dialog.healthBy === "" && dialog.byFolder(dialog.note.folder || "") !== "")
             asked.health = dialog.health
         dialog.page.act("note", asked, answer => {
             dialog.saving = false
@@ -140,10 +158,7 @@ SafeDialog {
                 model: [dialog.sioul.text("clients-no-folder")].concat(dialog.folders.map(f => dialog.theme.plain(f.name)))
                 Accessible.name: dialog.sioul.text("clients-folder")
                 onModelChanged: dialog.place()
-                onActivated: index => {
-                    dialog.folder = dialog.folderIds[index] || ""
-                    dialog.chosen = true
-                }
+                onActivated: index => dialog.choose(dialog.folderIds[index] || "")
             }
             HealthMark {
                 objectName: "clientNoteHealth"
@@ -152,7 +167,10 @@ SafeDialog {
                 theme: dialog.theme
                 on: dialog.health
                 by: dialog.healthBy
-                onMarked: on => dialog.health = on
+                onMarked: on => {
+                    dialog.health = on
+                    dialog.carried = false
+                }
             }
             MarkdownField {
                 id: textField

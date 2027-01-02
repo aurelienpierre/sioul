@@ -110,7 +110,7 @@ pub(super) fn hold_health(door: &dyn Door, id: &str, settings: &super::template:
         let by = match &part {
             Part::Note(note) => file::folder_health(settings, own, &file::read_note(note, &text, 0).folder),
             Part::Attachment(_) => toml::from_str::<file::Attachment>(&text).is_ok_and(|a| file::folder_health(settings, own, &a.folder)),
-            Part::Row(kind, row) => file::parse_row("", kind, row, &text, 0).is_ok_and(|r| file::row_health_by(settings.kind.get(kind), &r.fields).is_some()),
+            Part::Row(kind, row) => file::parse_row("", kind, row, &text, 0).is_ok_and(|r| file::row_health_by(settings, &r).is_some()),
             Part::Record | Part::Description => false,
         };
         if by || own_mark(&part, &text).unwrap_or(true) {
