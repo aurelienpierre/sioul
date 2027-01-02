@@ -2001,8 +2001,8 @@ CardFrame {
             head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
             onAreaToggled: (id, on) => panel.setArea(id, on)
         }
-        // How important it is (docs/tasks.md, "Important, normal, can wait"): always there, faint
-        // while it is normal, and its icon alone then on a phone, so that the row stays one; no
+        // How important it is (docs/tasks.md, "Important, normal, can wait"): faint while it is
+        // normal, and on a phone not there then, where it wrapped its row: in ⋮ (`moreMenu`). No
         // date and no hour is asked for it.
         Pill {
             id: importancePill
@@ -2011,8 +2011,9 @@ CardFrame {
 
             objectName: "taskImportance"
             iconName: ({ "important": "mail-flag", "can-wait": "list-remove" })[panel.importanceNow()] || "view-sort"
+            visible: !panel.theme.compact || panel.form || !importancePill.faint
             enabled: panel.canEdit && panel.keeps("priority")
-            word: importancePill.faint && panel.theme.compact ? "" : panel.sioul.text("task-importance-" + panel.importanceNow())
+            word: panel.sioul.text("task-importance-" + panel.importanceNow())
             faint: panel.importanceNow() === "normal"
             Accessible.name: panel.sioul.textWith("task-pill-importance", "name", panel.sioul.text("task-importance-" + panel.importanceNow()))
             chosen: importanceMenu.item !== null && importanceMenu.item.visible
@@ -5102,6 +5103,14 @@ CardFrame {
             SioulMenu {
                 objectName: "taskMoreMenu"
 
+                // A normal task's importance on a phone, where its pill is not shown.
+                MenuItem {
+                    objectName: "taskDetail:importance"
+                    visible: !importancePill.visible && panel.canEdit && panel.keeps("priority")
+                    height: visible ? implicitHeight : 0
+                    text: panel.sioul.text("task-importance") + "…"
+                    onTriggered: Qt.callLater(() => importanceMenu.now().popup(pills, 0, 0))
+                }
                 Repeater {
                     model: panel.detailLines
 

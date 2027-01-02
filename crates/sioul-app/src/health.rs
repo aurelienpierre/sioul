@@ -9206,7 +9206,6 @@ mod tests {
     fn a_reminder_android_refuses_is_never_noted_as_shown() {
         let _files = health_files();
         let (health_path, state_path) = (Health::default_path(), HealthState::default_path());
-        let _ = std::fs::remove_file(DoseReminders::default_path());
         DEVICE.with(|device| *device.borrow_mut() = Some("phone-refused".into()));
         let now = Timestamp::now().as_second();
         std::fs::create_dir_all(health_path.parent().unwrap()).unwrap();
@@ -9252,7 +9251,6 @@ mod tests {
         .unwrap();
         let said: serde_json::Value = serde_json::from_str(&alarm_decide(&crate::hours::Hours::default(), &earlier)).unwrap();
         assert_eq!((said["show"].as_bool(), said["again_at"].as_i64()), (Some(false), Some(0)), "{said}");
-        let _ = std::fs::remove_file(DoseReminders::default_path());
         DEVICE.with(|device| *device.borrow_mut() = None);
     }
 

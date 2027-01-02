@@ -97,7 +97,7 @@ ColumnLayout {
 
         // Its acts side by side at their ease, measured on what is offered, folded or not
         // (« Faites », which folds to its icon, counted at its words' width).
-        readonly property real wanted: [projectAct, kindAct, importanceAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
+        readonly property real wanted: [projectAct, kindAct, areaAct, importanceAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
 
         visible: bar.any || bar.selecting
         Layout.fillWidth: true

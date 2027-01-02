@@ -2678,18 +2678,28 @@ Item {
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").map(c => c.edit.priority), [1])
         }
 
-        // On a phone, the pill of a normal task is its icon alone, its word kept for screen readers.
+        // On a phone, a normal task's importance is in ⋮, its pill there once it says something else.
         function test_a_normal_task_s_importance_takes_little_room_on_a_phone() {
             const host = phoneHost()
             try {
                 host.show({ kind: "step", owner: "t60" })
                 wait(50)
                 const pill = root.find(host.taskPanel, "taskImportance")
-                verify(pill.visible && pill.word === "")
-                verify(pill.Accessible.name !== "")
+                verify(!pill.visible)
+                const more = host.taskPanel.menu("more")
+                more.open()
+                tryVerify(() => more.visible)
+                const line = root.all(more.contentItem, c => c.objectName === "taskDetail:importance")[0]
+                verify(line !== undefined && line.visible && line.height > 0)
+                line.triggered()
+                more.close()
+                const menu = host.taskPanel.menu("importance")
+                tryVerify(() => menu.visible)
+                menu.close()
                 host.taskPanel.detail = Object.assign({}, host.taskPanel.detail, { edit: Object.assign({}, host.taskPanel.detail.edit, { priority: 1 }) })
                 wait(10)
                 compare(pill.word, "task-importance-important")
+                verify(pill.visible && !line.visible)
             } finally {
                 leavePhone()
             }
