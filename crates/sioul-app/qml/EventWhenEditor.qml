@@ -232,6 +232,11 @@ Popup {
                 onTextEdited: editor.startMoved()
                 onAccepted: editor.close()
             }
+            ClockWrong {
+                width: Math.min(implicitWidth, parent.width)
+                fields: [startTime]
+                theme: editor.theme
+            }
         }
         Head {
             visible: editor.writable
@@ -262,11 +267,17 @@ Popup {
                 objectName: "eventEndTime"
                 visible: !allDay.checked
                 end: true
+                midnight: false
                 theme: editor.theme
                 sioul: editor.sioul
                 Accessible.name: editor.sioul.text("event-ends")
                 onTextEdited: editor.follow()
                 onAccepted: editor.close()
+            }
+            ClockWrong {
+                width: Math.min(implicitWidth, parent.width)
+                fields: [endTime]
+                theme: editor.theme
             }
         }
         Item {

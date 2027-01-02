@@ -9690,6 +9690,8 @@ impl qobject::Sioul {
         // The event card's changes and the forms' saves on their way (`eventwrites`).
         self.shared().event_writes.wait_idle(std::time::Duration::from_secs(3));
         self.shared().form_writes.wait_idle(std::time::Duration::from_secs(3));
+        // A site's file just given its place: checked, then written there.
+        crate::downloads::wait_idle(std::time::Duration::from_secs(10));
         // A mail act pressed a moment ago, then an Undo's putting back, on their way.
         self.shared().mail_acts.wait_idle(std::time::Duration::from_secs(3));
         self.shared().undo_writes.wait_idle(std::time::Duration::from_secs(3));

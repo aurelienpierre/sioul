@@ -367,6 +367,8 @@ SafePopup {
                     color: view.theme.muted
                 }
                 ClockField {
+                    id: lainDown
+
                     objectName: "sleepNotedDown"
                     theme: view.theme
                     sioul: view.sioul
@@ -379,13 +381,22 @@ SafePopup {
                     color: view.theme.muted
                 }
                 ClockField {
+                    id: gotUp
+
                     objectName: "sleepNotedUp"
                     theme: view.theme
                     sioul: view.sioul
                     end: true
+                    midnight: false
                     given: [view.editing ? view.editing.up : ""]
                     whose: view.editing ? view.editing.id : ""
                     onEditingFinished: if (view.editing && clock !== "" && clock !== view.editing.up) view.act({ act: "change", id: view.editing.id, field: "up", value: clock })
+                }
+                ClockWrong {
+                    Layout.columnSpan: 2
+                    Layout.maximumWidth: 260
+                    fields: [lainDown, gotUp]
+                    theme: view.theme
                 }
             }
             RowLayout {

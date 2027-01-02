@@ -4233,6 +4233,7 @@ download-refuse-site = Refuser tous les fichiers de ce site jusqu’à sa fermet
 download-place-client = Le dossier d’un client
 download-client-about = Une pièce jointe du client que vous choisissez, dans le dossier que vous choisissez.
 download-client-none = Aucun dossier de client n’est gardé sur cet appareil.
+download-client-large = Le dossier d’un client prend les fichiers jusqu’à 1 Go ; celui-ci est plus grand.
 download-client-unset = Choisissez d’abord le client.
 download-client-pick = Choisir le client…
 download-client-picked = Client : { $name }

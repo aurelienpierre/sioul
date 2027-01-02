@@ -382,7 +382,7 @@ ColumnLayout {
     }
 
     // A time, typed: saved once it reads as one.
-    component LabeledTime: RowLayout {
+    component LabeledTime: ColumnLayout {
         id: timeField
 
         property string label
@@ -390,24 +390,35 @@ ColumnLayout {
 
         signal chosen(string time)
 
-        spacing: 6
+        spacing: 2
 
-        Label {
-            text: timeField.label
-            textFormat: Text.PlainText
-            color: section.theme.muted
-        }
-        ClockField {
-            theme: section.theme
-            sioul: section.sioul
-            inputMethodHints: Qt.ImhTime
-            given: [timeField.value]
-            Accessible.name: timeField.label
-            onEditingFinished: {
-                const time = /^\s*\d+\s*:\d\d$/.test(text) ? clock : ""
-                if (time !== "" && time !== timeField.value)
-                    timeField.chosen(time)
+        RowLayout {
+            spacing: 6
+
+            Label {
+                text: timeField.label
+                textFormat: Text.PlainText
+                color: section.theme.muted
             }
+            ClockField {
+                id: hour
+
+                theme: section.theme
+                sioul: section.sioul
+                inputMethodHints: Qt.ImhTime
+                given: [timeField.value]
+                Accessible.name: timeField.label
+                onEditingFinished: {
+                    const time = /^\s*\d+\s*:\d\d$/.test(text) ? clock : ""
+                    if (time !== "" && time !== timeField.value)
+                        timeField.chosen(time)
+                }
+            }
+        }
+        ClockWrong {
+            Layout.maximumWidth: 240
+            fields: [hour]
+            theme: section.theme
         }
     }
 
