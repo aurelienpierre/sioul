@@ -132,6 +132,13 @@ pub struct Today {
     /// change only adds.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub until: BTreeMap<String, Until>,
+    /// Today's order set by hand (`dayorder`), under its day: the one of
+    /// another day, which an older Sioul carries across midnight as the file
+    /// holds it, is ignored, then taken out at the next write, and taking it
+    /// out never touches what another device wrote under today. Each move has a
+    /// name of its own, so that the sharing's merge keeps those of every device.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hand: BTreeMap<String, crate::dayorder::Hand>,
     /// The three marks a build before `said` and `watch` wrote, without
     /// their day (the person chose; what the reading gave; where the weather
     /// came from): known only to be taken out, whatever the day (`load`
@@ -245,7 +252,8 @@ impl Today {
             // A moment of another day (an older Sioul kept the table across midnight): ignored, and
             // taken out at the next write.
             let until = saved.until.into_iter().filter(|(_, u)| u.day == saved.date).collect();
-            Today { read, until, ..saved }
+            let hand = saved.hand.into_iter().filter(|(day, _)| *day == saved.date).collect();
+            Today { read, until, hand, ..saved }
         } else {
             // A new day forgets yesterday's choices, but keeps the dated leaves as the file holds
             // them (review R103e-5): ignored by their day, they are never taken out, so that the
@@ -259,6 +267,24 @@ impl Today {
     /// in a steady plan, nothing in an adaptive one.
     pub fn kept_for(&self, planning: &PlanningSettings) -> Vec<String> {
         if planning.steady() { self.kept.clone() } else { Vec::new() }
+    }
+
+    /// Today's order as set by hand (`plan::Settings::hand`), whatever the pace; empty without one.
+    pub fn by_hand(&self) -> crate::dayorder::ByHand {
+        self.hand.get(&self.date).map(crate::dayorder::Hand::now).unwrap_or_default()
+    }
+
+    /// A task put elsewhere in today's order, at `at` (Unix milliseconds): what `put_back_order` takes out.
+    pub fn put_in_order(&mut self, asked: &crate::dayorder::Asked, at: i64) -> crate::dayorder::Added {
+        self.hand.entry(self.date.clone()).or_default().add(asked, at)
+    }
+
+    /// The Undo of `put_in_order`: its moves alone, another one made since stays.
+    pub fn put_back_order(&mut self, added: &crate::dayorder::Added) {
+        if let Some(hand) = self.hand.get_mut(&self.date) {
+            hand.take_back(added);
+        }
+        self.hand.retain(|_, hand| !hand.is_empty());
     }
 
     /// Today's order kept from `plan`, made on `date`, when a steady plan
@@ -402,8 +428,10 @@ impl Today {
         self.aside.remove(uid);
     }
 
-    /// Plan again: today's order forgotten, kept again from the next plan.
+    /// Plan again: today's order forgotten, the one set by hand too; a steady
+    /// plan keeps it again from the next plan.
     pub fn plan_again(&mut self) {
+        self.hand.clear();
         self.kept.clear();
         self.kept_at = 0;
     }

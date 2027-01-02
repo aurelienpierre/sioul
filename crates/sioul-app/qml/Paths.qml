@@ -4,7 +4,8 @@
 // Where a thing moved on the agenda's timeline goes: each kind by its own
 // writer, as its item says (`timeline::Can::drag`), never another. An
 // appointment or a time block moves through its own file (`moveEvent`), a
-// step of the plan is pinned there (`pinTask`), a meal, a nap or the night
+// step of today's plan changes the order of the day (`moveInDay`: the hours
+// follow, nothing is pinned), one pinned already goes to that hour (`pinTask`), a meal, a nap or the night
 // changes that day (`dragNeed`). Nothing else is ever sent: what may not move
 // says so where it would. Each returns what went wrong, else "" (Rust's
 // writers refuse what their rule refuses, whoever asks).
@@ -43,6 +44,11 @@ QtObject {
             return paths.sioul.moveEvent(thing.srcKey, thing.srcStart, to.start, to.end, onlyThis === true)
         if (thing.mover === "pin")
             return paths.sioul.pinTask(thing.owner, paths.local(to.start), Math.max(5, Math.round((to.end - to.start) / 60)))
+        // By the edge that leads: over what the middle of it is passed.
+        if (thing.mover === "order") {
+            paths.sioul.moveInDay(thing.owner, "at " + (to.start < thing.at ? to.start : to.end))
+            return ""
+        }
         if (thing.mover === "need")
             return paths.sioul.dragNeed(JSON.stringify(paths.needEdit(thing, part, to)))
         return ""

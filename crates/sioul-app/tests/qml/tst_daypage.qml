@@ -68,6 +68,10 @@ Item {
             mock.statuses = mock.statuses.concat([[uid, status]])
             return ""
         }
+        property var moves: []
+        function moveInDay(uid, to) { mock.moves = mock.moves.concat([uid + " " + to]) }
+        property int planned: 0
+        function planAgain() { mock.planned += 1 }
         function notNow(uid) { mock.statuses = mock.statuses.concat([[uid, "not-now"]]) }
         function notToday(uid) { mock.statuses = mock.statuses.concat([[uid, "not-today"]]) }
         function setSetting(key, value) {
@@ -124,6 +128,8 @@ Item {
             mock.asked = []
             mock.writes = []
             mock.statuses = []
+            mock.moves = []
+            mock.planned = 0
             mock.settings = []
             mock.views = ({})
             mock.display = ({})
@@ -192,6 +198,71 @@ Item {
             if (item.contentItem && item.contentItem !== item)
                 return find(item.contentItem, name, seen)
             return null
+        }
+
+        // Three tasks the day places, and one done.
+        function ordered(more) {
+            const task = (key, hour, done) => ({ kind: "task", uri: "sioul:task/" + key, key: key, title: key, start: 1798016400 + hour * 3600, end: 1798016400 + hour * 3600 + 1200, all_day: false, done: done, minutes: 20 })
+            return JSON.stringify(Object.assign({}, root.page, { earlier: [], lines: [], placed: [task("zz-done", -1, true), task("zz-a", 1, false), task("zz-b", 2, false), task("zz-c", 3, false)] }, more || {}))
+        }
+
+        // The day's order by hand: a grip by each task still to do, dragged over the others.
+        function test_a_task_s_grip_changes_its_place_in_the_day() {
+            mock.pageText = ordered()
+            const page = made()
+            verify(!find(page, "dayGrip:zz-done").visible, "a task done keeps its place")
+            const grip = find(page, "dayGrip:zz-c")
+            verify(grip.visible)
+            compare(grip.Accessible.name, "day-order-grip:zz-c")
+            const over = (key, part) => {
+                const other = find(page, "dayGrip:" + key)
+                return other.mapToItem(grip, 0, other.height * part).y
+            }
+            const go = y => {
+                mousePress(grip, 5, grip.height / 2)
+                for (let i = 1; i <= 6; ++i)
+                    mouseMove(grip, 5, grip.height / 2 + (y - grip.height / 2) * i / 6)
+            }
+            go(over("zz-b", 0.2))
+            compare(page.dragKey, "zz-c")
+            verify(!page.dropAt.after && page.rows[page.dropAt.index].key === "zz-b", "a line where it would go")
+            mouseRelease(grip, 5, over("zz-b", 0.2))
+            compare(mock.moves, ["zz-c before zz-b"])
+            compare(page.dragKey, "")
+            const first = find(page, "dayGrip:zz-a")
+            mousePress(first, 5, first.height / 2)
+            mouseMove(first, 5, first.height / 2 + 20)
+            mouseMove(first, 5, first.height * 8)
+            mouseRelease(first, 5, first.height * 8)
+            compare(mock.moves.slice(1), ["zz-a after zz-c"])
+            // Pressed and let go in place: nothing, and no card opens.
+            mouseClick(grip)
+            compare(mock.moves.length, 2)
+            compare(shell.opened.length, 0)
+            // Another day's order is not set by hand.
+            page.take(ordered({ today: false }))
+            verify(!find(page, "dayGrip:zz-a").visible)
+        }
+
+        // The same by the keyboard and by the menu; « Plan again » in ⋮ once a hand ordered the day.
+        function test_keys_and_menu_change_the_place_in_the_day() {
+            mock.pageText = ordered()
+            const page = made()
+            let item = find(page, "dayGrip:zz-b")
+            while (item && item.row === undefined)
+                item = item.parent
+            item.forceActiveFocus()
+            keyClick(Qt.Key_Up, Qt.AltModifier)
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            compare(mock.moves, ["zz-b earlier", "zz-b later"])
+            page.taskMenuFor(page.rows.find(r => r.key === "zz-a"), item)
+            find(page, "dayTaskEarlier").triggered()
+            find(page, "dayTaskLater").triggered()
+            compare(mock.moves.slice(2), ["zz-a earlier", "zz-a later"])
+            verify(!find(page, "dayPlanAgain").visible || !page.shown.by_hand)
+            page.take(ordered({ by_hand: true }))
+            find(page, "dayPlanAgain").triggered()
+            compare(mock.planned, 1)
         }
 
         // The reading comes later than the ask, as on every first opening: the page takes it by

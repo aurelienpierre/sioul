@@ -16966,6 +16966,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// Today's order set by hand on two devices apart: each keeps the moves of both, and a move
+    /// undone on one goes from the other, the rest staying.
+    #[test]
+    fn the_day_s_order_by_hand_keeps_the_moves_of_every_device() {
+        use sioul_core::today::Today;
+        let base = scratch("day-order");
+        let folder = base.join("Nextcloud").join("sioul-shared");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let (today, date) = ("state/today.toml", "2026-10-06".parse().unwrap());
+        let order = "[hand.2026-10-06]\norder = [\"a\", \"b\", \"c\", \"d\"]\n";
+        let moved = |at: i64, task: &str, after: &str, before: &str| format!("\n[hand.2026-10-06.moves.\"{at:015}-00-{task}\"]\ntask = \"{task}\"\nafter = \"{after}\"\nbefore = \"{before}\"\n");
+        desk.write(today, "date = \"2026-10-06\"\n");
+        desk.exchange(&folder, &key, NOW);
+        phone.exchange(&folder, &key, NOW + MINUTE);
+        desk.write(today, &format!("date = \"2026-10-06\"\n\n{order}{}", moved(1_000, "d", "", "a")));
+        phone.write(today, &format!("date = \"2026-10-06\"\n\n{order}{}", moved(2_000, "b", "c", "d")));
+        for minute in [2, 4, 6] {
+            desk.exchange(&folder, &key, NOW + minute * MINUTE);
+            phone.exchange(&folder, &key, NOW + (minute + 1) * MINUTE);
+        }
+        for computer in [&desk, &phone] {
+            assert_eq!(Today::load(&computer.path(today), date).by_hand().order, ["d", "a", "c", "b"], "{}", computer.read(today));
+        }
+        // The phone's own move undone.
+        let text = phone.read(today);
+        let mut left: toml::Table = text.parse().unwrap();
+        left["hand"]["2026-10-06"]["moves"].as_table_mut().unwrap().retain(|name, _| !name.ends_with("-b"));
+        phone.write(today, &left.to_string());
+        for minute in [8, 10] {
+            phone.exchange(&folder, &key, NOW + minute * MINUTE);
+            desk.exchange(&folder, &key, NOW + (minute + 1) * MINUTE);
+        }
+        for computer in [&desk, &phone] {
+            assert_eq!(Today::load(&computer.path(today), date).by_hand().order, ["d", "a", "b", "c"], "{}", computer.read(today));
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn the_days_reviews_travel_whole() {
         use sioul_core::reviews::{Felt, Mix, Reviews};

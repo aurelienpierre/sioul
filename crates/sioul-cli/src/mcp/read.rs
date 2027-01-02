@@ -729,6 +729,7 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        settings.hand = today.by_hand();
         settings.later = today.later.clone();
         // As the window plans: a task put back waits for its moment (tasks-availability T7).
         (settings.later_from, settings.later_after) = sioul_core::today::moments(&today, &read, &loaded.tasks);
