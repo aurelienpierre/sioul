@@ -1278,13 +1278,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/sharing.md:305
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) lists your devices and what each one shares while **Settings, hours and devices** is on **Read** in **Settings ▸ AI agents**."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) liste vos appareils et ce que chacun partage tant que **Paramètres, heures et appareils** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) lists your devices and what each one shares while **Settings** is on **Read only** in **Settings ▸ AI agents**."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) liste vos appareils et ce que chacun partage tant que **Paramètres** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**."
 
 #. paragraph
 #: docs/guide/sharing.md:307
-msgid "On **Read and write**, and when you ask, it names a device, says what it is for, and turns a part of the sharing on or off for the computer it runs on, with **Undo** in the window. It never joins nor removes a device. You turn on **Notes** and **Papers** yourself."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il nomme un appareil, dit à quoi il sert, et allume ou éteint une partie du partage pour l’ordinateur où il tourne, avec **Annuler** dans la fenêtre. Il n’ajoute ni ne retire jamais un appareil. Vous allumez vous-même **Notes** et **Papiers**."
+msgid "On **Read and change**, and when you ask, it names a device, says what it is for, and turns a part of the sharing on or off for the computer it runs on, with **Undo** in the window. It never joins nor removes a device. You turn on **Notes** and **Papers** yourself."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il nomme un appareil, dit à quoi il sert, et allume ou éteint une partie du partage pour l’ordinateur où il tourne, avec **Annuler** dans la fenêtre. Il n’ajoute ni ne retire jamais un appareil. Vous allumez vous-même **Notes** et **Papiers**."
 
 #. heading
 #: docs/guide/sharing.md:309

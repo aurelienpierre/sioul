@@ -302,9 +302,9 @@ Sioul for Android shares the same way, through the folder your sync app keeps on
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) lists your devices and what each one shares while **Settings, hours and devices** is on **Read** in **Settings ▸ AI agents**.
+An agent you connect ([Using an AI agent](ai-agent.md)) lists your devices and what each one shares while **Settings** is on **Read only** in **Settings ▸ AI agents**.
 
-On **Read and write**, and when you ask, it names a device, says what it is for, and turns a part of the sharing on or off for the computer it runs on, with **Undo** in the window. It never joins nor removes a device. You turn on **Notes** and **Papers** yourself.
+On **Read and change**, and when you ask, it names a device, says what it is for, and turns a part of the sharing on or off for the computer it runs on, with **Undo** in the window. It never joins nor removes a device. You turn on **Notes** and **Papers** yourself.
 
 ## Not there yet {#not-there-yet}
 

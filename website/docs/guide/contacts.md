@@ -242,9 +242,9 @@ Changing a contact's photo in Sioul is not built. Sioul makes no calendar of you
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your cards while **Contacts** is on **Read** in **Settings ▸ AI agents**, and looks for a place on the map, 30 times a day at most. **Your household** is a row of its own, and each person stays closed to agents until you open them.
+An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your cards while **Contacts** is on **Read only** in **Settings ▸ AI agents**, and looks for a place on the map, 30 times a day at most. **Your household** is a row of its own, and each person stays closed to agents until you open them.
 
-On **Read and write**, and when you ask, it adds a card or changes one, with **Undo** in the window. It never changes a card's picture, nor what agents may see of a person.
+On **Read and change**, and when you ask, it adds a card or changes one, with **Undo** in the window. It never changes a card's picture, nor what agents may see of a person.
 
 ## Going further {#going-further}
 

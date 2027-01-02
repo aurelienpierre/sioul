@@ -820,13 +820,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/time.md:283
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the time noted, by project, and what is not billed yet, while **Time spent** is on **Read** in **Settings ▸ AI agents**."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit le temps noté, par projet, et ce qui n’est pas encore facturé, tant que **Temps passé** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the time noted, by project, and what is not billed yet, while **Time spent** is on **Read only** in **Settings ▸ AI agents**."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit le temps noté, par projet, et ce qui n’est pas encore facturé, tant que **Temps passé** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**."
 
 #. paragraph
 #: docs/guide/time.md:285
-msgid "On **Read and write**, and when you ask, it starts, pauses and stops the timer, notes time by hand, and corrects or takes out a stretch, with **Undo** in the window. Time already on an invoice stays as it is."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il lance, met en pause et arrête le minuteur, note du temps à la main, et corrige ou retire un passage, avec **Annuler** dans la fenêtre. Le temps déjà sur une facture reste tel quel."
+msgid "On **Read and change**, and when you ask, it starts, pauses and stops the timer, notes time by hand, and corrects or takes out a stretch, with **Undo** in the window. Time already on an invoice stays as it is."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il lance, met en pause et arrête le minuteur, note du temps à la main, et corrige ou retire un passage, avec **Annuler** dans la fenêtre. Le temps déjà sur une facture reste tel quel."
 
 #. heading
 #: docs/guide/time.md:287

@@ -583,13 +583,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/sites.md:189
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the list of your sites and their settings while **Sites** is on **Read** in **Settings ▸ AI agents**. It never sees a site's page, its cookies, nor your logins."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit la liste de vos sites et leurs réglages tant que **Sites** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**. Il ne voit jamais la page d’un site, ses cookies, ni vos identifiants."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads the list of your sites and their settings while **Sites** is on **Read only** in **Settings ▸ AI agents**. It never sees a site's page, its cookies, nor your logins."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit la liste de vos sites et leurs réglages tant que **Sites** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**. Il ne voit jamais la page d’un site, ses cookies, ni vos identifiants."
 
 #. paragraph
 #: docs/guide/sites.md:191
-msgid "On **Read and write**, and when you ask, it adds a site or changes its settings, with **Undo** in the window."
-msgstr "Sur **Lecture et écriture**, et quand vous le demandez, il ajoute un site ou change ses réglages, avec **Annuler** dans la fenêtre."
+msgid "On **Read and change**, and when you ask, it adds a site or changes its settings, with **Undo** in the window."
+msgstr "Sur **Lire et changer**, et quand vous le demandez, il ajoute un site ou change ses réglages, avec **Annuler** dans la fenêtre."
 
 #. heading
 #: docs/guide/sites.md:193

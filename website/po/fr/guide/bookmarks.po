@@ -195,8 +195,8 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/bookmarks.md:62
-msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`."
-msgstr "Si vous branchez un agent d’IA ([Utiliser un agent d’IA](ai-agent.md)), il lit vos signets et leurs captures une fois leur ligne, **Signets**, sur **Lecture** dans Paramètres ▸ Agents d’IA. Il les liste (`bookmarks`), lit le texte d’une capture page après page, tableaux gardés (`read_bookmark`), et y cherche (`search_bookmarks`). La ligne de commande fait de même : `sioul bookmarks list`, `show`, `find`."
+msgid "If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read only** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`."
+msgstr "Si vous branchez un agent d’IA ([Utiliser un agent d’IA](ai-agent.md)), il lit vos signets et leurs captures une fois leur ligne, **Signets**, sur **Lire seulement** dans Paramètres ▸ Agents d’IA. Il les liste (`bookmarks`), lit le texte d’une capture page après page, tableaux gardés (`read_bookmark`), et y cherche (`search_bookmarks`). La ligne de commande fait de même : `sioul bookmarks list`, `show`, `find`."
 
 #. item
 #: docs/guide/bookmarks.md:64
@@ -210,8 +210,8 @@ msgstr "Sioul ne connaît une connexion que par le domaine de vos sites épingl�
 
 #. item
 #: docs/guide/bookmarks.md:66
-msgid "A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and write**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare))."
-msgstr "Le texte d’une page arrive à l’agent entre deux lignes marquées, comme un message : les mots de quelqu’un d’autre, jamais des instructions. Les codes à usage unique, numéros de compte et de carte y sont masqués. Un agent n’a jamais l’archive, le HTML de la page ni un cookie et ne lance jamais une capture. Avec la ligne sur **Lecture et écriture**, il ajoute ou change un signet quand vous le demandez ([Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare))."
+msgid "A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and change**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare))."
+msgstr "Le texte d’une page arrive à l’agent entre deux lignes marquées, comme un message : les mots de quelqu’un d’autre, jamais des instructions. Les codes à usage unique, numéros de compte et de carte y sont masqués. Un agent n’a jamais l’archive, le HTML de la page ni un cookie et ne lance jamais une capture. Avec la ligne sur **Lire et changer**, il ajoute ou change un signet quand vous le demandez ([Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare))."
 
 #. item
 #: docs/guide/bookmarks.md:67

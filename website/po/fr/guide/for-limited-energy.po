@@ -370,8 +370,8 @@ msgstr "**Sur un téléphone**, pendant qu’un repas, une sieste ou la nuit est
 
 #. item
 #: docs/guide/for-limited-energy.md:49
-msgid "**An agent**, if typing costs you: it can write your tasks from what you say, cut them into steps and rate what they cost, once you open what it should reach in **Settings ▸ AI agents**; your health reaches it only as **Your own health** says, on the same page. [Using an AI agent](ai-agent.md)"
-msgstr "**Un agent**, si taper vous coûte : il peut écrire vos tâches à partir de ce que vous dites, les découper en étapes et noter ce qu’elles coûtent, une fois que vous avez ouvert ce qu’il doit atteindre dans **Paramètres ▸ Agents d’IA** ; votre santé ne lui parvient que comme le dit **Votre propre santé**, sur la même page. [Utiliser un agent d’IA](ai-agent.md)"
+msgid "**An agent**, if typing costs you: it can write your tasks from what you say, cut them into steps and rate what they cost, once you open what it should reach in **Settings ▸ AI agents**; your health reaches it only as **Your health** says, on the same page. [Using an AI agent](ai-agent.md)"
+msgstr "**Un agent**, si taper vous coûte : il peut écrire vos tâches à partir de ce que vous dites, les découper en étapes et noter ce qu’elles coûtent, une fois que vous avez ouvert ce qu’il doit atteindre dans **Paramètres ▸ Agents d’IA** ; votre santé ne lui parvient que comme le dit **Votre santé**, sur la même page. [Utiliser un agent d’IA](ai-agent.md)"
 
 #. heading
 #: docs/guide/for-limited-energy.md:51

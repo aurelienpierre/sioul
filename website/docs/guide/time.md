@@ -280,9 +280,9 @@ The Time page has the [Projects](projects.md#in-quiet-time) page's filter, and s
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads the time noted, by project, and what is not billed yet, while **Time spent** is on **Read** in **Settings ▸ AI agents**.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the time noted, by project, and what is not billed yet, while **Time spent** is on **Read only** in **Settings ▸ AI agents**.
 
-On **Read and write**, and when you ask, it starts, pauses and stops the timer, notes time by hand, and corrects or takes out a stretch, with **Undo** in the window. Time already on an invoice stays as it is.
+On **Read and change**, and when you ask, it starts, pauses and stops the timer, notes time by hand, and corrects or takes out a stretch, with **Undo** in the window. Time already on an invoice stays as it is.
 
 ## Going further {#going-further}
 

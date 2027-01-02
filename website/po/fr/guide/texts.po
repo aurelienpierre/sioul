@@ -295,8 +295,8 @@ msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) ne
 
 #. paragraph
 #: docs/guide/texts.md:83
-msgid "On **Read and write**, it leaves you a text as a draft in its conversation. You send it yourself, or delete it. It never sends a text, and never writes to a group."
-msgstr "Sur **Lecture et écriture**, il vous laisse un SMS en brouillon dans sa conversation. Vous l’envoyez vous-même, ou le supprimez. Il n’envoie jamais de SMS, et n’écrit jamais à un groupe."
+msgid "On **Read and change**, it leaves you a text as a draft in its conversation. You send it yourself, or delete it. It never sends a text, and never writes to a group."
+msgstr "Sur **Lire et changer**, il vous laisse un SMS en brouillon dans sa conversation. Vous l’envoyez vous-même, ou le supprimez. Il n’envoie jamais de SMS, et n’écrit jamais à un groupe."
 
 #. heading
 #: docs/guide/texts.md:85

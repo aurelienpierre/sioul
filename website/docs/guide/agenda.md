@@ -377,9 +377,9 @@ Not built: changing one occurrence's title or place (its time moves by hand); sh
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads your events while **Agenda** is on **Read** in **Settings ▸ AI agents**, and finds a time when you and the people you name are free. Of someone who only shows you when they are busy, it gets nothing.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your events while **Agenda** is on **Read only** in **Settings ▸ AI agents**, and finds a time when you and the people you name are free. Of someone who only shows you when they are busy, it gets nothing.
 
-On **Read and write**, it adds an event with no guest. When you ask, it changes or deletes an event, or makes a task of it, with **Undo** in the window. It never moves nor deletes a meeting with others: it changes only what is yours of it, such as the time kept before and after. A reminder that rings, and a change to a shared availability, each need a special permission.
+On **Read and change**, it adds an event with no guest. When you ask, it changes or deletes an event, or makes a task of it, with **Undo** in the window. It never moves nor deletes a meeting with others: it changes only what is yours of it, such as the time kept before and after. A reminder that rings, and a change to a shared availability, each need a special permission.
 
 ## Going further {#going-further}
 

@@ -80,7 +80,7 @@ Your computers keep every text and everything a later restore onto a new phone w
 
 An agent you connect ([Using an AI agent](ai-agent.md)) reads and searches your texts only once you open the row **Texts** in **Settings ▸ AI agents**: it stays off until then, as texts carry other people's words. Codes are hidden. It follows what is tied to a text, and ties it to other things.
 
-On **Read and write**, it leaves you a text as a draft in its conversation. You send it yourself, or delete it. It never sends a text, and never writes to a group.
+On **Read and change**, it leaves you a text as a draft in its conversation. You send it yourself, or delete it. It never sends a text, and never writes to a group.
 
 ## Where to find it {#where-to-find-it}
 

@@ -817,13 +817,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/mail.md:259
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your messages while **Mail and drafts** is on **Read** in **Settings ▸ AI agents**: received, sent, and spam when it asks. Codes, sign-in links, account and card numbers are masked unless you open them. Encrypted mail and a message that gives a password are not given."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) trouve et lit vos messages tant que **Courriels et brouillons** est sur **Lecture** dans **Paramètres ▸ Agents d’IA** : reçus, envoyés, et indésirables quand il le demande. Les codes, les liens de connexion, les numéros de compte et de carte sont masqués sauf si vous les ouvrez. Le courriel chiffré et un message qui donne un mot de passe ne sont pas donnés."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) finds and reads your messages while **Mail and drafts** is on **Read only** in **Settings ▸ AI agents**: received, sent, and spam when it asks. Codes, sign-in links, account and card numbers are masked unless you open them. Encrypted mail and a message that gives a password are not given."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) trouve et lit vos messages tant que **Courriels et brouillons** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA** : reçus, envoyés, et indésirables quand il le demande. Les codes, les liens de connexion, les numéros de compte et de carte sont masqués sauf si vous les ouvrez. Le courriel chiffré et un message qui donne un mot de passe ne sont pas donnés."
 
 #. paragraph
 #: docs/guide/mail.md:261
-msgid "On **Read and write**, it leaves you a reply or a new message in **Drafts**. When you ask, it marks a message read, flags it, moves it, archives it or puts it in the trash: the window does it, with **Undo** for ten seconds first. It never sends mail. Leaving a mailing list and automatic replies are special permissions, off until you turn them on."
-msgstr "Sur **Lecture et écriture**, il vous laisse une réponse ou un nouveau message dans **Brouillons**. Quand vous le demandez, il marque un message comme lu, le signale, le déplace, l’archive ou le met à la corbeille : la fenêtre le fait, avec **Annuler** pendant dix secondes d’abord. Il n’envoie jamais de courriel. Quitter une liste de diffusion et répondre automatiquement sont des permissions spéciales, éteintes jusqu’à ce que vous les allumiez."
+msgid "On **Read and change**, it leaves you a reply or a new message in **Drafts**. When you ask, it marks a message read, flags it, moves it, archives it or puts it in the trash: the window does it, with **Undo** for ten seconds first. It never sends mail. Leaving a mailing list and automatic replies are special permissions, off until you turn them on."
+msgstr "Sur **Lire et changer**, il vous laisse une réponse ou un nouveau message dans **Brouillons**. Quand vous le demandez, il marque un message comme lu, le signale, le déplace, l’archive ou le met à la corbeille : la fenêtre le fait, avec **Annuler** pendant dix secondes d’abord. Il n’envoie jamais de courriel. Quitter une liste de diffusion et répondre automatiquement sont des permissions spéciales, éteintes jusqu’à ce que vous les allumiez."
 
 #. heading
 #: docs/guide/mail.md:263

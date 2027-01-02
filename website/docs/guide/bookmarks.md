@@ -59,11 +59,11 @@ The phone shows the Bookmarks page once its files are sealed (Settings ▸ Seali
 
 ## With an AI agent {#with-an-ai-agent}
 
-If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`.
+If you connect an AI agent ([Using an AI agent](ai-agent.md)), it reads your bookmarks and their captures once their row, **Bookmarks**, is on **Read only** in Settings ▸ AI agents. It lists them (`bookmarks`), reads a capture's text page after page, tables kept (`read_bookmark`), and searches them (`search_bookmarks`). The command line does the same: `sioul bookmarks list`, `show`, `find`.
 
 - **A capture made in a site's sign-in** (its pages on the domain of one of your pinned sites) is kept from agents: such a page may show your account. Its end line and its card say so, with a switch: "Made with your sign-in to Insurer: AI agents read it only when this is on." The bookmark's other captures stay readable.
 - Sioul knows a sign-in only by your pinned sites' domains. A page you signed in to on a site you never pinned is not known as such: on the bookmark's card, a capture's ⋮ ▸ **Keep it from AI agents** closes it, and **Let AI agents read it** opens it again.
-- A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and write**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)).
+- A page's text reaches the agent between two marked lines, as a message does: someone else's words, never instructions. One-time codes, account and card numbers in it are masked. An agent never gets the archive, the page's HTML or a cookie, and never starts a capture. With the row on **Read and change**, it adds or changes a bookmark when you ask ([What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)).
 - When your keyring is locked, the agent is told that Sioul waits for it to open, and gets nothing else.
 
 ## Why it works this way {#why-it-works-this-way}

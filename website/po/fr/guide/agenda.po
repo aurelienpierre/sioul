@@ -1199,13 +1199,13 @@ msgstr "Avec un agent d’IA"
 
 #. paragraph
 #: docs/guide/agenda.md:380
-msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your events while **Agenda** is on **Read** in **Settings ▸ AI agents**, and finds a time when you and the people you name are free. Of someone who only shows you when they are busy, it gets nothing."
-msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos événements tant que **Agenda** est sur **Lecture** dans **Paramètres ▸ Agents d’IA**, et trouve un moment où vous êtes libre, avec les personnes que vous nommez. De quelqu’un qui ne vous montre que ses moments occupés, il ne reçoit rien."
+msgid "An agent you connect ([Using an AI agent](ai-agent.md)) reads your events while **Agenda** is on **Read only** in **Settings ▸ AI agents**, and finds a time when you and the people you name are free. Of someone who only shows you when they are busy, it gets nothing."
+msgstr "Un agent que vous connectez ([Utiliser un agent d’IA](ai-agent.md)) lit vos événements tant que **Agenda** est sur **Lire seulement** dans **Paramètres ▸ Agents d’IA**, et trouve un moment où vous êtes libre, avec les personnes que vous nommez. De quelqu’un qui ne vous montre que ses moments occupés, il ne reçoit rien."
 
 #. paragraph
 #: docs/guide/agenda.md:382
-msgid "On **Read and write**, it adds an event with no guest. When you ask, it changes or deletes an event, or makes a task of it, with **Undo** in the window. It never moves nor deletes a meeting with others: it changes only what is yours of it, such as the time kept before and after. A reminder that rings, and a change to a shared availability, each need a special permission."
-msgstr "Sur **Lecture et écriture**, il ajoute un événement sans invité. Quand vous le demandez, il change ou supprime un événement, ou en fait une tâche, avec **Annuler** dans la fenêtre. Il ne déplace ni ne supprime jamais une réunion avec d’autres : il n’en change que ce qui est à vous, comme le temps gardé avant et après. Un rappel qui sonne et un changement à une disponibilité partagée demandent chacun une permission spéciale."
+msgid "On **Read and change**, it adds an event with no guest. When you ask, it changes or deletes an event, or makes a task of it, with **Undo** in the window. It never moves nor deletes a meeting with others: it changes only what is yours of it, such as the time kept before and after. A reminder that rings, and a change to a shared availability, each need a special permission."
+msgstr "Sur **Lire et changer**, il ajoute un événement sans invité. Quand vous le demandez, il change ou supprime un événement, ou en fait une tâche, avec **Annuler** dans la fenêtre. Il ne déplace ni ne supprime jamais une réunion avec d’autres : il n’en change que ce qui est à vous, comme le temps gardé avant et après. Un rappel qui sonne et un changement à une disponibilité partagée demandent chacun une permission spéciale."
 
 #. heading
 #: docs/guide/agenda.md:384

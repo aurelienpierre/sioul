@@ -179,9 +179,9 @@ Item {
     // The pause's screen tried from its setup (main.qml shows it, nothing held).
     signal tryPause
     property string section: "look"
-    // What reaches you and the words draw their own rows (ReachesTab.qml, WordsTab.qml): none listed here.
+    // What reaches you, the words and AI agents draw their own rows (ReachesTab.qml, WordsTab.qml, AgentsTab.qml): none listed here.
     // On a phone's list, none: the section's rows are made when it is opened.
-    readonly property var shown: page.listed || page.section === "attention" || page.section === "words" ? [] : page.rows.filter(r => r.section === page.section)
+    readonly property var shown: page.listed || page.section === "attention" || page.section === "words" || page.section === "ai" ? [] : page.rows.filter(r => r.section === page.section)
     // A view of What reaches you asked for before its tab was made: shown once it is.
     property string reachesAsked: ""
     // A list of the words asked for ("words.voicemail.operators") before its tab was made: its line opened once it is.
@@ -407,6 +407,10 @@ Item {
                 return
             }
             const item = page.rowItem(column, toSetting.key)
+            // A project's or a person's page leads to its choice: their list opened where it is.
+            const agents = agentsLoader.item as AgentsTab
+            if (item && agents && ["project", "person", "client"].includes(toSetting.key))
+                Qt.callLater(() => agents.openWord(toSetting.key))
             const flick = scroll.contentItem as Flickable
             if (item && flick)
                 flick.contentY = Math.max(0, Math.min(item.mapToItem(column, 0, 0).y - 12, flick.contentHeight - flick.height))
@@ -673,6 +677,25 @@ Item {
                                 theme: page.theme
                                 onSave: (key, value, shown) => page.save(key, value, shown)
                             }
+                        }
+                    }
+                }
+
+                // Every permission of AI agents, in words, each changed where it is read (docs/mcp.md).
+                Loader {
+                    id: agentsLoader
+
+                    active: page.section === "ai" && !page.listed
+                    visible: active
+                    Layout.fillWidth: true
+
+                    sourceComponent: Component {
+                        AgentsTab {
+                            sioul: page.sioul
+                            theme: page.theme
+                            rows: page.rows.filter(r => r.section === "ai")
+                            pending: page.pendingSettings.values
+                            onSave: (key, value, shown) => page.save(key, value, shown)
                         }
                     }
                 }

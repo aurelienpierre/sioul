@@ -468,6 +468,9 @@ fn main() {
         // The last connections, from the line's sentence and Settings ▸ Problems.
         "qml/ConnectionsPopup.qml",
         "qml/AgentChangesPopup.qml",
+        // Settings ▸ AI agents: every permission in words, and one of its words.
+        "qml/AgentsTab.qml",
+        "qml/AgentWord.qml",
         // The accounts that need the person: the warm dots on the places' button and on Accounts.
         "qml/AccountTrouble.qml",
         "qml/KeysHint.qml",

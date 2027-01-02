@@ -123,9 +123,9 @@ A linked note that has not arrived yet shows faded, with "Not on this device yet
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) searches and reads your notes while **Notes** is on **Read** in **Settings ▸ AI agents**: those of the projects you opened, and those of no project if you let it. Codes, account and card numbers are masked unless you open them.
+An agent you connect ([Using an AI agent](ai-agent.md)) searches and reads your notes while **Notes** is on **Read only** in **Settings ▸ AI agents**: those of the projects you opened, and those of no project if you let it. Codes, account and card numbers are masked unless you open them.
 
-On **Read and write**, it adds a note, never over another one. When you ask, it changes a note's text, its properties, its name or its folder, with **Undo** in the window; what names the note follows it.
+On **Read and change**, it adds a note, never over another one. When you ask, it changes a note's text, its properties, its name or its folder, with **Undo** in the window; what names the note follows it.
 
 ## Going further {#going-further}
 

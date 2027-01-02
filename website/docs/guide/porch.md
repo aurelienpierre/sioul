@@ -221,9 +221,9 @@ Sioul on Android reads no scans: it shows the letters your computer read.
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads the Porch lane by lane while **Mail and drafts** is on **Read** in **Settings ▸ AI agents**: who each message is from, and whether it is genuine or forged. A code that came is said, and masked unless you open codes. Outside your admin hours it is told when the Porch opens, and reads it only if you ask it to.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads the Porch lane by lane while **Mail and drafts** is on **Read only** in **Settings ▸ AI agents**: who each message is from, and whether it is genuine or forged. A code that came is said, and masked unless you open codes. Outside your admin hours it is told when the Porch opens, and reads it only if you ask it to.
 
-On **Read and write**, and when you ask, it says a message is legitimate, usurped or spam, or gives it a topic. Sioul's window does it, with **Undo**.
+On **Read and change**, and when you ask, it says a message is legitimate, usurped or spam, or gives it a topic. Sioul's window does it, with **Undo**.
 
 ## Why it works this way {#why-it-works-this-way}
 

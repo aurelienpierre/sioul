@@ -150,8 +150,8 @@ msgstr "**Du temps pour vous** : dans **Paramètres ▸ Heures ▸ Du temps po
 
 #. item
 #: docs/guide/for-adhd.md:29
-msgid "**Connect an agent**, if you want one: Claude Code or Claude Desktop, with `sioul mcp` ([Connecting](ai-agent.md#connecting)). Then open, in **Settings ▸ AI agents**, what it should reach to sort your head: **Tasks, routines and reminders**, **Agenda** and **Projects** in **Read and write**, and **Mail and drafts** in **Read** if it should find the messages things come from."
-msgstr "**Connectez un agent**, si vous en voulez un : Claude Code ou Claude Desktop, avec `sioul mcp` ([Le connecter](ai-agent.md#connecting)). Ouvrez ensuite, dans **Paramètres ▸ Agents d’IA**, ce qu’il doit atteindre pour trier votre tête : **Tâches, routines et rappels**, **Agenda** et **Projets** en **Lecture et écriture**, et **Courriels et brouillons** en **Lecture** s’il doit retrouver les messages d’où viennent les choses."
+msgid "**Connect an agent**, if you want one: Claude Code or Claude Desktop, with `sioul mcp` ([Connecting](ai-agent.md#connecting)). Then open, in **Settings ▸ AI agents**, what it should reach to sort your head: **Tasks**, **Agenda** and **Projects** in **Read and change**, and **Mail and drafts** in **Read only** if it should find the messages things come from."
+msgstr "**Connectez un agent**, si vous en voulez un : Claude Code ou Claude Desktop, avec `sioul mcp` ([Le connecter](ai-agent.md#connecting)). Ouvrez ensuite, dans **Paramètres ▸ Agents d’IA**, ce qu’il doit atteindre pour trier votre tête : **Tâches**, **Agenda** et **Projets** en **Lire et changer**, et **Courriels et brouillons** en **Lire seulement** s’il doit retrouver les messages d’où viennent les choses."
 
 #. item
 #: docs/guide/for-adhd.md:30

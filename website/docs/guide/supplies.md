@@ -130,11 +130,11 @@ Ticked done here, it asks **How many came in?**, filled with **Usually bought by
 
 ## With an AI agent {#with-an-ai-agent}
 
-An agent you connect ([Using an AI agent](ai-agent.md)) reads your supplies while **Supplies** is on **Read** in **Settings ▸ AI agents**: how many are left, each lot and its expiry, what a task plans to use and what it used. It reads what an event or a task needs and what people have, and sums any set of them.
+An agent you connect ([Using an AI agent](ai-agent.md)) reads your supplies while **Supplies** is on **Read only** in **Settings ▸ AI agents**: how many are left, each lot and its expiry, what a task plans to use and what it used. It reads what an event or a task needs and what people have, and sums any set of them.
 
-On **Read and write**, and when you ask, it adds or changes a supply, says what came in or how many there are now, and prepares the shopping or the list to bring as **Prepare…** does, with **Undo** in the window. A task it marks done takes its supplies out as here. It orders nothing.
+On **Read and change**, and when you ask, it adds or changes a supply, says what came in or how many there are now, and prepares the shopping or the list to bring as **Prepare…** does, with **Undo** in the window. A task it marks done takes its supplies out as here. It orders nothing.
 
-An AI agent you connect reads and changes a medicine's boxes only while **Your own health** is open in Settings ▸ AI agents, whatever your projects allow ([Using an AI agent](ai-agent.md)): closed, they are left out of what it lists, and counted. Open, it can make a medicine's card, say a box came in, a started one included, and count again, each change said in the window with **Undo**.
+An AI agent you connect reads and changes a medicine's boxes only while **Your health** is open in Settings ▸ AI agents, whatever your projects allow ([Using an AI agent](ai-agent.md)): closed, they are left out of what it lists, and counted. Open, it can make a medicine's card, say a box came in, a started one included, and count again, each change said in the window with **Undo**.
 
 ## Going further {#going-further}
 
