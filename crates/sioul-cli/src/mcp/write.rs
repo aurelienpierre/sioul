@@ -1034,6 +1034,12 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
     }
+    if ["note", "done_by"].iter().any(|name| args.has(name) || args.null_given(name)) || args.flag("unplan")? {
+        if day != now.date() {
+            return Err("“day” goes with neither “note”, “done_by” nor “unplan”: a run is planned from today, and “done_by” says by which evening it is done. Nothing was changed.".into());
+        }
+        return plan_run(s, args, &desk, task, &now);
+    }
     // A routine with a rhythm (chores-routines §4.4): its next turn brought to today, « Faire
     // aujourd'hui », or one more turn today once done today, « Refaire »; its rhythm kept.
     if !task.template() {
@@ -1065,6 +1071,54 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say("agent-template-called", &[("title", one_line(&task.title)), ("day", s.tr.day(day))]);
     super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "start": day.to_string() }) })
+}
+
+/// One run of a routine planned, as « Prévoir… » plans it (`runs::plan`):
+/// `note`, what it is for; `done_by`, the day by whose evening its last step
+/// is done. What is not given stays as it was planned. `unplan` takes it back.
+/// Said in the window with Undo.
+fn plan_run(s: &Session, args: &Args, desk: &Desk, task: &tasks::Task, now: &jiff::Zoned) -> Result<Answer, String> {
+    use sioul_core::runs;
+    if !task.status.is_open() {
+        return Err(format!("“{}” is stopped or closed: resume it first (update_task, status \"needs-action\"); nothing was changed.", one_line(&task.title)));
+    }
+    let zone = now.time_zone();
+    let title = one_line(&task.title);
+    let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+    let agent = |line: String| s.say("agent-run-said", &[("line", line)]);
+    if args.flag("unplan")? {
+        if args.has("note") || args.has("done_by") {
+            return Err("“unplan” goes alone, without “note” or “done_by”. Nothing was changed.".into());
+        }
+        let running = sioul_core::timelog::running_read()?;
+        let begun = runs::begun(task, &desk.loaded.tasks, &sioul_core::timelog::sessions(), running.as_ref().map(|r| r.task.as_str()), zone);
+        let text = runs::unplan(&current, begun, zone, now)?;
+        if text == current {
+            return Ok(Answer { text: format!("No run of “{title}” is planned: nothing changed."), data: json!({ "uid": task.uid, "changed": false }) });
+        }
+        vdir::write_item(Path::new(&task.key), &text)?;
+        let line = agent(s.say("run-unplanned-said", &[("title", title)]));
+        super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "planned": false }) });
+    }
+    let before = task.run.clone().unwrap_or_default();
+    let note = if args.null_given("note") { String::new() } else { args.text("note")?.unwrap_or(before.note) };
+    let by = if args.null_given("done_by") { None } else { args.date("done_by")?.or(before.by) };
+    if by.is_some_and(|by| by < now.date() && before.by != Some(by)) {
+        return Err("“done_by” is a day already past. Nothing was changed.".into());
+    }
+    let said = runs::preview(task, &desk.loaded.tasks, by, &desk.settings, &s.tr, now);
+    let text = runs::plan(&current, &runs::Asked { note, by }, zone, now)?;
+    let run = tasks::task_of_text(&text, zone).and_then(|t| t.run);
+    vdir::write_item(Path::new(&task.key), &text)?;
+    let line = agent(s.say("run-planned-said", &[("title", title)]));
+    super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+    let told: Vec<String> = [line, said.limit.clone(), said.place.clone()].into_iter().filter(|l| !l.is_empty()).collect();
+    let optional = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    Ok(Answer {
+        text: format!("{} Sioul's window says so, with Undo.", told.join(" ")),
+        data: json!({ "uid": task.uid, "changed": true, "planned": true, "run": run, "start_by": optional(&said.start_by), "earliest_end": optional(&said.earliest_end), "too_late": said.late, "takes_place": said.takes, "usual": said.usual, "next": said.next }),
+    })
 }
 
 /// "Not now" or "Not today", as the task card's Put off… says them (docs/tasks.md,

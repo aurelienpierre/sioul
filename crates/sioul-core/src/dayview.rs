@@ -562,7 +562,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             Some(&(from, to)) => (from.max(midnight), to.min(day_end).max(from.max(midnight) + 15 * 60)),
             None => ((done - length).max(midnight), done.max(midnight + 15 * 60)),
         };
-        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
+        view.blocks.push(Block { start, end, kind: "done", title: task.named(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
     }
     // Meals and naps, kept free (`needs`), as that day has them (its own
     // changes): shown, a step never laid over them. Today's moved past its
@@ -629,7 +629,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         start,
         end,
         kind,
-        title: task.title.clone(),
+        title: task.named(),
         key: task.uid.clone(),
         energy: level.energy().to_string(),
         location: task.location.clone(),

@@ -360,6 +360,9 @@ pub struct Ended {
     /// minutes teach its usual length per period; 0 for any other.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub periods: u32,
+    /// What the turn was for, as the person planned it (`runs::Run::note`); "" for nothing said.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
     /// What a later version of Sioul writes in a turn, kept as it is.
     #[serde(flatten)]
     pub later: crate::later::Later,
@@ -458,7 +461,7 @@ pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
         TurnEnd::Done => "done",
         TurnEnd::Skipped => "skipped",
     };
-    Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes), ..Ended::default() })
+    Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes), note: before.run.as_ref().map(|r| r.note.clone()).unwrap_or_default(), ..Ended::default() })
 }
 
 /// `ended`, its minutes said for a turn done (R3): those worked on it and on

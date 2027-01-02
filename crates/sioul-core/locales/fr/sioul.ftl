@@ -10762,6 +10762,7 @@ agent-preset-off = Un agent d’IA a éteint une règle de Sioul : { $sentence
 agent-project-state = Un agent d’IA a marqué le projet « { $project } » comme { $state }.
 agent-template-called = Un agent d’IA a appelé « { $title } » pour { $day }.
 agent-template-called-already = « { $title } » est déjà appelée, pour le { $day } : rien n’a changé.
+agent-run-said = Par un agent d’IA : { $line }
 agent-project-changed = Un agent d’IA a changé le projet « { $project } » : { $fields }.
 agent-profile-changed = Un agent d’IA a changé { $who }, comme vous l’avez demandé.
 agent-profile-yours = vos coordonnées
@@ -17558,6 +17559,50 @@ routine-sequences-converted = Désormais des routines : { $titles }.
 time-routine-estimated = { $time } · dont { $estimated } estimées
 routine-tab-do-today = Faire aujourd’hui
 routine-tab-taken = « { $title } » ajoutée.
+routine-tab-taken-today = « { $title } » ajoutée, première fois aujourd’hui.
+routine-tab-taken-tomorrow = « { $title } » ajoutée, première fois demain.
+routine-tab-taken-on = « { $title } » ajoutée, première fois le { $day }.
+routine-tab-first-today = première fois aujourd’hui
+routine-tab-first-tomorrow = première fois demain
+routine-tab-first-on = première fois le { $day }
+routine-tab-first-name = choisir un autre jour pour { $title }
+routine-tab-first-pick = Le jour de sa première fois
+routine-spread-line = { $count } routines jamais faites tombent le même jour.
+routine-spread = Étaler
+routine-spread-never = Ne plus proposer
+routine-spread-said = { $count ->
+    [one] Une routine déplacée à un autre jour.
+   *[other] { $count } routines déplacées à d’autres jours.
+    }
+
+# Une fois d’une routine, prévue (« Prévoir… », runs.rs)
+run-plan = Prévoir…
+run-plan-title = Prévoir : { $title }
+run-note = Note
+run-note-hint = Pour quoi, cette fois
+run-by-label = Tout fini pour
+run-by-none = Sans limite
+run-by-this-evening = Ce soir
+run-by-tomorrow-evening = Demain soir
+run-by-a-day = Un jour
+run-by-pick = Le jour dont le soir est la limite
+run-confirm = Prévoir
+run-unplan = Ne plus prévoir
+run-planned-said = { $title } : prévue.
+run-unplanned-said = { $title } : n’est plus prévue.
+run-evening-today = ce soir
+run-evening-tomorrow = demain soir
+run-evening-yesterday = hier soir
+run-evening-on = { $day } au soir
+run-at-tomorrow = demain { $time }
+run-was-by = Voulu pour { $when }
+run-by = Tout fini pour { $when }
+run-by-begin = Tout fini pour { $when }, à commencer avant { $time }
+run-by-too-late = Tout fini pour { $when } : trop court. Commencé maintenant, fini vers { $time } au plus tôt.
+run-place-first = C’est sa première fois.
+run-place-open = C’est la fois déjà à faire.
+run-place-takes = Elle prend la place de la fois du { $day }. La suivante : { $next }.
+run-place-stays = La fois habituelle du { $day } reste.
 
 # The form « Collectes » (bins.rs; the bins' design §1.6)
 routine-preset-bins-out = Sortir les bacs

@@ -10702,6 +10702,7 @@ agent-preset-off = An AI agent turned off one of Sioul's own rules: { $sentence 
 agent-project-state = An AI agent marked the project “{ $project }” as { $state }.
 agent-template-called = An AI agent called “{ $title }” for { $day }.
 agent-template-called-already = “{ $title }” is called already, for { $day }: nothing changed.
+agent-run-said = By an AI agent: { $line }
 agent-project-changed = An AI agent changed the project “{ $project }”: { $fields }.
 agent-profile-changed = An AI agent changed { $who }, as you asked.
 agent-profile-yours = your details
@@ -17062,6 +17063,50 @@ routine-sequences-converted = Now routines: { $titles }.
 time-routine-estimated = { $time } · of which { $estimated } estimated
 routine-tab-do-today = Do today
 routine-tab-taken = “{ $title }” added.
+routine-tab-taken-today = “{ $title }” added, first time today.
+routine-tab-taken-tomorrow = “{ $title }” added, first time tomorrow.
+routine-tab-taken-on = “{ $title }” added, first time on { $day }.
+routine-tab-first-today = first time today
+routine-tab-first-tomorrow = first time tomorrow
+routine-tab-first-on = first time on { $day }
+routine-tab-first-name = choose another day for { $title }
+routine-tab-first-pick = The day of its first time
+routine-spread-line = { $count } routines never done fall on the same day.
+routine-spread = Spread out
+routine-spread-never = Do not suggest again
+routine-spread-said = { $count ->
+    [one] One routine moved to another day.
+   *[other] { $count } routines moved to other days.
+    }
+
+# One run of a routine planned (« Prévoir… », runs.rs)
+run-plan = Plan…
+run-plan-title = Plan: { $title }
+run-note = Note
+run-note-hint = What this time is for
+run-by-label = All done by
+run-by-none = No limit
+run-by-this-evening = This evening
+run-by-tomorrow-evening = Tomorrow evening
+run-by-a-day = A day
+run-by-pick = The day by whose evening it is done
+run-confirm = Plan
+run-unplan = No longer plan
+run-planned-said = { $title }: planned.
+run-unplanned-said = { $title }: no longer planned.
+run-evening-today = this evening
+run-evening-tomorrow = tomorrow evening
+run-evening-yesterday = yesterday evening
+run-evening-on = the evening of { $day }
+run-at-tomorrow = tomorrow { $time }
+run-was-by = Wanted for { $when }
+run-by = All done by { $when }
+run-by-begin = All done by { $when }, to begin before { $time }
+run-by-too-late = All done by { $when }: too short. Begun now, it ends around { $time } at the earliest.
+run-place-first = This is its first time.
+run-place-open = This is the time already to do.
+run-place-takes = It takes the place of the time of { $day }. The one after: { $next }.
+run-place-stays = The usual time of { $day } stays.
 
 # The form « Collectes » (bins.rs; the bins' design §1.6)
 routine-preset-bins-out = Put the bins out

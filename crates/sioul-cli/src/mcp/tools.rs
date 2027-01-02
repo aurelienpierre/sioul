@@ -1839,21 +1839,21 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_template",
         title: "Call a template for a day",
-        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said with Undo.",
+        description: "Only when the person asked: opens a turn of a routine. A template (`rhythm` \"when-wanted\", at rest until called): its start set to `day`, and the plan lays it; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today, or one more once done today (`done_today`), its rhythm kept. Done (complete_task), it rests again. `note` and/or `done_by` plan one run of it (« Prévoir… »): what it is for, and the day by whose evening its LAST step is done, with no hour, event or alarm. The answer says when to begin (`start_by`), `earliest_end`, `too_late` (planned all the same), and whether it takes the place of the `usual` run. It changes the task's start or turn in its file; said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." }, "note": { "type": ["string", "null"], "description": "What this run is for; null takes it off." }, "done_by": { "type": ["string", "null"], "description": "YYYY-MM-DD, its evening, only when the person gave one; null: no limit." }, "unplan": { "type": "boolean", "description": "Takes the plan back." } }), &["task"]),
         run: write::call_template,
     },
     Tool {
         name: "call_routine",
         title: "Open a routine's turn",
-        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said with Undo.",
+        description: "Only when the person asked: as call_template, the same tool: opens a turn of a routine (a template's for `day`, a rhythm's today), or plans one run of it with `note` and `done_by`, taken back by `unplan`. It changes the task's start or turn in its file; said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID, or words of its title." }, "day": { "type": "string" }, "note": { "type": ["string", "null"] }, "done_by": { "type": ["string", "null"] }, "unplan": { "type": "boolean" } }), &["task"]),
         run: write::call_template,
     },
     Tool {
@@ -3023,7 +3023,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_routine",
         title: "Add a routine",
-        description: "Only when the person asked: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store. It changes the task lists (the routine and its steps) and, with the bins, the rules and an agenda of this computer.",
+        description: "Only when the person asked: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: it and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before; its first run on the least loaded day of its rhythm; said with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store. It changes the task lists (the routine and its steps) and, with the bins, the rules and an agenda of this computer.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -3033,9 +3033,10 @@ pub const TOOLS: &[Tool] = &[
                     "fields": super::fields::schema_read_by("routine", "routines"),
                     "preset": { "type": "string", "description": "A routine Sioul offers, by its id (routine_presets)." },
                     "list": { "type": "string", "description": "With preset: the task list it goes into, \"account/id\"; else the list new tasks go to." },
+                    "first": { "type": "string", "description": "With preset: its first run's day, YYYY-MM-DD, when the person chose one." },
                     "collections": {
                         "type": "object",
-                        "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda « Collectes » made on this computer, never on a server). Makes the two routines « Sortir les bacs » and « Rentrer les bacs » and the two rules that call them for each collection day (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
+                        "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda, never on a server). Makes two routines (out, back in) and the two rules that call them (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
                         "properties": {
                             "feed": { "type": "string", "description": "https:// or webcal://." },
                             "streams": { "type": "array", "items": { "type": "object", "properties": {

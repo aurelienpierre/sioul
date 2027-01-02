@@ -6,7 +6,8 @@
 // one and its row reads « ajoutée »; a tick on today's turn is « Fait » for
 // today; a routine at rest is called for today by its arrows; ▶ plays a row
 // that has steps; the stopped unfold by the head's « Arrêtées »; on a phone of
-// 412 points nothing passes the right edge. Run by tools/qml-test.sh.
+// 412 points nothing passes the right edge. « Prévoir… » (PlanRun.qml), the
+// first day an offer says, « Étaler ». Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -38,15 +39,30 @@ Item {
         function textWith(id, name, value) {
             return id + ":" + value
         }
-        function takeRoutine(id) {
-            mock.calls = mock.calls.concat([{ what: "take", id: id }])
+        function takeRoutine(id, asked) {
+            mock.calls = mock.calls.concat([asked ? { what: "take", id: id, asked: JSON.parse(asked) } : { what: "take", id: id }])
+        }
+        property var flags: ({})
+        function viewFlag(name) {
+            return mock.flags[name] === true
+        }
+        function setViewFlag(name, value) {
+            const flags = Object.assign({}, mock.flags)
+            flags[name] = value
+            mock.flags = flags
+        }
+        function spreadRoutines() {
+            mock.calls = mock.calls.concat([{ what: "spread" }])
+        }
+        function runPreview(uid, by) {
+            return JSON.stringify({ limit: by === "" ? "" : "limit:" + by, place: "place:" + uid })
         }
         function setTaskStatus(uid, status) {
             mock.calls = mock.calls.concat([{ what: "status", uid: uid, status: status }])
             return ""
         }
         function setTaskTurn(uid, what, value) {
-            mock.calls = mock.calls.concat([{ what: "turn", uid: uid, turn: what }])
+            mock.calls = mock.calls.concat([value ? { what: "turn", uid: uid, turn: what, value: JSON.parse(value) } : { what: "turn", uid: uid, turn: what }])
         }
     }
 
@@ -59,6 +75,15 @@ Item {
 
         RoutinesView {
             width: 412
+            sioul: mock
+            theme: phone
+        }
+    }
+
+    Component {
+        id: planning
+
+        PlanRun {
             sioul: mock
             theme: phone
         }
@@ -201,6 +226,136 @@ Item {
             view.stoppedShown = true
             waitForRendering(view)
             verify(all(view, i => i.visible && i.text === "Piano").length > 0, "« Arrêtées » ticked: unfolded")
+        }
+
+        // « Prévoir… » on each row, words on it, a finger's height on a touch screen, at 360 and 412 points.
+        function test_each_row_plans_a_run_data() {
+            return [{ tag: "360", width: 360 }, { tag: "412", width: 412 }]
+        }
+        function test_each_row_plans_a_run(data) {
+            phone.touch = true
+            const run = { note: "T-shirts", by: "2027-01-03" }
+            const today = Object.assign({}, root.two.today[0], { title: "Faire la vaisselle · T-shirts", word: "Tout fini pour demain soir, à commencer avant demain 16:20", run: run })
+            const view = createTemporaryObject(made, root, { width: data.width, model: Object.assign({}, root.two, { any: true, today: [today] }) })
+            view.offeredOpen = true
+            const asked = []
+            view.planAsked.connect((uid, title, run, offered) => asked.push([uid, title, run, offered]))
+            waitForRendering(view)
+            for (const row of ["routineToday_d", "routineResting_w", "routineOffered_laundry"]) {
+                const buttons = all(find(view, row), i => i.objectName === "routinePlan" && i.visible)
+                compare(buttons.length, 1, row)
+                compare(buttons[0].text, "run-plan")
+                verify(buttons[0].height >= 48 && buttons[0].width >= 48, row + ": " + buttons[0].width + " × " + buttons[0].height)
+                buttons[0].clicked()
+            }
+            compare(asked, [["d", today.title, run, false], ["w", "Lessive", null, false], ["laundry", "Lessive", null, true]])
+            for (const item of all(view, i => i.visible && i.width > 0 && i.objectName !== ""))
+                verify(item.mapToItem(view, item.width, 0).x <= data.width + 0.5, item.objectName + " passes the right edge")
+            phone.touch = false
+        }
+
+        // The offer says its first day before it is taken; a day chosen goes with « Ajouter ».
+        function test_the_first_day_is_said_and_chosen() {
+            mock.calls = []
+            const offered = [Object.assign({ first: "2027-01-23", first_said: "première fois le 23 janvier" }, root.offered[0]), Object.assign({ first: "", first_said: "" }, root.offered[1])]
+            const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: offered, today_said: "" } })
+            waitForRendering(view)
+            const row = find(view, "routineOffered_laundry")
+            const first = find(row, "routineFirst")
+            verify(first.visible && first.text.startsWith("première fois le 23 janvier"))
+            verify(first.Accessible.name.startsWith("première fois le 23 janvier, "))
+            verify(!find(find(view, "routineOffered_dishes"), "routineFirst").visible, "none when wanted")
+            first.clicked()
+            const field = find(row, "routineFirstDay")
+            verify(field.visible && field.monthOpen, "one tap opens the days")
+            field.monthPopup.close()
+            field.date = "2020-01-01"
+            field.edited()
+            compare(Object.keys(view.chosen).length, 0, "never a day past")
+            field.date = view.todayIso
+            field.edited()
+            verify(first.text.startsWith("routine-tab-first-today"), first.text)
+            find(row, "routineAdd").clicked()
+            compare(mock.calls, [{ what: "take", id: "laundry", asked: { day: view.todayIso } }])
+        }
+
+        // « Étaler »: one line, its button, and « Ne plus proposer », which holds.
+        function test_the_first_runs_are_spread_when_asked() {
+            mock.calls = []
+            mock.flags = ({})
+            const model = Object.assign({}, root.two, { spread: "15 routines jamais faites tombent le même jour." })
+            const view = createTemporaryObject(made, root, { model: root.two })
+            waitForRendering(view)
+            verify(!find(view, "routinesSpread").visible, "nothing to spread")
+            view.model = model
+            waitForRendering(view)
+            verify(find(view, "routinesSpread").visible)
+            find(view, "routinesSpreadDo").clicked()
+            compare(mock.calls, [{ what: "spread" }])
+            find(view, "routinesSpreadNever").clicked()
+            verify(!find(view, "routinesSpread").visible)
+            view.model = Object.assign({}, model)
+            verify(!find(view, "routinesSpread").visible)
+            const again = createTemporaryObject(made, root, { model: model })
+            waitForRendering(again)
+            verify(!find(again, "routinesSpread").visible, "for good")
+        }
+
+        // The panel: two optional things, one button; planned, it is filled in, changed or taken back.
+        function test_the_panel_plans_a_run() {
+            mock.calls = []
+            const form = createTemporaryObject(planning, root, {})
+            form.show("w", "Lessive", null, false)
+            tryCompare(form, "opened", true)
+            const inside = name => find(form.contentItem, name) || find(form.footer, name)
+            compare(inside("planRunPlace").text, "place:w")
+            verify(!inside("planRunLimit").visible && !inside("planRunOff").visible)
+            inside("planRunNote").text = " T-shirts "
+            inside("planRunBy_tomorrow").clicked()
+            compare(inside("planRunLimit").text, "limit:" + form.dayAfter(1))
+            keyClick(Qt.Key_Return, Qt.ControlModifier)
+            compare(mock.calls, [{ what: "turn", uid: "w", turn: "plan", value: { note: "T-shirts", by: form.dayAfter(1) } }])
+            tryCompare(form, "visible", false)
+            // Planned already.
+            form.show("w", "Lessive", { note: "Draps", by: form.dayAfter(5) }, false)
+            tryCompare(form, "opened", true)
+            compare(inside("planRunNote").text, "Draps")
+            verify(inside("planRunBy_day").checked && inside("planRunDay").visible)
+            inside("planRunDay").date = form.dayAfter(-1)
+            inside("planRunDay").edited()
+            verify(!inside("dialogMain").enabled, "no evening past")
+            inside("planRunOff").clicked()
+            compare(mock.calls[1], { what: "turn", uid: "w", turn: "unplan" })
+            tryCompare(form, "visible", false)
+            // Offered: added with its run.
+            let taken = ""
+            form.taken.connect(id => taken = id)
+            form.show("laundry", "Lessive", null, true)
+            tryCompare(form, "opened", true)
+            inside("dialogMain").clicked()
+            compare(mock.calls[2], { what: "take", id: "laundry", asked: { run: { note: "", by: null } } })
+            compare(taken, "laundry")
+        }
+
+        function test_the_panel_fits_a_phone_data() {
+            return [{ tag: "360", width: 360 }, { tag: "412", width: 412 }]
+        }
+        function test_the_panel_fits_a_phone(data) {
+            root.width = data.width
+            phone.touch = true
+            const form = createTemporaryObject(planning, root, {})
+            form.show("w", "Un nom de routine plutôt long pour un téléphone", { note: "T-shirts", by: form.dayAfter(1) }, false)
+            tryCompare(form, "opened", true)
+            waitForRendering(form.contentItem)
+            for (const item of all(form.contentItem, i => i.visible && i.width > 0 && i.objectName !== "").concat(all(form.footer, i => i.visible && i.width > 0 && i.objectName !== "")))
+                verify(item.mapToItem(form.contentItem.parent, item.width, 0).x <= form.width + 0.5, item.objectName + " passes the right edge")
+            for (const name of ["planRunNote", "planRunBy_none", "planRunBy_day"])
+                verify(find(form.contentItem, name).height >= 48, name)
+            for (const name of ["planRunOff", "dialogMain", "dialogCancel"])
+                verify(find(form.footer, name).height >= 48, name)
+            form.close()
+            phone.touch = false
+            root.width = 412
         }
     }
 }

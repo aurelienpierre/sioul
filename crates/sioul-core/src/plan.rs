@@ -1217,6 +1217,9 @@ pub struct Planned {
     pub unblocks: usize,
     /// The last day it can start for every date after it to hold.
     pub latest_start: Option<Date>,
+    /// A run planned for an evening: when it must be begun, and its earliest end (`runs::timing`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<crate::runs::Timing>,
     /// The days the plan gives it.
     pub start: Option<Date>,
     pub finish: Option<Date>,
@@ -1411,8 +1414,10 @@ pub struct Cushion {
 /// (`Task::tie_passed`): nothing presses it, or counts it. No day with hours for it
 /// in the week before says the day: nothing can be laid before its hour anyway.
 fn done_by(task: &Task, minutes: u32, kinds: Area, bars: Bars, settings: &Settings, now: i64, zone: &TimeZone) -> Option<Date> {
-    let day = task.due_date()?;
-    let Some(at) = task.due_at(zone) else { return Some(day) };
+    let day = task.asked_by()?;
+    // A run planned is asked for that day's evening (`runs`).
+    let evening = task.run.as_ref().and_then(|run| run.by).map(|by| crate::runs::evening_end(by, settings, now_date(now, zone), zone));
+    let Some(at) = evening.or_else(|| task.due_at(zone)) else { return Some(day) };
     if task.tie_passed(now, zone) {
         return None;
     }
@@ -1422,6 +1427,11 @@ fn done_by(task: &Task, minutes: u32, kinds: Area, bars: Bars, settings: &Settin
         return Some(day);
     }
     Some((1..=7).map(|back| add_days(day, -back)).find(|on| !open(*on).is_empty()).unwrap_or(day))
+}
+
+/// The day it is at `now`.
+fn now_date(now: i64, zone: &TimeZone) -> Date {
+    jiff::Timestamp::from_second(now).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default()
 }
 
 /// The instant the plan is made at, for a date asked with an hour: now while
@@ -1438,7 +1448,7 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
     let open = |uid: &str| plan.items.get(uid).filter(|p| p.column != Column::Done && !p.optional && !p.others);
     let zone = crate::zone::current();
     let moment = moment_of(today, &zone);
-    let mut wanted: Vec<String> = tasks.iter().filter(|t| t.due_date().is_some_and(|d| d <= date) && !t.tie_passed(moment, &zone) && open(&t.uid).is_some()).map(|t| t.uid.clone()).collect();
+    let mut wanted: Vec<String> = tasks.iter().filter(|t| t.asked_by().is_some_and(|d| d <= date) && !t.tie_passed(moment, &zone) && open(&t.uid).is_some()).map(|t| t.uid.clone()).collect();
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut need = 0u32;
     // The hours these tasks can take.
@@ -2919,6 +2929,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 wait_minutes: preds[i].iter().filter(|(p, gap)| gap.to_the_minute() && waits_for[i].contains(p)).map(|&(p, gap)| (tasks[p].uid.clone(), gap.minutes)).collect(),
                 unblocks: unblocks[i],
                 latest_start: latest[i],
+                run: tasks[i].run.as_ref().filter(|_| open[i]).and_then(|run| run.by).map(|by| crate::runs::timing(tasks[i], &made, by, settings, moment, &plan_zone)),
                 start: start[i],
                 finish: finish[i],
                 tight,

@@ -375,6 +375,7 @@ fn main() {
         // « Collectes »: the bins set up from the collection days (bins.rs).
         "qml/BinsForm.qml",
         "qml/RoutinePanel.qml",
+        "qml/PlanRun.qml",
         "qml/RoutinePlayer.qml",
         "qml/ContractsSection.qml",
         "qml/PasswordField.qml",

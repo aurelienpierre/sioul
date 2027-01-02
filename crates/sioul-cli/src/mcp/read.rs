@@ -688,7 +688,7 @@ pub(super) struct Desk {
     offices: Offices,
     pub plan: Plan,
     /// The days' room the plan was made with: the day's layout needs it too.
-    settings: plan::Settings,
+    pub settings: plan::Settings,
     /// The calendars as the settings read them, once, and the span read
     /// (today's midnight to the plan's reach): an agent's days take theirs
     /// from it (review of 1880bce, L16).

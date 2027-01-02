@@ -4590,6 +4590,27 @@ Item {
             verify(!root.find(panel, "routineAgain").visible && root.find(panel, "taskDone").visible && root.find(panel, "taskPutOff").visible, "a turn open today")
         }
 
+        // « Prévoir… » on a routine's card opens the panel with the run planned already; none on a task done once.
+        function test_a_routine_s_run_is_planned_from_its_card() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t63" })
+            wait(50)
+            const button = root.find(host.taskPanel, "taskPlanRun")
+            verify(button.visible, "« Prévoir… »")
+            compare(button.text, "run-plan")
+            button.clicked()
+            const form = host.taskPanel.planRunForm
+            tryCompare(form, "opened", true)
+            compare([form.uid, form.planned, root.find(form.contentItem, "planRunNote").text], ["t63", true, "T-shirts"])
+            mock.calls = []
+            root.find(form.footer, "dialogMain").clicked()
+            compare(mock.calls.map(c => c.what + " " + c.uid + " " + c.turn), ["setTaskTurn t63 plan"])
+            tryCompare(form, "visible", false)
+            host.show({ kind: "step", owner: "t61" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskPlanRun").visible, "not a routine")
+        }
+
         // Its first three ties, then "and 2 others", which opens the chain; Links counts five.
         function test_a_task_s_first_three_ties() {
             const host = makeHost()

@@ -1669,6 +1669,10 @@ Item {
                                 }
                                 onOpened: uid => page.open(uid)
                                 onNewAsked: page.startRoutine()
+                                onPlanAsked: (uid, title, run, offered) => {
+                                    planRun.view = this
+                                    planRun.now().show(uid, title, run, offered)
+                                }
                                 onFormAsked: which => {
                                     if (which === "collections")
                                         binsForm.now().show()
@@ -2102,6 +2106,22 @@ Item {
                 theme: page.theme
                 window: page.window
                 onPlay: routine => page.window.playRoutine(routine)
+            }
+        }
+    }
+
+    // « Prévoir… » of the tab « Routines ».
+    Later {
+        id: planRun
+
+        // The tab, whose row reads « ajoutée » once an offered routine is taken with its run.
+        property var view: null
+
+        sourceComponent: Component {
+            PlanRun {
+                sioul: page.sioul
+                theme: page.theme
+                onTaken: id => planRun.view.markAdded(id)
             }
         }
     }

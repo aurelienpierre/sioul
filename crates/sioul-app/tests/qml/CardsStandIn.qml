@@ -533,6 +533,8 @@ QtObject {
             const detail = mock.taskDetail(uid, "Wash the dishes")
             detail.edit.repeat = "daily"
             detail.done_today = true
+            detail.plannable = true
+            detail.run = { note: "T-shirts", by: null }
             return JSON.stringify(detail)
         }
         if (uid === "t3") {

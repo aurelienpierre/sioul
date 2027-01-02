@@ -1618,8 +1618,20 @@ pub mod qobject {
 
         /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5): its
         /// task and its steps written off the window's thread, said with Undo.
+        /// `asked` (JSON {day, run: {note, by}}, `work::Taking`): its first day
+        /// chosen, or its first run planned at once; "" for neither.
         #[qinvokable]
-        fn take_routine(self: Pin<&mut Sioul>, id: &QString);
+        fn take_routine(self: Pin<&mut Sioul>, id: &QString, asked: &QString);
+
+        /// What « Prévoir… » would do of a routine, or of one offered, done by
+        /// the evening of `by` ("" no limit): JSON, `runs::Preview`. Reads no file.
+        #[qinvokable]
+        fn run_preview(self: &Sioul, uid: &QString, by: &QString) -> QString;
+
+        /// « Étaler »: the routines never done that fall together spread over
+        /// their rhythms, off the window's thread, said with Undo.
+        #[qinvokable]
+        fn spread_routines(self: Pin<&mut Sioul>);
 
         /// The form « Collectes » (JSON, `bins::Form`): what it lacks, in
         /// words, at once; else "" and the bins set up off the window's thread.
@@ -10885,8 +10897,16 @@ impl qobject::Sioul {
         QString::from(&work::templates_offered(&self.shared(), &typed.to_string()))
     }
 
-    fn take_routine(self: Pin<&mut Self>, id: &QString) {
-        work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string());
+    fn take_routine(self: Pin<&mut Self>, id: &QString, asked: &QString) {
+        work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string(), &asked.to_string());
+    }
+
+    fn run_preview(&self, uid: &QString, by: &QString) -> QString {
+        QString::from(&work::run_preview(&uid.to_string(), &by.to_string()))
+    }
+
+    fn spread_routines(self: Pin<&mut Self>) {
+        work::spread_routines(&self.qt_thread(), &self.shared());
     }
 
     fn make_bins(self: Pin<&mut Self>, form: &QString) -> QString {

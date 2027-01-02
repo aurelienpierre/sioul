@@ -8796,6 +8796,76 @@ fn a_template_is_called_and_rests_again_through_mcp() {
     }
 }
 
+/// « Prévoir… » through call_template: a note and an evening on the routine's own turn, the
+/// days said, changed when planned again, gone with the turn, taken back.
+#[test]
+fn a_run_is_planned_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let day = |n: i64| today.checked_add(jiff::Span::new().days(n)).unwrap().to_string();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz planned wash", "fields": { "start": day(2), "repeat": "weekly", "every": 1, "estimate": 20 } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let planned = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts", "done_by": day(1) }));
+    assert_eq!(planned["isError"], false, "{planned}");
+    let said = &planned["structuredContent"];
+    assert_eq!((said["takes_place"].clone(), said["usual"].clone(), said["next"].clone(), said["too_late"].clone()), (json!(true), json!(day(2)), json!(day(9)), json!(false)), "{planned}");
+    assert!(said["start_by"].as_str().is_some_and(|at| at.starts_with(&day(1))), "{planned}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    let fields = &got["structuredContent"]["fields"];
+    assert_eq!((fields["run"]["note"].clone(), fields["run"]["by"].clone(), fields["run_note"].clone(), fields["start"].clone(), fields["due"].clone()), (json!("T-shirts"), json!(day(1)), json!("T-shirts"), json!(today.to_string()), json!("")), "a limit, no date asked: {got}");
+    let listed = call(&mut server, "list_tasks", json!({ "query": "Zz planned wash" }));
+    assert!(text(&listed).contains("Zz planned wash · T-shirts"), "{listed}");
+    // Planned again: what is not given stays, null takes off.
+    let again = call(&mut server, "call_template", json!({ "task": uid, "done_by": null }));
+    assert_eq!((again["structuredContent"]["run"]["note"].clone(), again["structuredContent"]["run"]["by"].clone(), again["structuredContent"]["start_by"].clone()), (json!("T-shirts"), Value::Null, Value::Null), "{again}");
+    for wrong in [json!({ "task": uid, "done_by": day(-1) }), json!({ "task": uid, "note": "x", "day": day(1) }), json!({ "task": uid, "note": "x", "unplan": true })] {
+        assert_eq!(call(&mut server, "call_template", wrong.clone())["isError"], true, "{wrong}");
+    }
+    let back = call(&mut server, "call_routine", json!({ "task": uid, "unplan": true }));
+    assert_eq!(back["structuredContent"]["changed"], true, "{back}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!((got["structuredContent"]["fields"]["start"].clone(), got["structuredContent"]["fields"]["run"].clone()), (json!(day(2)), Value::Null), "back to its day: {got}");
+    // Done: the next is a whole rhythm further, the note in the record alone.
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts" }));
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": uid }))["isError"], false);
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    let fields = &got["structuredContent"]["fields"];
+    assert_eq!((fields["start"].clone(), fields["run"].clone(), fields["turns"][0]["note"].clone()), (json!(day(9)), Value::Null, json!("T-shirts")), "{got}");
+    let _ = call(&mut server, "delete_task", json!({ "task": uid }));
+}
+
+/// A routine added from the offer goes to the day routine_presets says, or to the one chosen;
+/// the next one added counts it.
+#[test]
+fn a_routine_s_first_day_is_said_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let first_of = |server: &mut Server, id: &str| {
+        let offered = call(server, "routine_presets", json!({}));
+        offered["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == id).unwrap()["first"].clone()
+    };
+    let said = first_of(&mut server, "wash-floors");
+    let added = call(&mut server, "add_routine", json!({ "preset": "wash-floors" }));
+    assert_eq!((added["isError"].clone(), added["structuredContent"]["first"].clone()), (json!(false), said.clone()), "{added}");
+    assert!(text(&added).contains(said.as_str().unwrap()), "{added}");
+    let uid = added["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"]["start"], said);
+    assert_eq!(first_of(&mut server, "wash-floors"), Value::Null, "taken");
+    assert_ne!(first_of(&mut server, "clean-shower"), said, "the next one counts it");
+    let chosen = call(&mut server, "add_routine", json!({ "preset": "clean-shower", "first": today }));
+    assert_eq!(chosen["structuredContent"]["first"], today, "{chosen}");
+    for wrong in [json!({ "preset": "clean-toilet", "first": "2020-01-01" }), json!({ "preset": "clean-oven", "first": today })] {
+        assert_eq!(call(&mut server, "add_routine", wrong.clone())["isError"], true, "{wrong}");
+    }
+    for one in [added, chosen] {
+        let _ = call(&mut server, "delete_task", json!({ "task": one["structuredContent"]["uid"] }));
+    }
+}
+
 /// `look_up_hours` (decided 15 December 2026, point 16): a type of service
 /// and a town become a type and a commune's code, found on the device; the
 /// answer of the device's book serves (no call to the State's directory in

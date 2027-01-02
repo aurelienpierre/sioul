@@ -131,6 +131,8 @@ CardFrame {
     }
     // A task not read yet: new, or just made (`newTaskForm`, no card).
     readonly property bool fresh: panel.detail !== null && !panel.detail.card
+    // « Prévoir… »'s panel, null until it is asked for.
+    readonly property var planRunForm: planRun.form
     readonly property bool canEdit: panel.fresh || (panel.card !== null && !panel.card.read_only)
     // A new task's line, or one just made and not read yet: what it holds is kept in the card.
     readonly property bool form: panel.making || panel.fresh
@@ -2431,6 +2433,15 @@ CardFrame {
             color: panel.theme.muted
         }
     }
+    // « Prévoir… »: one run of this routine, or the one planned changed (PlanRun.qml).
+    BareButton {
+        objectName: "taskPlanRun"
+        visible: !panel.form && panel.canEdit && panel.detail !== null && panel.detail.plannable === true
+        enabled: !panel.busy
+        implicitHeight: panel.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
+        text: panel.sioul.text("run-plan")
+        onClicked: planRun.now().show(panel.uid, panel.edit.title, panel.detail.run || null, false)
+    }
     // How long things like it take you, against the first guess: on request only.
     BareButton {
         id: ratioAsk
@@ -4335,6 +4346,17 @@ CardFrame {
                     // Its side card over this one (Back comes here), its task this one, the half hour just gone.
                     onTriggered: panel.window.openCard({ kind: "time", making: true, fill: { task: panel.uid, minutes: 30 } }, true)
                 }
+            }
+        }
+    }
+
+    Later {
+        id: planRun
+
+        sourceComponent: Component {
+            PlanRun {
+                sioul: panel.sioul
+                theme: panel.theme
             }
         }
     }

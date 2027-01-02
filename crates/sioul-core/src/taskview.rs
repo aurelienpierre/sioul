@@ -507,7 +507,7 @@ impl Context<'_> {
     }
 
     fn title(&self, uid: &str) -> String {
-        self.task(uid).map(|t| t.title.clone()).unwrap_or_else(|| uid.to_string())
+        self.task(uid).map(Task::named).unwrap_or_else(|| uid.to_string())
     }
 
     /// Whether the task `uid` was given up for good (`turns::given_up`): what
@@ -630,11 +630,30 @@ fn moment(cx: &Context) -> (TimeZone, i64) {
     (zone, stamp)
 }
 
+/// The limit of the planned run `task` is part of, in words (`runs::limit_said`):
+/// its own, else its bigger task's; None without one.
+fn run_limit(cx: &Context, task: &Task) -> Option<String> {
+    let mut at = Some(task);
+    for _ in 0..32 {
+        let t = at?;
+        if let Some(by) = t.run.as_ref().and_then(|run| run.by) {
+            let (zone, stamp) = moment(cx);
+            let timing = cx.planned(&t.uid).and_then(|p| p.run)?;
+            return Some(crate::runs::limit_said(cx.tr, by, &timing, stamp, &zone));
+        }
+        at = t.parent().and_then(|p| cx.task(p));
+    }
+    None
+}
+
 /// The date asked, as time left; once passed, only the date it was. Tied to
 /// one time of a repeating event, the date being the tie's: what it comes
 /// before ("Before: Team meeting, Tue 10 Nov 11:00"), and once that time passed,
 /// "Was before…", never a mark (`Task::tie_passed`).
 fn due_text(cx: &Context, task: &Task) -> String {
+    if let Some(limit) = task.run.as_ref().filter(|run| run.by.is_some()).and_then(|_| run_limit(cx, task)) {
+        return limit;
+    }
     let Some(due) = task.due_date() else { return String::new() };
     if !task.status.is_open() {
         return String::new();
@@ -861,7 +880,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     CardView {
         uid: task.uid.clone(),
         key: task.key.clone(),
-        title: if task.title.trim().is_empty() { cx.tr.text("task-untitled", None) } else { task.title.clone() },
+        title: if task.title.trim().is_empty() { cx.tr.text("task-untitled", None) } else { task.named() },
         list: task.list.clone(),
         list_id: task.list_id.clone(),
         color: task.color.clone(),
@@ -872,7 +891,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         estimate: if steps_total > 0 { String::new() } else { estimate_text(cx.tr, task.estimate) },
         minutes: planned.left,
         due: due_text(cx, task),
-        due_soon: task.status.is_open() && task.due_date().is_some_and(|d| (0..=7).contains(&days_between(cx.today, d))) && !{
+        due_soon: task.status.is_open() && task.asked_by().is_some_and(|d| (0..=7).contains(&days_between(cx.today, d))) && !{
             let (zone, stamp) = moment(cx);
             task.tie_passed(stamp, &zone)
         },
@@ -931,7 +950,7 @@ fn next_step<'a>(cx: &Context<'a>, task: &Task) -> Option<&'a Task> {
 fn fold_line(cx: &Context, task: &Task) -> String {
     let (zone, stamp) = moment(cx);
     let when = crate::pairs::outing_of(task, cx.tasks, cx.outings).filter(|o| o.start > stamp).and_then(|o| Timestamp::from_second(o.start).ok()).map(|t| cx.tr.date(&t.to_zoned(zone), true));
-    let next = next_step(cx, task).map(|s| cx.say("task-fold-next", &[("title", s.title.clone())]));
+    let next = next_step(cx, task).map(|s| cx.say("task-fold-next", &[("title", s.named())]));
     when.into_iter().chain(next).collect::<Vec<_>>().join(" · ")
 }
 
@@ -995,7 +1014,7 @@ fn dates_after(cx: &Context, uid: &str) -> Vec<(String, String, Date)> {
             if seen.insert(next.uid.clone()) {
                 stack.push(next.uid.clone());
                 // Its own date, or its bigger task's: the step that waits is named, not the bigger task.
-                let step = cx.task(&next.uid).map(|t| t.title.clone()).unwrap_or_default();
+                let step = cx.title(&next.uid);
                 let mut at = cx.task(&next.uid);
                 while let Some(task) = at {
                     if let Some(due) = task.due_date().filter(|d| *d >= cx.today) {
@@ -1202,6 +1221,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             let (zone, stamp) = moment(cx);
             !first.tie_passed(stamp, &zone)
         });
+        // A run planned for an evening: when it must be begun, never as a date.
+        if let Some(limit) = run_limit(cx, first) {
+            why.push(limit);
+        }
         if let Some(due) = own_due {
             why.push(cx.say("task-why-due", &[("date", due_words(cx, first, due)), ("left", time_left(cx, days_between(cx.today, due)))]));
         }
@@ -1910,6 +1933,10 @@ pub struct DetailView {
     /// (`tasks::done_today`): its card's bar offers « Refaire » alone
     /// (chores-routines §4.4, §5.3).
     pub done_today: bool,
+    /// A routine that is not stopped has « Prévoir… »; its open turn as
+    /// planned (`runs::Run`), for the panel to change.
+    pub plannable: bool,
+    pub run: Option<crate::runs::Asked>,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The rounds that say what was done in them (« Ce qui a été fait »,
@@ -2349,6 +2376,8 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
         worked: crate::turns::worked_now(task, cx.tasks, cx.spent),
         play: crate::routines::played(task, cx.tasks),
+        plannable: task.comes_back() && task.status.is_open() && task.parent().is_none() && !task.read_only && !task.not_yours,
+        run: task.run.as_ref().map(|r| crate::runs::Asked { note: r.note.clone(), by: r.by }),
         waits_for,
         frees,
         sessions,

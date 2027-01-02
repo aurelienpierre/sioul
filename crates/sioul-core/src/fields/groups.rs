@@ -57,7 +57,7 @@ const GROUPS: &[(&str, &[Group])] = &[
             group("money", "What there is to pay for it.", &["to_pay"]),
             group("health", "Its health errand.", &["errand"]),
             group("recurrence", "How it comes back.", &["repeat", "every", "every_winter", "south", "rhythm", "tight", "series_day", "preset"]),
-            group("each_turn", "One turn of a task that comes back: how the last ended, what was said for the open one.", &["turn", "turns", "done_today", "brought_from", "meaning_on", "long_on", "amount_on", "amount"]),
+            group("each_turn", "One turn of a task that comes back: how the last ended, what was said for the open one.", &["turn", "turns", "done_today", "brought_from", "run", "run_note", "meaning_on", "long_on", "amount_on", "amount"]),
             group("costs", "What it costs and gives back, and how it went.", &["demands", "energy", "felt", "felt_days"]),
             group("people", "The people it involves.", &["assigned_to", "contacts", "holder", "elsewhere", "for_others", "named_above", "not_yours"]),
             group("tied_to", TIED_TO, &["links", "origin", "brought"]),
