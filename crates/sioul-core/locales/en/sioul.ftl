@@ -1593,6 +1593,7 @@ event-title = Title
 event-new-title = Title of the new event
 event-starts = Starts
 event-ends = Ends
+event-end-before-start = The end comes before the start, or at the same time: change one of them.
 event-where = Where
 event-repeat = Repeats
 event-calendar = Calendar
@@ -1826,7 +1827,7 @@ invite-add = Add to my calendar
 invite-remove = Take it out of my calendar
 # The locale Qt formats dates with.
 qt-locale = en_GB
-agenda-no-calendar = No calendar yet: add your contacts and calendars in Accounts.
+agenda-no-calendar = No agenda yet: make one in Agenda ⚙, or add your contacts and calendars in Accounts.
 contacts-no-book = No address book yet: add your contacts and calendars in Accounts.
 
 ## OpenPGP.

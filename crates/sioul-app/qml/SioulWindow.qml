@@ -213,6 +213,33 @@ ApplicationWindow {
         root.focusTrail = []
     }
 
+    // The main button (`highlighted`) of the form `item` is typed in: the one that shows, below it, in
+    // the nearest item around it that holds one, inside `top`; null for none. A dialog's buttons are
+    // in its foot, outside what scrolls (SafeDialog.qml).
+    function mainButtonOf(item, top) {
+        let left = 2000
+        const first = at => {
+            for (let i = 0; i < at.children.length && left > 0; i++) {
+                const child = at.children[i]
+                left--
+                if (!child.visible)
+                    continue
+                if (child instanceof Button && child.highlighted && child.height > 0 && child.mapToItem(item, 0, 0).y >= item.height)
+                    return child
+                const found = first(child)
+                if (found !== null)
+                    return found
+            }
+            return null
+        }
+        for (let at = item.parent; at !== null && left > 0; at = at.parent) {
+            const found = first(at)
+            if (found !== null || at === top)
+                return found
+        }
+        return null
+    }
+
     // The item with the focus scrolled into view in each Flickable around it (a ScrollView's,
     // a ListView), a few points of room around it; nothing moves when it shows already. Of a
     // text taller than the room, the line being typed, with a phone's keyboard up alone: else
@@ -237,6 +264,13 @@ ApplicationWindow {
                 to = at.y - room
             else if (at.y + part.height > bottom)
                 to = at.y + part.height - flick.height + room
+            // With a phone's keyboard up, its form's main button too, where both have room.
+            const button = root.keyboardUp && !tall ? root.mainButtonOf(item, flick.contentItem) : null
+            if (button !== null) {
+                const foot = button.mapToItem(flick.contentItem, 0, button.height).y + room
+                if (foot > to + flick.height && foot - flick.height <= at.y)
+                    to = foot - flick.height
+            }
             if (to !== top) {
                 const first = flick.originY
                 const last = flick.originY + flick.contentHeight - flick.height

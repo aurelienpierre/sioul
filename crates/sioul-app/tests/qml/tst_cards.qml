@@ -3255,13 +3255,50 @@ Item {
             }
             over("2")
             verify(!why.visible, "typed over: said no more")
-            // The editor opened again shows the hour the task keeps.
+            // The editor closed on it and opened again: as typed, and why, there and in the status line.
+            mock.status = ""
             over("2077")
             editor.close()
+            wait(50)
+            verify(mock.status.indexOf("2077") >= 0, mock.status)
             editor.ask(root.find(panel, "taskWhen"))
             wait(50)
-            compare(hour.text, "14:30")
+            compare(hour.text, "2077")
+            verify(why.visible && why.text.indexOf("2077") >= 0, why.text)
+            compare(panel.detail.edit.due, "2096-11-10T14:30", "the one it keeps")
+            // Right, then emptied: said no more, anywhere.
+            over("1500")
             verify(!why.visible)
+            compare(mock.status, "")
+            over("2077")
+            day.forceActiveFocus()
+            tryVerify(() => mock.status !== "")
+            root.find(editor.contentItem, "taskNoHour").clicked()
+            compare(mock.status, "", "emptied")
+            over("1430")
+            day.forceActiveFocus()
+            wait(20)
+            // Left on it, then the card closed, or on another task: the hour goes, its reason with it.
+            for (const leave of [() => host.close(), () => host.show({ kind: "step", owner: "t1" })]) {
+                over("2077")
+                day.forceActiveFocus()
+                tryVerify(() => mock.status.indexOf("2077") >= 0)
+                mock.calls = []
+                leave()
+                wait(50)
+                compare(mock.status, "")
+                compare(saves(), [], "nothing written of it")
+                host.show({ kind: "step", owner: "t5" })
+                wait(50)
+                editor.ask(root.find(panel, "taskWhen"))
+                wait(50)
+                compare(hour.text, (panel.edit.due || "").slice(11, 16), "the one the task keeps")
+                verify(!why.visible)
+            }
+            over("1430")
+            day.forceActiveFocus()
+            wait(20)
+            mock.calls = []
             over("")
             compare(saves(), [], "emptied: not told yet")
             day.forceActiveFocus()
