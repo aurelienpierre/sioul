@@ -35,6 +35,9 @@ pub struct MailRef {
     pub date: i64,
     /// The messages it answers or cites (In-Reply-To, References), bare ids.
     pub refs: Vec<String>,
+    /// Every other address it is from or to (`card::Card::parties`), lowercase.
+    #[serde(default)]
+    pub parties: Vec<String>,
 }
 
 /// One message of a folder as the index takes it (`MailIndex::of_entries`):
@@ -70,6 +73,7 @@ impl Entry {
                 address: line.from_address.clone().unwrap_or_default(),
                 date: line.date.unwrap_or(0),
                 refs: line.refs(),
+                parties: line.parties.clone(),
             };
             out.push(Entry { mail, rank: role.rank(), id, digest, invitation: line.invitation.clone() });
         }

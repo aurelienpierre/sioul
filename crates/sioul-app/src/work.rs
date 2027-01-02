@@ -23,6 +23,7 @@ use sioul_core::capture;
 use sioul_core::card::Card;
 use sioul_core::projects::ProjectStore;
 use sioul_core::compose::Draft;
+use sioul_core::clients::linked;
 use sioul_core::links::{self, Kind as LinkKind, Loaded, LocalLinks};
 use sioul_core::notes;
 use sioul_core::plan::{self, Plan, Settings};
@@ -34,7 +35,7 @@ use sioul_core::vdir::{self, Collection, Kind};
 use sioul_core::{agenda, contacts, lines, maildir};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::Ordering;
 
 /// Where new notes go in the notes folder, unless the configuration says otherwise.
@@ -1935,8 +1936,7 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     write(qt, shared, &target.dir.join(format!("{uid}.ics")), &text)?;
     tell_frees_left(qt, shared, &left);
     if !apart.is_empty() {
-        let edges: Vec<links::Edge> = apart.into_iter().map(|to| links::Edge { from: links::task_uri(&uid), to, how: "link".into() }).collect();
-        if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+        if let Err(e) = tie_apart(shared, &links::task_uri(&uid), &apart) {
             tell(qt, shared, e);
         }
     }
@@ -2187,41 +2187,88 @@ pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name:
     };
     // Renamed by Sioul: moved on your server's plain files too, whatever is typed into it before (`plainsync`).
     crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-    retarget_note(qt, shared, &loaded, path, &new_path);
+    notes_to_follow(vec![(path.to_string(), new_path.clone())]);
     show_work(qt, shared);
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("notes", move || {
+        let left = follow_notes(&qt, &shared);
+        if !left.is_empty() {
+            tell(&qt, &shared, left);
+        }
+    });
     serde_json::json!({ "path": new_path }).to_string()
 }
 
-/// What names a note by its address follows it to its new path: the tasks'
-/// links (changed, then sent), and the ties Sioul keeps itself.
-fn retarget_note(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, path: &str, new_path: &str) {
-    // The phone's list cards that show it follow it.
-    crate::listcard::moved(path, new_path);
-    let (old_uri, new_uri) = (notes::uri_of(path), notes::uri_of(new_path));
-    // Tasks hold their links: each one naming the note is changed, then sent.
-    for task in loaded.tasks.iter().filter(|t| !t.read_only && t.links.iter().any(|l| l.uri == old_uri)) {
+/// The notes renamed or moved whose names elsewhere have still to follow, in the order it was
+/// done: each batch, the path before and the one now.
+static MOVED_NOTES: Mutex<std::collections::VecDeque<Vec<(String, String)>>> = Mutex::new(std::collections::VecDeque::new());
+
+/// `moved` put in the order its followers are written in (`follow_notes`), on the thread that
+/// moved them: a folder renamed twice is followed from its first name to its second, then its third.
+fn notes_to_follow(moved: Vec<(String, String)>) {
+    MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push_back(moved);
+}
+
+/// What names the notes moved (`notes_to_follow`) follows them, one batch after another, one
+/// thread at a time and never the window's: it reads every client's ties. What could not follow,
+/// in words, "" for nothing.
+fn follow_notes(qt: &QtThread, shared: &Arc<Shared>) -> String {
+    static FOLLOWING: Mutex<()> = Mutex::new(());
+    let _one = FOLLOWING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut problem = String::new();
+    loop {
+        let Some(moved) = MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).pop_front() else { return problem };
+        let said = retarget_notes(qt, shared, &loaded(shared), &moved);
+        if !said.is_empty() {
+            problem = said;
+        }
+        links_changed(qt, shared);
+    }
+}
+
+/// What names the notes by their addresses follows them to their new paths: the tasks' links
+/// (changed, then sent), the clients' own ties, and those Sioul keeps itself. What could not, in
+/// words, "" for nothing.
+fn retarget_notes(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, moved: &[(String, String)]) -> String {
+    let uris: Vec<(String, String)> = moved.iter().map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
+    let now = |uri: &str| uris.iter().find(|(from, _)| from == uri).map(|(_, to)| to.clone());
+    // The phone's list cards that show them follow them.
+    for (from, to) in moved {
+        crate::listcard::moved(from, to);
+    }
+    // Tasks hold their links: each one naming a note is changed, then sent.
+    for task in loaded.tasks.iter().filter(|t| !t.read_only && t.links.iter().any(|l| now(&l.uri).is_some())) {
         // Its links followed over the file as it is now (`changed_in_file`).
         let _ = change(qt, shared, &task.uid, |text| {
             changed_in_file(text, |edit| {
-                for link in edit.links.iter_mut().filter(|l| l.uri == old_uri) {
-                    link.uri = new_uri.clone();
+                for link in edit.links.iter_mut() {
+                    if let Some(to) = now(&link.uri) {
+                        link.uri = to;
+                    }
                 }
             })
         });
     }
     // Ties Sioul keeps itself, read again under their lock.
     let _ = LocalLinks::change(&LocalLinks::default_path(), |ties| {
-        let mut moved = false;
+        let mut changed = false;
         for edge in ties.links.iter_mut() {
             for end in [&mut edge.from, &mut edge.to] {
-                if *end == old_uri {
-                    *end = new_uri.clone();
-                    moved = true;
+                if let Some(to) = now(end) {
+                    *end = to;
+                    changed = true;
                 }
             }
         }
-        moved
+        changed
     });
+    match linked::follow_here(&uris) {
+        Ok(_) => String::new(),
+        Err(e) => {
+            eprintln!("sioul: clients: the ties to a note moved keep its old name: {e}");
+            tr().text("note-clients-not-followed", None)
+        }
+    }
 }
 
 /// One task in full, with its lists and what it is tied to, as JSON.
@@ -3270,8 +3317,7 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
             Ok(applied)
         })?;
         if !kept_apart.is_empty() {
-            let edges: Vec<links::Edge> = kept_apart.iter().map(|to| links::Edge { from: links::task_uri(uid), to: to.clone(), how: "link".into() }).collect();
-            if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+            if let Err(e) = tie_apart(shared, &links::task_uri(uid), &kept_apart) {
                 tell(qt, shared, e);
             }
         }
@@ -5398,9 +5444,9 @@ fn parent_of(path: &str) -> String {
     path.trim_end_matches('/').rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_string())
 }
 
-/// A folder renamed, its notes with it, and everything naming them following,
-/// said with Undo, which gives it its name again the same way; returns
-/// {"path"} or {"error"}.
+/// A folder renamed, its notes with it; everything naming them follows on a thread of its own
+/// (`follow_notes`), then it is said with Undo, which gives it its name again the same way;
+/// returns {"path"} or {"error"}.
 pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> String {
     let new_path = match renamed_folder(qt, shared, path, name) {
         Ok(new_path) => new_path,
@@ -5408,19 +5454,21 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, nam
     };
     let (was, now) = (leaf_of(path), new_path.clone());
     let said = say("tree-folder-renamed", &[("from", was.clone()), ("to", leaf_of(&new_path))]);
-    mail::offer_back(qt, shared, said, move |qt, shared| renamed_folder(qt, shared, &now, &was).err().unwrap_or_default());
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("notes", move || {
+        let line = format!("{said} {}", follow_notes(&qt, &shared)).trim_end().to_string();
+        mail::offer_back(&qt, &shared, line, move |qt, shared| renamed_folder(qt, shared, &now, &was).map_or_else(|e| e, |_| follow_notes(qt, shared)));
+    });
     serde_json::json!({ "path": new_path }).to_string()
 }
 
-/// `rename_folder`'s work: the folder's new path, or what went wrong.
+/// `rename_folder`'s work but what follows its notes (`follow_notes`): the folder's new path, or what went wrong.
 fn renamed_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str, name: &str) -> Result<String, String> {
     let loaded = loaded(shared);
     let vault = loaded.vault.as_deref().ok_or_else(|| tr().text("error-no-store", None))?;
     let (new_path, moved) = notes::with_lock(|| notes::rename_folder(vault, path, name))?;
     crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
-    for (from, to) in &moved {
-        retarget_note(qt, shared, &loaded, from, to);
-    }
+    notes_to_follow(moved);
     links_changed(qt, shared);
     Ok(new_path)
 }
@@ -5490,7 +5538,7 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
 /// A folder of notes moved into another (`parent`, "" for the first level),
 /// or a note moved into a folder, from the tree, on a thread of its own:
 /// what names its notes follows (`notes::move_folder`, `notes::move_note`),
-/// the tasks and ties naming them too (`retarget_note`), the plain files'
+/// the tasks and ties naming them too (`follow_notes`), the plain files'
 /// server told (`plainsync`); said in the status line.
 pub(crate) fn move_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, into: &str, folder: bool) {
     let (qt, shared, path, into) = (qt.clone(), Arc::clone(shared), path.to_string(), into.to_string());
@@ -5517,13 +5565,11 @@ pub(crate) fn moved_in_notes(qt: &QtThread, shared: &Arc<Shared>, path: &str, in
         crate::plainsync::moved(&vault.root.join(path), &vault.root.join(&new_path));
         (new_path.clone(), vec![(path.to_string(), new_path)])
     };
-    for (from, to) in &moved {
-        retarget_note(qt, shared, &loaded, from, to);
-    }
-    links_changed(qt, shared);
+    notes_to_follow(moved);
+    let left = follow_notes(qt, shared);
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_string();
     let said = if folder { say("tree-folder-moved", &[("name", name)]) } else { say("note-moved", &[("title", notes::text_stem(&name).to_string())]) };
-    Ok((said, now))
+    Ok((format!("{said} {left}").trim_end().to_string(), now))
 }
 
 /// How a page was left: a column folded, a section open.
@@ -6068,11 +6114,14 @@ fn rewrite(shared: &Arc<Shared>, change: &links::Rewrite) -> Result<(), String> 
 /// front matter; else the local file, as a message is never changed. Returns
 /// what the line says.
 pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> String {
-    let (said, written) = tie_written(shared, from, to);
+    let (said, written) = tie_tried(shared, from, to);
     if written {
         links_changed(qt, shared);
     }
-    said
+    match said {
+        Ok(line) if written && offer_client_untied(qt, shared, from, to, line.clone()) => String::new(),
+        said => said.unwrap_or_else(|e| e),
+    }
 }
 
 /// `link`, where what went wrong is told apart from what went well: Err
@@ -6086,8 +6135,53 @@ pub(crate) fn link_checked(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: 
     said.map(|_| ())
 }
 
+/// `link_checked`, a client's tie offered back by Undo (`offer_client_untied`): for what makes
+/// one change of several writes (`mail::fold_backs`).
+pub(crate) fn link_offered(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> Result<(), String> {
+    let (said, written) = tie_tried(shared, from, to);
+    if written {
+        links_changed(qt, shared);
+    }
+    let line = said?;
+    if written {
+        offer_client_untied(qt, shared, from, to, line);
+    }
+    Ok(())
+}
+
+/// The client among two things to tie, the other one, and the clients' files when they are open:
+/// where their tie is written (`clients::linked`). None for any other two things.
+fn client_end(loaded: &Loaded, a: &str, b: &str) -> Option<(Arc<dyn sioul_core::clients::door::Door>, sioul_core::clients::address::Address, String)> {
+    let world = loaded.world();
+    let (a, b) = (world.canonical(a), world.canonical(b));
+    let (client, other) = linked::ends(&a, &b)?;
+    Some((sioul_core::clients::door::opened().ok()?, client, other.to_string()))
+}
+
+/// Undo offered for the tie just made between a client and a thing, said by `line`; false for any other tie.
+fn offer_client_untied(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str, line: String) -> bool {
+    let Some((_, client, other)) = client_end(&loaded(shared), from, to) else { return false };
+    mail::offer_back(qt, shared, line, move |qt, shared| untie_client(qt, shared, &client, &other));
+    true
+}
+
+/// A client and a thing untied without a word more: what went wrong, "" for nothing.
+pub(crate) fn untie_client(qt: &QtThread, shared: &Arc<Shared>, client: &sioul_core::clients::address::Address, other: &str) -> String {
+    let undone = sioul_core::clients::door::opened().and_then(|door| linked::untie(door.as_ref(), &loaded(shared), &LocalLinks::default_path(), client, other));
+    links_changed(qt, shared);
+    undone.err().map(|e| crate::clientsview::words(&e)).unwrap_or_default()
+}
+
+/// What a task never holds of its ties, kept apart from it: a client's in the client's file, the
+/// others in Sioul's own links.
+fn tie_apart(shared: &Arc<Shared>, task: &str, apart: &[String]) -> Result<(), String> {
+    let door = sioul_core::clients::door::opened().ok();
+    linked::tie_apart(door.as_deref(), &loaded(shared), &LocalLinks::default_path(), task, apart).map_err(|e| crate::clientsview::words(&e))
+}
+
 /// `link`'s tie, written without a word to the window: what the line says,
 /// and whether a tie was written (or its writing tried, and failed).
+#[cfg(test)]
 fn tie_written(shared: &Arc<Shared>, from: &str, to: &str) -> (String, bool) {
     let (said, written) = tie_tried(shared, from, to);
     (said.unwrap_or_else(|e| e), written)
@@ -6100,6 +6194,18 @@ fn tie_tried(shared: &Arc<Shared>, from: &str, to: &str) -> (Result<String, Stri
     let (from, to) = (world.canonical(from), world.canonical(to));
     if from.is_empty() || to.is_empty() || from == to {
         return (Ok(String::new()), false);
+    }
+    // A client's tie is its own file's, whatever the other thing is, so that its page says it.
+    if let Some((door, client, other)) = client_end(&loaded, &from, &to) {
+        // Named by the tie index when it is made already: this may run on the window's thread.
+        let built = kept_ties(shared, &loaded);
+        let world = built.as_ref().map_or_else(|| loaded.world(), |b| b.world(&loaded));
+        let title = || world.describe(&to).title;
+        return match linked::tie(door.as_ref(), &loaded, &world, &client, &other) {
+            Ok(true) => (Ok(say("link-made", &[("title", title())])), true),
+            Ok(false) => (Ok(say("link-already-tied", &[("title", title())])), false),
+            Err(e) => (Err(crate::clientsview::words(&e)), true),
+        };
     }
     // Already tied, in any way (a task made from a message holds it as its source): said, nothing written twice.
     if world.related(&from).iter().any(|r| r.uri == to) {
@@ -6121,6 +6227,25 @@ pub(crate) fn unlink(qt: &QtThread, shared: &Arc<Shared>, a: &str, b: &str) -> S
     let loaded = loaded(shared);
     let world = loaded.world();
     let (a, b) = (world.canonical(a), world.canonical(b));
+    if let Some((door, client, other)) = client_end(&loaded, &a, &b) {
+        match linked::untie(door.as_ref(), &loaded, &LocalLinks::default_path(), &client, &other) {
+            Ok(was) if !was.none() => {
+                links_changed(qt, shared);
+                let invoices = sioul_core::invoice::all_in(&sioul_core::invoice::folder());
+                let still = was.by_record || linked::still_tied(door.as_ref(), &loaded, &invoices, &client, &other).unwrap_or_default();
+                let line = if still { format!("{} {}", tr().text("link-undone", None), tr().text("link-client-elsewhere", None)) } else { tr().text("link-undone", None) };
+                mail::offer_back(qt, shared, line, move |qt, shared| {
+                    let back = sioul_core::clients::door::opened().and_then(|door| linked::put_back(door.as_ref(), &LocalLinks::default_path(), &was));
+                    links_changed(qt, shared);
+                    back.err().map(|e| crate::clientsview::words(&e)).unwrap_or_default()
+                });
+                return String::new();
+            }
+            // Tied by a card, a record, a project or an invoice alone: undone below where it may be, else said.
+            Ok(_) => {}
+            Err(e) => return crate::clientsview::words(&e),
+        }
+    }
     let mut undone = false;
     let mut problem = None;
     let kept = loaded.kept_in_meeting(&a, &b);
@@ -6165,6 +6290,9 @@ pub(crate) fn unlink(qt: &QtThread, shared: &Arc<Shared>, a: &str, b: &str) -> S
         return tr().text("link-undone", None);
     }
     // What is left is written elsewhere: said, not changed behind your back.
+    if linked::ends(&a, &b).is_some() && kept_ties(shared, &loaded).is_some_and(|built| built.world(&loaded).related(&a).iter().any(|r| r.uri == b)) {
+        return tr().text("link-client-elsewhere", None);
+    }
     let how = world.related(&a).into_iter().find(|r| r.uri == b).map(|r| r.how).unwrap_or_default();
     tr().text(
         match how.as_str() {

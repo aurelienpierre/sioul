@@ -304,13 +304,59 @@ ColumnLayout {
     Repeater {
         model: view.file.tied || []
 
-        delegate: ThingLine {
-            required property var modelData
+        delegate: RowLayout {
+            id: tied
 
-            objectName: "clientTied"
-            title: modelData.title
-            says: [modelData.date, modelData.detail].filter(t => (t || "") !== "").join("  ·  ")
-            onClicked: view.window.openThing({ uri: modelData.uri, kind: modelData.kind, key: modelData.key, title: modelData.title, start: modelData.when })
+            required property var modelData
+            // An appointment's times that are over: what a session is written on, or the one written.
+            readonly property var past: (view.file.past || {})[tied.modelData.uri] || []
+            readonly property bool written: tied.past.length === 1 && (tied.past[0].row || "") !== ""
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            ThingLine {
+                objectName: "clientTied"
+                title: tied.modelData.title
+                says: [tied.modelData.date, tied.modelData.detail, tied.written ? view.sioul.text("clients-session-written") : ""].filter(t => (t || "") !== "").join("  ·  ")
+                onClicked: view.window.openThing({ uri: tied.modelData.uri, kind: tied.modelData.kind, key: tied.modelData.key, title: tied.modelData.title, start: tied.modelData.when })
+            }
+            ToolButton {
+                id: tiedMore
+
+                objectName: "clientTiedMenu"
+                visible: tied.past.length > 0
+                icon.name: "overflow-menu"
+                icon.color: view.theme.text
+                Accessible.name: view.sioul.text("ui-more")
+                onClicked: {
+                    pastMenu.past = tied.past
+                    pastMenu.popup(tiedMore, 0, tiedMore.height)
+                }
+            }
+        }
+    }
+    // The session of each time that is over, one line each, the latest first.
+    SioulMenu {
+        id: pastMenu
+
+        property var past: []
+
+        Instantiator {
+            model: pastMenu.past
+
+            delegate: MenuItem {
+                id: time
+
+                required property var modelData
+                readonly property string does: (time.modelData.row || "") !== "" ? "clients-session-open" : "clients-session-write"
+
+                objectName: "clientPastSession"
+                text: pastMenu.past.length === 1 ? view.sioul.text(time.does) : view.theme.plain(view.sioul.textWith(time.does + "-of", "day", time.modelData.day))
+                onTriggered: view.page.openSession(time.modelData)
+            }
+            onObjectAdded: (index, object) => pastMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => pastMenu.removeItem(object)
         }
     }
 
@@ -337,14 +383,21 @@ ColumnLayout {
         text: view.sioul.text("clients-file-invite")
         onClicked: view.write()
     }
-    Label {
+    Description {
         objectName: "clientWords"
         visible: view.holds && !view.writing && (view.file.description || "") !== ""
         Layout.fillWidth: true
-        text: view.file.description || ""
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: view.theme.text
+        sioul: view.sioul
+        theme: view.theme
+        window: view.window
+        markdown: view.file.description || ""
+    }
+    MarkdownBar {
+        visible: view.writing
+        Layout.fillWidth: true
+        sioul: view.sioul
+        theme: view.theme
+        field: words
     }
     MarkdownField {
         id: words

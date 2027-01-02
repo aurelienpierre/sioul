@@ -33,6 +33,7 @@ mod error;
 pub mod extension;
 pub mod file;
 pub mod keep;
+pub mod linked;
 pub mod merging;
 pub mod moving;
 pub mod protect;

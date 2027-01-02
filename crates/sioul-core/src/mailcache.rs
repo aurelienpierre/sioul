@@ -55,7 +55,7 @@ use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
 /// The format, as the first line names it, before its stamp.
-pub const FORMAT: &str = "sioul-mail-index\t1";
+pub const FORMAT: &str = "sioul-mail-index\t2";
 
 /// What separates the entries of a list column (recipients, attachments, headers).
 const SEP: char = '\u{1f}';
@@ -76,6 +76,8 @@ pub struct Line {
     pub from_address: Option<String>,
     /// To whom it went, as the card says it (names, else addresses), a hundred at most.
     pub to: Vec<String>,
+    /// Every other address it is from or to (`card::Card::parties`), lowercase.
+    pub parties: Vec<String>,
     /// Its subject, 300 characters at most.
     pub subject: String,
     /// A newsletter or a mailing list.
@@ -134,6 +136,7 @@ impl Line {
             from_name: text(&card.from_name),
             from_address: text(&card.from_address),
             to: list(card.to.iter().take(100).map(String::as_str).collect()),
+            parties: list(card.parties.iter().map(String::as_str).collect()),
             subject: clean(&card.subject.chars().take(300).collect::<String>()),
             is_list: card.is_list,
             attachments: list(card.attachments.iter().map(String::as_str).collect()),
@@ -168,13 +171,14 @@ impl Line {
             joined(&self.references),
             flag(self.code).to_string(),
             opt(&self.digest),
+            joined(&self.parties),
         ]
         .join("\t")
     }
 
     fn from_tsv(line: &str) -> Option<Line> {
         let f: Vec<&str> = line.split('\t').collect();
-        if f.len() != 17 || f[0].is_empty() {
+        if f.len() != 18 || f[0].is_empty() {
             return None;
         }
         let opt = |t: &str| (!t.is_empty()).then(|| t.to_string());
@@ -201,6 +205,7 @@ impl Line {
             references: split(f[14]),
             code: flag(f[15])?,
             digest: opt(f[16]),
+            parties: split(f[17]),
         })
     }
 
@@ -221,6 +226,7 @@ impl Line {
             from_name: self.from_name.clone(),
             from_address: self.from_address.clone(),
             to: self.to.clone(),
+            parties: self.parties.clone(),
             subject: self.subject.clone(),
             date: self.date,
             message_id: self.message_id.clone(),
@@ -718,7 +724,7 @@ pub fn line_weight(path: &Path, line: &Line) -> usize {
     const STRING: usize = 24;
     let text = |s: &str| s.len() + STRING;
     let optional = |s: &Option<String>| s.as_deref().map_or(0, text);
-    let lists: usize = [&line.to, &line.attachments, &line.auth, &line.in_reply_to, &line.references].into_iter().flatten().map(|s| text(s)).sum();
+    let lists: usize = [&line.to, &line.parties, &line.attachments, &line.auth, &line.in_reply_to, &line.references].into_iter().flatten().map(|s| text(s)).sum();
     std::mem::size_of::<(PathBuf, Line)>()
         + path.as_os_str().len()
         + line.unique.len()

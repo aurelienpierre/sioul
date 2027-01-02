@@ -30,7 +30,7 @@ fn source(kind: &str, key: &str, address: &str, probable: bool) -> serde_json::V
 }
 
 fn mail(subject: &str, address: &str, date: i64, refs: &[&str]) -> MailRef {
-    MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/{}", subject.replace(' ', "-"))), subject: subject.into(), from: address.into(), address: address.into(), date, refs: refs.iter().map(|r| r.to_string()).collect() }
+    MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/{}", subject.replace(' ', "-"))), subject: subject.into(), from: address.into(), address: address.into(), date, refs: refs.iter().map(|r| r.to_string()).collect(), ..MailRef::default() }
 }
 
 /// Everything a person's admin may hold, invented: the rent told by mail,

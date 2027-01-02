@@ -44,7 +44,9 @@ fn answer(s: &Session, mut report: Report) -> Answer {
                     // (one the corpus alone holds has no file here); its numbers stay.
                     let message = uri.starts_with("mid:") || item.get("subject").is_some() || item.get("from").is_some();
                     let account_kept = message && item.get("account").and_then(Value::as_str).is_some_and(|a| consent.keeps_account(a));
-                    let keep = (!uri.starts_with("mid:") || consent.allows(uri)) && !account_kept;
+                    // And a client's kept from agents, by its sender: the corpus keeps mail the index no longer has.
+                    let sender_kept = message && item.get("from").and_then(Value::as_str).is_some_and(|from| consent.keeps_address(from));
+                    let keep = (!uri.starts_with("mid:") || consent.allows(uri)) && !account_kept && !sender_kept;
                     if !keep {
                         let field = |name: &str| item.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
                         gone.push((field("from"), field("subject")));
