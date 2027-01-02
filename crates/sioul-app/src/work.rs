@@ -1088,6 +1088,28 @@ pub(crate) fn show_work(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
+/// Whether the plan as made, `here` where the person was then, is read again for where they are
+/// now: another place, or known otherwise (seen where it was supposed, no longer sure).
+fn place_changed(here: &sioul_core::whereabouts::Here, now: &sioul_core::whereabouts::Where) -> bool {
+    here.at != *now
+}
+
+/// Where the person is, read again, never on the window's thread: Now and the day's plan are made
+/// again when it changed since the last plan, whoever wrote it (this device's network, the person,
+/// an agent, another device), and when what was seen or said ran out. Nothing when it is the same:
+/// a device that sees the same place again writes its file without making a view again.
+pub(crate) fn place_moved(qt: &QtThread, shared: &Arc<Shared>) {
+    let Some(shown) = plan_shown() else { return };
+    let here = &shown.desk.offices.here;
+    if here.book.is_empty() {
+        return;
+    }
+    let stand = sioul_core::whereabouts::Stand::read(here.book.clone(), &load_config(), true);
+    if place_changed(here, &stand.at(&sioul_core::zone::now())) {
+        show_work(qt, shared);
+    }
+}
+
 /// Today laid again from now with what the plan as last made kept (its read,
 /// its plan, its settings), reading no store: the step under way, the next,
 /// what no longer fits; dressed (the slots of time for you written only when
@@ -1433,7 +1455,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, shared);
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
-        crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
+        crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped, &desk.settings.stand.book);
         // Its list cards, from the notes and tasks as they are now (listcard.rs).
         crate::listcard::soon();
         let upkept_in = blocks_in + upkeeping.elapsed();
@@ -2688,7 +2710,8 @@ fn need_key(line: &sioul_core::supplyneeds::Line) -> String {
 /// A task's place as its pill shows it (places §3): one of the person's
 /// places by its word in « Vos coordonnées » (« Domicile »), a card's
 /// present name and address through its pointer, else the words; null when
-/// it has none. With the card's point (`GEO`, "lat;lon", "" for none), which
+/// it has none. Several of the person's places are all named, with the first
+/// one's address; « with a computer » is named as they are, with no address. With the card's point (`GEO`, "lat;lon", "" for none), which
 /// the card's way there opens (`Directions.qml`): a card's point is its
 /// first address's (`map::own_point`), so it is given only when the place
 /// shown is the card's first address, never for its second, nor when the
@@ -2698,15 +2721,15 @@ pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> se
     if task.place.is_empty() && task.location.trim().is_empty() {
         return serde_json::Value::Null;
     }
-    if let Some(token) = task.place.mine.iter().find(|t| *t != sioul_core::location::COMPUTER) {
-        let found = task.place.mine.iter().find_map(|t| loaded.my_places.iter().find(|(own, _, _)| own == t));
-        let (label, address) = found.map_or_else(|| (token.clone(), task.location.trim().to_string()), |(_, label, address)| (label.clone(), address.clone()));
-        let name = crate::eventplace::label_said(&label, "place");
+    // « With a computer » beside words or a card's address: those say where; alone, it is the place.
+    if task.place.at_mine() || (!task.place.says_where() && task.location.trim().is_empty()) {
+        let own = |token: &String| loaded.my_places.iter().find(|(own, _, _)| own == token);
+        let name = taskview::either(task.place.mine.iter().map(|token| crate::eventplace::label_said(own(token).map_or(token, |(_, label, _)| label), "place")), tr());
+        let address = match task.place.mine.iter().find_map(own) {
+            Some((_, _, address)) => address.clone(),
+            None => task.location.trim().to_string(),
+        };
         return serde_json::json!({ "name": name, "address": address, "card": "", "mine": true, "geo": "" });
-    }
-    // « With a computer » alone names no place to open a way to.
-    if !task.place.says_where() && task.location.trim().is_empty() {
-        return serde_json::Value::Null;
     }
     let shown = sioul_core::location::shown(&task.location, &task.place, &loaded.contacts, None);
     let name = if shown.name.trim().is_empty() { shown.address.clone() } else { shown.name.clone() };
@@ -3508,6 +3531,16 @@ pub(crate) fn places_named(shared: &Shared, word: &str, event: bool) -> String {
 
 fn places_named_in(loaded: &Loaded, word: &str, event: bool) -> Vec<capture::PlaceChoice> {
     let book = capture::PlaceBook::of(&loaded.my_places, &loaded.contacts);
+    // No word yet: the person's own places, and a task's « with a computer ».
+    if !event && word.trim().trim_start_matches('@').is_empty() {
+        let computer = (sioul_core::location::COMPUTER.to_string(), sioul_core::location::COMPUTER.to_string(), String::new());
+        return loaded
+            .my_places
+            .iter()
+            .chain([&computer])
+            .map(|(token, label, address)| capture::PlaceChoice { typed: String::new(), name: crate::eventplace::label_said(label, "place"), address: address.clone(), place: sioul_core::location::Place { mine: vec![token.clone()], ..Default::default() } })
+            .collect();
+    }
     let words = sioul_core::words::current();
     let found = capture::places_named(&words.capture, word.trim().trim_start_matches('@'), &book);
     if event { found.into_iter().map(|c| capture::for_event(c, &loaded.my_place_ids)).collect() } else { found }
@@ -7161,6 +7194,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Now and the plan are made again when the place changed, or is no longer sure, whoever wrote
+    /// it, and not when a device says again that it sees the same one: the minute, an exchange and
+    /// an agent's word ask it (`place_moved`).
+    #[test]
+    fn the_plan_follows_the_place_and_not_the_file() {
+        use sioul_core::persons::{Person, Place};
+        use sioul_core::whereabouts::{Book, File, Stand};
+        let of = |label: &str| Place { label: label.into(), city: "Ville".into(), networks: vec![format!("Demo-{label}")], ..Place::default() };
+        let book = Book::of(&Person { places: [("h".to_string(), of("home")), ("w".to_string(), of("work"))].into(), ..Person::default() });
+        let start: Zoned = "2026-10-05T10:00[Europe/Paris]".parse().unwrap();
+        let after = |minutes: i64| start.checked_add(jiff::Span::new().minutes(minutes)).unwrap();
+        let second = |minutes: i64| after(minutes).timestamp().as_second();
+        let mut file = File::default();
+        file.see("other", Some("me/w"), second(0));
+        let stand = |file: &File| Stand { book: book.clone(), file: file.clone(), device: "here".into(), computer: true, ..Stand::default() };
+        let planned = stand(&file).here(&after(0));
+        file.see("other", Some("me/w"), second(4));
+        assert!(!place_changed(&planned, &stand(&file).at(&after(5))), "the same place, seen again");
+        assert!(place_changed(&planned, &stand(&file).at(&after(30))), "seen no more: no longer sure");
+        file.see("other", Some("me/h"), second(6));
+        assert!(place_changed(&planned, &stand(&file).at(&after(7))), "another place");
+        for (source, door) in [(include_str!("nowkept.rs"), "if at_minute {\n        crate::here::follow(qt, shared);"), (include_str!("agents.rs"), "if said.files.is_empty() {\n        // Where the person said they are, among them.\n        crate::work::place_moved(qt, shared);"), (include_str!("here.rs"), "LOOKING.store(false, Ordering::SeqCst);\n        crate::work::place_moved(&qt, &shared);")] {
+            assert!(source.contains(door), "{door}");
+        }
+    }
+
     /// A task's place gives its card's point beside its address: what
     /// its « Itinéraire » opens; a place of yours or words alone give none.
     /// The point is the card's first address's: a task at its second
@@ -7176,6 +7235,21 @@ mod tests {
         let words = Task { location: "Somewhere".into(), ..Task::default() };
         assert_eq!(place_shown(&words, &loaded)["geo"].as_str(), Some(""), "words alone: no point");
         assert!(place_shown(&Task::default(), &loaded).is_null());
+        // « With a computer » alone is shown, with no address to go to; beside words, they say where.
+        let mine = |tokens: &[&str]| Task { place: sioul_core::location::Place { mine: tokens.iter().map(|t| (*t).to_string()).collect(), ..Default::default() }, ..Task::default() };
+        let computer = place_shown(&mine(&["computer"]), &loaded);
+        assert_eq!((computer["name"].as_str(), computer["address"].as_str()), (Some(tr().text("person-label-place-computer", None).as_str()), Some("")), "{computer}");
+        // Several of the person's places: each named, with the first one's address.
+        let own = sioul_core::links::Loaded { my_places: vec![("home".into(), "home".into(), "1 Example Road".into()), ("me/p2".into(), "Atelier".into(), String::new())], ..Default::default() };
+        let two = place_shown(&mine(&["me/p2", "home", "computer"]), &own);
+        let named = two["name"].as_str().unwrap();
+        for name in ["Atelier", &tr().text("person-label-place-home", None), &tr().text("person-label-place-computer", None)] {
+            assert!(named.contains(name), "{two}");
+        }
+        // No word typed yet: the places and « with a computer », for a task alone.
+        let offered: Vec<Vec<String>> = places_named_in(&own, "", false).into_iter().map(|c| c.place.mine).collect();
+        assert_eq!(offered, [vec!["home".to_string()], vec!["me/p2".to_string()], vec!["computer".to_string()]]);
+        assert!(places_named_in(&own, "", true).is_empty(), "an event's editor lists none by itself");
         // A card of two addresses, its point its first's.
         let labeled = |label: &str, value: &str| sioul_core::contacts::Labeled { label: label.into(), value: value.into() };
         let doctor = sioul_core::contacts::Contact {

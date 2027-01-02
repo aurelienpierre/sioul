@@ -327,6 +327,28 @@ ColumnLayout {
         }
     }
 
+    // One's own page: what a device recognises each of their places by.
+    Head {
+        visible: signsLoader.active
+        text: block.sioul.text("place-signs")
+    }
+    Loader {
+        id: signsLoader
+
+        objectName: "personPlaceSigns"
+        active: block.there && block.shown.me === true && !!block.shown.signs
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            PlaceSigns {
+                sioul: block.sioul
+                theme: block.theme
+                shown: block.shown.signs
+                onAsked: (act, place, network) => block.act(act, { id: block.personId, place: place, network: network })
+            }
+        }
+    }
+
     // One's own page: the sheet « How to communicate with me » and the ready sentences.
     Loader {
         objectName: "personWritten"

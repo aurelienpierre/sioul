@@ -474,6 +474,8 @@ pub(crate) struct PlanInput {
     today: Today,
     spent: BTreeMap<String, u32>,
     stopped: BTreeMap<String, String>,
+    /// The person's own places: where the person is, is read again at each card (`refresh`).
+    places: sioul_core::whereabouts::Book,
 }
 
 /// The calendars' events from today's midnight to the reach's end, as last
@@ -530,6 +532,8 @@ struct More<'a> {
     /// The agendas kept hidden on this device (`agenda::kept_hidden`, the
     /// calendars an older Show hid): their events left out of the card.
     kept: BTreeSet<String>,
+    /// Where the person is now, as Now reads it: what waits for another place is no step to show.
+    stand: sioul_core::whereabouts::Stand,
 }
 
 /// What a card is made from, besides the Porch and the plan.
@@ -1150,8 +1154,9 @@ fn time_for_a_step(mode: &Mode) -> bool {
 /// time (or with no hours set), never asleep, in a pause, in free time, at
 /// leisure or during a meal; offices open or not then, "Not now" and the
 /// day's weather today, a new day starting clean. The page's own filters
-/// (one kind, one category) are the page's, not the card's.
-fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned) -> Option<Step> {
+/// (one kind, one category) are the page's, not the card's. `here`: where the
+/// person is then, as Now takes it (`place_at`).
+fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned, here: &sioul_core::whereabouts::Here) -> Option<Step> {
     if !time_for_a_step(mode) {
         return None;
     }
@@ -1160,7 +1165,7 @@ fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned) -> Option<Ste
     let today = input.today.date == at.date().to_string();
     let (weather, aside) = if today { (input.today.weather_now(), input.today.aside.clone()) } else { (Weather::Clear, BTreeSet::new()) };
     let outings = sioul_core::pairs::outings(&input.loaded.events);
-    let cx = taskview::Context { filter: &filter, offices: situation.offices.clone(), tasks: &input.loaded.tasks, plan: &input.plan, today: at.date(), tr: m.tr, projects: &input.loaded.projects, spent: &input.spent, stopped: &input.stopped, outings: &outings };
+    let cx = taskview::Context { filter: &filter, offices: taskview::Offices { here: here.clone(), ..situation.offices.clone() }, tasks: &input.loaded.tasks, plan: &input.plan, today: at.date(), tr: m.tr, projects: &input.loaded.projects, spent: &input.spent, stopped: &input.stopped, outings: &outings };
     let now = taskview::now(&cx, weather, &aside);
     let card = now.now?;
     // A task of a list that names the people you care for, or a reason naming one of their
@@ -1177,6 +1182,27 @@ fn step_at(m: &Moment, input: &PlanInput, mode: &Mode, at: &Zoned) -> Option<Ste
     }
     // Without its title, nor a reason that names another step: its date, else its length.
     Some(Step { title: m.tr.text("home-card-step-plain", None), why: if card.due.is_empty() { card.estimate } else { card.due }, uid: card.uid })
+}
+
+/// Where the person is at `at`, seen from the card's making at `m.now`: what was said or seen
+/// holds until it stops being sure (`Stand::sure_until`), their usual hours suppose after it.
+fn place_at(m: &Moment, stand: &sioul_core::whereabouts::Stand, at: &Zoned) -> sioul_core::whereabouts::Here {
+    if stand.sure_until(m.now).is_some_and(|until| at.timestamp().as_second() < until) { stand.here(m.now) } else { stand.later().here(at) }
+}
+
+/// The card's frames, one cut where the place stops being sure when its step changes then: a
+/// card drawn while Sioul is closed never keeps a step back, nor offers one, for a place left since.
+fn cut_by_place(m: &Moment, plan: Option<&PlanInput>, stand: &sioul_core::whereabouts::Stand, mut frames: Vec<(Zoned, Zoned, Mode)>) -> Vec<(Zoned, Zoned, Mode)> {
+    let Some(plan) = plan.filter(|_| !stand.book.is_empty()) else { return frames };
+    let Some(ends) = stand.sure_until(m.now).and_then(|at| Timestamp::from_second(at).ok()).map(|t| t.to_zoned(m.now.time_zone().clone())) else { return frames };
+    let Some(cut) = frames.iter().position(|(from, until, _)| ends > *from && ends < *until) else { return frames };
+    let (from, until, mode) = frames[cut].clone();
+    let step = |here| step_at(m, plan, &mode, &from, &here).map(|s| (s.uid, s.why));
+    if step(stand.here(m.now)) != step(stand.later().here(&ends)) {
+        frames[cut].1 = ends.clone();
+        frames.insert(cut + 1, (ends, until, mode));
+    }
+    frames
 }
 
 /// A code's kind, as the card's words name it.
@@ -1321,7 +1347,7 @@ fn snapshot_with(m: &Moment, porch: Option<&PorchInput>, plan: Option<&PlanInput
     // The agenda's lines first: each frame says which of its events the hours leave out then.
     let agenda_made = agenda.and_then(|a| agenda_lines(m, a, plan.map(|p| p.loaded.tasks.as_slice()).unwrap_or_default(), more.dates, &more.kept));
     let hours = work_hours(m);
-    let frames: Vec<Frame> = timeline(m, &hours)
+    let frames: Vec<Frame> = cut_by_place(m, plan, &more.stand, timeline(m, &hours))
         .into_iter()
         .enumerate()
         .map(|(index, (from, until, mode))| {
@@ -1335,7 +1361,7 @@ fn snapshot_with(m: &Moment, porch: Option<&PorchInput>, plan: Option<&PlanInput
                 porch.map(|p| made.entry(porch_key(m, &mode, &from)).or_insert_with(|| porch_at(m, p, &mode, &from)).clone())
             };
             let kind = kind(&mode);
-            let step = plan.and_then(|p| step_at(m, p, &mode, &from));
+            let step = plan.and_then(|p| step_at(m, p, &mode, &from, &place_at(m, &more.stand, &from)));
             Frame {
                 from: ms(&from),
                 until: ms(&until),
@@ -1465,11 +1491,11 @@ pub(crate) fn porch_seen(hours: &crate::hours::Hours, items: &[Triaged], senders
 }
 
 /// The plan the window just made (`work::show_work`): the card follows.
-pub(crate) fn plan_seen(hours: &crate::hours::Hours, loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>) {
+pub(crate) fn plan_seen(hours: &crate::hours::Hours, loaded: &Arc<Loaded>, plan: &Plan, today: &Today, spent: &BTreeMap<String, u32>, stopped: &BTreeMap<String, String>, places: &sioul_core::whereabouts::Book) {
     if !on() {
         return;
     }
-    *PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PlanInput { loaded: Arc::clone(loaded), plan: plan.clone(), today: today.clone(), spent: spent.clone(), stopped: stopped.clone() }));
+    *PLAN.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::new(PlanInput { loaded: Arc::clone(loaded), plan: plan.clone(), today: today.clone(), spent: spent.clone(), stopped: stopped.clone(), places: places.clone() }));
     soon(hours, false);
 }
 
@@ -1723,7 +1749,8 @@ fn refresh(hours: &crate::hours::Hours, tell: bool) {
     let reminded = REMINDED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone().unwrap_or_default();
     let calls = crate::calls::for_card();
     let stopped = sioul_core::stopped::Stopped::load(&sioul_core::stopped::Stopped::default_path()).map(|s| s.text);
-    let more = More { weather: weather_input(), dates: &dates, reminders: &reminded, calls: calls.as_deref(), stopped, kept: crate::agenda::kept_hidden().into_iter().chain(sioul_core::agendas::out_of_what_comes(&config)).collect() };
+    let stand = sioul_core::whereabouts::Stand::read(plan.places.clone(), &config, true);
+    let more = More { stand, weather: weather_input(), dates: &dates, reminders: &reminded, calls: calls.as_deref(), stopped, kept: crate::agenda::kept_hidden().into_iter().chain(sioul_core::agendas::out_of_what_comes(&config)).collect() };
     let card = snapshot_with(&moment, Some(&porch), Some(&plan), agenda.as_deref(), &doses, &more);
     let said = content(&card);
     let Ok(text) = serde_json::to_string(&card) else { return };
@@ -1975,6 +2002,56 @@ mod tests {
         letter
     }
 
+    /// The card's step takes the place as Now does: a step of another place waits while the person is
+    /// seen elsewhere, the first frame ends when that stops being sure, and the step is back after
+    /// it. Said, it holds as long as said.
+    #[test]
+    fn the_step_waits_for_its_place_as_now_does() {
+        use sioul_core::persons::{Person, Place};
+        use sioul_core::whereabouts::{Book, FRESH, File, Hours, Stand};
+        let now = at("2026-10-05T14:05[Europe/Paris]");
+        let (config, blocks) = (config(), blocks(&now));
+        let overrides = Overrides::default();
+        let tr = Translator::new("en");
+        let moment = Moment { now: &now, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
+        let of = |label: &str| Place { label: label.into(), city: "Ville".into(), networks: vec![format!("Demo-{label}")], ..Place::default() };
+        let book = Book::of(&Person { places: [("h".to_string(), of("home")), ("w".to_string(), of("work"))].into(), ..Person::default() });
+        let mut plan = plan_input(&now);
+        let mut tasks = plan.loaded.tasks.clone();
+        tasks[0].place.mine = vec!["work".into()];
+        plan.loaded = Arc::new(Loaded { tasks, ..Loaded::default() });
+        plan.places = book.clone();
+        let second = now.timestamp().as_second();
+        let card = |file: &File| {
+            let stand = Stand { book: book.clone(), file: file.clone(), hours: Hours::of(&config), device: "phone".into(), computer: false };
+            Made { card: snapshot_with(&moment, None, Some(&plan), None, &[], &More { stand, ..More::default() }) }
+        };
+        let uid = |frame: &Frame| frame.step.as_ref().map(|s| s.uid.clone());
+        let mut file = File::default();
+        assert_eq!(uid(&card(&file).card.frames[0]).as_deref(), Some("form"), "not known: nothing is held back");
+        file.see("phone", Some("me/h"), second);
+        let seen = card(&file);
+        assert_eq!(uid(&seen.card.frames[0]), None, "seen at home: work's step waits");
+        assert_eq!(seen.card.frames[0].until, (second + FRESH) * 1000, "no longer sure then");
+        assert_eq!(uid(seen.at("2026-10-05T14:20[Europe/Paris]")).as_deref(), Some("form"), "a card drawn again while Sioul is closed");
+        // Seen five minutes before the hours change: what was seen ends inside the next frame.
+        let early = at("2026-10-05T08:55[Europe/Paris]");
+        let before = Moment { now: &early, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
+        let mut left = File::default();
+        left.see("phone", Some("me/h"), early.timestamp().as_second());
+        let stand = Stand { book: book.clone(), file: left, hours: Hours::of(&config), device: "phone".into(), computer: false };
+        let left = Made { card: snapshot_with(&before, None, Some(&plan), None, &[], &More { stand, ..More::default() }) };
+        assert_eq!(uid(left.at("2026-10-05T09:02[Europe/Paris]")), None, "still sure");
+        assert_eq!(uid(left.at("2026-10-05T09:30[Europe/Paris]")).as_deref(), Some("form"), "at work since");
+        let mut said = File::default();
+        said.say(Some("me/h"), second + 3600, second);
+        let said = card(&said);
+        assert_eq!(uid(said.at("2026-10-05T15:00[Europe/Paris]")), None, "said for an hour");
+        assert_eq!(uid(said.at("2026-10-05T15:10[Europe/Paris]")).as_deref(), Some("form"));
+        file.see("phone", Some("me/w"), second);
+        assert_eq!(card(&file).card.frames.len(), card(&File::default()).card.frames.len(), "the same step either way: no frame cut");
+    }
+
     /// Four letters from people you know (safe senders: in every time but sleep), one code.
     fn porch_input(now: &Zoned) -> PorchInput {
         let mut items: Vec<Triaged> = [("Marie Dupont <marie@example.org>", "Dinner on Saturday"), ("Paul <paul@example.org>", "The photos"), ("Léa <lea@example.org>", "Sunday"), ("Tom <tom@example.org>", "A question")]
@@ -2003,7 +2080,7 @@ mod tests {
         form.area = "work".into();
         let tasks = vec![form];
         let plan = sioul_core::plan::plan(&tasks, now.date(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
-        PlanInput { loaded: Arc::new(Loaded { tasks, ..Loaded::default() }), plan, today: Today { date: now.date().to_string(), ..Today::default() }, spent: BTreeMap::new(), stopped: BTreeMap::new() }
+        PlanInput { loaded: Arc::new(Loaded { tasks, ..Loaded::default() }), plan, today: Today { date: now.date().to_string(), ..Today::default() }, spent: BTreeMap::new(), stopped: BTreeMap::new(), places: sioul_core::whereabouts::Book::default() }
     }
 
     struct Made {
@@ -3094,7 +3171,7 @@ mod tests {
             ("Trip to the sea", "2026-10-14T00:00[Europe/Paris]", "2026-10-17T00:00[Europe/Paris]", true, None, false),
         ]);
         let reminded = some_reminders();
-        let more = More { weather: WeatherInput { place: true, forecast: Some(forecast_at(&now)), air: None }, dates: &some_dates(), reminders: &reminded, calls: Some(&some_calls), stopped: Some("Halfway through the CAF's form, page 2".into()), kept: BTreeSet::new() };
+        let more = More { weather: WeatherInput { place: true, forecast: Some(forecast_at(&now)), air: None }, dates: &some_dates(), reminders: &reminded, calls: Some(&some_calls), stopped: Some("Halfway through the CAF's form, page 2".into()), kept: BTreeSet::new(), ..More::default() };
         snapshot_with(&moment, Some(&porch_input(&now)), Some(&plan_input(&now)), Some(&agenda), doses, &more)
     }
 

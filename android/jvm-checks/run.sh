@@ -247,6 +247,11 @@
 #   CardPress press under a word Rust's timelog::Press reads; read from the
 #   sources, the card ongoing, a press shown on its card before the exchange,
 #   and Start shown at once (work.rs's focus_said).
+# - WhereCheck: the person's own places recognised (WhereRead): a network's
+#   name hidden or unknown said as none, a position read anew only when none
+#   is recent, every five minutes at most, or at a press; read from the
+#   sources, no name nor coordinate logged, the location asked from one
+#   press and never in the background.
 # - NeedCardCheck: the needs' card (NeedNote.Card.of, health in the plan H5):
 #   each state's card and buttons as Rust words them, a word not known left
 #   out, a press as Rust is handed it; from the sources, its buttons start
@@ -276,7 +281,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 src="$root/android/package/src"
-checks=(HoursCheck DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck MainThreadCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck ListCardCheck)
+checks=(HoursCheck DecideCheck TableCheck KeyCheck LogCheck ModeCheck HeardCheck CardCheck MainThreadCheck AgendaCheck MessagesCheck TextsCheck AttachmentsCheck ChannelsCheck StepsCheck DayNotesCheck RepliesCheck SecurityKeyCheck CcidCheck DoseAlarmsCheck EventNotesCheck RecentsCheck ShareCheck ChosenCheck MailOpenCheck EventOpenCheck QuietCheck HeldCheck SilenceCheck NoticesCheck SignInCheck SiteScreenCheck UsbFilesCheck AlarmCardCheck DoorCheck KeptCheck CardPressCheck TimeCardCheck NeedCardCheck ListCardCheck WhereCheck)
 json_url=https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
 json_sha256=3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
 

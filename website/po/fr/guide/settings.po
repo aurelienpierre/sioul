@@ -192,8 +192,8 @@ msgstr "**Vacances et jours fériés** : vos vacances, arrêts maladie et autr
 
 #. paragraph
 #: docs/guide/settings.md:61
-msgid "Each day of each week is on or off, with one range of hours or several: **+** adds a range, **×** takes one away. What each kind of hours brings, and what waits: [Hours](hours.md)."
-msgstr "Chaque jour de chaque semaine est actif ou non, avec une plage horaire ou plusieurs : **+** en ajoute une, **×** en retire une. Ce que chaque type d’heures apporte, et ce qui attend : [Les heures](hours.md)."
+msgid "Each day of each week is on or off, with one range of hours or several: **+** adds a range, **×** takes one away. Once you have a place of your own ([Your places](contacts.md#your-places)), each range says where you usually spend it, and **At every other time, you usually are** says it for the rest ([Where you are](tasks.md#where-you-are)). What each kind of hours brings, and what waits: [Hours](hours.md)."
+msgstr "Chaque jour de chaque semaine est actif ou non, avec une plage horaire ou plusieurs : **+** en ajoute une, **×** en retire une. Une fois que vous avez un lieu à vous ([Vos lieux](contacts.md#your-places)), chaque plage dit où vous la passez d’ordinaire, et **Le reste du temps, vous êtes d’ordinaire** le dit pour les autres heures ([Où vous êtes](tasks.md#where-you-are)). Ce que chaque type d’heures apporte, et ce qui attend : [Les heures](hours.md)."
 
 #. heading
 #: docs/guide/settings.md:63

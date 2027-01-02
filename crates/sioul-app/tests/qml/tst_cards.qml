@@ -2254,7 +2254,7 @@ Item {
         }
 
         // Trips: a shop's task says another shop where it may be done, taken off by a press, and how
-        // one goes there; at home, no other place is offered.
+        // one goes there; at home, another of the person's own places alone is offered.
         function test_another_place_and_the_way() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t15" })
@@ -2281,7 +2281,62 @@ Item {
             compare(last().other_places.length, 0)
             host.show({ kind: "step", owner: "t14" })
             wait(50)
-            verify(!root.find(host.taskPanel, "taskAnotherPlace").visible)
+            const another = root.find(host.taskPanel, "taskAnotherPlace")
+            verify(another.visible)
+            mock.calls = []
+            another.clicked()
+            wait(20)
+            const editor = root.all(host.taskPanel, c => c.objectName === "eventPlaceEditor" && c.opened)[0]
+            const rows = root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
+            compare(rows.map(r => r.modelData.label), ["Workshop", "With a computer"], "not the one it has")
+            // By the keyboard alone: nothing is typed here.
+            const line = () => root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible).find(r => r.activeFocus)
+            tryVerify(() => !!line())
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            wait(20)
+            compare(last().place.mine, ["home", "computer"])
+            // The last one left: pressed, then none is offered.
+            another.clicked()
+            tryVerify(() => !!line() && line().modelData.label === "Workshop")
+            line().clicked()
+            wait(20)
+            compare(last().place.mine, ["home", "computer", "me/w"])
+            verify(!another.visible, "no empty list")
+        }
+
+        // Where a task can be done: with nothing typed, its place's editor lists the person's own
+        // places and « with a computer »; one with no address writes no words; a place set is taken
+        // off by « Anywhere ».
+        function test_a_task_is_given_one_of_the_person_s_places() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t14" })
+            wait(50)
+            const panel = host.taskPanel
+            mouseClick(root.find(panel, "taskPlace"))
+            wait(20)
+            const editor = root.all(panel, c => c.objectName === "eventPlaceEditor")[0]
+            const field = root.within(panel, "eventPlaceEditor", "eventPlace")
+            const rows = () => root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
+            field.text = ""
+            field.textEdited()
+            tryVerify(() => rows().length === 4, 2000)
+            compare(rows().map(r => r.modelData.label), ["task-place-anywhere", "Home · 12 Example Road", "Workshop", "With a computer"])
+            const saves = () => mock.calls.filter(c => c.what === "saveTask")
+            mock.calls = []
+            rows()[3].clicked()
+            wait(20)
+            compare(saves().length, 1)
+            compare(saves()[0].edit.place.mine, ["computer"])
+            compare(saves()[0].edit.location, "", "no word of its own")
+            verify(!editor.opened)
+            mock.calls = []
+            editor.ask(root.find(panel, "taskPlace"))
+            wait(20)
+            compare(rows().length, 4, "listed at once: no word is set")
+            rows()[0].clicked()
+            wait(20)
+            compare(JSON.stringify(saves()[0].edit.place), "{}")
         }
 
         // Places §3 and conditions §3: a task with a place shows its pill (its short name) and «

@@ -283,6 +283,27 @@ Item {
             compare(root.saved.value.map(w => w.start + " " + w.end), ["14:00 18:00", "19:00 21:00"])
         }
 
+        // Where a range is usually spent (docs/tasks.md, "Where a task can be done"): chosen among the
+        // person's places, kept when the range's hours change; not offered before a place is declared.
+        function test_a_range_says_where_it_is_usually_spent() {
+            const places = [{ value: "", label: "Not said" }, { value: "me/h", label: "Home" }, { value: "me/w", label: "Workshop" }]
+            const hours = (value, choices) => ({ key: "window", kind: "windows", label: "set-windows", help: "", group: "", section: "hours", choices: choices, min: 0, max: 0, step: 1, unit: "", value: value })
+            const week = [{ day: "monday", start: "09:00", end: "12:00", minutes: 0, place: "me/h" }, { day: "tuesday", start: "09:00", end: "12:00", minutes: 0 }]
+            const row = createTemporaryObject(rowComponent, root, { setting: hours(week, places) })
+            waitForRendering(row)
+            const boxes = () => root.named(row, "hoursPlace").filter(b => b.visible)
+            compare(boxes().map(b => b.displayText), ["Home", "Not said"])
+            const from = root.all(row, c => c instanceof ClockField && c.visible)[0]
+            from.text = "10:00"
+            from.editingFinished()
+            compare(root.saved.value.map(w => [w.start, w.place || ""].join(" ")), ["10:00 me/h", "09:00 "], "its place stays")
+            row.setting = hours(root.saved.value, places)
+            boxes()[1].activated(2)
+            compare(root.saved.value.map(w => w.place || ""), ["me/h", "me/w"])
+            row.setting = hours(week, [])
+            compare(boxes().length, 0)
+        }
+
         function test_none_yet() {
             const before = root.setting
             const row = createTemporaryObject(rowComponent, root, { setting: { key: "for_you", kind: "foryou", label: "set-for-you", help: "set-for-you-help", group: "", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: [] } })

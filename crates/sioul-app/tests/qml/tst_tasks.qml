@@ -27,6 +27,9 @@ Item {
         signal linksChanged
         signal porchChanged
         property string status: ""
+        // What was said of where the person is, in order.
+        property var placesSaid: []
+        function sayPlace(place) { mock.placesSaid = mock.placesSaid.concat([place]) }
 
         readonly property var row: ({ uid: "figures", title: "Quarterly figures", status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "Work", color: null, kind: "", folded: false, fold_line: "", comes_back: "", has_steps: false, read_only: false, pinned: false, pinned_time: "", due_soon: false, done_on: "", set_aside: false, depth: 0 })
         property string tasks: mock.fresh
@@ -341,6 +344,43 @@ Item {
             compare(notes.text, "Its place is closed: it opens tomorrow at 07:00. Steps in daylight or dry weather wait for it: today at 16:00.")
             page.tasksText = mock.tasks
             tryVerify(() => !notes.visible, 2000, "gone with them")
+            shell.moment = was
+        }
+
+        // Where the person is (docs/tasks.md, "Where a task can be done"): the place and how it is
+        // known, said on Now with « I am here… »; another place chosen, or what was said taken back;
+        // what waits for another place in the one line of notes; nothing of it without a place.
+        function test_now_says_where_the_person_is() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const one = name => all(page, i => i.objectName === name)[0]
+            tryVerify(() => one("nowPlace") !== undefined, 2000, "Now's pane made")
+            verify(!one("nowPlace").visible, "no place declared")
+            const shown = JSON.parse(mock.tasks)
+            const choices = [{ id: "me/h", name: "Home" }, { id: "me/w", name: "Workshop" }, { id: "away", name: "None of your places" }]
+            const at = (how, place) => {
+                shown.now = Object.assign({}, shown.now, { place: { line: "Home: made up.", place: place, how: how, choices: choices }, place_note: "One step waits." })
+                page.tasksText = JSON.stringify(shown)
+            }
+            at("seen", "me/h")
+            tryVerify(() => one("nowPlace").visible, 2000)
+            compare(one("nowPlaceSaid").text, "Home: made up.")
+            compare(one("tasksNowNotes").text, "One step waits.")
+            verify(!one("nowPlaceUnsay").visible, "nothing said: nothing to take back")
+            mock.placesSaid = []
+            one("nowPlaceSay").clicked()
+            const item = () => all(page.Overlay.overlay, o => o.objectName === "nowPlaceChoice:me/w")[0]
+            tryVerify(() => item() !== undefined, 2000)
+            item().triggered()
+            compare(mock.placesSaid, ["me/w"])
+            at("said", "me/w")
+            tryVerify(() => one("nowPlaceUnsay").visible, 2000)
+            one("nowPlaceUnsay").clicked()
+            compare(mock.placesSaid, ["me/w", ""])
+            page.tasksText = mock.tasks
+            tryVerify(() => !one("nowPlace").visible, 2000)
             shell.moment = was
         }
 

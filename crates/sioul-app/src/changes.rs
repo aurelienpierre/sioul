@@ -393,8 +393,10 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         share::BACKGROUND => vec![Kind::Calendars],
         // How long your own ways take, which the plan reads.
         share::TRAVEL => vec![Kind::Calendars],
-        // Where the person is now, which the plan and Now read.
-        share::WHERE => vec![Kind::Calendars],
+        // Where the person is now: a device in use writes it every five minutes, so no kind says it.
+        // The plan and Now follow when the place changed (`work::place_moved`): after an exchange
+        // (`arrived_exchange`), else at the window's minute.
+        share::WHERE => Vec::new(),
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],
@@ -735,10 +737,23 @@ pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTre
 /// kind names), and asked here alone, once: asked by the exchange before and
 /// after this too, each exchange that brought something made the plan two or
 /// three times on a phone, half a second each (30 December 2026).
+///
+/// But where the person is, written alone: every five minutes by each device
+/// in use, mostly to say that it still sees the same place. The plan and Now
+/// are then made again only when the place changed (`work::place_moved`).
 pub(crate) fn arrived_exchange(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>, notes: &[String]) {
+    if place_alone(written) {
+        crate::work::place_moved(qt, shared);
+        return;
+    }
     let kinds = said_came(qt, shared, &came_of_exchange(written, notes));
     make_again(qt, shared, Remade { pim: true, views: true, work: true });
     after_came(qt, shared, &kinds);
+}
+
+/// Whether an exchange wrote where the person is and nothing else.
+fn place_alone(written: &BTreeSet<String>) -> bool {
+    !written.is_empty() && written.iter().all(|store| store == sioul_sync::share::WHERE)
 }
 
 /// Each kind an exchange wrote, the notes with their names when known (`arrived_exchange`).
@@ -2298,6 +2313,23 @@ mod tests {
         // exchange that tells the other devices (review 46, R46-3).
         let dnd = backend.split("fn dnd_change(self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {").nth(1).and_then(|rest| rest.split("\n    }\n").next()).unwrap();
         assert!(dnd.contains("if changed {\n            let (qt, shared) = (self.qt_thread(), self.shared());\n            show(&qt, &shared);"), "{dnd}");
+    }
+
+    /// Where the person is, written by each device in use every five minutes to say that it still
+    /// sees the same place, makes no view again by itself: an exchange that brought nothing else
+    /// asks only whether the place changed (`work::place_moved`); one that brought more makes every
+    /// view again, as any.
+    #[test]
+    fn where_the_person_is_makes_no_view_again_by_itself() {
+        use sioul_sync::share::{OWN_TIME, WHERE};
+        let wrote = |stores: &[&str]| -> BTreeSet<String> { stores.iter().map(|s| (*s).to_string()).collect() };
+        assert_eq!(known_kinds_of(WHERE), Some(Vec::new()));
+        assert!(place_alone(&wrote(&[WHERE])));
+        assert!(!place_alone(&wrote(&[])) && !place_alone(&wrote(&[WHERE, OWN_TIME])) && !place_alone(&wrote(&[OWN_TIME])));
+        let source = include_str!("changes.rs");
+        let exchange = source.split("pub(crate) fn arrived_exchange(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let alone = exchange.find("if place_alone(written) {\n        crate::work::place_moved(qt, shared);\n        return;").expect("the place alone");
+        assert!(alone < exchange.find("make_again(").unwrap(), "{exchange}");
     }
 
     /// Review 44, R44-1: the people let through whatever (« Always through »,

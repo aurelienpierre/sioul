@@ -17,6 +17,7 @@ use crate::plan::{Column, Plan, Planned};
 use crate::possible::{Held, Possible};
 use crate::tasks::{Importance, Status, Task, TaskEdit};
 use crate::today::{FOG_MINUTES, Weather};
+use crate::whereabouts::{AWAY, How};
 use fluent_bundle::FluentArgs;
 use jiff::civil::Date;
 use jiff::{Span, Timestamp, tz::TimeZone};
@@ -959,6 +960,16 @@ pub struct NowView {
     pub office_note: String,
     /// Steps held back by their sky (« De jour », « Par temps sec »): when they fit again, in words.
     pub sky_note: String,
+    /// Where the person is and how it is known (`here_view`): None while nothing of it is declared.
+    pub place: Option<HereView>,
+    /// "2 steps wait for another place.": those their place alone holds back now.
+    pub place_note: String,
+    /// The same apart, for who may not see every task (agents): each that cannot wait, by its uid,
+    /// and the count.
+    #[serde(skip)]
+    pub place_firm: Vec<(String, String)>,
+    #[serde(skip)]
+    pub place_held: String,
     /// Said when only steps tied to what was put off are free: "Only steps tied to what you put off are free now."
     pub tied_note: String,
     /// What the day's weather changes, in a sentence; empty when clear.
@@ -991,6 +1002,92 @@ pub struct NowView {
     /// « Plus tard aujourd'hui »: the tasks put back for later today (« Pas
     /// maintenant »), each kept in sight with its tick (tasks-availability §4.4).
     pub put_back: Vec<CardView>,
+}
+
+impl NowView {
+    /// What waits for another place, of the tasks `shown` lets through: those that cannot wait by
+    /// their name, the others counted.
+    pub fn place_said(&self, shown: impl Fn(&str) -> bool) -> String {
+        let firm = self.place_firm.iter().filter(|(uid, _)| shown(uid)).map(|(_, line)| line.as_str());
+        firm.chain(Some(self.place_held.as_str()).filter(|n| !n.is_empty())).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// Where the person is, as Now says it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct HereView {
+    /// "Home: seen by your devices since 18:30."
+    pub line: String,
+    /// `me/<id>`, `away`, or "" when unknown.
+    pub place: String,
+    /// "said", "seen", "supposed", "unknown" (`whereabouts::How`).
+    pub how: &'static str,
+    /// What « I am here » offers: each of their places, then elsewhere.
+    pub choices: Vec<HereChoice>,
+}
+
+/// One place « I am here » may say.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct HereChoice {
+    pub id: String,
+    pub name: String,
+}
+
+/// Where the person is, in a line, with what they may say instead: once a place of theirs is
+/// recognised by something, their hours name one, or they said where they are. A home's address
+/// asks nothing, nor does a task to be done there.
+fn here_view(cx: &Context) -> Option<HereView> {
+    let here = &cx.offices.here;
+    if here.book.is_empty() || (here.at.how == How::Unknown && !here.book.has_signs()) {
+        return None;
+    }
+    let (zone, _) = moment(cx);
+    let clock = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone())).map_or_else(|_| String::new(), |t| if t.date() == cx.today { t.strftime("%H:%M").to_string() } else { cx.tr.when(&t) });
+    let place = here.book.said(&here.at.place, cx.tr);
+    let line = match here.at.how {
+        How::Said => cx.say("where-said", &[("place", place), ("since", clock(here.at.since)), ("until", clock(here.at.until))]),
+        How::Seen => cx.say("where-seen", &[("place", place), ("since", clock(here.at.since))]),
+        How::Supposed => cx.say("where-supposed", &[("place", place)]),
+        How::Unknown => cx.tr.text("where-unknown", None),
+    };
+    let choices = here.book.places().iter().map(|p| p.id.as_str()).chain([AWAY]).map(|id| HereChoice { id: id.to_string(), name: here.book.said(id, cx.tr) }).collect();
+    Some(HereView { line, place: here.at.place.clone(), how: here.at.how.id(), choices })
+}
+
+/// Where a task is to be done, in words: « Home or With a computer »; "" when it names none of the
+/// person's places.
+fn done_where(cx: &Context, task: &Task) -> String {
+    either(task.place.mine.iter().map(|token| cx.offices.here.book.said(token, cx.tr)), cx.tr)
+}
+
+/// Alternatives in words, « A or B », those with no word left out.
+pub fn either(words: impl IntoIterator<Item = String>, tr: &Translator) -> String {
+    words.into_iter().filter(|w| !w.is_empty()).reduce(|first, second| {
+        let mut args = FluentArgs::new();
+        args.set("first", first);
+        args.set("second", second);
+        tr.text("task-place-either", Some(&args))
+    }).unwrap_or_default()
+}
+
+/// The steps free to start but for their place: the person is elsewhere, or this device is no
+/// computer. Those the hours or anything else would hold all the same are not among them.
+fn placed_elsewhere<'a>(cx: &'a Context<'a>, aside: &std::collections::BTreeSet<String>) -> Vec<&'a Task> {
+    let here = &cx.offices.here;
+    if *here == crate::whereabouts::Here::default() {
+        return Vec::new();
+    }
+    let anywhere = Offices { here: crate::whereabouts::Here::default(), ..cx.offices.clone() };
+    let any_hour = Filter { quiet: None, ..cx.filter.clone() };
+    let mut seen = std::collections::BTreeSet::new();
+    cx.plan
+        .ready
+        .iter()
+        .filter(|uid| !aside.contains(*uid) && seen.insert(uid.as_str()))
+        .filter_map(|uid| cx.task(uid))
+        .filter(|t| any_hour.wants(t) && here.holds_back(&t.place))
+        .filter(|t| cx.planned(&t.uid).is_some_and(|p| !p.tie.firm && crate::possible::of_tie(t, &p.tie, p.left, &crate::possible::Moment { offices: &anywhere, ..cx.moment(cx.quiet_for(t), &[]) }).now()))
+        .collect()
 }
 
 /// The open tasks that wait for this one, further down too, with a date
@@ -1099,6 +1196,11 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     // Whether each can be done now (`possible`), as every reader asks it; what was put off is looked
     // at on its own (`aside`), and a task made on the page is kept in view whatever the hours.
     let ready: Vec<(&Task, Option<Held>)> = free_now(cx);
+    view.place = here_view(cx);
+    let placed = placed_elsewhere(cx, aside).len();
+    if placed > 0 {
+        view.place_held = cx.counted("task-place-held", placed, &[]);
+    }
     let held: BTreeMap<&str, Held> = ready.iter().filter_map(|(t, held)| Some((t.uid.as_str(), (*held)?))).collect();
     let held = |t: &Task| held.get(t.uid.as_str()).copied();
     let ready: Vec<&Task> = ready.into_iter().map(|(t, _)| t).collect();
@@ -1270,6 +1372,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             let hour = firm_hour(cx, first);
             why.insert(0, if hour.is_empty() { cx.tr.text("task-why-firm-day", None) } else { cx.say("task-why-firm", &[("time", hour)]) });
         }
+        // In sight though the person is elsewhere (`possible`: not negotiable): where it is to be done.
+        if cx.offices.here.holds_back(&first.place) {
+            why.insert(usize::from(firm), cx.say("task-why-place", &[("place", done_where(cx, first))]));
+        }
         // What its word decided: put before others that are not as important, or offered since nothing
         // else can be done now.
         let passed = |t: &&Task| cx.planned(&t.uid).is_some_and(|p| p.importance > planned.importance);
@@ -1305,6 +1411,9 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         let quiet_only = cx.filter.quiet.is_some() && cx.filter.kind.is_empty() && cx.filter.category.is_empty() && cx.filter.assignee.is_empty() && cx.filter.project.is_empty() && cx.filter.lists_off.is_empty();
         view.empty = if !ready.is_empty() {
             cx.tr.text("task-all-aside", None)
+        } else if placed > 0 {
+            // Something waits, for its place alone: the note beside says how many.
+            cx.tr.text("task-place-empty", None)
         } else if quiet_only {
             cx.tr.text("task-quiet-empty", None)
         } else if !cx.filter.is_empty() {
@@ -1316,6 +1425,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             cx.tr.text("task-nothing-ready", None)
         };
     }
+    // What cannot wait today and is to be done elsewhere, when another step is first: in sight by its name.
+    let shown = view.now.as_ref().map(|c| c.uid.clone()).unwrap_or_default();
+    view.place_firm = free.iter().filter(|t| firm_today(t) && t.uid != shown && cx.offices.here.holds_back(&t.place)).map(|t| (t.uid.clone(), cx.say("task-place-firm", &[("title", t.title.clone()), ("place", done_where(cx, t))]))).collect();
+    view.place_note = view.place_said(|_| true);
     let started: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::InProcess && cx.filter.wants(t) && cx.planned(&t.uid).is_some_and(|p| p.open_steps == 0)).collect();
     view.started = started.iter().filter(|t| view.now.as_ref().is_none_or(|n| n.uid != t.uid)).map(|t| card(cx, t)).collect();
     if started.len() > 3 {
@@ -2744,6 +2857,68 @@ mod tests {
         // Another errand there ticked ten minutes ago: this one comes first, whatever its rank.
         let ticked = Task { status: Status::Completed, completed: Some(at("2026-11-23T16:20").timestamp().as_second()), location: "exemple market".into(), ..task("milk", "Buy milk") };
         assert_eq!(first("2026-11-23T16:30", &[Task { priority: 9, ..shop }, Task { priority: 1, ..desk }, ticked], six), "shop");
+    }
+
+    /// Where the person is, on Now: how it is known and since when; what is for another place is
+    /// counted in one quiet line, never said to be nothing; what is not negotiable stays, with
+    /// where it is to be done. Unknown, nothing is held back; with no place declared, nothing is said.
+    #[test]
+    fn now_says_where_the_person_is_and_what_waits_for_another_place() {
+        use crate::whereabouts::{AWAY, Book, File, Stand};
+        let when = "2026-11-23T14:00[Europe/Paris]".parse::<jiff::Zoned>().unwrap();
+        let (today, stamp) = (when.date(), when.timestamp().as_second());
+        let mut me = crate::persons::Person::default();
+        for (id, label) in [("h", "home"), ("w", "work"), ("a", "Atelier")] {
+            me.places.insert(id.into(), crate::persons::Place { label: label.into(), networks: vec![format!("Demo {id}")], ..Default::default() });
+        }
+        let at = |uid: &str, title: &str, mine: &str| Task { place: crate::location::Place { mine: vec![mine.into()], ..Default::default() }, ..task(uid, title) };
+        let washing = at("wash", "Run the washing machine", "home");
+        let bag = Task { due: today.to_string(), non_negotiable: true, ..at("bag", "Pack the bag", "home") };
+        let view = |tasks: &[Task], book: Book, file: &File, hours: bool, language: &str| {
+            let plan = plan(tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+            let stand = Stand { book, file: file.clone(), device: "desk".into(), computer: true, ..Stand::default() };
+            let quiet = hours.then(|| crate::quiet::QuietTasks { areas: crate::areas::TaskAreas::usual(), ..crate::quiet::QuietTasks::default() });
+            let filter = Filter { quiet, ..Filter::default() };
+            let (tr, offices) = (Translator::new(language), Offices { now: Some(when.clone()), here: stand.here(&when), ..Offices::always() });
+            now(&Context { filter: &filter, offices, tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() }, Weather::Clear, &BTreeSet::new())
+        };
+        let mut file = File::default();
+        let unknown = view(std::slice::from_ref(&washing), Book::of(&me), &file, false, "en");
+        assert_eq!(unknown.now.as_ref().map(|c| c.uid.as_str()), Some("wash"));
+        let place = unknown.place.expect("their places are recognised by a network");
+        assert_eq!((place.line.as_str(), place.how), ("Where you are is not known. Nothing is held back.", "unknown"));
+        assert_eq!(place.choices.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Atelier", "Home", "Work", "None of your places"]);
+        file.see("desk", Some("me/w"), stamp - 3600);
+        file.see("desk", Some("me/w"), stamp - 60);
+        file.seen.get_mut("desk").unwrap().at = stamp;
+        for hours in [false, true] {
+            let held = view(std::slice::from_ref(&washing), Book::of(&me), &file, hours, "en");
+            assert!(held.now.is_none(), "{hours}");
+            assert_eq!(held.place_note, "One step waits: it is done at another place, or with a computer.");
+            assert_eq!(held.empty, "Nothing can be done here now.", "never that nothing waits: {hours}");
+        }
+        let both = [washing.clone(), bag.clone()];
+        let held = view(&both, Book::of(&me), &file, true, "en");
+        assert_eq!(held.place.as_ref().map(|p| p.line.as_str()), Some("Work: seen by your devices since 13:00."));
+        assert_eq!(held.now.as_ref().map(|c| c.uid.as_str()), Some("bag"), "not negotiable: in sight wherever they are");
+        assert!(held.why.contains(&"To be done there: Home.".to_string()), "{:?}", held.why);
+        assert_eq!(held.place_note, "One step waits: it is done at another place, or with a computer.");
+        // Two that cannot wait: the second too, by its name.
+        let letter = Task { due: format!("{today}T15:00"), non_negotiable: true, ..at("letter", "Print the letter", "work") };
+        let held = view(&[bag.clone(), letter, washing.clone()], Book::of(&me), &file, false, "en");
+        assert_eq!(held.now.as_ref().map(|c| c.uid.as_str()), Some("letter"));
+        assert!(held.place_note.starts_with("“Pack the bag” cannot wait. To be done there: Home."), "{}", held.place_note);
+        assert_eq!(held.place_said(|uid| uid != "bag"), held.place_held, "one kept from who reads is not named");
+        file.say(Some(AWAY), stamp + 7200, stamp);
+        let said = view(&both, Book::of(&me), &file, false, "fr");
+        assert_eq!(said.place.map(|p| (p.line, p.how, p.place)), Some(("Aucun de vos lieux\u{202f}: vous l’avez dit à 14:00, jusqu’à 16:00.".to_string(), "said", AWAY.to_string())));
+        let nobody = view(&both, Book::default(), &file, false, "en");
+        assert!(nobody.place.is_none() && nobody.place_note.is_empty() && nobody.now.is_some());
+        // A home's address alone, and no task that names it: nothing asked.
+        let mut plain = crate::persons::Person::default();
+        plain.places.insert("h".into(), crate::persons::Place { label: "home".into(), city: "Exempleville".into(), ..Default::default() });
+        assert!(view(&[task("any", "Read")], Book::of(&plain), &File::default(), false, "en").place.is_none());
+        assert!(view(&[at("sweep", "Sweep", "home")], Book::of(&plain), &File::default(), false, "en").place.is_none(), "nothing to recognise it by");
     }
 
     /// An errand laid after a way worked out: when to leave, and that way; gone once that time is past.

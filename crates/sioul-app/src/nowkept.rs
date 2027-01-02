@@ -262,6 +262,11 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
             minute(&qt, &shared);
         });
     }
+    // Where the person is, looked at and compared: Now and the plan follow when it changed or is no
+    // longer sure, whichever device or program wrote it.
+    if at_minute {
+        crate::here::follow(qt, shared);
+    }
     let json = moment.json.clone();
     let _ = qt.queue(move |sioul| shown(sioul, &json, at_minute, settled, moved));
 }

@@ -146,6 +146,11 @@ fn the_switch_keeps_where_the_person_is_from_agents() {
     let mut server = server();
     let now = call(&mut server, "now", json!({}));
     assert!(now["structuredContent"]["where"].is_null() && !text(&now).contains("Where the person is"), "{now}");
+    // The steps of now neither, nor the names of their places; open, where they are alone.
+    let steps = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    assert!(steps["isError"] == false && steps["structuredContent"]["place"].is_null(), "{steps}");
+    let steps = call(&mut open, "list_tasks", json!({ "view": "now" }));
+    assert_eq!((steps["structuredContent"]["place"]["how"].as_str(), steps["structuredContent"]["place"]["choices"].as_array().map(Vec::len)), (Some("said"), Some(0)), "{steps}");
     let profile = call(&mut server, "profile", json!({ "person": ME }));
     assert!(profile.to_string().contains("Exempleville"), "{profile}");
     for sign in ["Example-", "networks", "latitude", "longitude", "radius"] {

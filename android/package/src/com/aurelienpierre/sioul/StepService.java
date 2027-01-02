@@ -320,6 +320,9 @@ public final class StepService extends Service
                 // The training by itself: the phone's power and network, its wake lock (Learn.java).
                 if (verb.startsWith("learn-"))
                     return Learn.call(context, verb, asked);
+                // The person's own places recognised, while Sioul shows (WhereRead.java).
+                if (verb.startsWith("where-"))
+                    return WhereRead.call(context, verb, asked);
                 // A site inside Sioul: this device's web view, the site's screen (SiteWeb.java, SiteScreen.java).
                 if (verb.startsWith("site-"))
                     return SiteWeb.call(context, verb, asked);

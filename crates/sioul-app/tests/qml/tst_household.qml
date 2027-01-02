@@ -121,10 +121,12 @@ Item {
                 relations: [{ id: "child", label: "Child" }, { id: "", label: "In your household" }]
             })
         }
+        // One's own places and what a device recognises them by (`persons::page`'s `signs`).
+        property var signs: ({ phone: false, allowed: true, places: [{ id: "pl-home", name: "Home", networks: [], point: false }] })
         function personPage(id) {
             mock.pageReads++
             if (id === "me")
-                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [], agendas: [], letters: [] })
+                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [], agendas: [], letters: [], signs: mock.signs })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
                 line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: mock.leaHealth, holds_papers: true, of: [],
@@ -597,6 +599,22 @@ Item {
             openPerson("me")
             verify(!find(person, "personProblem").visible, "another person's page starts without it")
             mock.handover = "From 16, Léa can have a carte Vitale and a reimbursement account in Léa’s own name."
+        }
+
+        // What a device recognises one's own places by: on one's own page alone, its press an act
+        // of the page, which names the place and never a network.
+        function test_one_s_own_page_says_what_its_places_are_recognised_by() {
+            openPerson("p-lea")
+            verify(!find(person, "personPlaceSigns").active, "nobody else's places")
+            openPerson("me")
+            tryVerify(() => find(person, "personPlaceSigns").active, 2000)
+            mock.acts = []
+            find(person, "placeNetworkAdd:pl-home").clicked()
+            const asked = mock.acts.filter(a => a.act === "place-network")
+            compare(asked.length, 1)
+            compare(asked[0].args.id, "me")
+            compare(asked[0].args.place, "pl-home")
+            compare(asked[0].args.network, "")
         }
 
         // « Lier une fiche… » opened again offers its cards at once (review 63 R63-4: an unchanged

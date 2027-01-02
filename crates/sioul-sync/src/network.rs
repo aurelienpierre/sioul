@@ -5,7 +5,8 @@
 //! says it (Linux and the BSDs), to recognise one of the person's places
 //! (`sioul_core::whereabouts`). Asked by the system's reading thread alone
 //! (`power::each_reading`), on the connection it keeps, and only when a place
-//! has a network. Given to its caller and dropped: never kept, never written,
+//! has a network; or once, when the person gives a place the network they are
+//! on (`name_now`). Given to its caller and dropped: never kept, never written,
 //! never in a log.
 
 /// What NetworkManager answers of one property.
@@ -54,6 +55,19 @@ pub(crate) fn name_on(system: &dbus::blocking::Connection, limit: std::time::Dur
             _ => object.get::<Vec<dbus::Path<'static>>>(interface, property).ok().map(|all| Answer::Paths(all.iter().map(|p| p.to_string()).collect())),
         }
     })
+}
+
+/// The name of the network this computer is on, asked now on a connection of its own, by the
+/// person's press alone (a place given the network they are on). Waits two seconds at most; never
+/// on the window's thread. None without one, and on a system NetworkManager is not for.
+pub fn name_now() -> Option<String> {
+    #[cfg(all(unix, not(any(target_os = "android", target_os = "macos"))))]
+    {
+        let system: dbus::blocking::Connection = crate::bus::connect(&crate::bus::system_address()).ok()?.into();
+        name_on(&system, std::time::Duration::from_secs(1))
+    }
+    #[cfg(not(all(unix, not(any(target_os = "android", target_os = "macos")))))]
+    None
 }
 
 #[cfg(test)]

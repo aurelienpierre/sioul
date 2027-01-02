@@ -1371,15 +1371,30 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             args.set("zone", crate::zone::name_of(&device, jiff::Timestamp::now()));
             s.choices = vec![Choice { value: SettingValue::Text(String::new()), label: tr.text("set-agenda-time-zone-device", Some(&args)) }];
             b.group = tr.text("set-hours-group", None);
-            let week = |windows: &[crate::window::AdminWindow]| SettingValue::Windows(windows.iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0, place: None }).collect());
+            // The person's own places, by id, for where each range is usually spent and every other time.
+            let book = crate::whereabouts::Book::of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me);
+            let by_id = |place: &str| book.resolve_or_away(place).unwrap_or(place).to_string();
+            let places: Vec<Choice> = if book.is_empty() {
+                Vec::new()
+            } else {
+                let each = book.places().iter().map(|p| p.id.as_str()).chain([crate::whereabouts::AWAY]).map(|id| Choice { value: SettingValue::Text(id.to_string()), label: book.said(id, tr) });
+                std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-usual-place-unsaid", None) }).chain(each).collect()
+            };
+            let week = |windows: &[crate::window::AdminWindow]| SettingValue::Windows(windows.iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0, place: w.usual_place().map(&by_id) }).collect());
             // Working hours and hours for your own admin, each its own week; leisure
             // is every other time (docs/areas.md).
             let of = |kind: &str| config.windows.iter().filter(|w| w.kind() == kind).cloned().collect::<Vec<_>>();
-            b.push("window", "windows", Kind::Windows, week(&of("work")));
-            b.push("window.admin", "windows-admin", Kind::Windows, week(&of("admin")));
+            b.push("window", "windows", Kind::Windows, week(&of("work"))).choices = places.clone();
+            b.push("window.admin", "windows-admin", Kind::Windows, week(&of("admin"))).choices = places.clone();
             // « Ménage »'s own week, in a list of its own (`[[household_window]]`, M2).
             // Greyed while no work or admin hours are set: alone, they change nothing (review 23).
-            b.push("window.household", "windows-household", Kind::Windows, week(&config.household_windows)).idle = config.week_hours().is_empty();
+            let household = b.push("window.household", "windows-household", Kind::Windows, week(&config.household_windows));
+            (household.idle, household.choices) = (config.week_hours().is_empty(), places.clone());
+            // Every other time's place (`whereabouts::Hours`): once the person has declared one.
+            if !places.is_empty() {
+                let outside = config.planning.outside_place.as_deref().unwrap_or_default();
+                b.push("planning.outside_place", "outside-place", Kind::Choice, SettingValue::Text(by_id(outside))).choices = places;
+            }
             // Time for you (docs/areas.md, "Time for you"): a third part under the two weeks,
             // what is kept for you; leisure stays every other time.
             b.group = tr.text("capacity-gain-slot", None);
@@ -1609,6 +1624,7 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
             "capture.kind_words.make",
             "capture.place_words.home",
             "capture.place_words.work",
+            "capture.place_words.computer",
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
