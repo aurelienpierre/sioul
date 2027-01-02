@@ -380,20 +380,25 @@ CardFrame {
             reader.sioul.readMessage(reader.key)
     }
 
-    // A contact made or changed while the message is open: its sender looked for again among
-    // them, off the window's thread, so that « Contact card » opens them from now on.
+    // The contacts changed while the message is open (one made, renamed, taken back, deleted, come
+    // from another device): its sender looked for again among them, off the window's thread, so
+    // that « Contact card » opens the card they have now, or offers one when they have none.
     readonly property ActsOff acts: ActsOff {
         sioul: reader.sioul
     }
-    function contactWritten(text) {
-        const written = JSON.parse(text || "{}")
-        if (written.kind !== "contact" || written.problem || reader.reading === null || !reader.reading.from_address)
+    function findSender() {
+        if (reader.reading === null || !reader.reading.from_address)
             return
         const key = reader.key
-        reader.acts.act("sender-card", { verb: "find", email: reader.reading.from_address }, () => "{}", answer => {
+        reader.acts.act("sender-card", { verb: "find", email: reader.reading.from_address, name: reader.reading.from_name || "" }, () => "{}", answer => {
             if (key === reader.key && reader.reading !== null && answer.key !== undefined)
                 reader.senderContact = answer.key
         })
+    }
+    function contactWritten(text) {
+        const written = JSON.parse(text || "{}")
+        if (written.kind === "contact" && !written.problem)
+            reader.findSender()
     }
 
     Connections {
@@ -405,6 +410,9 @@ CardFrame {
         }
         function onThingWritten(token, answer) {
             reader.contactWritten(answer)
+        }
+        function onContactsChanged() {
+            reader.findSender()
         }
         // The message read (`readMessage`): shown if it is still the one asked
         // for; read again (opened with the security key), its words only change.

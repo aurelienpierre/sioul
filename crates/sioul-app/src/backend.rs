@@ -7018,7 +7018,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
         }
         "letters-folder" => serde_json::json!({ "folder": crate::letters::folder() }).to_string(),
         // Whose contact card a message's sender has, or the cards to add them to (SenderCard.qml): read only.
-        "sender-card" => crate::sendercard::call(&text("verb"), &asked).to_string(),
+        "sender-card" => crate::sendercard::call(shared, &text("verb"), &asked).to_string(),
         "health-professional" => crate::health::for_professional(&text("prescription")),
         "task-read" => work::task(shared, &text("uid")),
         "felt" => serde_json::json!({ "problem": work::set_felt(qt, shared, &text("uid"), &asked["felt"].to_string()) }).to_string(),

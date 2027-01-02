@@ -106,8 +106,12 @@ Item {
             if (kind === "contact-hours")
                 return asked.key === root.office.key ? JSON.stringify(root.hours) : "null"
             if (kind === "new-thing" && asked.kind === "contact")
-                return JSON.stringify({ kind: "contact", id: "", uri: "", title: "", sheet: mock.contactSheet(), shown: {}, record: { book: "cloud/contacts" }, now: { book: "cloud/contacts" }, options: { books: [{ value: "cloud/contacts", word: "Contacts" }], "contact-labels": [{ value: "", word: "—" }] }, making: true })
+                return JSON.stringify({ kind: "contact", id: "", uri: "", title: "", sheet: mock.contactSheet(), shown: {}, record: Object.assign({ book: "cloud/contacts" }, asked.fill || {}), now: { book: "cloud/contacts" }, options: { books: [{ value: "cloud/contacts", word: "Contacts" }], "contact-labels": [{ value: "", word: "—" }] }, making: true })
             return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
+        }
+        property var made: []
+        function makeThing(token, kind, edit, ties) {
+            mock.made = mock.made.concat([{ kind: kind, edit: JSON.parse(edit), ties: JSON.parse(ties) }])
         }
         // The contact's side card as `things::card` gives it: its table (`sheets`' CONTACT), its
         // record (`contactcard::read`), each field's words, its lists.
@@ -2398,6 +2402,29 @@ Item {
             compare(card.editorValue(emails), [{ label: "", value: "jeanne@example.org" }], "the line's address in its block")
             verify(card.blockSpots.indexOf(emails) >= 0, "its block shown")
             compare(card.lineRead.title, "Jeanne")
+        }
+
+        // Filled from a message (SenderCard.qml, « Ajouter… »): the sender's name is its title, never
+        // read as a line, and leaving it makes the contact once, with the address given; a number
+        // without a name makes nothing, said.
+        function test_a_contact_filled_from_a_message_is_made_as_it_is_left() {
+            mock.made = []
+            mock.status = ""
+            const emails = [{ label: "", value: "noa@example.org" }]
+            const card = createTemporaryObject(bareCard, root)
+            card.startNew("contact", { name: "Noa 01 99 00 12 34", emails: emails })
+            tryVerify(() => card.there, 2000, "the new card read")
+            compare(card.title, "Noa 01 99 00 12 34")
+            compare(card.typedLine, "", "a name given is no line")
+            card.leave()
+            compare(mock.made.length, 1)
+            compare([mock.made[0].kind, mock.made[0].edit.held.name, mock.made[0].edit.fill.emails], ["contact", "Noa 01 99 00 12 34", emails])
+            const bare = createTemporaryObject(bareCard, root)
+            bare.startNew("contact", { phones: [{ label: "", value: "01 99 00 12 34" }] })
+            tryVerify(() => bare.there, 2000)
+            bare.leave()
+            compare(mock.made.length, 1, "no name: none made")
+            verify(mock.status.indexOf("thing-not-made-empty") === 0, mock.status)
         }
 
         // An office's card on a phone: its hours in its block, « Rappeler… » within the screen.

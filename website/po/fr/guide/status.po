@@ -75,2096 +75,2028 @@ msgstr "**Une liste sur l’écran d’accueil du téléphone** : la carte «�
 
 #. item
 #: docs/guide/status.md:24
+msgid "**The sender's contact card, one press away**: **Contact card** on a text, an e-mail, a phone's message and a received paper letter opens the sender's card, or fills a new one, or adds the number or the address to a card you have ([From a message to a contact card](contacts.md#from-a-message)). A contact added from a text now has its number. Tried with stand-ins only."
+msgstr "**La fiche contact de l’expéditeur, à un appui** : **Fiche contact** sur un SMS, un courriel, un message du téléphone et une lettre papier reçue ouvre la fiche de l’expéditeur, ou en remplit une nouvelle, ou ajoute le numéro ou l’adresse à une fiche que vous avez ([D’un message à une fiche contact](contacts.md#from-a-message)). Un contact ajouté depuis un SMS a maintenant son numéro. Essayé avec des données fictives seulement."
+
+#. item
+#: docs/guide/status.md:25
 msgid "**A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md))."
 msgstr "**Une page pour vos clients** : ceux d’aujourd’hui et de demain, tous vos clients, une seule recherche, et un dossier pour chacun, avec ses séances, ses notes et ses pièces jointes ([Les dossiers de vos clients](client-files.md))."
 
 #. item
-#: docs/guide/status.md:25
+#: docs/guide/status.md:26
 msgid "**Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature))."
 msgstr "**Votre signature** peut porter une photo, un logo et des liens ([Vos comptes](accounts.md#your-signature))."
 
 #. item
-#: docs/guide/status.md:26
+#: docs/guide/status.md:27
 msgid "**Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so; **A letter to the sender** in an e-mail's **Add ▾** ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only."
 msgstr "**L’image de votre signature sur une lettre** : dessinée au-dessus de votre nom quand vous le demandez, lettre par lettre ; **Écrire une lettre**, à côté de l’adresse postale d’un contact, en ouvre une à son nom ; une lettre à laquelle vous avez répondu par lettre le dit ; **Une lettre à l’expéditeur** dans **Ajouter ▾** d’un courriel ([Papiers et lettres](papers.md#writing-a-letter)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:27
+#: docs/guide/status.md:28
 msgid "**Medicines and doses, made again**: a take can follow a meal, a dose you have not answered is reminded again, and a medicine's boxes can be counted, read from their code, to say how many doses are left and when to go to the pharmacy, with or without a prescription ([Health](health.md#its-boxes)). Tried with stand-ins only, on no device yet."
 msgstr "**Les médicaments et leurs prises, refaits** : une prise peut suivre un repas, une prise sans réponse est rappelée, et les boîtes d’un médicament peuvent être comptées, lues par leur code, pour dire combien de prises il reste et quand aller à la pharmacie, avec ou sans ordonnance ([Santé](health.md#its-boxes)). Essayé avec des doublures seulement, sur aucun appareil encore."
 
 #. item
-#: docs/guide/status.md:28
+#: docs/guide/status.md:29
 msgid "**Your own envelopes** for written letters, measured once with a printed test sheet, and **one letter for several recipients**, a copy each in the same PDF, and the United States' other arrangement, the date and the closing from the centre ([Papers and letters](papers.md#your-own-envelopes)). Tried with stand-ins only, not yet on paper."
 msgstr "**Vos propres enveloppes** pour les lettres écrites, mesurées une fois avec une feuille d’essai imprimée, et **une lettre pour plusieurs destinataires**, un exemplaire chacun dans le même PDF, et l’autre disposition des États-Unis, la date et la formule finale depuis le centre ([Papiers et lettres](papers.md#your-own-envelopes)). Essayé avec des doublures seulement, pas encore sur papier."
 
 #. item
-#: docs/guide/status.md:29
+#: docs/guide/status.md:30
 msgid "**A call from an office that is closed now** says when it opens, on the Porch, and **Call back when it is open** makes the call wait for its hours ([Calls](calls.md#calls-missed))."
 msgstr "**Un appel d’un bureau fermé à cette heure** dit quand il ouvre, sur le Porche, et **Rappeler quand c’est ouvert** fait attendre l’appel jusqu’à ses horaires ([Appels](calls.md#calls-missed))."
 
 #. item
-#: docs/guide/status.md:30
+#: docs/guide/status.md:31
 msgid "**A signature taken from a phone's photo** stands upright, however the phone was held."
 msgstr "**Une signature prise d’une photo du téléphone** se tient droite, de quelque façon que le téléphone ait été tenu."
 
 #. item
-#: docs/guide/status.md:31
+#: docs/guide/status.md:32
 msgid "**Your bookmarks on your other computers**, their folders, files and captures with them, sealed on the way: a part of its own in **Settings ▸ Sharing** ([Sharing](sharing.md#what-travels-from-this-device)). Tried between stand-in devices only."
 msgstr "**Vos signets sur vos autres ordinateurs**, avec leurs dossiers, leurs fichiers et leurs captures, scellés en chemin : une part à eux dans **Paramètres ▸ Partage** ([Partage](sharing.md#what-travels-from-this-device)). Essayé seulement entre appareils doublures."
 
 #. item
-#: docs/guide/status.md:32
+#: docs/guide/status.md:33
 msgid "**A bookmark changed on two devices at once** holds both changes; when both changed the same field, the later change stands, and the other is among the earlier versions. A bookmark taken out on one device and changed on another keeps its file and its captures. Tried with stand-ins only."
 msgstr "**Un signet modifié sur deux appareils à la fois** garde les deux modifications ; quand les deux ont changé le même champ, la dernière l’emporte, et l’autre est parmi les versions précédentes. Un signet retiré sur un appareil et modifié sur un autre garde son fichier et ses captures. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:33
+#: docs/guide/status.md:34
 msgid "**Your bookmarks on the phone**, once its files are sealed: your folders, your list, what your computers captured, and a new web address kept ([Bookmarks](bookmarks.md#on-a-phone)). Tried with stand-ins only."
 msgstr "**Vos signets sur le téléphone**, une fois ses fichiers scellés : vos dossiers, votre liste, ce que vos ordinateurs ont capturé, et une nouvelle adresse du web à garder ([Signets](bookmarks.md#on-a-phone)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:34
+#: docs/guide/status.md:35
 msgid "**Bookmarks from your browser**: bring in the file Firefox, Chrome or Safari exports, folders kept, and write yours out to a file any browser imports ([Bookmarks](bookmarks.md)). Tried on sample files only."
 msgstr "**Les signets de votre navigateur** : importez le fichier que Firefox, Chrome ou Safari exporte, avec ses dossiers, et réécrivez les vôtres dans un fichier que tout navigateur sait importer ([Signets](bookmarks.md)). Essayé sur des fichiers d’exemple seulement."
 
 #. item
-#: docs/guide/status.md:35
+#: docs/guide/status.md:36
 msgid "**A capture stopped goes on later**: a list or a website stopped before its end is taken up from its next page, in the same capture ([Bookmarks](bookmarks.md)); while a page another of your devices captured is still on its way, it waits; if the rest has not come in a day, it takes the page again. Nothing is taken away meanwhile. Tried with stand-ins only."
 msgstr "**Une capture arrêtée reprend plus tard** : une liste ou un site arrêté avant sa fin se reprend à la page suivante, dans la même capture ([Signets](bookmarks.md)) ; tant qu’une page capturée par un autre de vos appareils est en chemin, elle attend ; si le reste n’est pas arrivé dans un jour, elle reprend la page. Rien n’est retiré entre-temps. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:36
+#: docs/guide/status.md:37
 msgid "**Your own S/MIME certificate**, from a `.p12` file, signs and encrypts your mail and opens what is encrypted for you: **Import a certificate…** in Accounts, then the same **Sign** and **Encrypt** boxes ([Mail](mail.md#s-mime)). Tried with OpenSSL only, not yet with Outlook nor Apple Mail."
 msgstr "**Votre propre certificat S/MIME**, depuis un fichier `.p12`, signe et chiffre vos courriels et ouvre ce qui est chiffré pour vous : **Importer un certificat…** dans Comptes, puis les mêmes cases **Signer** et **Chiffrer** ([Courriels](mail.md#s-mime)). Essayé seulement avec OpenSSL, pas encore avec Outlook ni Apple Mail."
 
 #. item
-#: docs/guide/status.md:37
+#: docs/guide/status.md:38
 msgid "**Mail signed with a certificate** (S/MIME) is checked when you open it: the shield says **Author confirmed** when the certificate is the sender's, and the full head shows the certificate. A signed message whose text was inside its signature now shows its text ([Mail](mail.md#s-mime)). Tried on messages signed by OpenSSL only, not yet on real ones."
 msgstr "**Les courriels signés avec un certificat** (S/MIME) sont vérifiés quand vous les ouvrez : le bouclier dit **Auteur confirmé** quand le certificat est celui de l’expéditeur, et l’en-tête complet montre le certificat. Un courriel signé dont le texte était à l’intérieur de sa signature montre maintenant son texte ([Courriels](mail.md#s-mime)). Essayé seulement sur des courriels signés par OpenSSL, pas encore sur de vrais."
 
 #. item
-#: docs/guide/status.md:38
+#: docs/guide/status.md:39
 msgid "**Each check of a sender** has its line under **Why it is here**, in the open message's full head ([Mail](mail.md#how-a-sender-is-checked))."
 msgstr "**Chaque vérification d’un expéditeur** a sa ligne sous **Pourquoi il est ici**, dans l’en-tête complet du courriel ouvert ([Courriels](mail.md#how-a-sender-is-checked))."
 
 #. item
-#: docs/guide/status.md:39
+#: docs/guide/status.md:40
 msgid "**Author confirmed** on a signed message now asks for a key known before it: the first message that brings its own key no longer confirms itself ([Mail](mail.md)). Tried with stand-ins only."
 msgstr "**Auteur confirmé**, sur un courriel signé, demande maintenant une clé connue avant lui : le premier courriel qui apporte sa propre clé ne se confirme plus lui-même ([Courriels](mail.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:40
+#: docs/guide/status.md:41
 msgid "**What there is to pay** for a task or an event, a bus fare or the laundromat, typed in one go; the money to have on you is said the evening before, on the day itself and in the event's reminder; it is planned in the project's budget, and the line follows the task ([Tasks](tasks.md#what-there-is-to-pay))."
 msgstr "**Ce qu’il y a à payer** pour une tâche ou un événement, un ticket de bus ou la laverie, tapé d’un trait ; l’argent à avoir sur soi est dit la veille au soir, le jour même et dans le rappel de l’événement ; c’est prévu dans le budget du projet, et la ligne suit la tâche ([Tâches](tasks.md#what-there-is-to-pay))."
 
 #. item
-#: docs/guide/status.md:41
+#: docs/guide/status.md:42
 msgid "**In writing**: a sheet that says how to communicate with you, joined to a message or a letter as a page, and your ready sentences, put in with one press; an AI agent can use both in what it drafts ([Contacts](contacts.md#in-writing)). Tried with stand-ins only."
 msgstr "**Par écrit** : une fiche qui dit comment communiquer avec vous, jointe à un message ou à une lettre en une page, et vos phrases prêtes, mises en un appui ; un agent d’IA peut se servir des deux dans ses brouillons ([Contacts](contacts.md#in-writing)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:42
+#: docs/guide/status.md:43
 msgid "**A call to make**: its task holds what to say first and your references, then opens a message that confirms what was said ([Tasks](tasks.md#a-call-to-make)). Tried with stand-ins only."
 msgstr "**Un appel à passer** : sa tâche garde ce qu’il y a à dire d’abord et vos références, puis ouvre un message qui confirme ce qui a été dit ([Tâches](tasks.md#a-call-to-make)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:43
+#: docs/guide/status.md:44
 msgid "**A project handed over**: one page for someone who helps you, made from what the project holds, by mail or as a PDF, with the steps you hand over ([Projects](projects.md#handing-a-project-over)). Tried with stand-ins only."
 msgstr "**Passer la main sur un projet** : une page pour quelqu’un qui vous aide, faite de ce que contient le projet, par courriel ou en PDF, avec les étapes que vous confiez ([Projets](projects.md#handing-a-project-over)). Essayé seulement avec des doublures."
 
 #. item
-#: docs/guide/status.md:44
+#: docs/guide/status.md:45
 msgid "**Earlier versions of what is sealed**: listed in the window, read, and put back with one press ([Settings](settings.md#sealing)). Tried with stand-ins only."
 msgstr "**Les versions précédentes de ce qui est scellé** : listées dans la fenêtre, lues, et remises d’une pression ([Paramètres](settings.md#sealing)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:45
+#: docs/guide/status.md:46
 msgid "**A payment in another currency**: what it came to in your books' currency is said in the window ([Time and invoices](time.md#paid-and-credit-notes))."
 msgstr "**Un paiement dans une autre devise** : ce qu’il a donné dans la devise de vos livres se dit dans la fenêtre ([Le temps et les factures](time.md#paid-and-credit-notes))."
 
 #. item
-#: docs/guide/status.md:46
+#: docs/guide/status.md:47
 msgid "**A project's own models of task** changed where a rule names one, under **This model of task** ([Projects](projects.md))."
 msgstr "**Les modèles de tâche d’un projet** changés là où une règle en nomme un, sous **Ce modèle de tâche** ([Projets](projects.md))."
 
 #. item
-#: docs/guide/status.md:47
+#: docs/guide/status.md:48
 msgid "**An agenda left out of What comes**, by a switch in its card; the bins' collections start so ([Agenda](agenda.md)). Tried with stand-ins only."
 msgstr "**Un agenda laissé hors de « Ce qui vient »**, par une case de sa carte ; les collectes des poubelles commencent ainsi ([Agenda](agenda.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:48
+#: docs/guide/status.md:49
 msgid "**An account's servers corrected** in place, without removing the account ([First steps](first-steps.md#correct-servers)). Tried with stand-ins only."
 msgstr "**Les serveurs d’un compte corrigés** sur place, sans retirer le compte ([Premiers pas](first-steps.md#correct-servers)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:49
+#: docs/guide/status.md:50
 msgid "**What still waits from your other devices**, in Settings ▸ Sharing: how many files, their size, since when ([Several devices](sharing.md)). Tried with stand-ins only."
 msgstr "**Ce qui attend encore de vos autres appareils**, dans Paramètres ▸ Partage : combien de fichiers, leur taille, depuis quand ([Plusieurs appareils](sharing.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:50
+#: docs/guide/status.md:51
 msgid "**The overview of Budgets scrolls again**: in 0.7.0 and 0.7.1, what is under the first screen can't be reached. The lists of Budgets and the Porch's calls and texts also stay where you were when a line changes. Tried with stand-ins only."
 msgstr "**L’aperçu de Budgets défile de nouveau** : dans 0.7.0 et 0.7.1, ce qui est sous le premier écran ne peut pas être atteint. Les listes de Budgets, et les appels et SMS du Porche, restent aussi où vous étiez quand une ligne change. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:51
+#: docs/guide/status.md:52
 msgid "**The space your sharing folder takes**, by kind, with the room left on its server when the server says so ([Several devices](sharing.md)). Tried with stand-ins only."
 msgstr "**La place que prend votre dossier de partage**, par type, avec ce qui reste sur son serveur quand le serveur le dit ([Plusieurs appareils](sharing.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:52
+#: docs/guide/status.md:53
 msgid "**Alarms set by another program** show in grey beside your reminders, on an event and on a task, and × takes one off; a small bell on the date says there is more than the usual reminder ([Agenda](agenda.md)). Tried with stand-ins only."
 msgstr "**Les alarmes posées par une autre application** s’affichent en gris à côté de vos rappels, sur un événement comme sur une tâche, et × en retire une ; une petite cloche sur la date dit qu’il y a plus que le rappel habituel ([Agenda](agenda.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:53
+#: docs/guide/status.md:54
 msgid "**What Sioul adds to an event or a task** (its ties, the time kept around it) comes back when Thunderbird, KOrganizer or Outlook's add-in saves it without them ([Good to know](every-app.md#good-to-know)). Tried with stand-ins only."
 msgstr "**Ce que Sioul ajoute à un événement ou à une tâche** (ses liens, le temps gardé autour) revient quand Thunderbird, KOrganizer ou le module d’Outlook l’enregistre sans ces lignes ([Bon à savoir](every-app.md#good-to-know)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:54
+#: docs/guide/status.md:55
 msgid "**A copy of what Sioul seals** (a backup, a broken computer's disk) opens on another computer with a way back you kept: `sioul store export --from`, or, without Sioul, a small program whose format is written down ([Without Sioul](without-sioul.md#what-is-sioul-s-own)). Tried on made-up data only."
 msgstr "**Une copie de ce que Sioul scelle** (une sauvegarde, le disque d’un ordinateur en panne) s’ouvre sur un autre ordinateur avec un moyen de retour que vous avez gardé : `sioul store export --from`, ou, sans Sioul, un petit programme dont le format est mis par écrit ([Sans Sioul](without-sioul.md#what-is-sioul-s-own)). Essayé sur des données inventées seulement."
 
 #. item
-#: docs/guide/status.md:55
+#: docs/guide/status.md:56
 msgid "**A mail server that refuses for a moment**, or restarts in the middle, no longer makes mail disappear from Sioul, nor leaves some of it unfetched; each folder is checked once more after the update. Tried with stand-ins only."
 msgstr "**Un serveur de courriels qui refuse un moment**, ou qui redémarre au milieu, ne fait plus disparaître de courriels de Sioul et n'en laisse plus de côté ; chaque dossier est vérifié une fois de plus après la mise à jour. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:56
+#: docs/guide/status.md:57
 msgid "**What you are writing stays**: a letter that can't be saved keeps its window open with the reason, and is saved every half minute; the files of a text that did not go stay with it; a text typed in one conversation is there when you come back to it; Ctrl+Enter saves the value you just typed. Tried with stand-ins only."
 msgstr "**Ce que vous écrivez reste** : une lettre qui ne peut pas être enregistrée garde sa fenêtre ouverte avec la raison, et s'enregistre toutes les demi-minutes ; les fichiers d'un SMS qui n'est pas parti restent avec lui ; un SMS commencé dans une conversation y est quand vous y revenez ; Ctrl+Entrée enregistre la valeur que vous venez de taper. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:57
+#: docs/guide/status.md:58
 msgid "**A mail whose server never says whether it took it** is not sent again by itself: Sioul says that it may have left, and keeps the draft; an invitation waits for your word on the event's card. Tried with stand-ins only."
 msgstr "**Un courriel dont le serveur ne dit jamais s’il l’a pris** n’est pas envoyé à nouveau de lui-même : Sioul dit qu’il est peut-être parti, et garde le brouillon ; une invitation attend votre mot sur la carte de l’événement. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:58
+#: docs/guide/status.md:59
 msgid "**A cancelled meeting whose server never says whether it took the message**, or whose message was cut because Sioul stopped, leaves that message in Drafts, and Sioul says so. When a hidden copy (Bcc) has no answer, Sioul names whom it was for. Tried with stand-ins only."
 msgstr "**Un rendez-vous annulé dont le serveur ne dit jamais s’il a pris le message**, ou dont le message a été coupé par l’arrêt de Sioul : ce message reste dans les brouillons, et Sioul le dit. Quand une copie cachée (Cci) reste sans réponse, Sioul nomme à qui elle allait. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:59
+#: docs/guide/status.md:60
 msgid "**Several messages put in the trash** leave alone those that are there already, and in an open message the Delete key deletes nothing for good: its button alone does. Tried with stand-ins only."
 msgstr "**Plusieurs courriels mis à la corbeille** laissent ceux qui y sont déjà, et dans un courriel ouvert la touche Suppr n’y supprime rien définitivement : seul son bouton le fait. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:60
+#: docs/guide/status.md:61
 msgid "**The keyboard stays where you type**: in a reply on the Porch as its messages change, in Mail's search as its list changes; two quick moves in the agenda are both kept, and a key given to one command leaves the other. Tried with stand-ins only."
 msgstr "**Le clavier reste là où vous écrivez** : dans une réponse sur Le Porche quand ses messages changent, dans la recherche des courriels quand leur liste change ; deux déplacements rapides dans l’agenda sont gardés tous les deux, et une touche donnée à une commande quitte l’autre. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:61
+#: docs/guide/status.md:62
 msgid "**What an AI agent wrote** is undone whole or not at all, a page for someone with its PDF and its draft message included. Tried with stand-ins only."
 msgstr "**Ce qu’un agent d’IA a écrit** s’annule en entier ou pas du tout, la page pour quelqu’un avec son PDF et son brouillon de courriel compris. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:62
+#: docs/guide/status.md:63
 msgid "**What you undo** is undone in the project's budget too: a payment taken back takes its planned line away. Tried with stand-ins only."
 msgstr "**Ce que vous annulez** l'est aussi dans le budget du projet : un paiement repris retire sa ligne prévue. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:63
+#: docs/guide/status.md:64
 msgid "**A task's time in another agenda** no longer names the people you care for when the task's own list is marked so. Tried with stand-ins only."
 msgstr "**Le temps d'une tâche posé dans un autre agenda** ne nomme plus les personnes dont vous vous occupez quand la liste de la tâche est marquée ainsi. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:64
+#: docs/guide/status.md:65
 msgid "**A settings file that can't be read for a moment** no longer makes your agendas forget whose they are. Tried with stand-ins only."
 msgstr "**Un fichier de réglages illisible un instant** ne fait plus oublier à vos agendas à qui ils sont. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:65
+#: docs/guide/status.md:66
 msgid "**Refresh** leaves alone a subscribed calendar whose server asked to come back later. Tried with stand-ins only."
 msgstr "**Actualiser** laisse tranquille un agenda abonné dont le serveur a demandé de revenir plus tard. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:66
+#: docs/guide/status.md:67
 msgid "**A certificate file that holds an authority alone** says so, and the authority is recognised only if you press the button; one that comes with someone's certificate is never recognised. A certificate someone made for themselves can be kept for their address alone; recognised as an authority, it confirms their own mail too. Tried with made-up certificates only."
 msgstr "**Un fichier de certificat qui ne contient qu’une autorité** le dit, et l’autorité n’est reconnue que si vous appuyez sur le bouton ; celle qui accompagne le certificat de quelqu’un n’est jamais reconnue. Un certificat que quelqu’un a fait pour soi peut être gardé pour son adresse seulement ; reconnu comme autorité, il confirme aussi ses propres courriels. Essayé avec des certificats inventés seulement."
 
 #. item
-#: docs/guide/status.md:67
+#: docs/guide/status.md:68
 msgid "**A signature made for another day** than its message's no longer confirms its author: an old signed message sent again under another subject says so. A certificate you stopped keeping is not kept again by itself, and confirms nobody, even when its authority is recognised. Tried on messages signed by OpenSSL only."
 msgstr "**Une signature faite un autre jour** que son message ne confirme plus son auteur : un ancien message signé, renvoyé sous un autre objet, le dit. Un certificat que vous avez cessé de garder n’est pas gardé de nouveau tout seul, et ne confirme personne, même quand son autorité est reconnue. Essayé sur des messages signés par OpenSSL seulement."
 
 #. item
-#: docs/guide/status.md:68
+#: docs/guide/status.md:69
 msgid "**A client seen through a repeating appointment** has a record for each time: the second week no longer opens the first week's. Tried with stand-ins only."
 msgstr "**Un client vu par un rendez-vous qui se répète** a une fiche pour chaque fois : la deuxième semaine n’ouvre plus celle de la première. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:69
+#: docs/guide/status.md:70
 msgid "**A client's record** keeps its own day when another one's was changed before, and a note opened from the search keeps its folder. Tried with stand-ins only."
 msgstr "**La fiche d’un client** garde son propre jour quand celui d’une autre a été changé juste avant, et une note ouverte depuis la recherche garde son dossier. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:70
+#: docs/guide/status.md:71
 msgid "**A client changed on two devices at once** holds both changes; where both changed the same thing, the page shows the other version ([Your clients' files](client-files.md)). Tried with stand-ins only."
 msgstr "**Un client modifié sur deux appareils à la fois** garde les deux modifications ; là où les deux ont changé la même chose, la page montre l’autre version ([Les dossiers de vos clients](client-files.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:71
+#: docs/guide/status.md:72
 msgid "**A client whose record can't be opened** is said on the page, never left out in silence; on a phone, what Sioul refuses on a client's page is said there. Tried with stand-ins only."
 msgstr "**Un client dont la fiche ne s’ouvre pas** est signalé sur la page, jamais omis en silence ; sur un téléphone, ce que Sioul refuse sur la page d’un client y est dit. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:72
+#: docs/guide/status.md:73
 msgid "**Two records joined for one client**: what each said stays, and nothing typed is removed. Tried with stand-ins only."
 msgstr "**Deux fiches réunies pour un même client** : ce que disait chacune reste, et rien de ce que vous avez écrit n’est retiré. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:73
+#: docs/guide/status.md:74
 msgid "**The last day a client came** is kept once their appointments are deleted or their series ended: the time you keep a file counts from it ([Your clients' files](client-files.md)). Tried with stand-ins only."
 msgstr "**Le dernier jour où un client est venu** est gardé une fois ses rendez-vous supprimés ou leur série arrêtée : le temps pendant lequel vous gardez un dossier compte à partir de ce jour ([Les dossiers de vos clients](client-files.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:74
+#: docs/guide/status.md:75
 msgid "**New ▸ A client**, from any page: a name is enough, with or without an address book. A client made by an invoice opens at once. Tried with stand-ins only."
 msgstr "**Nouveau ▸ Un client**, depuis n’importe quelle page : un nom suffit, avec ou sans carnet d’adresses. Un client créé par une facture s’ouvre aussitôt. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:75
+#: docs/guide/status.md:76
 msgid "**An appointment moved to another day** keeps the record already begun for it. Tried with stand-ins only."
 msgstr "**Un rendez-vous déplacé à un autre jour** garde la fiche déjà commencée pour lui. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:76
+#: docs/guide/status.md:77
 msgid "**A client joined twice, then set apart again** has its description and its ties back, and stays kept from your AI agents if either was. Tried with stand-ins only."
 msgstr "**Un client réuni deux fois à un autre, puis séparé**, retrouve sa description et ses liens, et reste caché à vos agents IA si l’un des deux l’était. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:77
+#: docs/guide/status.md:78
 msgid "**Hand over…**: when the message can't be made, the steps you ticked are handed over all the same. Tried with stand-ins only."
 msgstr "**Passer la main…** : quand le message ne peut pas être préparé, les étapes cochées sont confiées quand même. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:78
+#: docs/guide/status.md:79
 msgid "**An accented letter** in a contact's name, a client's contact or a delivery report no longer stops Sioul, as it could when it stood at one precise place of the text."
 msgstr "**Une lettre accentuée** dans le nom d’un contact, le contact d’un client ou un rapport de remise n’arrête plus Sioul, comme cela pouvait arriver quand elle tombait à un endroit précis du texte."
 
 #. item
-#: docs/guide/status.md:79
+#: docs/guide/status.md:80
 msgid "**10 more minutes** on the phone's notification of a task in the background, beside **Go back to it**; the task's card says until when it waits ([Tasks](tasks.md#in-the-background))."
 msgstr "**Encore 10 min** sur la notification du téléphone d’une tâche en fond, à côté de **Y retourner** ; la fiche de la tâche dit jusqu’à quand elle attend ([Tâches](tasks.md#in-the-background))."
 
 #. item
-#: docs/guide/status.md:80
+#: docs/guide/status.md:81
 msgid "**A gesture of the day**, such as brushing your teeth: one quiet notice after a meal, at waking or in the evening, and nothing kept of it ([Health](health.md#a-gesture-of-the-day))."
 msgstr "**Un geste du quotidien**, comme se brosser les dents : un avis discret après un repas, au réveil ou le soir, et rien n’en est gardé ([Santé](health.md#a-gesture-of-the-day))."
 
 #. item
-#: docs/guide/status.md:81
+#: docs/guide/status.md:82
 msgid "**A note, a task's notes, an event's notes or a mail being written** keep every no-break space they held. Opening and leaving such a note rewrote them as plain spaces."
 msgstr "**Une note, les notes d’une tâche ou d’un événement, un courriel en cours d’écriture** gardent chaque espace insécable. Ouvrir puis quitter une telle note les remplaçait par des espaces simples."
 
 #. item
-#: docs/guide/status.md:82
+#: docs/guide/status.md:83
 msgid "**A signed S/MIME message** no longer lists its signature as an attachment."
 msgstr "**Un message signé en S/MIME** ne montre plus sa signature comme une pièce jointe."
 
 #. item
-#: docs/guide/status.md:83
+#: docs/guide/status.md:84
 msgid "**The night your watch measured** is used for a night you said nothing of ([Health](health.md#your-watch))."
 msgstr "**La nuit que votre montre a mesurée** sert pour une nuit dont vous n’avez rien dit ([Santé](health.md#your-watch))."
 
 #. item
-#: docs/guide/status.md:84
+#: docs/guide/status.md:85
 msgid "**Agendas** say whose each is, who sees it and what its server lets you do, on one row each ([Agenda](agenda.md#several-agendas))."
 msgstr "**Les agendas** disent à qui est chacun, qui le voit et ce que son serveur vous laisse faire, sur une même ligne chacun ([Agenda](agenda.md#several-agendas))."
 
 #. item
-#: docs/guide/status.md:85
+#: docs/guide/status.md:86
 msgid "**The day's tasks**: household chores are laid first in the hours set for them; a task that today gives no time says why; what was asked for an earlier day stays on today's page, with a filter to show it, hide it or see it alone ([Tasks](tasks.md#the-day))."
 msgstr "**Les tâches du jour** : les tâches ménagères sont posées d’abord dans les heures réglées pour elles ; une tâche à laquelle aujourd’hui ne donne pas d’heure dit pourquoi ; ce qui était demandé pour un jour passé reste sur la page d’aujourd’hui, avec un filtre pour l’afficher, le masquer ou ne voir que cela ([Tâches](tasks.md#the-day))."
 
 #. item
-#: docs/guide/status.md:86
+#: docs/guide/status.md:87
 msgid "**Errands go together by place**, with the time to get there and back around them ([Tasks](tasks.md#the-day))."
 msgstr "**Les courses se regroupent par lieu**, avec le temps d’y aller et d’en revenir autour d’elles ([Tâches](tasks.md#the-day))."
 
 #. item
-#: docs/guide/status.md:87
+#: docs/guide/status.md:88
 msgid "**An office's exceptional closures** are kept on its card, and nothing is planned there on those days ([Contacts](contacts.md#opening-hours))."
 msgstr "**Les fermetures exceptionnelles d’un bureau** sont gardées sur sa fiche, et rien n’y est prévu ces jours-là ([Contacts](contacts.md#opening-hours))."
 
 #. item
-#: docs/guide/status.md:88
+#: docs/guide/status.md:89
 msgid "**The time to get to places**, worked out on your device once you say how you usually go, and errands put on the way of an appointment ([Tasks](tasks.md#the-day))."
 msgstr "**Le temps d’aller d’un lieu à l’autre**, calculé sur votre appareil une fois que vous avez dit comment vous allez d’habitude, et les courses mises sur le chemin d’un rendez-vous ([Tâches](tasks.md#the-day))."
 
 #. item
-#: docs/guide/status.md:89
+#: docs/guide/status.md:90
 msgid "**What comes before an appointment** cannot wait, by itself; it is set aside when the appointment is cancelled or deleted, and comes back with it ([Tasks](tasks.md#a-task-before-an-event))."
 msgstr "**Ce qui vient avant un rendez-vous** ne peut pas attendre, de soi-même ; c’est mis de côté quand le rendez-vous est annulé ou supprimé, et cela revient avec lui ([Tâches](tasks.md#a-task-before-an-event))."
 
 #. item
-#: docs/guide/status.md:90
+#: docs/guide/status.md:91
 msgid "**Wake up at…** names the morning it is for, and said in the morning it is the next night's ([Health](health.md#the-wake-up-alarm))."
 msgstr "**Réveil à…** nomme le matin qu’il vise, et demandé le matin, c’est celui de la nuit suivante ([Santé](health.md#the-wake-up-alarm))."
 
 #. item
-#: docs/guide/status.md:91
+#: docs/guide/status.md:92
 msgid "**Refresh everything** asks every server, and tries again what one had refused ([Your accounts](accounts.md#refresh-everything))."
 msgstr "**Tout actualiser** interroge tous les serveurs, et réessaie ce que l’un d’eux avait refusé ([Vos comptes](accounts.md#refresh-everything))."
 
 #. item
-#: docs/guide/status.md:92
+#: docs/guide/status.md:93
 msgid "**A text to send from a computer** reaches the phone even while a big change of your data is still on its way ([Several devices](sharing.md))."
 msgstr "**Un SMS à envoyer depuis un ordinateur** arrive au téléphone même pendant qu’un gros changement de vos données est encore en route ([Plusieurs appareils](sharing.md))."
 
 #. item
-#: docs/guide/status.md:93
+#: docs/guide/status.md:94
 msgid "**Every card's details** are laid out alike: its type with its icon, one height for the fields."
 msgstr "**Les détails de chaque carte** sont disposés de la même façon : son type avec son icône, une seule hauteur pour les champs."
 
 #. item
-#: docs/guide/status.md:94
+#: docs/guide/status.md:95
 msgid "**AI agents on a profile from before 15 December 2026**: the Porch says once what they still reach, and opens their settings ([An AI agent](ai-agent.md))."
 msgstr "**Les agents IA d’un profil d’avant le 15 décembre 2026** : le Porche dit une fois ce qu’ils atteignent encore, et ouvre leurs réglages ([Un agent IA](ai-agent.md))."
 
 #. item
-#: docs/guide/status.md:95
+#: docs/guide/status.md:96
 msgid "**What AI agents read** weighs less: the essential of a task, an event or a paper first, and its other details by group, when the agent asks for them ([An AI agent](ai-agent.md))."
 msgstr "**Ce que lisent les agents IA** pèse moins lourd : l’essentiel d’une tâche, d’un événement ou d’un papier d’abord, puis ses autres détails par groupe, quand l’agent les demande ([Un agent IA](ai-agent.md))."
 
 #. item
-#: docs/guide/status.md:96
+#: docs/guide/status.md:97
 msgid "**What AI agents reach** is wider: how a day went, in your words; what each device shares; a refresh; the rules that say in which budget a bank account's movements count; and what you open to them, which they can say by the name of its row ([An AI agent](ai-agent.md))."
 msgstr "**Ce que les agents IA atteignent** s’élargit : comment une journée s’est passée, avec vos mots ; ce que partage chaque appareil ; une actualisation ; les règles qui disent dans quel budget comptent les mouvements d’un compte bancaire ; et ce que vous leur ouvrez, qu’ils peuvent dire par le nom de sa ligne ([Un agent IA](ai-agent.md))."
 
 #. item
-#: docs/guide/status.md:97
+#: docs/guide/status.md:98
 msgid "**From the terminal**, `sioul refresh` and `sioul extensions` ask Sioul's open window to refresh everything, or one extension."
 msgstr "**Depuis le terminal**, `sioul refresh` et `sioul extensions` demandent à la fenêtre ouverte de Sioul de tout actualiser, ou une seule extension."
 
 #. item
-#: docs/guide/status.md:98
+#: docs/guide/status.md:99
 msgid "**Invoices for care** exempt from VAT, in France, say their own article ([Your country's rules](time.md#your-countrys-rules))."
 msgstr "**Les factures de soins** exonérés de TVA, en France, citent leur propre article ([Les règles de votre pays](time.md#your-countrys-rules))."
 
 #. item
-#: docs/guide/status.md:99
+#: docs/guide/status.md:100
 msgid "**The invoices of a long history**, brought by an extension, all get their PDF, and one changed at the service gets its new one. Tried with stand-ins only."
 msgstr "**Les factures d’un long historique**, apportées par une extension, reçoivent toutes leur PDF, et une facture modifiée chez le service reçoit le nouveau. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:100
+#: docs/guide/status.md:101
 msgid "**With a keyboard**, Alt+Left and Alt+Right move an event or a block of time by a day in the Agenda, and Ctrl+Up and Ctrl+Down go from conversation to conversation in Mail ([The keys](first-steps.md#keys)). Tried with stand-ins only."
 msgstr "**Au clavier**, Alt+Gauche et Alt+Droite déplacent un événement ou un bloc de temps d’un jour dans l’Agenda, et Ctrl+Haut et Ctrl+Bas vont de conversation en conversation dans Courriels ([Les touches](first-steps.md#keys)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:101
+#: docs/guide/status.md:102
 msgid "**A task spread over hours** (bread, laundry, a letter that waits for its answer) says under each step the wait it starts, until when at the latest the next one can be done, and both its lengths: \"45 min of work over 26 h\" ([Tasks](tasks.md)). When starting now would put a step during an appointment, a meal or the night, it says when to start instead. Tried with stand-ins only."
 msgstr "**Une tâche étalée sur des heures** (le pain, la lessive, une lettre qui attend sa réponse) dit sous chaque étape l’attente qu’elle lance, jusqu’à quand au plus tard la suivante peut se faire, et ses deux durées : « 45 min de gestes sur 26 h » ([Tâches](tasks.md)). Quand commencer maintenant ferait tomber une étape pendant un rendez-vous, un repas ou la nuit, elle dit plutôt quand commencer. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:102
+#: docs/guide/status.md:103
 msgid "**A short wait between two steps** (under three hours) puts the next step in the background by itself, with the minutes left on the timer ([Tasks](tasks.md#in-the-background)). Tried with stand-ins only."
 msgstr "**Une attente courte entre deux étapes** (moins de trois heures) met l’étape suivante en fond d’elle-même, avec les minutes qui restent sur le minuteur ([Tâches](tasks.md#in-the-background)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:103
+#: docs/guide/status.md:104
 msgid "**The window no longer waits** while a text is sent, a conversation archived or deleted, a picture of a text opened, a scan linked, a printed invoice copied or \"How was it?\" written: each is made aside, and what you typed stays until it is done. Words of a text that could not be sent come back to its box. Tried with stand-ins only."
 msgstr "**La fenêtre n’attend plus** pendant qu’un SMS part, qu’une conversation est archivée ou supprimée, que la photo d’un SMS s’ouvre, qu’un scan est lié, qu’une facture imprimée est copiée ou que « Comment ça s’est passé ? » s’écrit : chacun se fait à part, et ce que vous avez tapé reste jusqu’à ce que ce soit fait. Les mots d’un SMS qui n’a pas pu partir reviennent dans son champ. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:104
+#: docs/guide/status.md:105
 msgid "**On a phone, a notification about a setting** (do not disturb, the people who reach you, address books, languages) opens that setting. Tried with stand-ins only."
 msgstr "**Sur un téléphone, une notification au sujet d’un réglage** (ne pas déranger, les personnes qui vous joignent, carnets d’adresses, langues) ouvre ce réglage. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:105
+#: docs/guide/status.md:106
 msgid "**What agents changed**: a dated list of the last 30 days in Settings ▸ AI agents, with Undo while it can be ([An AI agent](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Ce que les agents ont changé** : une liste datée des 30 derniers jours dans Paramètres ▸ Agents d’IA, avec Annuler tant que c’est possible ([Un agent d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:106
+#: docs/guide/status.md:107
 msgid "**Connecting an AI agent**: Settings ▸ AI agents gives the command this computer needs, with Copy, and the AppImage serves agents without being unpacked. The window says once when an agent was refused a project you keep ([An AI agent](ai-agent.md#connecting)). Tried with stand-ins only."
 msgstr "**Connecter un agent d’IA** : Paramètres ▸ Agents d’IA donne la commande qu’il faut sur cet ordinateur, avec Copier, et l’AppImage sert les agents sans être déballée. La fenêtre dit une fois qu’un agent s’est vu refuser un projet que vous gardez ([Un agent d’IA](ai-agent.md#connecting)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:107
+#: docs/guide/status.md:108
 msgid "**An extension can be tried whole** without an account at its service ([For developers](for-developers.md))."
 msgstr "**Une extension peut être essayée en entier** sans compte auprès de son service ([Pour les développeurs](for-developers.md))."
 
 #. item
-#: docs/guide/status.md:108
+#: docs/guide/status.md:109
 msgid "**The list of problems** ([Settings ▸ Problems](settings.md#problems)): built, tested with stand-ins only. Not tried yet on a real phone over USB."
 msgstr "**La liste des problèmes** ([Paramètres ▸ Problèmes](settings.md#problems)) : construite, essayée seulement avec des doublures. Pas encore essayée sur un vrai téléphone par USB."
 
 #. item
-#: docs/guide/status.md:109
+#: docs/guide/status.md:110
 msgid "**The last connections** ([The connection log](privacy-security.md#the-connection-log)): built, tested with stand-ins only. Not tried yet with real servers nor on a phone."
 msgstr "**Les dernières connexions** ([Le journal des connexions](privacy-security.md#the-connection-log)) : construites, essayées seulement avec des doublures. Pas encore essayées avec de vrais serveurs ni sur un téléphone."
 
 #. item
-#: docs/guide/status.md:110
+#: docs/guide/status.md:111
 msgid "**At rest**, the window and the phone do less work: what is new from another device is read once."
 msgstr "**Au repos**, la fenêtre et le téléphone travaillent moins : ce qui arrive d’un autre appareil est lu une seule fois."
 
 #. item
-#: docs/guide/status.md:111
+#: docs/guide/status.md:112
 msgid "**The card Now** is one list of lines: one press says what you are doing or what may reach you, one word ends it, and F8 opens it ([Pauses](pauses.md#what-you-say-about-now)). **Reachable** is gone: **Let everything through** does it, and lets numbers nobody knows ring too ([What reaches you](notifications.md#let-everything-through)). **Fetch mail every minute** is in the menu of the places' refresh button, and only fetches."
 msgstr "**La carte Maintenant** est une seule liste de lignes : un appui dit ce que vous faites ou ce qui peut vous joindre, un mot y met fin, et F8 l’ouvre ([Les pauses](pauses.md#what-you-say-about-now)). **Joignable** a disparu : **Tout laisser passer** le fait, et laisse aussi sonner les numéros que personne ne connaît ([Ce qui vous joint](notifications.md#let-everything-through)). **Relever les courriels chaque minute** est dans le menu du bouton d’actualisation des lieux, et ne fait que relever."
 
 #. item
-#: docs/guide/status.md:112
+#: docs/guide/status.md:113
 msgid "**The keyboard** goes further: Escape steps back from where you are, the Menu key opens a row's menu, Tab leaves every text, rows can be selected with Shift and the arrows, and Alt with an arrow moves a task, a step or a message; keys go to Settings, to the next place, tab or part of the window, and to the page's search ([First steps](first-steps.md))."
 msgstr "**Le clavier** va plus loin : Échap revient d’un pas depuis l’endroit où vous êtes, la touche Menu ouvre le menu d’une ligne, Tab sort de tous les textes, les lignes se sélectionnent avec Maj et les flèches, et Alt avec une flèche déplace une tâche, une étape ou un message ; des touches mènent aux Paramètres, au lieu, à l’onglet ou à la partie de la fenêtre qui suit, et à la recherche de la page ([Premiers pas](first-steps.md))."
 
 #. item
-#: docs/guide/status.md:113
+#: docs/guide/status.md:114
 msgid "**The palette** (Ctrl+K): one field that finds what can be done, the places, the settings by their names and your own things ([First steps](first-steps.md#the-palette))."
 msgstr "**La palette** (Ctrl+K) : un champ qui trouve ce qui peut se faire, les lieux, les réglages par leur nom et vos propres objets ([Premiers pas](first-steps.md#the-palette))."
 
 #. item
-#: docs/guide/status.md:114
+#: docs/guide/status.md:115
 msgid "**The keys can be changed**: [Settings ▸ Keys](settings.md#keys) gives the window's commands other keys, or none."
 msgstr "**Les touches se changent** : [Paramètres ▸ Touches](settings.md#keys) donne d’autres touches aux commandes de la fenêtre, ou aucune."
 
 #. item
-#: docs/guide/status.md:115
+#: docs/guide/status.md:116
 msgid "**What each app of your phone sends your computers** can be set by an AI agent from a computer, and the phone can ask for your yes first ([Notifications](notifications.md#messages-on-your-computers)). Tested with stand-ins only."
 msgstr "**Ce que chaque application de votre téléphone envoie à vos ordinateurs** peut se régler par un agent d’IA depuis un ordinateur, et le téléphone peut demander d’abord votre oui ([Notifications](notifications.md#messages-on-your-computers)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:116
+#: docs/guide/status.md:117
 msgid "**Undo** after saving an event's form, after **Done, filed** and **Move…** on a letter ([Papers and letters](papers.md)). Tried with stand-ins only."
 msgstr "**Annuler** après l’enregistrement du formulaire d’un événement, et après **Fini, classé** et **Déplacer…** sur une lettre ([Papiers et lettres](papers.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:117
+#: docs/guide/status.md:118
 msgid "**A rule you add** no longer makes the others miss a change that came at the same moment ([Rules](rules.md)). Tried with stand-ins only."
 msgstr "**Une règle que vous ajoutez** ne fait plus manquer aux autres un changement arrivé au même moment ([Règles](rules.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:118
+#: docs/guide/status.md:119
 msgid "**Receiving mail asks less of your server**: where it numbers its changes, a round asks only what changed, not every message's flags ([Works with](compatibility.md)). Tried with Dovecot, a test server."
 msgstr "**Recevoir les courriels demande moins à votre serveur** : quand il numérote ses changements, un passage ne demande que ce qui a changé, pas les marques de chaque courriel ([Fonctionne avec](compatibility.md)). Essayé avec Dovecot, un serveur de test."
 
 #. item
-#: docs/guide/status.md:119
+#: docs/guide/status.md:120
 msgid "**A subscribed calendar** whose server asks for a wait is left alone until then. Tried with stand-ins only."
 msgstr "**Un agenda abonné** dont le serveur demande d’attendre est laissé tranquille jusque-là. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:120
+#: docs/guide/status.md:121
 msgid "**Two clients who are one person** joined, and an attachment moved to another folder of a client's file ([Your clients' files](client-files.md)); what another device wrote under the joined one meanwhile follows, and nothing either file says is dropped. Tried with stand-ins only."
 msgstr "**Deux clients qui sont une même personne** réunis, et une pièce jointe déplacée dans un autre dossier du dossier d’un client ([Les dossiers de vos clients](client-files.md)) ; ce qu'un autre appareil a écrit entre-temps sous celui qui est réuni suit, et rien de ce que disent les deux dossiers n'est perdu. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:121
+#: docs/guide/status.md:122
 msgid "**A refused payment** makes one task per sender, however many notices come, and the message that says a payment of the same amount went through marks it done ([Rules](rules.md#presets)). Tried with stand-ins only."
 msgstr "**Un paiement refusé** fait une seule tâche par expéditeur, quel que soit le nombre d’avis, et le courriel qui dit qu’un paiement du même montant est passé la marque faite ([Règles](rules.md#presets)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:122
+#: docs/guide/status.md:123
 msgid "**A note changed on two devices**, boxes ticked on each for example, is put together in one note when the changes are in different places; the same line changed on both, or words written under a box that the other device removed, still keep both versions ([Sharing](sharing.md)). Tried between stand-in devices only."
 msgstr "**Une note changée sur deux appareils**, des cases cochées sur chacun par exemple, est réunie en une seule note quand les changements sont à des endroits différents ; la même ligne changée des deux côtés, ou des mots écrits sous une case que l'autre appareil a enlevée, garde toujours les deux versions ([Partage](sharing.md)). Essayé entre des appareils doublures seulement."
 
 #. item
-#: docs/guide/status.md:123
+#: docs/guide/status.md:124
 msgid "**A code by mail at night** makes a sound only when its sender is proven and you already deal with them; the others wait on the Porch ([The Porch](porch.md#codes-and-links-come-at-once)). Tried with stand-ins only."
 msgstr "**Un code par courriel la nuit** ne sonne que si son expéditeur est prouvé et que vous avez déjà affaire à lui ; les autres attendent sur le Porche ([Le Porche](porch.md#codes-and-links-come-at-once)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:124
+#: docs/guide/status.md:125
 msgid "**An agenda, a task list or an address book on this device only**: chosen when it is made, it stays on that device, and the sharing never takes it to the others ([Agenda](agenda.md#agendas-on-their-servers)). Tried with stand-ins only."
 msgstr "**Un agenda, une liste de tâches ou un carnet d’adresses sur cet appareil seulement** : cela se choisit à sa création, il reste sur cet appareil, et le partage ne l’emporte jamais vers les autres ([Agenda](agenda.md#agendas-on-their-servers)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:125
+#: docs/guide/status.md:126
 msgid "**It names the people I care for**, a switch on an agenda for a care practice's appointments: outside Sioul's window they are \"An appointment\" and its time, and neither AI agents nor rules read them ([Several agendas](agenda.md#several-agendas)). Tried with stand-ins only."
 msgstr "**Il nomme les personnes que je soigne**, un interrupteur sur un agenda, pour les rendez-vous d’un cabinet de soins : hors de la fenêtre de Sioul, ils sont « Un rendez-vous » et son heure, et ni les agents d’IA ni les règles ne les lisent ([Plusieurs agendas](agenda.md#several-agendas)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:126
+#: docs/guide/status.md:127
 msgid "**Count**, in Clients: figures over every client's records, by month, by client or by choice, kept by a name or written for a spreadsheet ([Count](client-files.md#count)). Tried with stand-ins only."
 msgstr "**Compter**, dans Clients : des chiffres sur les fiches de tous vos clients, par mois, par client ou par choix, gardés sous un nom ou écrits pour un tableur ([Compter](client-files.md#count)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:127
+#: docs/guide/status.md:128
 msgid "**A client's file changed on two devices at once**: the client's page shows the other version, to use, keep beside or discard ([A client's page](client-files.md#a-clients-file)). Tried with stand-ins only."
 msgstr "**Le dossier d’un client changé sur deux appareils en même temps** : la page du client montre l’autre version, à utiliser, à garder à côté ou à écarter ([La page d’un client](client-files.md#a-clients-file)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:128
+#: docs/guide/status.md:129
 msgid "**How long you keep a client's file**, in Clients ▸ ⚙: said on the page once the time is over ([Clients and their files](client-files.md#the-page)). Tried with stand-ins only."
 msgstr "**Combien de temps vous gardez le dossier d’un client**, dans Clients ▸ ⚙ : la page le dit une fois ce temps passé ([Les clients et leurs dossiers](client-files.md#the-page)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:129
+#: docs/guide/status.md:130
 msgid "**Archive a client by itself**, in Clients ▸ ⚙: the clients you have not seen for the years you choose leave the list, their files kept ([Clients and their files](client-files.md#the-page)). Tried with stand-ins only."
 msgstr "**Archiver un client après un certain temps**, dans Clients ▸ ⚙ : les clients que vous n’avez pas vus depuis le nombre d’années que vous choisissez quittent la liste, leurs dossiers gardés ([Les clients et leurs dossiers](client-files.md#the-page)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:130
+#: docs/guide/status.md:131
 msgid "**AI agents** can no longer change the folder where scans arrive, and read of a file attached to a letter its name, never where it is on the disk ([Using an AI agent](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Les agents d’IA** ne peuvent plus changer le dossier où arrivent les scans, et ne lisent d’un fichier joint à une lettre que son nom, jamais l’endroit où il est sur le disque ([Un agent d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:131
+#: docs/guide/status.md:132
 msgid "**Hardening** of what Sioul writes outside its own folders."
 msgstr "**Durcissement** de ce que Sioul écrit hors de ses propres dossiers."
 
 #. item
-#: docs/guide/status.md:132
+#: docs/guide/status.md:133
 msgid "**A medicine's form left open** no longer writes old times over what changed meanwhile on another device; a medicine every few hours keeps its rhythm when you save its form; a new medicine is never made twice ([Health](health.md)). Tried with stand-ins only."
 msgstr "**La fiche d’un médicament restée ouverte** n’écrit plus d’anciennes heures par-dessus ce qui a changé entre-temps sur un autre appareil ; un médicament pris toutes les quelques heures garde son rythme quand vous enregistrez sa fiche ; un nouveau médicament n’est jamais créé deux fois ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:133
+#: docs/guide/status.md:134
 msgid "**A medicine every few hours whose interval you change** goes on from the last dose you took: the next one comes one new interval after it, or now when that is past, whichever of your devices marked it. An interval you put back gives back its next dose, and a dose you have not marked stays open ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Un médicament pris toutes les quelques heures dont vous changez l’intervalle** repart de la dernière prise que vous avez faite : la suivante vient un nouvel intervalle après elle, ou maintenant si cette heure est passée, quel que soit celui de vos appareils qui l’a marquée. Un intervalle que vous remettez comme avant redonne sa prise suivante, et une prise que vous n’avez pas marquée reste ouverte ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:134
+#: docs/guide/status.md:135
 msgid "**A dose marked by mistake, or late**: for a medicine every few hours, a mark taken back after the next reminder never brings the dose after it too soon, and an older dose you mark late, or whose time you correct, never moves the next one you were reminded of: that one is reminded again once its hours have passed ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Une prise marquée par erreur, ou en retard** : pour un médicament pris toutes les quelques heures, une marque retirée après le rappel suivant ne fait jamais venir trop tôt la prise d’après, et une prise plus ancienne marquée en retard, ou dont vous corrigez l’heure, ne déplace jamais la suivante déjà rappelée : celle-là vous est rappelée de nouveau une fois ses heures passées ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:135
+#: docs/guide/status.md:136
 msgid "**Two devices that could not exchange for hours**: for a medicine every few hours, once they have, the last dose either of them reminded you of stays open and the next one comes its whole interval after it; and on a phone, the notification of a dose you marked elsewhere goes, even more than a day after its time ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Deux appareils qui n’ont pas pu échanger pendant des heures** : pour un médicament pris toutes les quelques heures, une fois l’échange fait, la dernière prise que l’un ou l’autre vous a rappelée reste ouverte et la suivante vient un intervalle entier après elle ; et sur un téléphone, la notification d’une prise marquée ailleurs s’en va, même plus d’un jour après son heure ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:136
+#: docs/guide/status.md:137
 msgid "**A dose's reminder says when its medicine was last marked taken** when that is close, for medicines at set times too ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Le rappel d’une prise dit quand son médicament a été marqué pris la dernière fois** quand c’est proche, aussi pour les médicaments à heures fixes ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:137
+#: docs/guide/status.md:138
 msgid "**A waking your watch measures too early** no longer moves breakfast and the medicines tied to it; a reading you correct always wins over the watch's ([Health](health.md#your-watch)). Tried with stand-ins only."
 msgstr "**Un réveil que votre montre mesure trop tôt** ne déplace plus le petit déjeuner ni les médicaments qui le suivent ; une mesure que vous corrigez l’emporte toujours sur celle de la montre ([Santé](health.md#your-watch)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:138
+#: docs/guide/status.md:139
 msgid "**On the phone, an earlier dose's reminder goes** when the next dose of the same medicine is reminded, and a meal, a tie or a repeat changed on your computer reaches the phone's alarms at its next exchange ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Sur le téléphone, le rappel d’une prise plus ancienne s’en va** quand la prise suivante du même médicament est rappelée, et un repas, un lien ou une répétition changés sur votre ordinateur arrivent aux alarmes du téléphone à son prochain échange ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:139
+#: docs/guide/status.md:140
 msgid "**When the record of what your rules did loses lines** (a damaged file), no rule acts until it is mended, so that none acts twice: the Rules page says so, and **Check and mend…** mends it, sealed or not, shared or not ([Rules](rules.md)). Tried with stand-ins only."
 msgstr "**Quand le registre de ce que vos règles ont fait perd des lignes** (un fichier abîmé), aucune règle n’agit tant qu’il n’est pas réparé, afin qu’aucune n’agisse deux fois : la page Règles le dit, et **Vérifier et réparer…** le répare, que vos fichiers soient scellés ou non, partagés ou non ([Règles](rules.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:140
+#: docs/guide/status.md:141
 msgid "**A dose's reminder on the phone stays** when you tap it, or tap several folded together: it goes once the dose is answered, or twelve hours after it shows, when your sleep held it too. **Taken at 08:03** makes no sound. A meal moved for a day moves the reminders of the doses that follow it at once ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Le rappel d’un médicament sur le téléphone reste** quand vous le touchez, ou quand vous en touchez plusieurs repliés ensemble : il s’en va une fois que vous avez répondu, ou douze heures après son affichage, même si votre sommeil l’avait retenu. **Pris à 08:03** ne fait aucun son. Un repas déplacé pour un jour déplace aussitôt les rappels des médicaments qui le suivent ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:141
+#: docs/guide/status.md:142
 msgid "**A code, an account or a card number in an HTML e-mail** is hidden from your AI agents however the page cuts it: cell by cell, block by block, with wide or invisible blanks or hyphens between its pieces, or in an e-mail with no text version ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Un code, un numéro de compte ou de carte dans un courriel en HTML** est caché à vos agents d’IA, de quelque façon que la page le coupe : case par case, bloc par bloc, avec des blancs larges ou invisibles ou des traits d’union entre ses morceaux, ou dans un courriel sans version texte ([Agents d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:142
+#: docs/guide/status.md:143
 msgid "**An amount typed in a client's file** that reads two ways, \"1,500\" in French or \"0,125\", is refused and says how to write it; it was kept a thousand times too large ([Your clients' files](client-files.md)). Tried with stand-ins only."
 msgstr "**Un montant tapé dans le dossier d’un client** et qui se lit de deux façons, « 1,500 » en français ou « 0,125 », est refusé, et Sioul dit comment l’écrire ; il était gardé mille fois trop grand ([Les dossiers de vos clients](client-files.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:143
+#: docs/guide/status.md:144
 msgid "**Check and mend…** mends every record your devices share, calls, texts and notices as well as your rules', on files that are not sealed too; its damaged copies now go after 30 days. A damaged record is no longer cut short by the daily clearing of old lines, and lost lines are looked for again while a file of the sharing folder is missing or does not read, for an hour of exchanges at most (longer on a phone that exchanges seldom) ([Settings](settings.md)). Tried with stand-ins only."
 msgstr "**Vérifier et réparer…** répare tous les registres que vos appareils partagent, appels, SMS et notifications autant que celui de vos règles, même sur des fichiers non scellés ; les copies abîmées partent désormais après 30 jours. Un registre abîmé n’est plus raccourci par le nettoyage quotidien des vieilles lignes, et les lignes perdues sont cherchées de nouveau tant qu’un fichier du dossier de partage manque ou ne se lit pas, pendant une heure d’échanges au plus (plus longtemps sur un téléphone qui échange rarement) ([Paramètres](settings.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:144
+#: docs/guide/status.md:145
 msgid "**A folder of bookmarks deleted, then its parent renamed** or the same name made again within ten seconds: the deletion is finished first, so nothing comes back and the new folder stays. Tried with stand-ins only."
 msgstr "**Un dossier de signets supprimé, puis son dossier parent renommé** ou le même nom créé de nouveau dans les dix secondes : la suppression se termine d’abord, si bien que rien ne revient et que le nouveau dossier reste. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:145
+#: docs/guide/status.md:146
 msgid "**A new agenda, a subscription and a saved choice of agendas** can be for your household too ([Agenda](agenda.md)); **When it repeats**, chosen on a movement that does not repeat, is asked about instead of dropped ([Budgets](budgets.md)). Tried with stand-ins only."
 msgstr "**Un nouvel agenda, un abonnement et un choix d’agendas enregistré** peuvent aussi être pour votre ménage ([Agenda](agenda.md)) ; **Quand il se répète**, choisi sur un mouvement qui ne se répète pas, est signalé au lieu d’être perdu ([Budgets](budgets.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:146
+#: docs/guide/status.md:147
 msgid "**The wind and the air in words**, in the status line, in the weather's pop-up and on the phone's card: the wind's speed and where it comes from, with an arrow, hour by hour; \"Air: good\" to \"Air: extremely poor\" instead of an icon ([The weather and the air](weather.md#the-wind)). Tried with stand-ins only."
 msgstr "**Le vent et l’air en mots**, dans la ligne d’état, dans le panneau de la météo et sur la carte du téléphone : la vitesse du vent et d’où il vient, avec une flèche, heure par heure ; de « Air : bon » à « Air : extrêmement mauvais » au lieu d’une icône ([La météo et l’air](weather.md#the-wind)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:147
+#: docs/guide/status.md:148
 msgid "**The recovery code is read whole on a phone**: 0.7.1 cut its end there, so a code copied by hand from a phone may be incomplete: make a new one. **Save as file…** and **Print…** say done only once the file is written and read back; Sioul asks two of its groups back before it counts on a code; and a phone that lost its key takes the code in Settings ▸ Sealing ([Privacy and security](privacy-security.md#on-a-phone)). Tried with stand-ins only."
 msgstr "**Le code de récupération se lit en entier sur un téléphone** : la 0.7.1 y coupait sa fin, donc un code recopié à la main depuis un téléphone est peut-être incomplet : faites-en un nouveau. **Enregistrer dans un fichier…** et **Imprimer…** ne disent « c’est fait » qu’une fois le fichier écrit et relu ; Sioul redemande deux de ses groupes avant de compter sur un code ; et un téléphone qui a perdu sa clé prend le code dans Paramètres ▸ Scellement ([Confidentialité et sécurité](privacy-security.md#on-a-phone)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:148
+#: docs/guide/status.md:149
 msgid "**A recovery code that may lack its end** is said on the phone, in Settings ▸ Sealing, until you make a new one. A code copied there is marked as sensitive, and the screen can't be captured while it shows. Tried with stand-ins only."
 msgstr "**Un code de récupération auquel il manque peut-être la fin** est signalé sur le téléphone, dans Paramètres ▸ Scellement, jusqu’à ce que vous en fassiez un nouveau. Un code copié là est marqué comme sensible, et l’écran ne peut pas être capturé tant qu’il s’affiche. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:149
+#: docs/guide/status.md:150
 msgid "**A file you replace on a phone** is no longer deleted when Sioul can't write over it. Tried with stand-ins only."
 msgstr "**Un fichier que vous remplacez sur un téléphone** n’est plus supprimé quand Sioul ne peut pas écrire par-dessus. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:150
+#: docs/guide/status.md:151
 msgid "**A shared file whose last copy is damaged** no longer loses its last changes on your other devices. Sioul shows its earlier version, says so among its problems and in Settings ▸ Sealing, and sends nothing of it as taken out; once **Check and mend…** has mended it, your other devices give those changes back, and what they changed meanwhile wins. What you change or take out here while it waits goes to your other devices as usual; where Sioul cannot know which is later, it takes nothing out. Putting everything back in clear waits for that ([Settings](settings.md#sealing)). Tried with stand-ins only."
 msgstr "**Un fichier partagé dont la dernière copie est abîmée** ne perd plus ses derniers changements sur vos autres appareils. Sioul montre sa version d’avant, le dit parmi ses problèmes et dans Paramètres ▸ Scellement, et n’en envoie rien comme retiré ; une fois le fichier réparé par **Vérifier et réparer…**, vos autres appareils rendent ces changements, et ce qu’ils ont changé entre-temps l’emporte. Ce que vous changez ou retirez ici pendant ce temps part vers vos autres appareils comme d’habitude ; quand Sioul ne peut pas savoir lequel est le plus récent, il ne retire rien. Tout remettre en clair attend que ce soit fait ([Paramètres](settings.md#sealing)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:151
+#: docs/guide/status.md:152
 msgid "**What you change while your devices exchange** is never written over by an older change from another device: yours stays and goes to all of them. The last client, project, budget or supply you take out of a list no longer comes back a minute later, and a list file left blank by accident takes nothing out of your other devices. A line under \"Where you stopped\" marked done goes from them too. Tried with stand-ins only."
 msgstr "**Ce que vous changez pendant que vos appareils échangent** n’est jamais remplacé par un changement plus ancien venu d’un autre appareil : le vôtre reste, et va sur tous. Le dernier client, projet, budget ou la dernière fourniture que vous retirez d’une liste ne revient plus une minute après, et un fichier de liste laissé vide par accident ne retire rien de vos autres appareils. La ligne « Où vous en étiez », une fois marquée comme faite, disparaît d’eux aussi. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:152
+#: docs/guide/status.md:153
 msgid "**On a phone, the keyboard no longer hides what you type in**: choosing the weather's place, and giving back two groups of a new recovery code, stay above it, and in a long text so does the line being typed. Putting the keyboard away leaves the page where you scrolled it, and a pop-up or a form opened again brings no keyboard up by itself. Android's Back closes the forecast first. Tried with stand-ins only."
 msgstr "**Sur un téléphone, le clavier ne cache plus ce que vous écrivez** : le choix du lieu de la météo et les deux groupes d’un nouveau code de récupération à redonner restent au-dessus, et dans un long texte la ligne que vous écrivez aussi. Ranger le clavier laisse la page là où vous l’avez fait défiler, et une fenêtre ou un formulaire rouvert ne fait pas monter le clavier de lui-même. Le Retour d’Android ferme d’abord les prévisions. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:153
+#: docs/guide/status.md:154
 msgid "**The phone's card in a large text**: the wind takes two lines, the hours beside the weather show whole, fewer of them, and on a low card the forecast's credit is no longer cut off ([The weather and the air](weather.md#the-wind)). Tried with stand-ins only."
 msgstr "**La carte du téléphone en grand texte** : le vent tient sur deux lignes, les heures à côté de la météo se lisent en entier, moins nombreuses, et sur une carte basse la source des prévisions n’est plus coupée ([La météo et l’air](weather.md#the-wind)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:154
+#: docs/guide/status.md:155
 msgid "**A recovery code printed** has its title and its sentence large enough to read, and the long buttons of Settings ▸ Sealing take a second line instead of being cut short. Tried with stand-ins only."
 msgstr "**Un code de récupération imprimé** a son titre et sa phrase assez grands pour être lus, et les longs boutons de Paramètres ▸ Scellement passent sur une deuxième ligne au lieu d’être coupés. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:155
+#: docs/guide/status.md:156
 msgid "**Bookmarks imported into a folder you have just deleted** are kept: the deletion is finished first. Tried with stand-ins only."
 msgstr "**Les favoris importés dans un dossier que vous venez de supprimer** sont gardés : la suppression est d’abord menée à son terme. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:156
+#: docs/guide/status.md:157
 msgid "**The air in the status line is the air now**, or the worse air to come with its hour: \"Air: moderate from 12:00\". The line for effort says worse air later too; a wind that turns slowly over a part of a day says \"changing direction\"; an old forecast says when it was fetched. On a phone's narrow line, bad air now shows even when the worse air to come does not fit ([The weather and the air](weather.md)). Tried with stand-ins only."
 msgstr "**L’air de la ligne d’état est celui de maintenant**, ou l’air pire à venir avec son heure : « Air : dégradé dès 12:00 ». La ligne pour l’effort dit aussi l’air qui empire plus tard ; un vent qui tourne lentement sur un moment de la journée se dit « de direction changeante » ; une prévision ancienne dit quand elle a été reçue. Sur la ligne étroite d’un téléphone, un air déjà mauvais se dit maintenant même quand l’air pire à venir ne tient pas ([La météo et l’air](weather.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:157
+#: docs/guide/status.md:158
 msgid "**A medicine you just added** asks nothing of the doses due before you added it, nor one started again of those of its pause ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Un médicament que vous venez d’ajouter** ne demande rien des fois prévues avant son ajout, ni un médicament repris de celles de sa pause ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:158
+#: docs/guide/status.md:159
 msgid "**On a narrow phone**, the long boxes, choices and buttons of Health stay whole, in large or wide letters too. Tried with stand-ins only."
 msgstr "**Sur un téléphone étroit**, les cases, les choix et les boutons longs de Santé restent entiers, aussi en lettres grandes ou larges. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:159
+#: docs/guide/status.md:160
 msgid "**When your phone changes time zone**, a dose that comes again at the same hour there is reminded once, with no second notice to check in Sioul ([Health](health.md)). Tried with stand-ins only."
 msgstr "**Quand votre téléphone change de fuseau horaire**, un médicament qui revient là-bas à la même heure est rappelé une fois, sans second rappel à vérifier dans Sioul ([Santé](health.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:160
+#: docs/guide/status.md:161
 msgid "**A link that resets a password or signs you in** is hidden from your AI agents however the page writes it ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Un lien qui réinitialise un mot de passe ou qui vous connecte** est masqué à vos agents d’IA quelle que soit la façon dont la page l’écrit ([Agents d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:161
+#: docs/guide/status.md:162
 msgid "**When what is sealed can't be opened**, Sioul says why: a file in use, a full disk, a damaged file, or a newer Sioul. Tried with stand-ins only."
 msgstr "**Quand ce qui est scellé ne s’ouvre pas**, Sioul dit pourquoi : un fichier occupé, un disque plein, un fichier abîmé ou un Sioul plus récent. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:162
+#: docs/guide/status.md:163
 msgid "**Typing in a form on a phone** no longer closes the keyboard at each letter (the collections of bins, mail filters, rules, needs, supplies and others), words being typed stay when the form is read again, and every field and button of a card's row has the same height at every text size. Tried with stand-ins only."
 msgstr "**Écrire dans un formulaire sur un téléphone** ne ferme plus le clavier à chaque lettre (les collectes des poubelles, les filtres de courriels, les règles, les besoins, les fournitures et d’autres), les mots en cours de frappe restent quand le formulaire est relu, et chaque champ et chaque bouton d’une ligne de carte a la même hauteur à toutes les tailles de texte. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:163
+#: docs/guide/status.md:164
 msgid "**The supplies' inventory** is as wide as the window, each column straight under its name, with the lot number, the expiry and the area; Supplies filters by area on its three tabs ([Supplies](supplies.md#the-page)). Tried with stand-ins only."
 msgstr "**L’inventaire des stocks** est aussi large que la fenêtre, chaque colonne droit sous son nom, avec le numéro de lot, la date d’expiration et le domaine ; Stocks se filtre par domaine sur ses trois onglets ([Stocks](supplies.md#the-page)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:164
+#: docs/guide/status.md:165
 msgid "**Lots keep their counts**: an expiry or a lot number typed on a lot no longer changes how many any lot holds, and a count typed on one lot changes that lot alone. Tried with stand-ins only."
 msgstr "**Les lots gardent leurs quantités** : une date de péremption ou un numéro de lot tapé sur un lot ne change plus ce que contient aucun lot, et une quantité comptée sur un lot ne change que lui. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:165
+#: docs/guide/status.md:166
 msgid "**The columns you choose in the inventory** stay chosen: 0.7.1 showed its own again at once. Tried with stand-ins only."
 msgstr "**Les colonnes que vous choisissez dans l’inventaire** restent choisies : la 0.7.1 remontrait aussitôt les siennes. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:166
+#: docs/guide/status.md:167
 msgid "**Supplies in lots**: several boxes read at once from a photo, or one after another, wait as rows to fill in; a lot keeps the day it was opened and how long it keeps then. Tried with stand-ins only."
 msgstr "**Des stocks par lot** : plusieurs boîtes lues d’un coup sur une photo, ou l’une après l’autre, attendent comme des lignes à remplir ; un lot garde le jour où il a été entamé et combien de temps il se garde ensuite. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:167
+#: docs/guide/status.md:168
 msgid "**Words typed stay with what they were typed for**: in 0.7.1, words typed in what an event needs, or a place left open, could be saved into the next event opened. Tried with stand-ins only."
 msgstr "**Les mots tapés restent avec ce pour quoi vous les tapiez** : dans la 0.7.1, des mots tapés dans ce qu’il faut pour un événement, ou un lieu laissé ouvert, pouvaient s’enregistrer dans l’événement ouvert ensuite. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:168
+#: docs/guide/status.md:169
 msgid "**What an AI agent may stop sharing** follows what you opened to it: a part of the sharing, your health or your calls for one, is switched by an agent only when it may change what that part carries ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Ce qu’un agent IA peut cesser de partager** suit ce que vous lui avez ouvert : un agent n’active ou ne coupe une partie du partage, votre santé ou vos appels par exemple, que s’il peut modifier ce qu’elle transporte ([Agents IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:169
+#: docs/guide/status.md:170
 msgid "**A signed message sent again by someone else** is no longer given to an AI agent as confirmed: when the check of its sender fails, the agent reads « Not confirmed », as you do ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Un message signé renvoyé par quelqu’un d’autre** n’est plus donné comme confirmé à un agent IA : quand la vérification de l’expéditeur échoue, l’agent lit « Non confirmé », comme vous ([Agents IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:170
+#: docs/guide/status.md:171
 msgid "**Undo of an agent's change to a draft letter** gives its PDF back too: it kept the agent's words ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Annuler la modification d’un brouillon de lettre par un agent** rend aussi son PDF : il gardait les mots de l’agent ([Agents IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:171
+#: docs/guide/status.md:172
 msgid "**A file attached to a draft** is given to an AI agent by its name alone, never its place on your disk ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Un fichier joint à un brouillon** n’est donné à un agent IA que par son nom, jamais par son emplacement sur votre disque ([Agents IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:172
+#: docs/guide/status.md:173
 msgid "**A date typed on a phone** keeps every digit, with its dashes or without, and asks for the keys of a date; in **Supplies ▸ Inventory**, \"31102028\" is a day and \"102028\" a month. Tried with stand-ins only."
 msgstr "**Une date tapée sur un téléphone** garde tous ses chiffres, avec ou sans ses tirets, et demande les touches d’une date ; dans **Stocks ▸ Inventaire**, « 31102028 » est un jour et « 102028 » un mois. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:173
+#: docs/guide/status.md:174
 msgid "**A date of a medicine or a prescription that is no day** is refused when you save, and the form says which one; it used to be left out without a word. Tried with stand-ins only."
 msgstr "**Une date de médicament ou d’ordonnance qui n’est pas un jour** est refusée à l’enregistrement, et le formulaire dit laquelle ; elle était laissée de côté sans un mot. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:174
+#: docs/guide/status.md:175
 msgid "**New routine**, and **New ▸ A routine**, open a card for a routine of your own ([Tasks](tasks.md#routines)). Tried with stand-ins only."
 msgstr "**Nouvelle routine**, et **Nouveau ▸ Une routine**, ouvrent une fiche pour une routine à vous ([Tâches](tasks.md#routines)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:175
+#: docs/guide/status.md:176
 msgid "**On a phone, the side menu closes** before the form that **New** opens. Tried with stand-ins only."
 msgstr "**Sur un téléphone, le menu de côté se ferme** avant le formulaire que **Nouveau** ouvre. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:176
+#: docs/guide/status.md:177
 msgid "**Encrypted mail (OpenPGP)**: a hardening of its library and of how an encrypted block is found in a message. Your keys, and the messages you already have, open as before. Tried with stand-ins only."
 msgstr "**Courriels chiffrés (OpenPGP)** : un durcissement de la bibliothèque et de la façon dont un bloc chiffré est trouvé dans un message. Vos clés, et les messages que vous avez déjà, s’ouvrent comme avant. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:177
+#: docs/guide/status.md:178
 msgid "**“Encrypted”** is said under a message only when it was encrypted, never of one that is only signed or plain inside an OpenPGP envelope, which your AI agents may then read as any other message; the words written before and after an encrypted block are shown with it. A hardening. Tried with stand-ins only."
 msgstr "**« Chiffré »** n’est dit sous un message que s’il l’était, jamais d’un message seulement signé ou en clair dans une enveloppe OpenPGP, que vos agents d’IA peuvent alors lire comme un autre ; les mots écrits avant et après un bloc chiffré sont montrés avec lui. Un durcissement. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:178
+#: docs/guide/status.md:179
 msgid "**A capture with a damaged page** says so, and offers to take that page again. Tried with stand-ins only."
 msgstr "**Une capture dont une page est abîmée** le dit, et propose de reprendre cette page. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:179
+#: docs/guide/status.md:180
 msgid "**A budget's planned line** whose date is emptied keeps its own day. Tried with stand-ins only."
 msgstr "**Une ligne prévue d’un budget** dont la date est vidée garde son propre jour. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:180
+#: docs/guide/status.md:181
 msgid "**On a phone, the first long press** on a cell of the inventory being written offers “Paste”. Tried with stand-ins only."
 msgstr "**Sur un téléphone, le premier appui long** sur une case de l’inventaire en cours d’écriture propose « Coller ». Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:181
+#: docs/guide/status.md:182
 msgid "**An hour half typed on a computer** (“204”) is refused in words, never completed, in the forms that close at once: a time for you moved, a meal or a night that day, “Do at…”; the same in a mail filter, a rotation, a client's record and a task's own office hours. Tried with stand-ins only."
 msgstr "**Une heure à moitié tapée sur un ordinateur** (« 204 ») est refusée avec des mots, jamais complétée, dans les formulaires qui se ferment aussitôt : un temps pour vous déplacé, un repas ou une nuit ce jour-là, « Faire à… » ; de même dans un filtre de courriels, un roulement, la fiche d’un client et les horaires de bureau propres à une tâche. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:182
+#: docs/guide/status.md:183
 msgid "**The place of a meeting with guests**, when it is a contact you keep from your AI agents, is no longer given to them in your agenda, your day or a project's page ([AI agents](ai-agent.md)). Tried with stand-ins only."
 msgstr "**Le lieu d’une réunion avec des invités**, quand c’est un contact que vous gardez hors de portée de vos agents d’IA, ne leur est plus donné dans votre agenda, votre journée ou la page d’un projet ([Agents d’IA](ai-agent.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:183
+#: docs/guide/status.md:184
 msgid "**New supplies typed one after another in the inventory** no longer wait for each other: the last row is empty as soon as you press Enter, and one that is refused stays in its own row, with its words. Tried with stand-ins only."
 msgstr "**De nouveaux articles tapés l’un après l’autre dans l’inventaire** ne s’attendent plus : la dernière ligne est vide dès que vous appuyez sur Entrée, et un article refusé reste dans sa propre ligne, avec ses mots. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:184
+#: docs/guide/status.md:185
 msgid "**The inventory on a phone**: its fields line up from one supply to the next and stay in place, and a drag that starts on a field or on a column's name moves the table. Tried with stand-ins only."
 msgstr "**L’inventaire sur un téléphone** : ses champs s’alignent d’un article à l’autre et restent en place, et un glissement qui part d’un champ ou du nom d’une colonne déplace le tableau. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:185
+#: docs/guide/status.md:186
 msgid "**An hour typed on a phone** (a dose taken, a take, a night, a journey, a task, a setting) keeps the digits you type; one half typed (“20:4”) is never completed by guess: it is refused in words, and the hour kept before it stays. Tried with stand-ins only."
 msgstr "**Une heure tapée sur un téléphone** (une dose prise, une prise, une nuit, un trajet, une tâche, un réglage) garde les chiffres que vous tapez ; une heure à moitié tapée (« 20:4 ») n’est jamais complétée au hasard : elle est refusée en toutes lettres, et l’heure d’avant reste. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:186
+#: docs/guide/status.md:187
 msgid "**On a touch screen, no tip stays** over a button: a long press still says its name, for a moment. A long message above the phone's status line is shown whole. Tried with stand-ins only."
 msgstr "**Sur un écran tactile, aucune infobulle ne reste** sur un bouton : un appui long en dit encore le nom, un instant. Un long message au-dessus de la ligne d’état du téléphone est montré en entier. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:187
+#: docs/guide/status.md:188
 msgid "**A supply or a client made from New** is said made, no longer “Undone.”. Tried with stand-ins only."
 msgstr "**Un article ou un client ajouté depuis Nouveau** est dit ajouté, et plus « Annulé. ». Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:188
+#: docs/guide/status.md:189
 msgid "**A box's code typed by hand** waits for no confirmation, unless its lot may have run into what follows it; what is read from a picture is still confirmed. Tried with stand-ins only."
 msgstr "**Le code d’une boîte tapé à la main** n’attend aucune confirmation, sauf si son lot a pu prendre ce qui le suit ; ce qui est lu sur une image se confirme toujours. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:189
+#: docs/guide/status.md:190
 msgid "**A new routine** offers no other routine under its title: Enter makes the one you typed. Tried with stand-ins only."
 msgstr "**Une nouvelle routine** ne propose aucune autre routine sous son titre : Entrée fait celle que vous avez tapée. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:190
+#: docs/guide/status.md:191
 msgid "**A letter changed elsewhere while you write it**, by an AI agent or another device, is never written over: your text is kept as a new draft beside it, and Sioul says so. What an AI agent takes off a letter comes back whole with **Undo** ([Writing a letter](papers.md#writing-a-letter)). Tried with stand-ins only."
 msgstr "**Une lettre modifiée ailleurs pendant que vous l’écrivez**, par un agent IA ou un autre appareil, n’est jamais écrasée : votre texte est gardé dans un nouveau brouillon à côté, et Sioul le dit. Ce qu’un agent IA retire d’une lettre revient en entier avec **Annuler** ([Écrire une lettre](papers.md#writing-a-letter)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:191
+#: docs/guide/status.md:192
 msgid "**Several boxes ticked in a row on the list card** of the phone's home screen are all kept. Tried with stand-ins only."
 msgstr "**Plusieurs cases cochées à la suite sur la carte de liste** de l’écran d’accueil du téléphone sont toutes gardées. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:192
+#: docs/guide/status.md:193
 msgid "**Several boxes at once**: a code pasted in a box's field is asked about before anything is written, and a box that waited after a cut writes nothing over what you corrected since in the list. Tried with stand-ins only."
 msgstr "**Plusieurs boîtes à la fois** : pour un code collé dans le champ d’une boîte, Sioul demande ce que c’est avant d’écrire quoi que ce soit, et une boîte restée en attente après une coupure n’écrit rien par-dessus ce que vous avez corrigé depuis dans la liste. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:193
+#: docs/guide/status.md:194
 msgid "**AI agents and what you keep from them**: a task given to a contact kept from agents no longer names them in the lists nor in the task, a letter's file is told by its name alone, and a client opened to agents again opens those joined into it. Tried with stand-ins only."
 msgstr "**Les agents IA et ce que vous leur cachez** : une tâche confiée à un contact caché aux agents ne le nomme plus, ni dans les listes ni dans la tâche ; le fichier d’un courrier est dit par son seul nom ; et un client rouvert aux agents rouvre ceux qui lui sont réunis. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:194
+#: docs/guide/status.md:195
 msgid "**A bookmark changed while its removal arrives from another device** keeps its file and its captures, and a capture you took out stays out. Tried with stand-ins only."
 msgstr "**Un signet modifié pendant que sa suppression arrive d’un autre appareil** garde son fichier et ses captures, et une capture que vous avez enlevée ne revient pas. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:195
+#: docs/guide/status.md:196
 msgid "**An invoice whose service gives no file** is asked for again after four weeks, or when it changes, no longer at every refresh. Tried with stand-ins only."
 msgstr "**Une facture dont le service ne donne pas le fichier** est redemandée au bout de quatre semaines, ou quand elle change, et non plus à chaque actualisation. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:196
+#: docs/guide/status.md:197
 msgid "**An extension's refresh** no longer stops by chance, said too long or too large, when it reads much: it goes on where it was. Tried with stand-ins only."
 msgstr "**L’actualisation d’une extension** ne s’arrête plus par hasard, dite trop longue ou trop lourde, quand elle lit beaucoup : elle reprend où elle en était. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:197
+#: docs/guide/status.md:198
 msgid "**Whether a task can be done now** is decided in one place, for the Now page, the plan, the rules and the agents: **What to do meanwhile?**, Free time and what you want to do no longer offer a task out of its hours, put off for today, or whose office is closed ([Tasks](tasks.md#in-the-background)). An AI agent is told the reason, and when the task comes back. Tried with stand-ins only."
 msgstr "**Si une tâche peut se faire maintenant** se décide à un seul endroit, pour la page Maintenant, le plan, les règles et les agents : **Que faire en attendant ?**, le temps libre et ce dont vous avez envie ne proposent plus une tâche hors de ses heures, mise de côté pour aujourd’hui, ou dont le bureau est fermé ([Tâches](tasks.md#in-the-background)). Un agent IA en reçoit la raison, et quand la tâche revient. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:198
+#: docs/guide/status.md:199
 msgid "**A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only."
 msgstr "**Une tâche qui attend** attend tout ce qu'on lui a dit d'attendre : un délai de moins d'un jour empêche une règle de terminer la tâche ou de la mettre de côté, et de deux délais pour une même attente, le plus long compte ([Tâches](tasks.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:199
+#: docs/guide/status.md:200
 msgid "**The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate. **Settings ▸ Invoices** says which rate an empty field prints, and until when ([Time and invoices](time.md))."
 msgstr "**Le taux des pénalités de retard des factures françaises** aux professionnels est de 12,90 % au premier semestre 2027, d’après le taux de la BCE du 23 décembre 2026 : la version 0.7.1 imprime 12,65 %, sauf si vous avez écrit votre propre taux. **Paramètres ▸ Factures** dit quel taux imprime un champ vide, et jusqu’à quand ([Temps et factures](time.md))."
 
 #. item
-#: docs/guide/status.md:200
+#: docs/guide/status.md:201
 msgid "**A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only."
 msgstr "**Un fichier qu’un site propose peut aller dans le dossier d’un client** : la carte qui demande où il va vous fait choisir le client, puis le dossier de rangement, et Annuler l’en retire ([Sites](sites.md#downloads)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:201
+#: docs/guide/status.md:202
 msgid "**An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only."
 msgstr "**Une heure qui ne se lit pas**, comme 2077 sur une tâche, reste telle que tapée avec la raison dessous : la version 0.7.1 l’efface. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:202
+#: docs/guide/status.md:203
 msgid "**On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only."
 msgstr "**Sur un téléphone, le premier appui long sur un champ** ouvre son menu, avec Coller, au-dessus du clavier. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:203
+#: docs/guide/status.md:204
 msgid "**Expired medicines go back to the pharmacy.** The day after a box's expiry date, if it still holds something, Sioul makes one task, \"Take expired medicines back to a pharmacy\", with a line for each box; the next box that expires joins it. Once the task is done, its boxes are counted at zero, with Undo; if you ticked some lines, only those boxes are. Each has its switch on the Rules page. Tried with stand-ins only."
 msgstr "**Les médicaments périmés retournent à la pharmacie.** Le lendemain de la date de péremption d’une boîte, si elle contient encore quelque chose, Sioul crée une seule tâche, « Rapporter les médicaments périmés à la pharmacie », avec une ligne par boîte ; la prochaine boîte qui périme la rejoint. Une fois la tâche faite, ses boîtes sont comptées à zéro, avec Annuler ; si vous avez coché des lignes, seules ces boîtes le sont. Chacun a son interrupteur sur la page Règles. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:204
+#: docs/guide/status.md:205
 msgid "**A file saved from a site just before Sioul quits** is never lost: one that could not reach its place goes to Downloads at the next start, and Sioul says so. Tried with stand-ins only."
 msgstr "**Un fichier enregistré depuis un site juste avant que Sioul se ferme** n’est jamais perdu : s’il n’a pas pu aller à sa place, il va dans Téléchargements au démarrage suivant, et Sioul le dit. Essayé avec des doublures seulement."
 
 #. heading
-#: docs/guide/status.md:206
+#: docs/guide/status.md:207
 msgid "Systems"
 msgstr "Les systèmes"
 
 #. cell
-#: docs/guide/status.md:208
+#: docs/guide/status.md:209
 msgctxt "table: System"
 msgid "System"
 msgstr "Système"
 
 #. cell
-#: docs/guide/status.md:208
+#: docs/guide/status.md:209
 msgctxt "table: System"
 msgid "In main"
 msgstr "Dans main"
 
 #. cell
-#: docs/guide/status.md:208
+#: docs/guide/status.md:209
 msgctxt "table: System"
 msgid "In 0.7.1"
 msgstr "Dans la 0.7.1"
 
 #. cell
-#: docs/guide/status.md:208
+#: docs/guide/status.md:209
 msgctxt "table: System"
 msgid "Tried for real"
 msgstr "Essayé pour de vrai"
 
 #. cell
-#: docs/guide/status.md:208
+#: docs/guide/status.md:209
 msgctxt "table: System"
 msgid "Stand-ins only"
 msgstr "Doublures seulement"
 
 #. cell
-#: docs/guide/status.md:210
+#: docs/guide/status.md:211
 msgctxt "column: System"
 msgid "Linux (AppImage, Flatpak)"
 msgstr "Linux (AppImage, Flatpak)"
 
 #. cell
-#: docs/guide/status.md:210 docs/guide/status.md:211 docs/guide/status.md:212
-#: docs/guide/status.md:213 docs/guide/status.md:222 docs/guide/status.md:223
-#: docs/guide/status.md:224 docs/guide/status.md:225 docs/guide/status.md:226
-#: docs/guide/status.md:228 docs/guide/status.md:229 docs/guide/status.md:230
-#: docs/guide/status.md:231 docs/guide/status.md:232 docs/guide/status.md:233
-#: docs/guide/status.md:235 docs/guide/status.md:241 docs/guide/status.md:242
-#: docs/guide/status.md:243 docs/guide/status.md:244 docs/guide/status.md:245
-#: docs/guide/status.md:246 docs/guide/status.md:247 docs/guide/status.md:248
-#: docs/guide/status.md:249 docs/guide/status.md:250 docs/guide/status.md:251
-#: docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:254
-#: docs/guide/status.md:260 docs/guide/status.md:261 docs/guide/status.md:262
-#: docs/guide/status.md:263 docs/guide/status.md:264 docs/guide/status.md:265
-#: docs/guide/status.md:266 docs/guide/status.md:267 docs/guide/status.md:268
-#: docs/guide/status.md:269 docs/guide/status.md:270 docs/guide/status.md:271
-#: docs/guide/status.md:272 docs/guide/status.md:273 docs/guide/status.md:274
-#: docs/guide/status.md:275 docs/guide/status.md:281 docs/guide/status.md:282
-#: docs/guide/status.md:283 docs/guide/status.md:284 docs/guide/status.md:285
-#: docs/guide/status.md:286 docs/guide/status.md:287 docs/guide/status.md:288
-#: docs/guide/status.md:289 docs/guide/status.md:295 docs/guide/status.md:296
-#: docs/guide/status.md:297 docs/guide/status.md:298 docs/guide/status.md:304
-#: docs/guide/status.md:305 docs/guide/status.md:306 docs/guide/status.md:307
-#: docs/guide/status.md:309 docs/guide/status.md:310 docs/guide/status.md:311
-#: docs/guide/status.md:312 docs/guide/status.md:313 docs/guide/status.md:321
-#: docs/guide/status.md:322 docs/guide/status.md:323 docs/guide/status.md:324
-#: docs/guide/status.md:325 docs/guide/status.md:326 docs/guide/status.md:327
+#: docs/guide/status.md:211 docs/guide/status.md:212 docs/guide/status.md:213 docs/guide/status.md:214 docs/guide/status.md:223 docs/guide/status.md:224 docs/guide/status.md:225 docs/guide/status.md:226 docs/guide/status.md:227 docs/guide/status.md:229 docs/guide/status.md:230 docs/guide/status.md:231 docs/guide/status.md:232 docs/guide/status.md:233 docs/guide/status.md:234 docs/guide/status.md:236 docs/guide/status.md:242 docs/guide/status.md:243 docs/guide/status.md:244 docs/guide/status.md:245 docs/guide/status.md:246 docs/guide/status.md:247 docs/guide/status.md:248 docs/guide/status.md:249 docs/guide/status.md:250 docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:254 docs/guide/status.md:255 docs/guide/status.md:261 docs/guide/status.md:262 docs/guide/status.md:263 docs/guide/status.md:264 docs/guide/status.md:265 docs/guide/status.md:266 docs/guide/status.md:267 docs/guide/status.md:268 docs/guide/status.md:269 docs/guide/status.md:270 docs/guide/status.md:271 docs/guide/status.md:272 docs/guide/status.md:273 docs/guide/status.md:274 docs/guide/status.md:275 docs/guide/status.md:276 docs/guide/status.md:282 docs/guide/status.md:283 docs/guide/status.md:284 docs/guide/status.md:285 docs/guide/status.md:286 docs/guide/status.md:287 docs/guide/status.md:288 docs/guide/status.md:289 docs/guide/status.md:290 docs/guide/status.md:296 docs/guide/status.md:297 docs/guide/status.md:298 docs/guide/status.md:299 docs/guide/status.md:305 docs/guide/status.md:306 docs/guide/status.md:307 docs/guide/status.md:308 docs/guide/status.md:310 docs/guide/status.md:311 docs/guide/status.md:312 docs/guide/status.md:313 docs/guide/status.md:314 docs/guide/status.md:322 docs/guide/status.md:323 docs/guide/status.md:324 docs/guide/status.md:325 docs/guide/status.md:326 docs/guide/status.md:327 docs/guide/status.md:328
 msgctxt "column: In main"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/status.md:210 docs/guide/status.md:211 docs/guide/status.md:212
-#: docs/guide/status.md:213 docs/guide/status.md:222 docs/guide/status.md:223
-#: docs/guide/status.md:224 docs/guide/status.md:225 docs/guide/status.md:228
-#: docs/guide/status.md:229 docs/guide/status.md:230 docs/guide/status.md:231
-#: docs/guide/status.md:232 docs/guide/status.md:233 docs/guide/status.md:234
-#: docs/guide/status.md:235 docs/guide/status.md:241 docs/guide/status.md:242
-#: docs/guide/status.md:243 docs/guide/status.md:244 docs/guide/status.md:245
-#: docs/guide/status.md:246 docs/guide/status.md:247 docs/guide/status.md:248
-#: docs/guide/status.md:249 docs/guide/status.md:250 docs/guide/status.md:251
-#: docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:254
-#: docs/guide/status.md:260 docs/guide/status.md:261 docs/guide/status.md:262
-#: docs/guide/status.md:263 docs/guide/status.md:264 docs/guide/status.md:266
-#: docs/guide/status.md:267 docs/guide/status.md:268 docs/guide/status.md:269
-#: docs/guide/status.md:270 docs/guide/status.md:271 docs/guide/status.md:272
-#: docs/guide/status.md:273 docs/guide/status.md:274 docs/guide/status.md:275
-#: docs/guide/status.md:281 docs/guide/status.md:282 docs/guide/status.md:284
-#: docs/guide/status.md:285 docs/guide/status.md:286 docs/guide/status.md:287
-#: docs/guide/status.md:288 docs/guide/status.md:289 docs/guide/status.md:296
-#: docs/guide/status.md:297 docs/guide/status.md:298 docs/guide/status.md:304
-#: docs/guide/status.md:305 docs/guide/status.md:306 docs/guide/status.md:307
-#: docs/guide/status.md:309 docs/guide/status.md:310 docs/guide/status.md:311
-#: docs/guide/status.md:312 docs/guide/status.md:313 docs/guide/status.md:321
-#: docs/guide/status.md:322 docs/guide/status.md:323 docs/guide/status.md:324
-#: docs/guide/status.md:325 docs/guide/status.md:326 docs/guide/status.md:327
+#: docs/guide/status.md:211 docs/guide/status.md:212 docs/guide/status.md:213 docs/guide/status.md:214 docs/guide/status.md:223 docs/guide/status.md:224 docs/guide/status.md:225 docs/guide/status.md:226 docs/guide/status.md:229 docs/guide/status.md:230 docs/guide/status.md:231 docs/guide/status.md:232 docs/guide/status.md:233 docs/guide/status.md:234 docs/guide/status.md:235 docs/guide/status.md:236 docs/guide/status.md:242 docs/guide/status.md:243 docs/guide/status.md:244 docs/guide/status.md:245 docs/guide/status.md:246 docs/guide/status.md:247 docs/guide/status.md:248 docs/guide/status.md:249 docs/guide/status.md:250 docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:254 docs/guide/status.md:255 docs/guide/status.md:261 docs/guide/status.md:262 docs/guide/status.md:263 docs/guide/status.md:264 docs/guide/status.md:265 docs/guide/status.md:267 docs/guide/status.md:268 docs/guide/status.md:269 docs/guide/status.md:270 docs/guide/status.md:271 docs/guide/status.md:272 docs/guide/status.md:273 docs/guide/status.md:274 docs/guide/status.md:275 docs/guide/status.md:276 docs/guide/status.md:282 docs/guide/status.md:283 docs/guide/status.md:285 docs/guide/status.md:286 docs/guide/status.md:287 docs/guide/status.md:288 docs/guide/status.md:289 docs/guide/status.md:290 docs/guide/status.md:297 docs/guide/status.md:298 docs/guide/status.md:299 docs/guide/status.md:305 docs/guide/status.md:306 docs/guide/status.md:307 docs/guide/status.md:308 docs/guide/status.md:310 docs/guide/status.md:311 docs/guide/status.md:312 docs/guide/status.md:313 docs/guide/status.md:314 docs/guide/status.md:322 docs/guide/status.md:323 docs/guide/status.md:324 docs/guide/status.md:325 docs/guide/status.md:326 docs/guide/status.md:327 docs/guide/status.md:328
 msgctxt "column: In 0.7.1"
 msgid "yes"
 msgstr "oui"
 
 #. cell
-#: docs/guide/status.md:210
+#: docs/guide/status.md:211
 msgctxt "column: Tried for real"
 msgid "in daily use, on one computer (Fedora)"
 msgstr "utilisé chaque jour, sur un ordinateur (Fedora)"
 
 #. cell
-#: docs/guide/status.md:211
+#: docs/guide/status.md:212
 msgctxt "column: System"
 msgid "Android 9 and later (an APK)"
 msgstr "Android 9 et suivants (un APK)"
 
 #. cell
-#: docs/guide/status.md:211
+#: docs/guide/status.md:212
 msgctxt "column: Tried for real"
 msgid "in daily use, on one phone (Android 16)"
 msgstr "utilisé chaque jour, sur un téléphone (Android 16)"
 
 #. cell
-#: docs/guide/status.md:212
+#: docs/guide/status.md:213
 msgctxt "column: System"
 msgid "Windows 10 and 11"
 msgstr "Windows 10 et 11"
 
 #. cell
-#: docs/guide/status.md:212
+#: docs/guide/status.md:213
 msgctxt "column: Tried for real"
 msgid "run by a person on Windows 10 since late November 2026, with the Planity and Skolengo extensions, a Yahoo mailbox and Claude Desktop; the problems met are in [GitHub's issues](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows)"
 msgstr "lancé par une personne sous Windows 10 depuis fin novembre 2026, avec les extensions Planity et Skolengo, une boîte Yahoo et Claude Desktop ; les problèmes rencontrés sont dans [les tickets sur GitHub](https://github.com/aurelienpierre/sioul/issues?q=is%3Aissue+Windows)"
 
 #. cell
-#: docs/guide/status.md:212 docs/guide/status.md:213
+#: docs/guide/status.md:213 docs/guide/status.md:214
 msgctxt "column: Stand-ins only"
 msgid "tested by GitHub each night, built and tested whole before each release"
 msgstr "testé par GitHub chaque nuit, construit et testé en entier avant chaque version"
 
 #. cell
-#: docs/guide/status.md:213
+#: docs/guide/status.md:214
 msgctxt "column: System"
 msgid "macOS 13 and later"
 msgstr "macOS 13 et suivants"
 
 #. cell
-#: docs/guide/status.md:213
+#: docs/guide/status.md:214
 msgctxt "column: Tried for real"
 msgid "not yet run by a person"
 msgstr "pas encore lancé par une personne"
 
 #. cell
-#: docs/guide/status.md:214
+#: docs/guide/status.md:215
 msgctxt "column: System"
 msgid "iPhone and iPad"
 msgstr "iPhone et iPad"
 
 #. cell
-#: docs/guide/status.md:214 docs/guide/status.md:308
+#: docs/guide/status.md:215 docs/guide/status.md:309
 msgctxt "column: In main"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:214 docs/guide/status.md:308
+#: docs/guide/status.md:215 docs/guide/status.md:309
 msgctxt "column: In 0.7.1"
 msgid "no"
 msgstr "non"
 
 #. paragraph
-#: docs/guide/status.md:216
+#: docs/guide/status.md:217
 msgid "On a phone, some parts of Sioul are missing or different: sites gather no notifications and get no camera, microphone or security key, scanned letters are not read, attachments are not checked by an antivirus, Bitwarden cannot be unlocked with a security key, and what Sioul keeps is sealed on the phone's disk only when you choose it. Each limit, system by system: [Platform limits](compatibility.md#platform-limits)."
 msgstr "Sur un téléphone, des parties de Sioul manquent ou diffèrent : les sites ne rassemblent aucune notification et n’ont ni caméra, ni micro, ni clé de sécurité, les lettres scannées ne sont pas lues, les pièces jointes ne passent par aucun antivirus, Bitwarden ne s’ouvre pas avec une clé de sécurité, et ce que Sioul garde n’est scellé sur le disque du téléphone que si vous le choisissez. Chaque limite, système par système : [Les limites selon le système](compatibility.md#platform-limits)."
 
 #. heading
-#: docs/guide/status.md:218
+#: docs/guide/status.md:219
 msgid "Mail and the Porch"
 msgstr "Le courriel et le Porche"
 
 #. cell
-#: docs/guide/status.md:220 docs/guide/status.md:239 docs/guide/status.md:258
-#: docs/guide/status.md:279 docs/guide/status.md:293 docs/guide/status.md:302
-#: docs/guide/status.md:319
+#: docs/guide/status.md:221 docs/guide/status.md:240 docs/guide/status.md:259 docs/guide/status.md:280 docs/guide/status.md:294 docs/guide/status.md:303 docs/guide/status.md:320
 msgctxt "table: Part"
 msgid "Part"
 msgstr "Partie"
 
 #. cell
-#: docs/guide/status.md:220 docs/guide/status.md:239 docs/guide/status.md:258
-#: docs/guide/status.md:279 docs/guide/status.md:293 docs/guide/status.md:302
-#: docs/guide/status.md:319
+#: docs/guide/status.md:221 docs/guide/status.md:240 docs/guide/status.md:259 docs/guide/status.md:280 docs/guide/status.md:294 docs/guide/status.md:303 docs/guide/status.md:320
 msgctxt "table: Part"
 msgid "In main"
 msgstr "Dans main"
 
 #. cell
-#: docs/guide/status.md:220 docs/guide/status.md:239 docs/guide/status.md:258
-#: docs/guide/status.md:279 docs/guide/status.md:293 docs/guide/status.md:302
-#: docs/guide/status.md:319
+#: docs/guide/status.md:221 docs/guide/status.md:240 docs/guide/status.md:259 docs/guide/status.md:280 docs/guide/status.md:294 docs/guide/status.md:303 docs/guide/status.md:320
 msgctxt "table: Part"
 msgid "In 0.7.1"
 msgstr "Dans la 0.7.1"
 
 #. cell
-#: docs/guide/status.md:220 docs/guide/status.md:239 docs/guide/status.md:258
-#: docs/guide/status.md:279 docs/guide/status.md:293 docs/guide/status.md:302
-#: docs/guide/status.md:319
+#: docs/guide/status.md:221 docs/guide/status.md:240 docs/guide/status.md:259 docs/guide/status.md:280 docs/guide/status.md:294 docs/guide/status.md:303 docs/guide/status.md:320
 msgctxt "table: Part"
 msgid "Tried for real"
 msgstr "Essayé pour de vrai"
 
 #. cell
-#: docs/guide/status.md:220 docs/guide/status.md:239 docs/guide/status.md:258
-#: docs/guide/status.md:279 docs/guide/status.md:293 docs/guide/status.md:302
-#: docs/guide/status.md:319
+#: docs/guide/status.md:221 docs/guide/status.md:240 docs/guide/status.md:259 docs/guide/status.md:280 docs/guide/status.md:294 docs/guide/status.md:303 docs/guide/status.md:320
 msgctxt "table: Part"
 msgid "Stand-ins only"
 msgstr "Doublures seulement"
 
 #. cell
-#: docs/guide/status.md:222
+#: docs/guide/status.md:223
 msgctxt "column: Part"
 msgid "Mail by IMAP and SMTP, the [Porch](porch.md), each sender checked"
 msgstr "Le courriel par IMAP et SMTP, le [Porche](porch.md), chaque expéditeur vérifié"
 
 #. cell
-#: docs/guide/status.md:222
+#: docs/guide/status.md:223
 msgctxt "column: Tried for real"
 msgid "a mailbox at Murena, in daily use since 4 October 2026"
 msgstr "une boîte chez Murena, utilisée chaque jour depuis le 4 octobre 2026"
 
 #. cell
-#: docs/guide/status.md:222
+#: docs/guide/status.md:223
 msgctxt "column: Stand-ins only"
 msgid "GreenMail, a test server"
 msgstr "GreenMail, un serveur de test"
 
 #. cell
-#: docs/guide/status.md:223
+#: docs/guide/status.md:224
 msgctxt "column: Part"
 msgid "Gmail and Google Workspace (app password, or signing in with Google with a key of your own)"
 msgstr "Gmail et Google Workspace (mot de passe d’application, ou connexion avec Google par une clé à vous)"
 
 #. cell
-#: docs/guide/status.md:223
+#: docs/guide/status.md:224
 msgctxt "column: Tried for real"
 msgid "a Gmail mailbox with an app password, in daily use; never signed in with Google"
 msgstr "une boîte Gmail avec un mot de passe d’application, utilisée chaque jour ; jamais connectée avec Google"
 
 #. cell
-#: docs/guide/status.md:223
+#: docs/guide/status.md:224
 msgctxt "column: Stand-ins only"
 msgid "signing in with Google"
 msgstr "la connexion avec Google"
 
 #. cell
-#: docs/guide/status.md:224
+#: docs/guide/status.md:225
 msgctxt "column: Part"
 msgid "Outlook.com and Microsoft 365, signed in on Microsoft's page"
 msgstr "Outlook.com et Microsoft 365, connectés sur la page de Microsoft"
 
 #. cell
-#: docs/guide/status.md:224 docs/guide/status.md:226 docs/guide/status.md:227
-#: docs/guide/status.md:232 docs/guide/status.md:246 docs/guide/status.md:297
-#: docs/guide/status.md:298
+#: docs/guide/status.md:225 docs/guide/status.md:227 docs/guide/status.md:228 docs/guide/status.md:233 docs/guide/status.md:247 docs/guide/status.md:298 docs/guide/status.md:299
 msgctxt "column: Tried for real"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:224
+#: docs/guide/status.md:225
 msgctxt "column: Stand-ins only"
 msgid "its sign-in, IMAP and SMTP"
 msgstr "sa connexion, IMAP et SMTP"
 
 #. cell
-#: docs/guide/status.md:225
+#: docs/guide/status.md:226
 msgctxt "column: Part"
 msgid "Yahoo Mail, with an app password"
 msgstr "Yahoo Mail, avec un mot de passe d’application"
 
 #. cell
-#: docs/guide/status.md:225
+#: docs/guide/status.md:226
 msgctxt "column: Tried for real"
 msgid "a Yahoo mailbox on Windows, December 2026, until Yahoo refused its app password and offered no new one ([issue 7](https://github.com/aurelienpierre/sioul/issues/7))"
 msgstr "une boîte Yahoo sous Windows, en décembre 2026, jusqu’à ce que Yahoo refuse son mot de passe d’application sans en proposer de nouveau ([ticket 7](https://github.com/aurelienpierre/sioul/issues/7))"
 
 #. cell
-#: docs/guide/status.md:225
+#: docs/guide/status.md:226
 msgctxt "column: Stand-ins only"
 msgid "its servers and its refusals"
 msgstr "ses serveurs et ses refus"
 
 #. cell
-#: docs/guide/status.md:226
+#: docs/guide/status.md:227
 msgctxt "column: Part"
 msgid "iCloud Mail, with an app password"
 msgstr "iCloud Mail, avec un mot de passe d’application"
 
 #. cell
-#: docs/guide/status.md:226
+#: docs/guide/status.md:227
 msgctxt "column: In 0.7.1"
 msgid "yes, without saying where it is made"
 msgstr "oui, sans dire où le créer"
 
 #. cell
-#: docs/guide/status.md:226
+#: docs/guide/status.md:227
 msgctxt "column: Stand-ins only"
 msgid "its refusals"
 msgstr "ses refus"
 
 #. cell
-#: docs/guide/status.md:227
+#: docs/guide/status.md:228
 msgctxt "column: Part"
 msgid "Proton Mail through its Bridge"
 msgstr "Proton Mail par son Bridge"
 
 #. cell
-#: docs/guide/status.md:227
+#: docs/guide/status.md:228
 msgctxt "column: In main"
 msgid "not supported"
 msgstr "non pris en charge"
 
 #. cell
-#: docs/guide/status.md:227
+#: docs/guide/status.md:228
 msgctxt "column: Stand-ins only"
 msgid "no"
 msgstr "non"
 
 #. cell
-#: docs/guide/status.md:228
+#: docs/guide/status.md:229
 msgctxt "column: Part"
 msgid "[Your own spam filter](mail.md#your-own-spam-filter), trained on a computer"
 msgstr "[Votre propre filtre anti-spam](mail.md#your-own-spam-filter), entraîné sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:228
+#: docs/guide/status.md:229
 msgctxt "column: Tried for real"
 msgid "measured on a real mailbox"
 msgstr "mesuré sur une vraie boîte"
 
 #. cell
-#: docs/guide/status.md:228
+#: docs/guide/status.md:229
 msgctxt "column: Stand-ins only"
 msgid "invented mail in the tests"
 msgstr "des courriels inventés, dans les tests"
 
 #. cell
-#: docs/guide/status.md:229
+#: docs/guide/status.md:230
 msgctxt "column: Part"
 msgid "The same filter trained on a phone or a tablet"
 msgstr "Le même filtre entraîné sur un téléphone ou une tablette"
 
 #. cell
-#: docs/guide/status.md:229
+#: docs/guide/status.md:230
 msgctxt "column: Tried for real"
 msgid "unknown: whether it ran on a phone is not on record"
 msgstr "inconnu : s’il a tourné sur un téléphone n’est pas consigné"
 
 #. cell
-#: docs/guide/status.md:229 docs/guide/status.md:235 docs/guide/status.md:250
-#: docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:254
-#: docs/guide/status.md:263 docs/guide/status.md:265 docs/guide/status.md:266
-#: docs/guide/status.md:273 docs/guide/status.md:281 docs/guide/status.md:286
-#: docs/guide/status.md:287 docs/guide/status.md:288 docs/guide/status.md:289
-#: docs/guide/status.md:295 docs/guide/status.md:296 docs/guide/status.md:297
-#: docs/guide/status.md:309 docs/guide/status.md:327
+#: docs/guide/status.md:230 docs/guide/status.md:236 docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:255 docs/guide/status.md:264 docs/guide/status.md:266 docs/guide/status.md:267 docs/guide/status.md:274 docs/guide/status.md:282 docs/guide/status.md:287 docs/guide/status.md:288 docs/guide/status.md:289 docs/guide/status.md:290 docs/guide/status.md:296 docs/guide/status.md:297 docs/guide/status.md:298 docs/guide/status.md:310 docs/guide/status.md:328
 msgctxt "column: Stand-ins only"
 msgid "the tests"
 msgstr "les tests"
 
 #. cell
-#: docs/guide/status.md:230
+#: docs/guide/status.md:231
 msgctxt "column: Part"
 msgid "[Encrypted mail](mail.md#signing-and-encrypting) (OpenPGP)"
 msgstr "[Le courriel chiffré](mail.md#signing-and-encrypting) (OpenPGP)"
 
 #. cell
-#: docs/guide/status.md:230
+#: docs/guide/status.md:231
 msgctxt "column: Tried for real"
 msgid "GnuPG 2.4, both ways"
 msgstr "GnuPG 2.4, dans les deux sens"
 
 #. cell
-#: docs/guide/status.md:231
+#: docs/guide/status.md:232
 msgctxt "column: Part"
 msgid "OpenPGP key on a security key, on a computer"
 msgstr "Une clé OpenPGP sur une clé de sécurité, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:231
+#: docs/guide/status.md:232
 msgctxt "column: Tried for real"
 msgid "a YubiKey 5 on Linux (8 October 2026); not on Windows or macOS"
 msgstr "une YubiKey 5 sous Linux (8 octobre 2026) ; pas sous Windows ni macOS"
 
 #. cell
-#: docs/guide/status.md:232
+#: docs/guide/status.md:233
 msgctxt "column: Part"
 msgid "OpenPGP key on a security key, on a phone (NFC or USB-C)"
 msgstr "Une clé OpenPGP sur une clé de sécurité, sur un téléphone (NFC ou USB-C)"
 
 #. cell
-#: docs/guide/status.md:232
+#: docs/guide/status.md:233
 msgctxt "column: Stand-ins only"
 msgid "a stand-in card"
 msgstr "une carte de substitution"
 
 #. cell
-#: docs/guide/status.md:233
+#: docs/guide/status.md:234
 msgctxt "column: Part"
 msgid "Attachments checked by the antivirus"
 msgstr "Les pièces jointes vérifiées par l’antivirus"
 
 #. cell
-#: docs/guide/status.md:233
+#: docs/guide/status.md:234
 msgctxt "column: Tried for real"
 msgid "Linux, with and without ClamAV; never run on Windows"
 msgstr "Linux, avec et sans ClamAV ; jamais lancé sous Windows"
 
 #. cell
-#: docs/guide/status.md:234
+#: docs/guide/status.md:235
 msgctxt "column: Part"
 msgid "[Paper letters](papers.md) read from their scans (OCR)"
 msgstr "Les [lettres papier](papers.md) lues sur leur scan (OCR)"
 
 #. cell
-#: docs/guide/status.md:234
+#: docs/guide/status.md:235
 msgctxt "column: In main"
 msgid "yes, on computers"
 msgstr "oui, sur ordinateur"
 
 #. cell
-#: docs/guide/status.md:234
+#: docs/guide/status.md:235
 msgctxt "column: Tried for real"
 msgid "Tesseract, by hand, on a French letter"
 msgstr "Tesseract, à la main, sur une lettre en français"
 
 #. cell
-#: docs/guide/status.md:235
+#: docs/guide/status.md:236
 msgctxt "column: Part"
 msgid "Forged mail kept apart, under **Forged**"
 msgstr "Le courriel usurpé tenu à part, sous **Usurpations**"
 
 #. cell
-#: docs/guide/status.md:235 docs/guide/status.md:249 docs/guide/status.md:250
-#: docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:253
-#: docs/guide/status.md:254 docs/guide/status.md:261 docs/guide/status.md:263
-#: docs/guide/status.md:265 docs/guide/status.md:266 docs/guide/status.md:269
-#: docs/guide/status.md:271 docs/guide/status.md:281 docs/guide/status.md:282
-#: docs/guide/status.md:283 docs/guide/status.md:284 docs/guide/status.md:285
-#: docs/guide/status.md:286 docs/guide/status.md:287 docs/guide/status.md:288
-#: docs/guide/status.md:306 docs/guide/status.md:309 docs/guide/status.md:323
-#: docs/guide/status.md:325
+#: docs/guide/status.md:236 docs/guide/status.md:250 docs/guide/status.md:251 docs/guide/status.md:252 docs/guide/status.md:253 docs/guide/status.md:254 docs/guide/status.md:255 docs/guide/status.md:262 docs/guide/status.md:264 docs/guide/status.md:266 docs/guide/status.md:267 docs/guide/status.md:270 docs/guide/status.md:272 docs/guide/status.md:282 docs/guide/status.md:283 docs/guide/status.md:284 docs/guide/status.md:285 docs/guide/status.md:286 docs/guide/status.md:287 docs/guide/status.md:288 docs/guide/status.md:289 docs/guide/status.md:307 docs/guide/status.md:310 docs/guide/status.md:324 docs/guide/status.md:326
 msgctxt "column: Tried for real"
 msgid "unknown"
 msgstr "inconnu"
 
 #. heading
-#: docs/guide/status.md:237
+#: docs/guide/status.md:238
 msgid "Tasks, agenda, contacts and notes"
 msgstr "Les tâches, l’agenda, les contacts et les notes"
 
 #. cell
-#: docs/guide/status.md:241
+#: docs/guide/status.md:242
 msgctxt "column: Part"
 msgid "[Tasks](tasks.md) and the plan, with steps, waits and ties, on CalDAV"
 msgstr "Les [tâches](tasks.md) et le plan, avec étapes, attentes et liens, sur CalDAV"
 
 #. cell
-#: docs/guide/status.md:241 docs/guide/status.md:242
+#: docs/guide/status.md:242 docs/guide/status.md:243
 msgctxt "column: Tried for real"
 msgid "Murena (Nextcloud), in daily use since 4 October 2026"
 msgstr "Murena (Nextcloud), utilisé chaque jour depuis le 4 octobre 2026"
 
 #. cell
-#: docs/guide/status.md:241 docs/guide/status.md:242 docs/guide/status.md:247
+#: docs/guide/status.md:242 docs/guide/status.md:243 docs/guide/status.md:248
 msgctxt "column: Stand-ins only"
 msgid "Radicale"
 msgstr "Radicale"
 
 #. cell
-#: docs/guide/status.md:242
+#: docs/guide/status.md:243
 msgctxt "column: Part"
 msgid "[Agenda](agenda.md): events on CalDAV, time kept around them"
 msgstr "L’[agenda](agenda.md) : les événements sur CalDAV, le temps gardé autour"
 
 #. cell
-#: docs/guide/status.md:243
+#: docs/guide/status.md:244
 msgctxt "column: Part"
 msgid "A calendar subscribed by its address (a school's, holidays)"
 msgstr "Un agenda abonné par son adresse (d’une école, des vacances)"
 
 #. cell
-#: docs/guide/status.md:243
+#: docs/guide/status.md:244
 msgctxt "column: Tried for real"
 msgid "no real address yet"
 msgstr "pas encore d’adresse réelle"
 
 #. cell
-#: docs/guide/status.md:243
+#: docs/guide/status.md:244
 msgctxt "column: Stand-ins only"
 msgid "redirects, refusals, Moodle's answers"
 msgstr "redirections, refus, réponses de Moodle"
 
 #. cell
-#: docs/guide/status.md:244
+#: docs/guide/status.md:245
 msgctxt "column: Part"
 msgid "Inviting people, sharing an agenda and your availability, a child's events"
 msgstr "Inviter, partager un agenda et vos disponibilités, les événements d’un enfant"
 
 #. cell
-#: docs/guide/status.md:244
+#: docs/guide/status.md:245
 msgctxt "column: Tried for real"
 msgid "one meeting from a Nextcloud calendar (Murena) to three addresses at two other providers (10 December 2026): the server told each guest, each invitation arrived in an inbox and showed in Sioul as one, and each answer left from its guest's address; the answers' way back into the organiser's copy was not checked. Sharing an agenda and your availability: no"
 msgstr "une réunion depuis un agenda Nextcloud (Murena) vers trois adresses chez deux autres fournisseurs (10 décembre 2026) : le serveur a prévenu chaque invité, chaque invitation est arrivée dans une boîte de réception et s’est affichée dans Sioul comme une invitation, et chaque réponse est partie de l’adresse de son invité ; le retour des réponses dans la copie de l’organisateur n’a pas été vérifié. Partager un agenda et vos disponibilités : non"
 
 #. cell
-#: docs/guide/status.md:244 docs/guide/status.md:253
+#: docs/guide/status.md:245 docs/guide/status.md:254
 msgctxt "column: Stand-ins only"
 msgid "stand-ins of servers"
 msgstr "des doublures de serveurs"
 
 #. cell
-#: docs/guide/status.md:245
+#: docs/guide/status.md:246
 msgctxt "column: Part"
 msgid "Agendas at a glance, in one table"
 msgstr "Les agendas d’un coup d’œil, dans un tableau"
 
 #. cell
-#: docs/guide/status.md:245
+#: docs/guide/status.md:246
 msgctxt "column: Tried for real"
 msgid "in use on one computer (December 2026)"
 msgstr "utilisé sur un ordinateur (décembre 2026)"
 
 #. cell
-#: docs/guide/status.md:246
+#: docs/guide/status.md:247
 msgctxt "column: Part"
 msgid "Google calendars, contacts and Tasks"
 msgstr "Les agendas, contacts et Google Tasks de Google"
 
 #. cell
-#: docs/guide/status.md:246
+#: docs/guide/status.md:247
 msgctxt "column: Stand-ins only"
 msgid "Google's Calendar API and Google Tasks"
 msgstr "l’API Calendar de Google et Google Tasks"
 
 #. cell
-#: docs/guide/status.md:247
+#: docs/guide/status.md:248
 msgctxt "column: Part"
 msgid "[Contacts](contacts.md) on CardDAV, and the map"
 msgstr "Les [contacts](contacts.md) sur CardDAV, et la carte"
 
 #. cell
-#: docs/guide/status.md:247
+#: docs/guide/status.md:248
 msgctxt "column: Tried for real"
 msgid "Murena (Nextcloud), in daily use"
 msgstr "Murena (Nextcloud), utilisé chaque jour"
 
 #. cell
-#: docs/guide/status.md:248
+#: docs/guide/status.md:249
 msgctxt "column: Part"
 msgid "[Notes](notes.md), beside Obsidian and Nextcloud Notes"
 msgstr "Les [notes](notes.md), à côté d’Obsidian et de Nextcloud Notes"
 
 #. cell
-#: docs/guide/status.md:248
+#: docs/guide/status.md:249
 msgctxt "column: Tried for real"
 msgid "in daily use on a computer and a phone"
 msgstr "utilisées chaque jour sur un ordinateur et un téléphone"
 
 #. cell
-#: docs/guide/status.md:248
+#: docs/guide/status.md:249
 msgctxt "column: Stand-ins only"
 msgid "files written as each program writes them"
 msgstr "des fichiers écrits comme chaque programme les écrit"
 
 #. cell
-#: docs/guide/status.md:249
+#: docs/guide/status.md:250
 msgctxt "column: Part"
 msgid "A note's checklist ticked while it is read"
 msgstr "La liste à cocher d’une note, cochée pendant la lecture"
 
 #. cell
-#: docs/guide/status.md:250
+#: docs/guide/status.md:251
 msgctxt "column: Part"
 msgid "[Routines](tasks.md#routines), and hours for household chores"
 msgstr "[Les routines](tasks.md#routines), et les heures pour le ménage"
 
 #. cell
-#: docs/guide/status.md:251
+#: docs/guide/status.md:252
 msgctxt "column: Part"
 msgid "[The day](tasks.md#the-day), a page a day in your notes"
 msgstr "[La journée](tasks.md#the-day), une page par jour dans vos notes"
 
 #. cell
-#: docs/guide/status.md:252
+#: docs/guide/status.md:253
 msgctxt "column: Part"
 msgid "Journeys, places with their hours, [daylight and dry weather](tasks.md#in-daylight-in-dry-weather)"
 msgstr "Les trajets, les lieux avec leurs horaires, [le jour et le temps sec](tasks.md#in-daylight-in-dry-weather)"
 
 #. cell
-#: docs/guide/status.md:253
+#: docs/guide/status.md:254
 msgctxt "column: Part"
 msgid "[Free together](agenda.md#free-together), Find a time, and a custody rotation"
 msgstr "[Temps libre commun](agenda.md#free-together), Trouver un moment, et un roulement de garde"
 
 #. cell
-#: docs/guide/status.md:254
+#: docs/guide/status.md:255
 msgctxt "column: Part"
 msgid "Everything you keep opens on one side card, where a change made elsewhere is never written over"
 msgstr "Tout ce que vous gardez s’ouvre sur une même carte, à côté de la page, où un changement fait ailleurs n’est jamais écrasé"
 
 #. heading
-#: docs/guide/status.md:256
+#: docs/guide/status.md:257
 msgid "Your time, your devices, your attention"
 msgstr "Votre temps, vos appareils, votre attention"
 
 #. cell
-#: docs/guide/status.md:260
+#: docs/guide/status.md:261
 msgctxt "column: Part"
 msgid "[Hours](hours.md): work, your admin, leisure, meals, sleep"
 msgstr "Les [heures](hours.md) : travail, démarches, loisirs, repas, sommeil"
 
 #. cell
-#: docs/guide/status.md:260
+#: docs/guide/status.md:261
 msgctxt "column: Tried for real"
 msgid "in daily use"
 msgstr "utilisées chaque jour"
 
 #. cell
-#: docs/guide/status.md:261
+#: docs/guide/status.md:262
 msgctxt "column: Part"
 msgid "[What reaches you](notifications.md), said in sentences, with a list of exceptions"
 msgstr "[Ce qui vous joint](notifications.md), dit en phrases, avec une liste d’exceptions"
 
 #. cell
-#: docs/guide/status.md:262
+#: docs/guide/status.md:263
 msgctxt "column: Part"
 msgid "[Do not disturb](notifications.md#do-not-disturb-on-every-device) on every device"
 msgstr "[Ne pas déranger](notifications.md#do-not-disturb-on-every-device) sur tous les appareils"
 
 #. cell
-#: docs/guide/status.md:262
+#: docs/guide/status.md:263
 msgctxt "column: Tried for real"
 msgid "from a computer to an Android phone (7 and 8 October 2026)"
 msgstr "d’un ordinateur vers un téléphone Android (7 et 8 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:263
+#: docs/guide/status.md:264
 msgctxt "column: Part"
 msgid "Do-not-disturb by its reasons, and series paused on holidays, kept as rules alike on every device"
 msgstr "Ne pas déranger selon ses raisons, et les séries mises en pause pendant les vacances, tenus comme des règles, pareils sur chaque appareil"
 
 #. cell
-#: docs/guide/status.md:264
+#: docs/guide/status.md:265
 msgctxt "column: Part"
 msgid "[Free time and Too much](pauses.md) (until 15 December 2026, Pause)"
 msgstr "[Temps libre et C’est trop](pauses.md) (jusqu’au 15 décembre 2026, Pause)"
 
 #. cell
-#: docs/guide/status.md:264
+#: docs/guide/status.md:265
 msgctxt "column: Tried for real"
 msgid "unknown; the phone's tile never tried"
 msgstr "inconnu ; la tuile du téléphone jamais essayée"
 
 #. cell
-#: docs/guide/status.md:265
+#: docs/guide/status.md:266
 msgctxt "column: Part"
 msgid "[Sleep noted](health.md#sleep-noted), shown to a doctor in large type"
 msgstr "[Le sommeil noté](health.md#sleep-noted), montré à un médecin en grands caractères"
 
 #. cell
-#: docs/guide/status.md:265
+#: docs/guide/status.md:266
 msgctxt "column: In 0.7.1"
 msgid "yes, without the night a watch measured"
 msgstr "oui, sans la nuit mesurée par une montre"
 
 #. cell
-#: docs/guide/status.md:266
+#: docs/guide/status.md:267
 msgctxt "column: Part"
 msgid "On a phone, one quiet card while a meal, a nap or the night is at its time ([Health](health.md#going-to-bed-getting-up))"
 msgstr "Sur un téléphone, une carte discrète quand c’est l’heure d’un repas, d’une sieste ou de la nuit ([Santé](health.md#going-to-bed-getting-up))"
 
 #. cell
-#: docs/guide/status.md:267
+#: docs/guide/status.md:268
 msgctxt "column: Part"
 msgid "[Calls](calls.md) screened on an Android phone"
 msgstr "Les [appels](calls.md) filtrés sur un téléphone Android"
 
 #. cell
-#: docs/guide/status.md:267
+#: docs/guide/status.md:268
 msgctxt "column: Tried for real"
 msgid "not yet on a phone"
 msgstr "pas encore sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:267
+#: docs/guide/status.md:268
 msgctxt "column: Stand-ins only"
 msgid "Java checks on a computer"
 msgstr "des vérifications Java sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:268
+#: docs/guide/status.md:269
 msgctxt "column: Part"
 msgid "Other apps' notifications held on an Android phone"
 msgstr "Les notifications des autres applications retenues sur un téléphone Android"
 
 #. cell
-#: docs/guide/status.md:268
+#: docs/guide/status.md:269
 msgctxt "column: Tried for real"
 msgid "on a phone (8 October 2026)"
 msgstr "sur un téléphone (8 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:269
+#: docs/guide/status.md:270
 msgctxt "column: Part"
 msgid "[Texts](texts.md) read on a computer"
 msgstr "Les [SMS](texts.md) lus sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:270
+#: docs/guide/status.md:271
 msgctxt "column: Part"
 msgid "A text answered or a picture message sent from a computer, through the phone"
 msgstr "Un SMS répondu ou un MMS envoyé depuis un ordinateur, par le téléphone"
 
 #. cell
-#: docs/guide/status.md:270
+#: docs/guide/status.md:271
 msgctxt "column: Tried for real"
 msgid "never"
 msgstr "jamais"
 
 #. cell
-#: docs/guide/status.md:271
+#: docs/guide/status.md:272
 msgctxt "column: Part"
 msgid "A morning alarm that rings on one device only"
 msgstr "Un réveil qui ne sonne que sur un appareil"
 
 #. cell
-#: docs/guide/status.md:272
+#: docs/guide/status.md:273
 msgctxt "column: Part"
 msgid "[Sharing between your devices](sharing.md), through a folder your sync app carries"
 msgstr "Le [partage entre vos appareils](sharing.md), par un dossier que votre application de synchronisation porte"
 
 #. cell
-#: docs/guide/status.md:272
+#: docs/guide/status.md:273
 msgctxt "column: Tried for real"
 msgid "between a computer and a phone, in daily use; Murena's eDrive on a phone"
 msgstr "entre un ordinateur et un téléphone, chaque jour ; eDrive de Murena sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:272
+#: docs/guide/status.md:273
 msgctxt "column: Stand-ins only"
 msgid "a simulator of sync apps"
 msgstr "un simulateur d’applications de synchronisation"
 
 #. cell
-#: docs/guide/status.md:273
+#: docs/guide/status.md:274
 msgctxt "column: Part"
 msgid "Sharing kept in step with a Nextcloud by Sioul itself"
 msgstr "Le partage tenu à jour avec un Nextcloud par Sioul lui-même"
 
 #. cell
-#: docs/guide/status.md:273
+#: docs/guide/status.md:274
 msgctxt "column: Tried for real"
 msgid "not on a real server"
 msgstr "pas sur un vrai serveur"
 
 #. cell
-#: docs/guide/status.md:274
+#: docs/guide/status.md:275
 msgctxt "column: Part"
 msgid "What Sioul keeps on a computer, sealed on its disk"
 msgstr "Ce que Sioul garde sur un ordinateur, scellé sur son disque"
 
 #. cell
-#: docs/guide/status.md:274
+#: docs/guide/status.md:275
 msgctxt "column: Tried for real"
 msgid "in daily use on one Linux computer since 28 November 2026"
 msgstr "utilisé chaque jour sur un ordinateur Linux depuis le 28 novembre 2026"
 
 #. cell
-#: docs/guide/status.md:275
+#: docs/guide/status.md:276
 msgctxt "column: Part"
 msgid "The same on a phone or a tablet, when you choose it"
 msgstr "La même chose sur un téléphone ou une tablette, si vous le choisissez"
 
 #. cell
-#: docs/guide/status.md:275
+#: docs/guide/status.md:276
 msgctxt "column: Tried for real"
 msgid "not yet in use on a phone"
 msgstr "pas encore utilisé sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:275
+#: docs/guide/status.md:276
 msgctxt "column: Stand-ins only"
 msgid "a bench shaped like a phone's, in the tests"
 msgstr "un banc d’essai à la façon d’un téléphone, dans les tests"
 
 #. heading
-#: docs/guide/status.md:277
+#: docs/guide/status.md:278
 msgid "Money, work and papers"
 msgstr "L’argent, le travail et les papiers"
 
 #. cell
-#: docs/guide/status.md:281
+#: docs/guide/status.md:282
 msgctxt "column: Part"
 msgid "[Budgets](budgets.md), bank accounts and your bank's exports"
 msgstr "Les [budgets](budgets.md), les comptes bancaires et les exports de votre banque"
 
 #. cell
-#: docs/guide/status.md:282
+#: docs/guide/status.md:283
 msgctxt "column: Part"
 msgid "[Projects, time and invoices](time.md), with Factur-X"
 msgstr "Les [projets, le temps et les factures](time.md), avec Factur-X"
 
 #. cell
-#: docs/guide/status.md:282
+#: docs/guide/status.md:283
 msgctxt "column: Stand-ins only"
 msgid "each country's invoices checked by an outside validator (Mustang) in the tests"
 msgstr "les factures de chaque pays vérifiées par un validateur extérieur (Mustang) dans les tests"
 
 #. cell
-#: docs/guide/status.md:283
+#: docs/guide/status.md:284
 msgctxt "column: Part"
 msgid "Clients as things of their own, sealed on a computer's disk"
 msgstr "Les clients comme choses à part entière, scellés sur le disque d’un ordinateur"
 
 #. cell
-#: docs/guide/status.md:283
+#: docs/guide/status.md:284
 msgctxt "column: In 0.7.1"
 msgid "yes, without the [Clients page and the files](client-files.md)"
 msgstr "oui, sans la [page des clients ni leurs dossiers](client-files.md)"
 
 #. cell
-#: docs/guide/status.md:284
+#: docs/guide/status.md:285
 msgctxt "column: Part"
 msgid "[Papers](papers.md), and their renewals"
 msgstr "Les [papiers](papers.md), et leurs renouvellements"
 
 #. cell
-#: docs/guide/status.md:285
+#: docs/guide/status.md:286
 msgctxt "column: Part"
 msgid "[Supplies](supplies.md), and tasks made from a shop's mail"
 msgstr "Les [stocks](supplies.md), et les tâches faites à partir des courriels d’une boutique"
 
 #. cell
-#: docs/guide/status.md:286
+#: docs/guide/status.md:287
 msgctxt "column: Part"
 msgid "A supply's items (each lot or box that came in), its code read from an image or a phone's camera"
 msgstr "Les lots d’un stock (chaque lot ou boîte arrivé), son code lu dans une image ou par l’appareil photo d’un téléphone"
 
 #. cell
-#: docs/guide/status.md:287
+#: docs/guide/status.md:288
 msgctxt "column: Part"
 msgid "Supplies counted across the people of an event (**Prepare…**), and the **Inventory** tab"
 msgstr "Les stocks comptés entre les personnes d’un événement (**Préparer…**), et l’onglet **Inventaire**"
 
 #. cell
-#: docs/guide/status.md:288
+#: docs/guide/status.md:289
 msgctxt "column: Part"
 msgid "A letter with attachments, and [a PDF form](papers.md#pdf-forms) filled and signed"
 msgstr "Une lettre avec des pièces jointes, et [un formulaire PDF](papers.md#pdf-forms) rempli et signé"
 
 #. cell
-#: docs/guide/status.md:289
+#: docs/guide/status.md:290
 msgctxt "column: Part"
 msgid "Invoices from an accounting service, through an extension"
 msgstr "Les factures d’un service de comptabilité, par une extension"
 
 #. cell
-#: docs/guide/status.md:289 docs/guide/status.md:327
+#: docs/guide/status.md:290 docs/guide/status.md:328
 msgctxt "column: Tried for real"
 msgid "no: no such extension is in the list yet"
 msgstr "non : aucune extension qui le fasse n’est encore dans la liste"
 
 #. heading
-#: docs/guide/status.md:291
+#: docs/guide/status.md:292
 msgid "Rules"
 msgstr "Les règles"
 
 #. cell
-#: docs/guide/status.md:295
+#: docs/guide/status.md:296
 msgctxt "column: Part"
 msgid "[Rules](rules.md): one table of \"when this happens, do that\", starting from messages, calls, texts, tasks, appointments, notes, contacts, papers, letters, contracts, sites, money movements, invoices, supplies, the clock, bookmarks and projects"
 msgstr "Les [règles](rules.md) : un seul tableau de « quand ceci arrive, faire cela », qui partent des courriels, des appels, des SMS, des tâches, des rendez-vous, des notes, des contacts, des papiers, des lettres, des contrats, des sites, des mouvements d’argent, des factures, des stocks, de l’horloge, des signets et des projets"
 
 #. cell
-#: docs/guide/status.md:295
+#: docs/guide/status.md:296
 msgctxt "column: In 0.7.1"
 msgid "yes (in 0.1.0, each place had its own)"
 msgstr "oui (dans la 0.1.0, chaque endroit avait les siennes)"
 
 #. cell
-#: docs/guide/status.md:295
+#: docs/guide/status.md:296
 msgctxt "column: Tried for real"
 msgid "unknown: the rules run on one Linux computer since 10 December 2026, with no trial on record"
 msgstr "inconnu : les règles tournent sur un ordinateur Linux depuis le 10 décembre 2026, sans essai consigné"
 
 #. cell
-#: docs/guide/status.md:296
+#: docs/guide/status.md:297
 msgctxt "column: Part"
 msgid "[Rules acting on a message on its server](rules.md#on-the-server): move, archive, spam, mark read, flag, keyword, trash"
 msgstr "[Les règles qui agissent sur un courriel sur son serveur](rules.md#on-the-server) : déplacer, archiver, indésirable, marquer lu, drapeau, mot-clé, corbeille"
 
 #. cell
-#: docs/guide/status.md:296
+#: docs/guide/status.md:297
 msgctxt "column: Tried for real"
 msgid "no trial on record; on that computer, Mail's filters stay filters until every device that shares the rules runs 0.4.0"
 msgstr "aucun essai consigné ; sur cet ordinateur, les filtres de Courriels restent des filtres tant que chaque appareil qui partage les règles n’a pas la 0.4.0"
 
 #. cell
-#: docs/guide/status.md:297
+#: docs/guide/status.md:298
 msgctxt "column: Part"
 msgid "[An automatic reply](rules.md#on-the-server) (RFC 3834), off until you turn it on"
 msgstr "[Une réponse automatique](rules.md#on-the-server) (RFC 3834), éteinte tant que vous ne l’allumez pas"
 
 #. cell
-#: docs/guide/status.md:298
+#: docs/guide/status.md:299
 msgctxt "column: Part"
 msgid "An AI agent's rules: saved off, within projects open to agents, never changing what reaches you"
 msgstr "Les règles d’un agent d’IA : enregistrées éteintes, dans les projets ouverts aux agents, sans jamais changer ce qui vous joint"
 
 #. cell
-#: docs/guide/status.md:298 docs/guide/status.md:310
+#: docs/guide/status.md:299 docs/guide/status.md:311
 msgctxt "column: Stand-ins only"
 msgid "the MCP server's tests"
 msgstr "les tests du serveur MCP"
 
 #. heading
-#: docs/guide/status.md:300
+#: docs/guide/status.md:301
 msgid "Sites, logins and agents"
 msgstr "Les sites, les connexions et les agents"
 
 #. cell
-#: docs/guide/status.md:304
+#: docs/guide/status.md:305
 msgctxt "column: Part"
 msgid "[Sites](sites.md) on a computer, logged in once"
 msgstr "Les [sites](sites.md) sur un ordinateur, connectés une fois"
 
 #. cell
-#: docs/guide/status.md:304
+#: docs/guide/status.md:305
 msgctxt "column: Tried for real"
 msgid "Proton Mail's web app, in use"
 msgstr "l’application web de Proton Mail, utilisée"
 
 #. cell
-#: docs/guide/status.md:304
+#: docs/guide/status.md:305
 msgctxt "column: Stand-ins only"
 msgid "a test page that keeps its login"
 msgstr "une page de test qui garde sa connexion"
 
 #. cell
-#: docs/guide/status.md:305
+#: docs/guide/status.md:306
 msgctxt "column: Part"
 msgid "Calls and security keys inside sites"
 msgstr "Les appels et les clés de sécurité dans les sites"
 
 #. cell
-#: docs/guide/status.md:305
+#: docs/guide/status.md:306
 msgctxt "column: Tried for real"
 msgid "a security key, a YubiKey 5, on Linux, in one site and for a Bitwarden vault; no call"
 msgstr "une clé de sécurité, une YubiKey 5, sous Linux, dans un site et pour un coffre Bitwarden ; aucun appel"
 
 #. cell
-#: docs/guide/status.md:305
+#: docs/guide/status.md:306
 msgctxt "column: Stand-ins only"
 msgid "sharing a screen, on a test page"
 msgstr "le partage d’écran, sur une page de test"
 
 #. cell
-#: docs/guide/status.md:306
+#: docs/guide/status.md:307
 msgctxt "column: Part"
 msgid "Sites on a phone, in a screen of Sioul's own or in your browser"
 msgstr "Les sites sur un téléphone, dans un écran de Sioul ou dans votre navigateur"
 
 #. cell
-#: docs/guide/status.md:307
+#: docs/guide/status.md:308
 msgctxt "column: Part"
 msgid "Logins from Bitwarden, on a computer"
 msgstr "Les identifiants de Bitwarden, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:307
+#: docs/guide/status.md:308
 msgctxt "column: Tried for real"
 msgid "a real vault, in daily use (6 October 2026)"
 msgstr "un vrai coffre, utilisé chaque jour (6 octobre 2026)"
 
 #. cell
-#: docs/guide/status.md:307
+#: docs/guide/status.md:308
 msgctxt "column: Stand-ins only"
 msgid "Bitwarden's own test values"
 msgstr "les valeurs de test de Bitwarden"
 
 #. cell
-#: docs/guide/status.md:308
+#: docs/guide/status.md:309
 msgctxt "column: Part"
 msgid "Bitwarden unlocked with a security key on a phone"
 msgstr "Bitwarden ouvert avec une clé de sécurité sur un téléphone"
 
 #. cell
-#: docs/guide/status.md:309
+#: docs/guide/status.md:310
 msgctxt "column: Part"
 msgid "[Bookmarks](bookmarks.md), pages and lists captured, on a computer"
 msgstr "Les [signets](bookmarks.md), pages et listes capturées, sur un ordinateur"
 
 #. cell
-#: docs/guide/status.md:310
+#: docs/guide/status.md:311
 msgctxt "column: Part"
 msgid "[An AI agent](ai-agent.md) (`sioul mcp`) inside Claude Code, on Linux"
 msgstr "[Un agent d’IA](ai-agent.md) (`sioul mcp`) dans Claude Code, sous Linux"
 
 #. cell
-#: docs/guide/status.md:310
+#: docs/guide/status.md:311
 msgctxt "column: Tried for real"
 msgid "connection tested (10 November 2026); whole workflow: in daily use since, on one Linux computer. That a closed project leaves nothing in any answer, and that codes and account numbers stay masked, was never checked as a trial on real data"
 msgstr "connexion essayée (10 novembre 2026) ; travail entier : utilisé chaque jour depuis, sur un ordinateur Linux. Qu’un projet fermé ne laisse rien dans aucune réponse, et que les codes et les numéros de compte restent masqués, n’a jamais été vérifié par un essai sur de vraies données"
 
 #. cell
-#: docs/guide/status.md:311
+#: docs/guide/status.md:312
 msgctxt "column: Part"
 msgid "The same inside Claude Desktop on Windows"
 msgstr "Le même dans Claude Desktop sous Windows"
 
 #. cell
-#: docs/guide/status.md:311
+#: docs/guide/status.md:312
 msgctxt "column: Tried for real"
 msgid "connection tested (8 December 2026: its tools listed, a read-only tool answered). A session that set Sioul up through it found settings an agent could not change ([issue 3](https://github.com/aurelienpierre/sioul/issues/3), tools added in 0.2.6); whole workflow since: not tested"
 msgstr "connexion essayée (8 décembre 2026 : ses outils listés, un outil de lecture a répondu). Une séance qui configurait Sioul par lui a trouvé des réglages qu’un agent ne pouvait pas changer ([ticket 3](https://github.com/aurelienpierre/sioul/issues/3), outils ajoutés dans la 0.2.6) ; travail entier depuis : pas essayé"
 
 #. cell
-#: docs/guide/status.md:312
+#: docs/guide/status.md:313
 msgctxt "column: Part"
 msgid "The same inside Claude Desktop on macOS, or another MCP client"
 msgstr "Le même dans Claude Desktop sous macOS, ou un autre client MCP"
 
 #. cell
-#: docs/guide/status.md:312
+#: docs/guide/status.md:313
 msgctxt "column: Tried for real"
 msgid "not tried"
 msgstr "pas essayé"
 
 #. cell
-#: docs/guide/status.md:313
+#: docs/guide/status.md:314
 msgctxt "column: Part"
 msgid "[GitHub](for-developers.md)'s issues and pull requests as tasks, through its extension"
 msgstr "Les tickets et les pull requests de [GitHub](for-developers.md) comme tâches, par son extension"
 
 #. cell
-#: docs/guide/status.md:313
+#: docs/guide/status.md:314
 msgctxt "column: Tried for real"
 msgid "not with GitHub itself; the extension is in the list since 14 December 2026"
 msgstr "pas avec GitHub lui-même ; l’extension est dans la liste depuis le 14 décembre 2026"
 
 #. cell
-#: docs/guide/status.md:313
+#: docs/guide/status.md:314
 msgctxt "column: Stand-ins only"
 msgid "a GitHub in memory, with the extension's real file"
 msgstr "un GitHub en mémoire, avec le vrai fichier de l’extension"
 
 #. heading
-#: docs/guide/status.md:315
+#: docs/guide/status.md:316
 msgid "Extensions"
 msgstr "Les extensions"
 
 #. paragraph
-#: docs/guide/status.md:317
+#: docs/guide/status.md:318
 msgid "Extensions are independent and unofficial: neither Planity nor any school platform makes, endorses or supports them, and a change on the service's side can stop one. [Extensions](settings.md#extensions)"
 msgstr "Les extensions sont indépendantes et non officielles : ni Planity ni aucune plateforme scolaire ne les font, ne les approuvent ni ne les prennent en charge, et un changement du côté du service peut en arrêter une. [Les extensions](settings.md#extensions)"
 
 #. cell
-#: docs/guide/status.md:321
+#: docs/guide/status.md:322
 msgctxt "column: Part"
 msgid "Extensions, offered by a list trusted by its origin, the extensions' repository on GitHub (signed by hand until December 2026)"
 msgstr "Les extensions, offertes par une liste reconnue à sa provenance, le dépôt des extensions sur GitHub (signée à la main jusqu’en décembre 2026)"
 
 #. cell
-#: docs/guide/status.md:321
+#: docs/guide/status.md:322
 msgctxt "column: Tried for real"
 msgid "the signed list read and checked, on a computer and a phone; the list by its origin: unknown"
 msgstr "la liste signée lue et vérifiée, sur un ordinateur et un téléphone ; la liste reconnue à sa provenance : inconnu"
 
 #. cell
-#: docs/guide/status.md:321
+#: docs/guide/status.md:322
 msgctxt "column: Stand-ins only"
 msgid "the origin, redirects, hashes and serials against a stand-in of the web"
 msgstr "la provenance, les redirections, les empreintes et les numéros, face à un web simulé"
 
 #. cell
-#: docs/guide/status.md:322
+#: docs/guide/status.md:323
 msgctxt "column: Part"
 msgid "Planity appointments and clients (Planity 0.2.5)"
 msgstr "Les rendez-vous et les clients de Planity (Planity 0.2.5)"
 
 #. cell
-#: docs/guide/status.md:322
+#: docs/guide/status.md:323
 msgctxt "column: Tried for real"
 msgid "a real Planity Pro account, on Linux, Windows and Android, daily since 26 November 2026; Planity 0.2.5 on the phone since 8 December 2026"
 msgstr "un vrai compte Planity Pro, sous Linux, Windows et Android, chaque jour depuis le 26 novembre 2026 ; Planity 0.2.5 sur le téléphone depuis le 8 décembre 2026"
 
 #. cell
-#: docs/guide/status.md:322 docs/guide/status.md:324
+#: docs/guide/status.md:323 docs/guide/status.md:325
 msgctxt "column: Stand-ins only"
 msgid "recorded answers"
 msgstr "des réponses enregistrées"
 
 #. cell
-#: docs/guide/status.md:323
+#: docs/guide/status.md:324
 msgctxt "column: Part"
 msgid "A Planity appointment tied to its client's card"
 msgstr "Un rendez-vous Planity lié à la fiche de sa cliente ou de son client"
 
 #. cell
-#: docs/guide/status.md:324
+#: docs/guide/status.md:325
 msgctxt "column: Part"
 msgid "Skolengo timetable (since Skolengo 0.1.0)"
 msgstr "L’emploi du temps Skolengo (depuis Skolengo 0.1.0)"
 
 #. cell
-#: docs/guide/status.md:324
+#: docs/guide/status.md:325
 msgctxt "column: Tried for real"
 msgid "a real school platform, on Android and Windows, December 2026, no problem reported"
 msgstr "une vraie plateforme scolaire, sous Android et Windows, décembre 2026, sans problème signalé"
 
 #. cell
-#: docs/guide/status.md:325
+#: docs/guide/status.md:326
 msgctxt "column: Part"
 msgid "Skolengo's whole school year and its holidays, cancelled events kept (Skolengo 0.2.0)"
 msgstr "L’année scolaire entière de Skolengo et ses vacances, événements annulés gardés (Skolengo 0.2.0)"
 
 #. cell
-#: docs/guide/status.md:325
+#: docs/guide/status.md:326
 msgctxt "column: Stand-ins only"
 msgid "recorded answers, and the Ministry's real answers for two académies"
 msgstr "des réponses enregistrées, et les vraies réponses du ministère pour deux académies"
 
 #. cell
-#: docs/guide/status.md:326
+#: docs/guide/status.md:327
 msgctxt "column: Part"
 msgid "A Garmin watch's readings into Health (Garmin 0.1.2)"
 msgstr "Les relevés d’une montre Garmin dans la Santé (Garmin 0.1.2)"
 
 #. cell
-#: docs/guide/status.md:326
+#: docs/guide/status.md:327
 msgctxt "column: Tried for real"
 msgid "connected with a real key (29 December 2026); a morning's reading: not on record"
 msgstr "connectée avec une vraie clé (29 décembre 2026) ; le relevé d’un matin : rien n’est consigné"
 
 #. cell
-#: docs/guide/status.md:326
+#: docs/guide/status.md:327
 msgctxt "column: Stand-ins only"
 msgid "invented answers"
 msgstr "des réponses inventées"
 
 #. cell
-#: docs/guide/status.md:327
+#: docs/guide/status.md:328
 msgctxt "column: Part"
 msgid "A bank's or a payment service's account lines, through an extension"
 msgstr "Les lignes de compte d’une banque ou d’un service de paiement, par une extension"
 
 #. item
-#: docs/guide/status.md:328
+#: docs/guide/status.md:329
 msgid "**An appointment cancelled, and the tasks that prepare it**: one kept in two calendars counts as cancelled once neither copy stands, and an appointment whose file can't be read for a moment is not taken for a deleted one. Tried with stand-ins only."
 msgstr "**Un rendez-vous annulé et les tâches qui le préparent** : celui qui est gardé dans deux calendriers compte comme annulé quand aucune des deux copies ne tient plus, et celui dont le fichier ne peut pas être lu un instant n’est pas pris pour supprimé. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:329
+#: docs/guide/status.md:330
 msgid "**A task with a date goes before the chores without one**, in the hours they share, once its last day to start has come, or when they would make it late ([Tasks](tasks.md)). Tried with stand-ins only."
 msgstr "**Une tâche qui a une date passe avant les tâches ménagères qui n’en ont pas**, dans les heures qu’elles partagent, quand son dernier jour pour commencer est venu, ou quand elles la mettraient en retard ([Tâches](tasks.md)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:330
+#: docs/guide/status.md:331
 msgid "**A reminder you set on an event** comes whoever's agenda the event is in, and the agendas that now count as someone else's are named once, with the way back ([Agenda](agenda.md#several-agendas)). Tried with stand-ins only."
 msgstr "**Un rappel que vous mettez sur un événement** vient, à qui que soit l’agenda de cet événement, et les agendas qui comptent désormais comme ceux de quelqu’un d’autre sont nommés une fois, avec le moyen de revenir en arrière ([Agenda](agenda.md#several-agendas)). Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:331
+#: docs/guide/status.md:332
 msgid "**Settings that can't be read when Sioul starts** hide the titles of events outside the window and keep every agenda from being written, until they can be read. Tried with stand-ins only."
 msgstr "**Des réglages qui ne peuvent pas être lus au démarrage de Sioul** cachent les titres des événements hors de la fenêtre et empêchent d’écrire dans tout agenda, jusqu’à ce qu’ils puissent être lus. Essayé avec des doublures seulement."
 
 #. item
-#: docs/guide/status.md:332
+#: docs/guide/status.md:333
 msgid "**The wind counts in your bike rides**: the day's plan gives a ride more time with the wind in your face, a ride home a little less with it at your back, and says so; a time you said yourself is never changed ([Tasks](tasks.md#the-day)). Tried with stand-ins only."
 msgstr "**Le vent compte dans vos trajets à vélo** : le plan de la journée donne plus de temps à un trajet quand vous avez le vent de face, un peu moins à un retour chez vous quand vous l’avez dans le dos, et il le dit ; un temps que vous avez dit vous-même n’est jamais changé ([Tâches](tasks.md#the-day)). Essayé avec des doublures seulement."
 
 #. heading
-#: docs/guide/status.md:334
+#: docs/guide/status.md:335
 msgid "Not built"
 msgstr "Pas construit"
 
 #. paragraph
-#: docs/guide/status.md:336
+#: docs/guide/status.md:337
 msgid "Among what people ask for most, not in main: quotes, bank statements read from their PDF files, currency conversion, France's accounting reports, electronic invoices sent through an approved platform (needed in France before September 2027), sending mail later, exporting `.ics` files, changing the title or place of one time of a repeating event, a contact's photo changed in Sioul, Microsoft's calendars and contacts, filing a site's page into a project, a task split into steps by AI, the AI companion, iPhone and iPad. Each with its reasons: [the roadmap](../dev/roadmap.md)."
 msgstr "Parmi ce qu’on demande le plus, pas dans main : les devis, les relevés bancaires lus dans leurs PDF, la conversion des devises, les états comptables français, les factures électroniques envoyées par une plateforme agréée (nécessaires en France avant septembre 2027), l’envoi différé d’un courriel, l’export de fichiers `.ics`, le changement du titre ou du lieu d’une seule occurrence d’un événement répété, la photo d’un contact changée dans Sioul, les agendas et les contacts de Microsoft, le classement de la page d’un site dans un projet, une tâche découpée en étapes par l’IA, le compagnon d’IA, l’iPhone et l’iPad. Chacun avec ses raisons : [la feuille de route](../dev/roadmap.md) (en anglais)."
 

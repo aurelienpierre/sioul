@@ -6,7 +6,8 @@
 // later need only say who sent them. Known, their card opens at once, and this sheet never
 // shows. Else it says what the message gives (a number, a mail address, a postal address) and
 // offers a new card filled with it, or a card you have, searched by name, to add that line to.
-// A letter's sender known by their name alone: their card, or its missing address added.
+// A letter's sender known by their name alone: their card, or its missing address added. A number
+// or an address on several people's cards: the one to open is chosen, none guessed.
 // Nothing is written before a press: a new card is made by its own side card, a line is added
 // after those the card holds, with « Undo » (`addToContact`, things.rs).
 // Asked and read off the window's thread (`actOff` "sender-card", sendercard.rs).
@@ -26,7 +27,7 @@ SafeDialog {
     // Who was asked about ({text}, {letter}, {phone} or {email}, {name}); `tie`: what a new card
     // is tied to; `unproven`: nothing proves the address is theirs; `follow`: asked from a card.
     property var who: null
-    // `sendercard::call`'s "find": {field, value, name, key, card, whole, near, fill}.
+    // `sendercard::call`'s "find": {field, value, name, key, card, whole, near, holders, same, fill}.
     property var shown: null
     // The cards listed, [{key, name, detail}], and the one chosen; null for none.
     property var cards: []
@@ -36,6 +37,9 @@ SafeDialog {
     property string asked: ""
     property int asks: 0
     readonly property bool known: sheet.shown !== null && sheet.shown.key !== ""
+    // Several people's cards hold it: one is opened, nothing is added.
+    readonly property bool several: sheet.shown !== null && (sheet.shown.holders || []).length > 0
+    readonly property bool adds: sheet.value !== "" && !sheet.several
     readonly property string value: sheet.shown !== null ? sheet.shown.value : ""
 
     readonly property ActsOff acts: ActsOff {
@@ -51,7 +55,7 @@ SafeDialog {
             if (turn !== sheet.asks)
                 return
             if (answer.problem !== undefined || answer.fill === undefined) {
-                sheet.sioul.status = answer.problem || ""
+                sheet.sioul.status = answer.problem || sheet.sioul.text("sender-failed")
                 return
             }
             sheet.who = who
@@ -60,7 +64,7 @@ SafeDialog {
                 return
             }
             sheet.shown = answer
-            sheet.cards = answer.near
+            sheet.cards = sheet.several ? answer.holders : answer.near
             sheet.chosen = answer.key !== "" && answer.near.length > 0 ? answer.near[0] : null
             sheet.problem = ""
             sheet.asked = ""
@@ -105,6 +109,15 @@ SafeDialog {
             sheet.chosen = null
     }
 
+    // The card chosen among those that hold the number already, opened.
+    function openChosen() {
+        if (sheet.chosen === null)
+            return
+        const key = sheet.chosen.key
+        sheet.close()
+        sheet.openCard(key)
+    }
+
     function add() {
         if (sheet.chosen === null || sheet.asked !== "" || sheet.value === "")
             return
@@ -140,7 +153,7 @@ SafeDialog {
     modal: true
     width: Math.min(520, (parent ? sheet.roomWidth : 520) - 2 * sheet.theme.gap)
     height: Math.min(implicitHeight, (parent ? sheet.roomHeight : 640) - 2 * sheet.theme.gap)
-    title: sheet.shown === null ? "" : sheet.theme.plain(sheet.known ? sheet.sioul.textWith("sender-known", "name", sheet.shown.card) : (sheet.shown.name || sheet.value) !== "" ? sheet.sioul.textWith("sender-unknown", "name", sheet.shown.name || sheet.value.split("\n")[0]) : sheet.sioul.text("sender-nobody"))
+    title: sheet.shown === null ? "" : sheet.theme.plain(sheet.several ? sheet.sioul.textWith("sender-several", "name", sheet.value) : sheet.shown.same === true ? sheet.sioul.textWith("sender-same", "name", sheet.shown.name) : sheet.known ? sheet.sioul.textWith("sender-known", "name", sheet.shown.card) : (sheet.shown.name || sheet.value) !== "" ? sheet.sioul.textWith("sender-unknown", "name", sheet.shown.name || sheet.value.split("\n")[0]) : sheet.sioul.text("sender-nobody"))
 
     header: DialogHead {
         sioul: sheet.sioul
@@ -192,7 +205,7 @@ SafeDialog {
             }
             Button {
                 objectName: "senderNew"
-                visible: !sheet.known
+                visible: !sheet.known && !sheet.several
                 Layout.maximumWidth: parent.width
                 Layout.preferredHeight: sheet.theme.touch ? 48 : implicitHeight
                 highlighted: sheet.chosen === null
@@ -218,7 +231,7 @@ SafeDialog {
                 visible: sheet.value !== ""
                 Layout.fillWidth: true
                 Layout.topMargin: sheet.theme.rowGap
-                text: sheet.sioul.text("sender-existing")
+                text: sheet.several ? sheet.sioul.text("sender-which") : sheet.sioul.text("sender-existing")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: sheet.theme.muted
@@ -227,7 +240,7 @@ SafeDialog {
                 id: query
 
                 objectName: "senderSearch"
-                visible: sheet.value !== ""
+                visible: sheet.adds
                 Layout.fillWidth: true
                 placeholderText: sheet.sioul.text("sender-search")
                 Accessible.name: sheet.sioul.text("sender-search")
@@ -299,10 +312,10 @@ SafeDialog {
         sioul: sheet.sioul
         theme: sheet.theme
         mainName: "senderAdd"
-        mainText: sheet.chosen !== null && sheet.value !== "" ? sheet.sioul.textWith("sender-add", "name", sheet.chosen.name) : ""
+        mainText: sheet.several ? (sheet.chosen !== null ? sheet.sioul.text("sender-open") : "") : sheet.chosen !== null && sheet.value !== "" ? sheet.sioul.textWith("sender-add", "name", sheet.chosen.name) : ""
         mainEnabled: sheet.asked === ""
         problem: sheet.problem
-        onAccepted: sheet.add()
+        onAccepted: sheet.several ? sheet.openChosen() : sheet.add()
         onRejected: sheet.close()
     }
 }

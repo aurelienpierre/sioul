@@ -100,7 +100,9 @@ When you write a message, addresses are completed from your contacts.
 - **the sender is in your contacts**: their card opens;
 - **they are not**: Sioul shows what the message gives, a phone number, an e-mail address or a postal address, and offers **New contact card**, filled with it, or a card you have: search for it, choose it, then **Add to …**. The card keeps everything it holds, the new line comes after, and **Undo** takes it back.
 
-Nothing is written before you press. A text or an e-mail is matched by its number or its address, never by a name alone: anyone can write a name. A paper letter is matched by its sender's name. Its postal address is read from the letter's own words; check it before you save, and when Sioul cannot tell the sender's address from yours, it says so and leaves it out.
+Nothing is written before you press. A text or an e-mail is matched by its number or its address, never by a name alone: anyone can write a name. A paper letter is matched by its sender's name. Its postal address is read from the letter's own words; check it before you save, and when Sioul cannot tell the sender's address from yours, it says so and leaves it out. Only addresses written the French way are read, the postcode before the town.
+
+When several of your contacts share the number or the address, you choose whose card to open.
 
 A conversation with several people at once has no **Contact card**.
 

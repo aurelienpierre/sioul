@@ -189,6 +189,27 @@ Item {
             compare(fakeWindow.opened, [["contact", "/moved.vcf", false]], "the card the line went to")
         }
 
+        // A landline on two people's cards: one is chosen and opened, nothing is added.
+        function test_one_number_on_several_cards_is_chosen_from() {
+            shown({ text: "sioul:text/one" }, Object.assign({}, root.unknown, { holders: [{ key: "/a.vcf", name: "Lou", detail: "" }, { key: "/b.vcf", name: "Noa", detail: "" }] }))
+            compare(sheet.title, "sender-several:01 99 00 12 34")
+            compare([root.find("senderNew"), root.find("senderSearch"), root.find("senderAdd")], [null, null, null])
+            tryVerify(() => root.all(root.Overlay.overlay, "senderChoice").length === 2)
+            root.all(root.Overlay.overlay, "senderChoice")[1].clicked()
+            tryVerify(() => root.find("senderAdd") !== null)
+            compare(root.find("senderAdd").text, "sender-open")
+            root.find("senderAdd").clicked()
+            compare(fakeWindow.opened, [["contact", "/b.vcf", false]])
+            compare(mock.writes, [])
+        }
+
+        function test_an_act_that_broke_is_said() {
+            sheet.ask({ text: "one" })
+            mock.answer({})
+            compare(mock.status, "sender-failed")
+            compare(sheet.visible, false)
+        }
+
         function test_a_refusal_stays_said() {
             shown({ letter: "l1" }, root.water)
             root.find("senderAdd").clicked()

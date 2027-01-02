@@ -109,9 +109,10 @@ Item {
         function siteForSender(address) {
             return "null"
         }
-        function contactFor(address) {
-            return ""
-        }
+        // Sioul's acts off the window's thread: none, unless a test sets what hears them.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
+        signal contactsChanged()
         // A message opened, marked read by the mail acts' worker (`opened`), answered by `messageOpened`.
         signal messageOpened(string key, bool hereOnly)
         property var openedKeys: []
@@ -992,6 +993,11 @@ Item {
             const acts = readerActs(shown)
             const every = checkOnce(acts, "known sender")
             verify(acts.row.indexOf("act:contact") >= 0, "their card, in the row: " + acts.row)
+            // Their card deleted, or its making taken back: looked for again.
+            mock.actOff = (token, act, json) => mock.actedOff(token, JSON.stringify(act === "sender-card" && JSON.parse(json).email ? { key: "" } : {}))
+            mock.contactsChanged()
+            mock.actOff = undefined
+            compare(shown.senderContact, "", "no card any more: the sheet is offered")
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 
