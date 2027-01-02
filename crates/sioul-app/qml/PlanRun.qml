@@ -173,7 +173,7 @@ SafeDialog {
                 sioul: form.sioul
                 locale: Qt.locale(form.sioul.text("qt-locale"))
                 pickLabel: form.sioul.text("run-by-pick")
-                date: form.day
+                given: [form.day]
                 onEdited: form.day = dayField.date
             }
             // When to begin, or the earliest end when that evening is out of reach.
