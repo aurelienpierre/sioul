@@ -207,8 +207,12 @@ pub(crate) fn items_tick(qt: &QtThread, shared: &Arc<Shared>) {
     let free = PassFree(Arc::clone(shared));
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("arrivals", move || {
-        let _free = free;
-        items_pass(&qt, &shared);
+        {
+            let _free = free;
+            items_pass(&qt, &shared);
+        }
+        // The mark is off: a long download holds no later pass back.
+        crate::medicine_list::step();
     });
 }
 

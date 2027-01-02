@@ -282,11 +282,12 @@ pub fn begun(task: &Task, tasks: &[Task], sessions: &[crate::timelog::Session], 
         return false;
     }
     let ours = crate::turns::family(tasks, &task.uid);
+    let steps = crate::turns::steps_of_turn(tasks, &task.uid);
     let this_turn = |step: &Task| step.completed.is_none_or(|at| task.turn.is_none_or(|t| at >= t.at));
     task.status == Status::InProcess
         || !crate::checklist::done_items(&task.notes).is_empty()
         || running.is_some_and(|uid| ours.contains(uid))
-        || tasks.iter().filter(|t| t.uid != task.uid && ours.contains(t.uid.as_str())).any(|s| match s.status {
+        || tasks.iter().filter(|t| steps.contains(t.uid.as_str())).any(|s| match s.status {
             Status::InProcess => true,
             Status::Completed => this_turn(s),
             Status::NeedsAction => !crate::checklist::done_items(&s.notes).is_empty(),
@@ -1041,7 +1042,9 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let step = |uid: &str| new_task(&TaskEdit { title: uid.into(), parent: "c".into(), ..TaskEdit::default() }, uid, &paris(), &at("2026-12-01T09:00")).unwrap();
         let under = |uid: &str, parent: &str, notes: &str| new_task(&TaskEdit { title: uid.into(), parent: parent.into(), notes: notes.into(), ..TaskEdit::default() }, uid, &paris(), &at("2026-12-01T09:00")).unwrap();
-        let texts = [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), done(&step("floor"), "2027-01-02T20:00"), done(&step("bin"), "2027-01-04T08:00"), under("items", "c", "- [x] one\n- [ ] two"), done(&under("deep", "items", ""), "2027-01-02T20:00"), step("left")];
+        // A step that comes back itself has turns of its own: its ticks and its steps' stay.
+        let nested = new_task(&TaskEdit { title: "weekly".into(), parent: "c".into(), notes: "- [x] one\n- [ ] two".into(), due: "2027-01-09".into(), repeat: "weekly".into(), every: 1, ..TaskEdit::default() }, "weekly", &paris(), &at("2026-12-01T09:00")).unwrap();
+        let texts = [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), done(&step("floor"), "2027-01-02T20:00"), done(&step("bin"), "2027-01-04T08:00"), under("items", "c", "- [x] one\n- [ ] two"), done(&under("deep", "items", ""), "2027-01-02T20:00"), step("left"), nested, done(&under("sheets", "weekly", ""), "2027-01-02T20:00")];
         let mut tasks: Vec<Task> = texts.iter().map(|t| of(t)).collect();
         for (task, text) in tasks.iter_mut().zip(&texts) {
             let path = folder.join(format!("{}.ics", task.uid));
@@ -1052,6 +1055,7 @@ mod tests {
         let (next, steps) = crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap();
         assert_eq!(steps.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>(), ["floor.ics", "items.ics", "deep.ics"].map(|f| folder.join(f)), "one ticked since is today's; one left as it was is not written");
         let after: Vec<Task> = std::iter::once(&next).chain(steps.iter().map(|(_, text)| text)).map(|t| of(t)).collect();
+        let after: Vec<Task> = after.into_iter().chain(tasks.iter().filter(|t| ["weekly", "sheets"].contains(&t.uid.as_str())).cloned()).collect();
         assert!(!begun(&after[0], &after, &[], None, &paris()));
         assert_eq!(crate::turns::lapsed(&texts[0], &tasks[0], &tasks, &paris(), today).unwrap().unwrap().1, steps, "the same on every device");
         assert!(crate::turns::lapsed(&next, &after[0], &tasks, &paris(), today).unwrap().is_none());

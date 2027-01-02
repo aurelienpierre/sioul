@@ -4,7 +4,7 @@
 //! What each message of a folder says, read once, ever: one small index per
 //! folder, kept as a cache (the unified mailbox's design, §5.1).
 //!
-//! - **Where:** `$XDG_CACHE_HOME/sioul/mail-index/<account>/<folder>.tsv`,
+//! - **Where:** `$XDG_CACHE_HOME/sioul/mail-index-2/<account>/<folder>.tsv`,
 //!   `<folder>` the folder's Maildir++ directory (".Sent"), "INBOX" for the
 //!   Maildir itself. Readable by you alone (0600, its folder 0700), never
 //!   shared nor synced: each device keeps its own, as it keeps its own
@@ -40,7 +40,16 @@
 //!   again); during a compaction, the old index whole; during a rebuild, a
 //!   file of the older format, made again at the next read.
 //!
-//! The first time this device makes the folder `mail-index/`, it removes the
+//! **The indexes of before the addresses** (`parties`) are in another folder,
+//! `mail-index/`, where a Sioul from before writes its own: the two never
+//! write over each other. A message whose line is there is not read again: its
+//! headers alone are, for the column added. That folder goes once none has
+//! written it for two weeks.
+//!
+//! **A whole look writes as it goes**, every `STEP` messages read: stopped
+//! on a large folder, the next one reads the others alone.
+//!
+//! The first time this device makes the folder `mail-index-2/`, it removes the
 //! older single index (`mail-index.tsv`), which no part of this version
 //! reads or writes. An older Sioul still running writes that file again for
 //! itself, and nothing new depends on it.
@@ -56,6 +65,16 @@ use std::path::{Component, Path, PathBuf};
 
 /// The format, as the first line names it, before its stamp.
 pub const FORMAT: &str = "sioul-mail-index\t2";
+
+/// The format before, in `OLDER_FOLDER`: its lines have no `parties`.
+const OLDER_FORMAT: &str = "sioul-mail-index\t1";
+
+/// Where the indexes are, in the cache, and where those of `OLDER_FORMAT` are.
+const FOLDER: &str = "mail-index-2";
+const OLDER_FOLDER: &str = "mail-index";
+
+/// How many messages a whole look reads before it writes what it read.
+const STEP: usize = 2000;
 
 /// What separates the entries of a list column (recipients, attachments, headers).
 const SEP: char = '\u{1f}';
@@ -326,11 +345,11 @@ fn index_root() -> PathBuf {
 /// index's place, asked for each folder at each look; `index_root` makes the
 /// folder and takes the older index away where an index is written).
 fn index_base() -> PathBuf {
-    crate::config::cache_dir().join("mail-index")
+    crate::config::cache_dir().join(FOLDER)
 }
 
 fn index_root_in(cache: &Path) -> PathBuf {
-    let root = cache.join("mail-index");
+    let root = cache.join(FOLDER);
     let older = cache.join("mail-index.tsv");
     let made = !root.present_dir() && crate::files::create_dir_all(&root).is_ok();
     if made {
@@ -343,10 +362,25 @@ fn index_root_in(cache: &Path) -> PathBuf {
     if made || stale() {
         let _ = crate::files::remove_file(&older);
     }
+    let before = cache.join(OLDER_FOLDER);
+    if last_written(&before, 3).and_then(|at| at.elapsed().ok()).is_some_and(|age| age > OLDER_KEPT) {
+        let _ = crate::files::remove_dir_all(&before);
+    }
     root
 }
 
-/// How long the older single index stays unwritten before it goes.
+/// When anything under `dir` was last written, `levels` folders down at most; None without it.
+fn last_written(dir: &Path, levels: usize) -> Option<std::time::SystemTime> {
+    let mut last = None;
+    for entry in crate::files::read_dir(dir).ok()?.filter_map(Result::ok) {
+        let Ok(meta) = entry.metadata() else { continue };
+        let at = if meta.present_dir() && levels > 0 { last_written(&entry.path(), levels - 1).or_else(|| meta.modified().ok()) } else { meta.modified().ok() };
+        last = last.max(at);
+    }
+    last.or_else(|| crate::files::metadata(dir).ok()?.modified().ok())
+}
+
+/// How long the older indexes stay unwritten before they go.
 const OLDER_KEPT: std::time::Duration = std::time::Duration::from_secs(14 * 86_400);
 
 fn private_dir(dir: &Path) {
@@ -384,7 +418,32 @@ pub fn index_path(account: &str, local: &str) -> Option<PathBuf> {
 
 /// The index folder of an account, for `maildir::forget_account`.
 pub fn account_dir(account: &str) -> Option<PathBuf> {
-    plain(account).then(|| crate::config::cache_dir().join("mail-index").join(account))
+    plain(account).then(|| crate::config::cache_dir().join(FOLDER).join(account))
+}
+
+/// Its folder among the older indexes (`OLDER_FOLDER`), for the same.
+pub fn older_account_dir(account: &str) -> Option<PathBuf> {
+    plain(account).then(|| crate::config::cache_dir().join(OLDER_FOLDER).join(account))
+}
+
+/// Where the older index of the folder whose index is `index` is.
+fn older_path(index: &Path) -> Option<PathBuf> {
+    Some(crate::config::cache_dir().join(OLDER_FOLDER).join(index.strip_prefix(index_base()).ok()?))
+}
+
+/// A line of an older index for a file that is there, its addresses read
+/// from its headers alone; None when they must be read from the whole message.
+/// None too when the message was checked again since (its file written in
+/// place: its name and its time say nothing of it), or when the line names an
+/// S/MIME signature, which is no attachment.
+fn widened(file: &File, line: &Line) -> Option<Line> {
+    let head = headers_of(&file.path)?;
+    let checks: Vec<String> = RawHeaders::parse(&[head.as_slice(), b"\r\n\r\n"].concat()).all("Authentication-Results").map(clean).collect();
+    if checks != line.auth || line.attachments.iter().any(|name| name.to_ascii_lowercase().ends_with(".p7s")) {
+        return None;
+    }
+    let parties = crate::card::parties_in(&head)?;
+    Some(Line { parties: parties.iter().map(|p| clean(p)).collect(), ..line.clone() })
 }
 
 /// A message file of a folder: its path, the unique part of its name, when it arrived.
@@ -462,6 +521,11 @@ fn more_head(header: &str, meta: &crate::files::Metadata) -> Option<String> {
 /// when their first line names this very index and all of them read: else
 /// their messages are read again, and the file beside made anew.
 fn read_index(path: &Path, header: &str) -> Option<Index> {
+    read_index_as(path, header, Line::from_tsv)
+}
+
+/// `read_index`, each line read by `of`.
+fn read_index_as(path: &Path, header: &str, of: impl Fn(&str) -> Option<Line>) -> Option<Index> {
     let (bytes, meta) = crate::files::read_with_metadata(path).ok()?;
     // A stop may cut the last line (and a character in it): every line written ends with a line end.
     let whole = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |end| end + 1);
@@ -474,7 +538,7 @@ fn read_index(path: &Path, header: &str) -> Option<Index> {
     let mut known = HashMap::new();
     let mut count = usize::from(cut);
     let mut keep = |line: &str| {
-        if let Some(line) = Line::from_tsv(line) {
+        if let Some(line) = of(line) {
             known.insert(line.unique.clone(), line);
         }
     };
@@ -603,14 +667,37 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         let mut out = Vec::with_capacity(files.len());
         let mut added: Vec<Line> = Vec::new();
         let mut waiting = Vec::new();
+        // The lines of an older index, read only when more than a few are missing here.
+        let missing = files.iter().filter(|f| !known.contains_key(&f.unique)).take(OLDER_FROM).count();
+        let older = (missing == OLDER_FROM).then(|| older_path(&index)).flatten().and_then(|path| read_index_as(&path, &format!("{OLDER_FORMAT}\t{}", stamp(&words)), |line| Line::from_tsv(&format!("{line}\t")))).map(|held| held.known).unwrap_or_default();
+        // What a whole look wrote on its way (`STEP`): how many of `added`, and the index they made.
+        let mut written = 0;
+        let mut steps: Option<Index> = None;
         for file in files {
             match known.get(&file.unique) {
                 Some(line) => out.push((file.path, line.clone())),
                 None if added.len() >= fill => waiting.push(file),
                 None => {
-                    if let Some(line) = read_line(&file, &words) {
+                    if let Some(line) = older.get(&file.unique).and_then(|line| widened(&file, line)).or_else(|| read_line(&file, &words)) {
                         added.push(line.clone());
                         out.push((file.path, line));
+                    }
+                    if fill == usize::MAX && added.len() - written == step() {
+                        make_folders();
+                        let wrote = match &mut steps {
+                            Some(steps) => add_beside(&index, steps, &added[written..]).map(|()| steps.continued = true),
+                            None => write_whole(&index, &header, &known.values().chain(&added).collect::<Vec<_>>()).map(|()| {
+                                let head = crate::files::metadata(&index).ok().and_then(|meta| more_head(&header, &meta)).unwrap_or_default();
+                                steps = Some(Index { known: HashMap::new(), count: 0, beside: 0, head, continued: false });
+                            }),
+                        };
+                        if wrote.is_ok() {
+                            written = added.len();
+                        }
+                        #[cfg(test)]
+                        if tests::stopped_after(added.len()) {
+                            return Looked { lines: out, waiting, index: None, read: added.len() };
+                        }
                     }
                 }
             }
@@ -619,7 +706,7 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         let dead = known.keys().filter(|unique| !live.contains(unique.as_str())).count() + count.saturating_sub(known.len());
         let lines_after = count + added.len();
         match &held {
-            Some(held) if dead == 0 || dead * 2 < lines_after => {
+            Some(held) if written == 0 && (dead == 0 || dead * 2 < lines_after) => {
                 if added.is_empty() {
                     // Nothing new: nothing written.
                 } else if (held.beside + added.len()) * 8 <= held.count {
@@ -632,7 +719,7 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
                     let _ = write_whole(&index, &header, &all);
                 }
             }
-            // Made again, or more dead than alive: written whole, the lines of files there alone.
+            // Made again, written on the way, or more dead than alive: written whole, the lines of files there alone.
             _ => {
                 let all: Vec<&Line> = out.iter().map(|(_, line)| line).collect();
                 make_folders();
@@ -643,6 +730,17 @@ fn look(account: &str, root: &Path, local: &str, fill: usize) -> Looked {
         out.reverse();
         Looked { lines: out, waiting, index: Stamp::of_file(&index, &header), read: added.len() }
     })
+}
+
+/// From how many messages missing an older index is read for their lines.
+const OLDER_FROM: usize = if cfg!(test) { 2 } else { 20 };
+
+fn step() -> usize {
+    #[cfg(test)]
+    if let Some(step) = tests::STOP.with(std::cell::Cell::get).map(|(step, _)| step) {
+        return step;
+    }
+    STEP
 }
 
 /// How far a kept look may be trusted: a directory changed this close to
@@ -878,6 +976,102 @@ pub fn line_of(account: &str, local: &str, unique: &str) -> Option<Line> {
 pub(crate) mod tests {
     use super::*;
     use std::io::Write as _;
+
+    thread_local! {
+        /// A whole look's step, and after how many messages it is stopped as a program killed is.
+        pub(super) static STOP: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
+    }
+
+    pub(super) fn stopped_after(read: usize) -> bool {
+        STOP.with(std::cell::Cell::get).is_some_and(|(_, after)| read >= after)
+    }
+
+    /// A whole look stopped on its way keeps what it read: the next one reads the others alone, and
+    /// the index ends whole.
+    #[test]
+    fn a_look_stopped_on_its_way_is_taken_up_again() {
+        let stand = Stand::new("steps");
+        for n in 1..=7 {
+            stand.put(n, &format!("m{n}@example.org"), &format!("Message {n}"));
+        }
+        maildir::parses_reset();
+        STOP.with(|stop| stop.set(Some((2, 6))));
+        stand.read();
+        assert_eq!(maildir::parses(), 6);
+        STOP.with(|stop| stop.set(Some((2, usize::MAX))));
+        assert_eq!(stand.read().len(), 7);
+        assert_eq!(maildir::parses(), 7, "the last one alone");
+        STOP.with(|stop| stop.set(None));
+        assert_eq!(stand.read().len(), 7);
+        assert_eq!((maildir::parses(), std::fs::read_to_string(stand.index()).unwrap().lines().count()), (7, 8));
+    }
+
+    /// An index from before the addresses is left as it is, and its messages are not read again: each
+    /// takes its line, with the addresses its headers say. One sealed in its body is read whole.
+    #[test]
+    fn an_older_index_gives_its_lines() {
+        let stand = Stand::new("older");
+        for n in 1..=3 {
+            stand.put(n, &format!("m{n}@example.org"), &format!("Message {n}"));
+        }
+        let made = stand.read();
+        let older = older_path(&stand.index()).unwrap();
+        std::fs::create_dir_all(older.parent().unwrap()).unwrap();
+        // As the format before wrote it: no last column.
+        let (head, lines) = std::fs::read_to_string(stand.index()).unwrap().split_once('\n').map(|(h, l)| (h.to_string(), l.to_string())).unwrap();
+        let before = format!("{OLDER_FORMAT}\t{}\n{}", head.rsplit_once('\t').unwrap().1, lines.lines().map(|l| format!("{}\n", l.rsplit_once('\t').unwrap().0.replace("Message", "Kept"))).collect::<String>());
+        std::fs::write(&older, &before).unwrap();
+        std::fs::remove_file(stand.index()).unwrap();
+        maildir::parses_reset();
+        let now = stand.read();
+        assert_eq!(maildir::parses(), 0, "no message read whole");
+        assert!(now.iter().all(|(_, l)| l.subject.starts_with("Kept") && l.parties == ["bo@example.org"]), "{now:?}");
+        assert_eq!(now.len(), made.len());
+        assert_eq!(std::fs::read_to_string(&older).unwrap(), before, "a Sioul from before keeps its own");
+        stand.read();
+        assert_eq!(maildir::parses(), 0);
+        assert_eq!(crate::card::parties_in(b"From: a@example.org\r\nTo: b@example.org\r\nContent-Type: application/pkcs7-mime; smime-type=signed-data"), None);
+        let _ = std::fs::remove_dir_all(older_account_dir(&stand.account).unwrap());
+    }
+
+    /// A message checked again after an older index was written, its file's name and time kept:
+    /// its line says what its file says now, never the older one's. One whose older line names an
+    /// S/MIME signature is read again too; the others take their lines.
+    #[test]
+    fn an_older_line_never_keeps_a_former_check() {
+        let stand = Stand::new("older-checks");
+        let checked = stand.put(1, "m1@example.org", "Message 1");
+        for n in 2..=4 {
+            stand.put(n, &format!("m{n}@example.org"), &format!("Message {n}"));
+        }
+        stand.read();
+        let older = older_path(&stand.index()).unwrap();
+        std::fs::create_dir_all(older.parent().unwrap()).unwrap();
+        let (head, lines) = std::fs::read_to_string(stand.index()).unwrap().split_once('\n').map(|(h, l)| (h.to_string(), l.to_string())).unwrap();
+        let before = |l: &str| {
+            let mut f: Vec<&str> = l.split('\t').collect();
+            f.pop();
+            if f[3] == "m2@example.org" {
+                f[9] = "smime.p7s";
+            }
+            format!("{}\n", f.join("\t"))
+        };
+        std::fs::write(&older, format!("{OLDER_FORMAT}\t{}\n{}", head.rsplit_once('\t').unwrap().1, lines.lines().map(before).collect::<String>())).unwrap();
+        std::fs::remove_file(stand.index()).unwrap();
+        // Written again in place, its name and its time as they were; the index of this format is not there to forget it.
+        let at = std::fs::metadata(&checked).unwrap().modified().unwrap();
+        let text = std::fs::read_to_string(&checked).unwrap();
+        std::fs::write(&checked, format!("Authentication-Results: sioul.example; dmarc=pass header.from=example.org\r\n{text}")).unwrap();
+        std::fs::File::options().write(true).open(&checked).unwrap().set_modified(at).unwrap();
+        forget(&stand.account, "", &[maildir::unique_part(&checked.file_name().unwrap().to_string_lossy()).to_string()]);
+        maildir::parses_reset();
+        let now = stand.read();
+        let line = |id: &str| now.iter().find(|(_, l)| l.message_id.as_deref() == Some(id)).unwrap().1.clone();
+        assert_eq!(line("m1@example.org").auth, ["sioul.example; dmarc=pass header.from=example.org"]);
+        assert!(line("m2@example.org").attachments.is_empty());
+        assert_eq!(maildir::parses(), 2, "those two alone are read whole");
+        let _ = std::fs::remove_dir_all(older_account_dir(&stand.account).unwrap());
+    }
 
     /// A stand-in folder of a stand-in account, under the test's own cache.
     struct Stand {
@@ -1223,21 +1417,21 @@ pub(crate) mod tests {
         std::fs::create_dir_all(&base).unwrap();
         let store = std::sync::Arc::new(Store::create(&Folders::under(&base), &RootKey::test(), Options::default()).unwrap());
         let mounted = crate::sealed::files::mount(store.clone());
-        let index = base.join("cache/mail-index/stand/INBOX.tsv");
+        let index = base.join("cache/mail-index-2/stand/INBOX.tsv");
         let line = |n: u32| Line { unique: format!("{n}.U1-{n}.sioul"), subject: format!("Note {n}"), ..Line::default() };
         let counts = Counts::default();
         Counts::install(Some(counts.clone()));
         write_whole(&index, "a header", &[&line(1), &line(2)]).unwrap();
-        assert_eq!(counts.writes_in("cache/mail-index/stand"), 1, "written whole: sealed once");
+        assert_eq!(counts.writes_in("cache/mail-index-2/stand"), 1, "written whole: sealed once");
         assert!(!crate::files::exists(index.with_extension("tsv.new")), "nothing left beside");
-        let at = |name: &str| store.stat(&LogicalPath::new(&format!("cache/mail-index/stand/{name}")).unwrap()).unwrap();
+        let at = |name: &str| store.stat(&LogicalPath::new(&format!("cache/mail-index-2/stand/{name}")).unwrap()).unwrap();
         let whole = at("INBOX.tsv").unwrap();
         for n in [3, 4] {
             let held = read_index(&index, "a header").unwrap();
             assert_eq!((held.count, held.beside, held.continued), (2, n as usize - 3, n > 3));
             add_beside(&index, &held, &[line(n)]).unwrap();
         }
-        assert_eq!(counts.writes_in("cache/mail-index/stand"), 3, "one write for each line");
+        assert_eq!(counts.writes_in("cache/mail-index-2/stand"), 3, "one write for each line");
         Counts::install(None);
         assert_eq!(at("INBOX.tsv").unwrap(), whole, "the index is not written");
         let more = at("INBOX.tsv.more").unwrap();
@@ -1290,6 +1484,15 @@ pub(crate) mod tests {
         std::fs::File::options().write(true).open(&older).unwrap().set_modified(long_ago).unwrap();
         index_root_in(&cache);
         assert!(!older.exists(), "left two weeks: gone");
+        // The folder of the indexes before this format too.
+        let before = cache.join("mail-index/one/INBOX.tsv");
+        std::fs::create_dir_all(before.parent().unwrap()).unwrap();
+        std::fs::write(&before, "sioul-mail-index\t1\tx\n").unwrap();
+        index_root_in(&cache);
+        assert!(before.exists(), "a Sioul from before may still write it");
+        std::fs::File::options().write(true).open(&before).unwrap().set_modified(long_ago).unwrap();
+        index_root_in(&cache);
+        assert!(!cache.join("mail-index").exists());
         let _ = std::fs::remove_dir_all(&cache);
     }
 

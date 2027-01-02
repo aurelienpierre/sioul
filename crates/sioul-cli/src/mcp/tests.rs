@@ -650,7 +650,7 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 64] = [
+    const TOOLS: [&str; 71] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile", "place_now",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
@@ -667,6 +667,8 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "change_folder", "move_note",
         // The person's own time for a way.
         "update_travel",
+        // The agenda, a budget's movements, the rules: each writes its line of what agents wrote.
+        "add_event", "update_event", "delete_event", "add_movement", "update_movement", "delete_movement", "edit_rule",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
     // Every source file of the command line, its tests' modules included (review 68 R68-5: the
@@ -1344,6 +1346,7 @@ fn a_budget_s_mail_rules_in_the_file_are_read_and_kept_through_mcp() {
 /// nor switched. Each profile its own: the shared home's settings unwritten.
 #[test]
 fn presets_are_listed_switched_and_previewed_for_agents() {
+    let _home = home_lock();
     let _rules = rules_lock();
     let home = home();
     let own = home.root.join("config/sioul/presets-switched.toml");
@@ -4776,6 +4779,7 @@ fn ties_and_titles_stay_in_their_lines() {
 /// instants on it; a name that is no zone refused, nothing written.
 #[test]
 fn an_event_keeps_the_clock_it_is_given() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let local = |utc: &str| utc.parse::<jiff::Timestamp>().unwrap().to_zoned(sioul_core::zone::current()).strftime("%Y-%m-%dT%H:%M").to_string();
@@ -5885,6 +5889,7 @@ fn an_appointment_made_of_a_task_with_steps_takes_its_block() {
 #[test]
 fn an_appointment_and_its_legs_go_together_or_not_at_all() {
     use std::os::unix::fs::PermissionsExt;
+    let _home = home_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Dentist", "start": "2099-11-25T14:00", "end": "2099-11-25T14:30" }));
@@ -6252,6 +6257,7 @@ fn legs_move_and_go_with_their_appointment() {
 /// before; counted by delete_event, where they stay.
 #[test]
 fn legs_kept_from_agents_are_counted_by_every_tool() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let added = call(&mut server, "add_event", json!({ "title": "Optician", "start": "2099-11-26T14:00", "end": "2099-11-26T14:30" }));
@@ -7124,6 +7130,7 @@ fn list_tasks_gives_the_tasks_as_data_by_default() {
 /// window with Undo; nothing in a budget kept from agents.
 #[test]
 fn money_movements_are_written_as_the_window_writes_them() {
+    let _home = home_lock();
     home();
     let mut server = server();
     let made = call(&mut server, "add_movement", json!({ "who": "Quillwort lessons", "gross": 52, "fees": [{ "kind": "processor", "amount": 1.86 }], "budget": "home", "on": "2026-10-03", "note": "The October lesson" }));

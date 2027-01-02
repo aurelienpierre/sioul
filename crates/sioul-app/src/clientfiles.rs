@@ -146,6 +146,9 @@ pub(crate) fn came_beside(written: &std::collections::BTreeSet<String>) {
 /// The window's first pass when no exchange runs (no sharing set up): the
 /// move with the gate shut, as nothing else holds clients.
 pub(crate) fn at_start(qt: &QtThread, shared: &Arc<Shared>) {
+    if !matches!(door::opening(), Opening::Wait) {
+        crate::work::follow_left(qt, shared);
+    }
     if STARTED.load(Ordering::SeqCst) || !matches!(door::opening(), Opening::Open(_)) {
         return;
     }
@@ -165,6 +168,7 @@ pub(crate) fn gate_open() -> bool {
 fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool, whole: bool) {
     let _one = RUNNING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Ok(door) = door::opened() else { return };
+    crate::work::follow_left(qt, shared);
     match sioul_core::clients::keep::apply_erased(door.as_ref()) {
         Ok(ids) => {
             for id in ids {

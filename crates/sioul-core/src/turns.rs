@@ -360,6 +360,22 @@ pub fn family<'a>(tasks: &'a [Task], uid: &'a str) -> BTreeSet<&'a str> {
     seen
 }
 
+/// The steps whose ticks are of the turn of `uid`, at every depth: a step that
+/// comes back itself has turns of its own, and so have the steps under it.
+pub fn steps_of_turn<'a>(tasks: &'a [Task], uid: &'a str) -> BTreeSet<&'a str> {
+    let mut seen: BTreeSet<&str> = BTreeSet::from([uid]);
+    let mut left = vec![uid];
+    while let Some(at) = left.pop() {
+        for step in tasks.iter().filter(|t| t.parent() == Some(at) && !t.comes_back()) {
+            if seen.insert(step.uid.as_str()) {
+                left.push(step.uid.as_str());
+            }
+        }
+    }
+    seen.remove(uid);
+    seen
+}
+
 /// The sessions of the open turn of `task`, its steps' with it at every depth
 /// (a timer runs on the step being done): a routine's since its turn opened
 /// (`since`), a step's since its routine's did, all of them for a task done
@@ -1053,17 +1069,17 @@ pub fn put_back(files: &[crate::agentwrites::FileChange]) {
 }
 
 /// The steps of `parent`, a task that comes back whose turn just ended,
-/// opened again for its next turn (TODO 15r), at every depth (`family`): each step done, given up or
+/// opened again for its next turn (TODO 15r), at every depth (`steps_of_turn`): each step done, given up or
 /// started and left so, or to do with items ticked, with its file's new text, for the caller to write. A task that does not
 /// come back opens nothing.
 pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Vec<(PathBuf, String)> {
     if !parent.comes_back() {
         return Vec::new();
     }
-    let family = family(tasks, &parent.uid);
+    let steps = steps_of_turn(tasks, &parent.uid);
     tasks
         .iter()
-        .filter(|step| step.uid != parent.uid && family.contains(step.uid.as_str()) && !step.key.is_empty())
+        .filter(|step| steps.contains(step.uid.as_str()) && !step.key.is_empty())
         .filter(|step| step.status != Status::NeedsAction || !crate::checklist::done_items(&step.notes).is_empty())
         .filter_map(|step| {
             let text = crate::files::read_to_string(&step.key).ok()?;

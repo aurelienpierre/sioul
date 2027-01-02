@@ -576,6 +576,46 @@ Item {
             verify(page.keepMade, "the page stays made while it is written")
         }
 
+        // An address opens the client, then its part: a note's form, a record's, an attachment in
+        // sight. A part gone is said, the client stays open.
+        function test_an_address_opens_its_part() {
+            const page = made()
+            page.openPart("sioul:client/c-1/note/n-1")
+            tryVerify(() => all(overlay(), "clientNoteTitle").length === 1, 2000)
+            tryCompare(one(overlay(), "clientNoteTitle"), "text", "First visit")
+            page.closeForms()
+            tryVerify(() => all(overlay(), "clientNoteTitle").length === 0, 2000)
+            page.openPart("sioul:client/c-1/db/treatment/r-1")
+            tryVerify(() => all(overlay(), "clientFieldLine").length > 0 && all(overlay(), "clientFieldLine")[0].text === "Peeling", 2000)
+            page.closeForms()
+            tryVerify(() => all(overlay(), "clientFieldLine").length === 0, 2000)
+            page.openPart("sioul:client/c-1/file/f-1")
+            tryVerify(() => one(page, "clientAttachment").activeFocus, 2000)
+            for (const gone of ["note/n-9", "file/f-9", "db/treatment/r-9"]) {
+                page.openPart("sioul:client/c-1/" + gone)
+                tryCompare(page, "problem", "clients-part-gone", 2000, gone)
+                compare(page.openId, "c-1")
+            }
+            page.openPart("sioul:client/c-1")
+            compare([page.openId, page.problem, page.partAsked], ["c-1", "", ""])
+        }
+
+        // Files past the time set: said once at the head, the archived one press away; seen, the
+        // line is above the archived alone.
+        function test_files_past_their_time_are_said_once_at_the_head() {
+            mock.pageMore = { over: "One archived client is past.", over_word: true }
+            const page = made()
+            page.tab = "today"
+            compare(one(page, "clientsOverSaid").text, "One archived client is past.")
+            verify(one(page, "clientsOverWord").visible)
+            mock.pageMore = { over: "One archived client is past.", over_word: false }
+            tap(one(page, "clientsOverShow"))
+            compare([page.tab, page.archivedShown], ["all", true])
+            compare(mock.calls[0].act, "over-seen")
+            tryVerify(() => all(page, "clientsOverWord").filter(w => w.visible).length === 0, 2000)
+            compare(one(page, "clientsOver").text, "One archived client is past.")
+        }
+
         function test_a_file_shows_its_records_notes_and_attachments() {
             const page = made()
             page.open("c-1")
@@ -1144,6 +1184,33 @@ Item {
             compare(mock.calls[0].args.type, "choice")
             reach(one(skin, "templateUp"))
             compare(mock.calls[1].args.does, "move")
+        }
+
+        // A folder taken out says what the files still hold in it, all moved in one press, by the
+        // keyboard too; a list that changes under it keeps the folder chosen; refused, it is said.
+        function test_a_folder_taken_out_is_emptied() {
+            const folders = [{ id: "plans", name: "Plans", parent: "", removed: false }, { id: "old", name: "Old", parent: "", removed: true, held: "3 in it", moves: true }, { id: "gone", name: "Gone", parent: "", removed: true, held: "", moves: false }, { id: "lost", name: "Lost", parent: "", removed: true, held: "not read", moves: false }]
+            mock.made.folders = folders
+            templates()
+            compare(all(overlay(), "templateHeld").map(l => l.text), ["3 in it", "not read"])
+            compare(all(overlay(), "templateUnread").length, 0)
+            mock.made.unread = "2 do not open"
+            mock.clientsChanged()
+            tryVerify(() => one(overlay(), "templateUnread").text === "2 do not open", 2000)
+            const to = one(overlay(), "templateMoveTo")
+            compare([to.model, to.currentIndex], [["clients-no-folder", "Plans"], 0], "no folder taken out")
+            to.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            tryCompare(to, "currentIndex", 1)
+            mock.made.folders = [{ id: "new", name: "New", parent: "", removed: false }].concat(folders)
+            mock.clientsChanged()
+            tryVerify(() => one(overlay(), "templateMoveTo").model.length === 3, 2000)
+            compare(one(overlay(), "templateMoveTo").currentText, "Plans")
+            mock.refuses = "One stayed."
+            reach(one(overlay(), "templateMoveAll"))
+            tryVerify(() => mock.calls.length > 0, 2000)
+            compare([mock.calls[mock.calls.length - 1].act, last()], ["folder-empty", JSON.stringify({ id: "old", to: "plans" })])
+            tryVerify(() => one(overlay(), "dialogProblem").text === "One stayed.", 2000)
         }
 
         // A folder, a kind and a field are marked where the rest of each opens, and say it on their row once closed.

@@ -2073,8 +2073,8 @@ msgstr "Une tâche n’a besoin ni de date ni d’heure pour venir à son tour�
 
 #. item
 #: docs/guide/tasks.md:590
-msgid "**Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead). Now says \"It is important.\""
-msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou la manquerait sinon (Sioul regarde trois semaines en avant). Maintenant dit « Elle est importante. »"
+msgid "**Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead; for a further date, the task's card says when it would not be kept). Now says \"It is important.\""
+msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou la manquerait sinon (Sioul regarde trois semaines en avant ; pour une date plus lointaine, la carte de la tâche dit quand elle ne serait pas tenue). Maintenant dit « Elle est importante. »"
 
 #. item
 #: docs/guide/tasks.md:591
@@ -4013,6 +4013,9 @@ msgstr "Une tâche se nomme par son UID ou le début de son titre. `sioul tasks 
 
 #~ msgid "**When you want.** Piano, ironing, a wash: a [routine](#routines) you do now and then, never on a schedule, made in the tab **Routines**. It rests out of your plan and your lists; its arrows in the tab, or its first letters in the new-task line (**Routine: …**), call it for today. Done, it rests again. Its card says how long it usually takes and the last time: \"35 min usually, last time Saturday\"."
 #~ msgstr "**Quand vous voulez.** Le piano, le repassage, une lessive : une [routine](#routines) que vous faites de temps en temps, jamais à date fixe, faite dans l’onglet **Routines**. Elle reste hors de votre plan et de vos listes ; ses flèches dans l’onglet, ou ses premières lettres dans la ligne de nouvelle tâche (**Routine : …**), l’appellent pour aujourd’hui. Faite, elle se repose de nouveau. Sa fiche dit combien de temps elle prend d’habitude et la dernière fois : « 35 min d’habitude, la dernière fois samedi »."
+
+#~ msgid "**Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead). Now says \"It is important.\""
+#~ msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou la manquerait sinon (Sioul regarde trois semaines en avant). Maintenant dit « Elle est importante. »"
 
 #~ msgid "A rule can plan the sum in a budget ([Rules](rules.md)): when a task is made and what there is to pay is above 0, plan a movement of that amount, on the task's day. If the task's day changes later, the planned line stays where it is."
 #~ msgstr "Une règle peut prévoir la somme dans un budget ([Règles](rules.md)) : quand une tâche est créée et que ce qu’il y a à payer dépasse 0, prévoir un mouvement de ce montant, au jour de la tâche. Si le jour de la tâche change ensuite, la ligne prévue reste où elle est."

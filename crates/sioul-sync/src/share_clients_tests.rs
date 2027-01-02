@@ -730,3 +730,9 @@ fn only_their_part_carries_the_bookmarks() {
     }
     assert_eq!(stores_of(&config, &roots, &|part| part == BOOKMARKS_PART).iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), [BOOKMARK_FOLDERS, BOOKMARKS_STORE]);
 }
+
+/// What the clients' page says of a file too large to travel is the sharing's own limit.
+#[test]
+fn a_client_s_file_too_large_to_travel_is_the_sharing_s_own() {
+    assert_eq!(file::LARGEST_SHARED, crate::blobs::LARGEST);
+}

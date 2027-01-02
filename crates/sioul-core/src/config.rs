@@ -326,6 +326,9 @@ pub struct Config {
     /// The record of sleep (`[sleep]`, Health ⚙, docs/health.md « Sleep noted »).
     #[serde(default)]
     pub sleep: SleepSettings,
+    /// The list of medicines' names (`[medicines]`, Health ⚙, docs/supplies.md « A box's name »).
+    #[serde(default)]
+    pub medicines: MedicineListSettings,
     /// The presets the rules' engine runs (the Rules page;
     /// `wiring::call`), each as you set it, by its id: `[presets.missed-call-task]`.
     /// Format 3; an older Sioul passes over it.
@@ -478,6 +481,23 @@ impl SleepSettings {
     /// Whether the nights and naps said are noted: on unless turned off.
     pub fn noted(&self) -> bool {
         self.noted != Some(false)
+    }
+}
+
+/// The list that names a medicine's box by its code (`medicine_list`).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, serde::Serialize)]
+pub struct MedicineListSettings {
+    /// Renewed by itself once a month: unsaid, on where the country is France.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub renew: Option<bool>,
+}
+
+impl Config {
+    /// Whether the medicines' list is renewed by itself: as said, else where
+    /// the country is France (`reach::region`): the list names
+    /// boxes sold in France alone.
+    pub fn medicines_renewed(&self) -> bool {
+        self.medicines.renew.unwrap_or_else(|| crate::reach::region(self).is_some_and(|r| r.code == "FR"))
     }
 }
 

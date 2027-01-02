@@ -130,8 +130,8 @@ fn scan_kind(name: &str) -> bool {
     ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp"].contains(&extension.as_str())
 }
 
-/// The largest file a client's file takes from a site: read whole, sealed, opened again whole.
-const CLIENT_BYTES: u64 = 1 << 30;
+/// The largest file a client's file takes, from a site as from anywhere.
+const CLIENT_BYTES: u64 = sioul_core::clients::file::LARGEST;
 
 /// Why a place cannot take a file of this name, type and size (`bytes`, 0
 /// when not known yet): None when it can. Notes take what Notes show, a

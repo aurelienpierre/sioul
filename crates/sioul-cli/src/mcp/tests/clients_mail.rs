@@ -137,3 +137,31 @@ fn a_client_s_tie_follows_the_note_an_agent_moves() {
     assert!(undone && after_undo == named("plans-kept/Floor plan.md"), "{undone} {after_undo:?}");
     assert!(!said.line.contains("Zz Floor") && !serde_json::to_string(&said.files).unwrap().contains(&client.id), "the client is never named: {said:?}");
 }
+
+/// A client's file that does not open, nobody kept: every card is, and the answers say why and
+/// that Settings does not open it, without saying who.
+#[test]
+fn a_client_s_file_that_does_not_open_is_said_to_the_agent() {
+    use sioul_core::clients::door::{self, Memory};
+    use sioul_core::clients::record;
+    let _lock = home_lock();
+    let _ = home();
+    let book = vdir::collections(Kind::Contacts).into_iter().next().unwrap();
+    let card = book.dir.join("zz-sedge.vcf");
+    std::fs::write(&card, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-sedge\r\nFN:Zz Sedge\r\nEMAIL:zz@sedge.example\r\nEND:VCARD\r\n").unwrap();
+    let files = std::sync::Arc::new(Memory::new());
+    let client = record::make(files.as_ref(), "Zz Reed Atelier", &[], record::Billing::default()).unwrap();
+    door::install(files.clone());
+    let mut server = super::server();
+    let uri = sioul_core::links::contact_uri("zz-sedge");
+    let open = call(&mut server, "links", json!({ "uri": uri }));
+    files.damage(&record::record_path(&client.id));
+    let closed = call(&mut server, "links", json!({ "uri": uri }));
+    let listed = call(&mut server, "clients", json!({}));
+    door::uninstall();
+    std::fs::remove_file(&card).unwrap();
+    assert!(open["isError"] != true && !text(&open).contains("does not open now"), "{open}");
+    for said in [&closed, &listed] {
+        assert!(text(said).contains("who is kept from agents can't be told") && !said.to_string().contains("Zz Reed") && !said.to_string().contains("Zz Sedge"), "{said}");
+    }
+}

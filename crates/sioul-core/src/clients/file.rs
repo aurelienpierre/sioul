@@ -995,6 +995,9 @@ pub struct Attachment {
     /// address, for a mail's attachment): its bytes keep no earlier versions.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// It came from a site: its copies in clear say so to the system, as a download does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub from_site: bool,
     /// The generation its description was read at; 0 on one just written.
     #[serde(skip)]
     pub generation: u64,
@@ -1032,11 +1035,22 @@ pub fn attachments(door: &dyn Door, id: &str) -> Result<Read<Vec<Attachment>>, E
     Ok(out)
 }
 
+/// The largest file a client's file takes: read whole, sealed, opened again whole.
+pub const LARGEST: u64 = 1 << 30;
+
+/// The largest file that travels to the other devices (sioul-sync's `blobs::LARGEST`): a larger one stays here.
+pub const LARGEST_SHARED: u64 = 64 << 20;
+
 /// An attachment added: its bytes, then its description. Its name stays
 /// inside the seal: on the disk it is an id. Its bytes keep their earlier versions.
 #[allow(clippy::too_many_arguments)]
 pub fn attach(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, media: &str, bytes: &[u8], settings: &Settings) -> Result<Attachment, Error> {
-    attach_from(door, id, name, folder, row, media, bytes, "", settings)
+    attach_from(door, id, name, folder, row, media, bytes, "", false, settings)
+}
+
+/// `attach`, of a file a site offered (`Attachment::from_site`).
+pub fn attach_from_site(door: &dyn Door, id: &str, name: &str, folder: &str, media: &str, bytes: &[u8], settings: &Settings) -> Result<Attachment, Error> {
+    attach_from(door, id, name, folder, "", media, bytes, "", true, settings)
 }
 
 /// A copy of a message's attachment added (`source`: the message's
@@ -1047,20 +1061,25 @@ pub fn attach_copy(door: &dyn Door, id: &str, name: &str, folder: &str, row: &st
     if source.trim().is_empty() {
         return Err(Error::Refused("a copy names its source"));
     }
-    attach_from(door, id, name, folder, row, media, bytes, source, settings)
+    attach_from(door, id, name, folder, row, media, bytes, source, false, settings)
 }
 
+/// What was written of one that could not be added whole is taken out, never left without its
+/// description: a description that is there all the same, or can't be told, keeps its bytes.
 #[allow(clippy::too_many_arguments)]
-fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, media: &str, bytes: &[u8], source: &str, settings: &Settings) -> Result<Attachment, Error> {
+fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, media: &str, bytes: &[u8], source: &str, from_site: bool, settings: &Settings) -> Result<Attachment, Error> {
     let at = written_on(door, id)?;
     let id = at.as_str();
     let file = crate::ids::new();
     let (at, meta, _) = attachment_paths(id, &file);
-    if source.is_empty() {
-        door.write(&at, bytes, Expect::Absent)?;
-    } else {
-        door.write_unversioned(&at, bytes, Expect::Absent)?;
-    }
+    let bytes_out = |e: Error| {
+        if door.read(&meta).is_ok_and(|there| there.is_none()) && door.purge(&at).is_err() {
+            eprintln!("sioul: clients: the bytes of a file that could not be added stay, without its description");
+        }
+        e
+    };
+    let written = if source.is_empty() { door.write(&at, bytes, Expect::Absent) } else { door.write_unversioned(&at, bytes, Expect::Absent) };
+    written.map_err(bytes_out)?;
     let attachment = Attachment {
         id: file,
         name: name.replace(['\n', '\r'], " ").trim().to_string(),
@@ -1073,10 +1092,15 @@ fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, m
         made: jiff::Timestamp::now().to_string(),
         has_text: false,
         source: source.replace(['\n', '\r'], " ").trim().to_string(),
+        from_site,
         generation: 0,
     };
-    door.write(&meta, toml::to_string(&attachment).map_err(|_| Error::Refused("attachment"))?.as_bytes(), Expect::Absent)?;
-    file_used(door, id, settings)?;
+    let described = toml::to_string(&attachment).map_err(|_| Error::Refused("attachment")).and_then(|text| door.write(&meta, text.as_bytes(), Expect::Absent));
+    described.map_err(bytes_out)?;
+    file_used(door, id, settings).map_err(|e| {
+        // Said as not added: its description goes first, then its bytes.
+        if door.purge(&meta).is_err() { e } else { bytes_out(e) }
+    })?;
     crate::changes::said(crate::changes::Kind::Clients);
     Ok(attachment)
 }
@@ -1183,31 +1207,64 @@ fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {
     }
 }
 
-/// Move its contents…: every note and attachment of a file in folder
-/// `from` (a folder no longer in the template, say) put in folder `to`
-/// ("" the file's root). How many moved.
-pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<usize, Error> {
-    let mut moved = 0;
+/// Every note and attachment of a file in folder `from` put in folder `to`
+/// ("" the file's root), each over what was read of it: one changed meanwhile,
+/// or refused, stays and is counted (`out`), the others go on.
+pub(super) fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings, out: &mut super::folders::Moving) -> Result<(), Error> {
+    use super::folders::Moved;
     let health = move_keeps_health(door, id, from, to, settings)?;
+    let mut done = |id: &str, file: &str, moved: Result<Option<Moved>, Error>| match moved {
+        Ok(moved) => out.moved.extend(moved),
+        Err(e) => {
+            eprintln!("sioul: clients: {id}: {file} not moved out of its folder: {e}");
+            out.stayed += 1;
+        }
+    };
     for head in notes(door, id)?.items.into_iter().filter(|n| n.folder == from) {
-        if let Some(mut n) = note(door, id, &head.id)? {
+        let moved = || -> Result<Option<Moved>, Error> {
+            let Some(mut n) = note(door, id, &head.id)?.filter(|n| n.folder == from) else { return Ok(None) };
+            let was = n.health;
             n.health |= health;
             n.folder = to.to_string();
-            write_note(door, id, &n, settings)?;
-            moved += 1;
-        }
+            let generation = write_note(door, id, &n, settings)?.generation;
+            Ok(Some(Moved { client: id.to_string(), id: n.id, note: true, health: was, generation }))
+        };
+        done(id, &head.id, moved());
     }
     for a in attachments(door, id)?.items.into_iter().filter(|a| a.folder == from) {
-        move_attachment(door, id, &a.id, to, settings)?;
-        moved += 1;
+        let moved = || -> Result<Option<Moved>, Error> {
+            change_attachment_read(door, id, &a.id, Some(a.generation), &|a| {
+                a.health |= health;
+                a.folder = to.to_string();
+            })?;
+            // Moved: one that can't be read again just after has no Undo, and is no failure.
+            let generation = door.read(&attachment_paths(id, &a.id).1).ok().flatten().map_or(0, |o| o.generation);
+            Ok(Some(Moved { client: id.to_string(), id: a.id.clone(), note: false, health: a.health, generation }))
+        };
+        done(id, &a.id, moved());
     }
-    Ok(moved)
+    Ok(())
+}
+
+/// A thing moved (`move_folder_contents`) back in folder `from`, its own
+/// health mark as it was; changed since, `Error::Changed` and nothing written.
+pub(super) fn put_in_folder(door: &dyn Door, moved: &super::folders::Moved, from: &str, settings: &Settings) -> Result<(), Error> {
+    if moved.note {
+        let mut n = note(door, &moved.client, &moved.id)?.filter(|n| n.generation == moved.generation).ok_or(Error::Changed)?;
+        (n.folder, n.health) = (from.to_string(), moved.health);
+        write_note(door, &moved.client, &n, settings)?;
+    } else {
+        change_attachment_read(door, &moved.client, &moved.id, Some(moved.generation), &|a| {
+            (a.folder, a.health) = (from.to_string(), moved.health);
+        })?;
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- health marks
 
 /// A client's own folders, beside the template's.
-fn own_folders(door: &dyn Door, id: &str) -> Result<BTreeMap<String, FolderDef>, Error> {
+pub(super) fn own_folders(door: &dyn Door, id: &str) -> Result<BTreeMap<String, FolderDef>, Error> {
     Ok(super::record::read(door, id)?.map(|c| c.own_folders).unwrap_or_default())
 }
 

@@ -4557,6 +4557,10 @@ supplies-box-read-another = Read another box
 supplies-item-serial = Serial number
 supplies-box-other = Another medicine
 supplies-box-other-name = Its name
+# The box's medicine in the official list (docs/supplies.md, "A box's name").
+supplies-list-units = { $name } · { $units } in the box
+supplies-list-credit = { $source }, as read on { $day }.
+supplies-list-absent = Not in the list read on { $day } ({ $source }): type its name.
 health-read-box-other = This code is not a medicine box’s.
 dose-card-left = { $left } left.
 dose-card-recount = Stock to count again.
@@ -8203,6 +8207,9 @@ health-watch-none = No reading this morning: your watch last synced on { $synced
 health-watch-mornings = Your last { $days } mornings: from { $low } to { $high }, { $middle } in the middle.
 sleep-noted-title = Sleep noted
 sleep-noted-switch = Note my nights and naps
+medicine-list-title = Names of medicines
+medicine-list-renew = Renew the list of France's medicines once a month
+medicine-list-day = { $source }, as read on { $day }: { $boxes } boxes named. Only the whole list is fetched; no box's code is sent.
 readings-title = Your watch
 readings-say-only = Say it only: a low morning is offered on the Tasks page, never set
 sleep-period = Period
@@ -14902,6 +14909,26 @@ clients-from-extension = { $count ->
     }
 clients-set-theirs = These people are your clients
 clients-set-not-mine = They are not my clients
+clients-set-mine = They are my clients
+clients-set-away = These people are not your clients.
+clients-set-stay = { $count ->
+    [one] One stays among your clients: you keep something about them, or an invoice names them.
+   *[other] { $count } stay among your clients: you keep something about them, or an invoice names them.
+}
+clients-set-still = { $count ->
+    [one] One is still among your clients here.
+   *[other] { $count } are still among your clients here.
+}
+clients-set-said-gone = { $count ->
+    [0] None of these people leaves your clients.
+    [one] One person is no longer among your clients. Their contact card stays.
+   *[other] { $count } people are no longer among your clients. Their contact cards stay.
+}
+clients-set-said-back = { $count ->
+    [0] These people are your clients.
+    [one] One person is back among your clients.
+   *[other] { $count } people are back among your clients.
+}
 clients-not-a-client = Not a client
 clients-lock-screen = Sioul: about a client
 clients-health = Health
@@ -14995,6 +15022,7 @@ clients-unread = { $n ->
     [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
    *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
 }
+clients-unread-agents = Until then, AI agents see none of your contacts nor their mail: who you keep from them can’t be told.
 clients-unread-which = Damaged: { $which }.
 clients-unread-folder = the one kept in { $folder }
 clients-maybe-unread = Perhaps a client that does not open on this device.
@@ -15040,6 +15068,7 @@ clients-folder-new = A new folder
 clients-day = Day
 clients-hour = Hour
 clients-history = History
+clients-part-gone = This is no longer in the client's file.
 clients-templates = Folders and records…
 clients-start-from = Start from a trade
 clients-fields = Its settings and fields
@@ -15059,6 +15088,19 @@ clients-kind-default = The one “Write the session” opens
 clients-move-up = Move up
 clients-move-down = Move down
 clients-template-back = Bring back
+clients-folder-holds = { $clients ->
+    [one] { $things ->
+        [one] One note or attachment is still in it, in one client's file.
+       *[other] { $things } notes and attachments are still in it, in one client's file.
+    }
+   *[other] { $things } notes and attachments are still in it, in { $clients } clients' files.
+}
+clients-folder-holds-unread = What it still holds can't be read for now.
+clients-folder-unread = { $count ->
+    [one] One note or attachment does not open here: its folder can't be told.
+   *[other] { $count } notes and attachments do not open here: their folders can't be told.
+}
+clients-folder-move-all = Move them all
 clients-type-line = A line
 clients-type-text = A text
 clients-type-number = A number
@@ -15116,6 +15158,14 @@ clients-said-part-health = Marked Health, since your clients' files already hold
 clients-move-to = Move to: { $folder }
 clients-move-out = Take out of its folder
 clients-said-file-moved = Attachment moved.
+clients-said-folder-moved = { $count ->
+    [one] One thing moved: { $folder }.
+   *[other] { $count } things moved: { $folder }.
+}
+clients-folder-stayed = { $count ->
+    [one] One thing stayed where it was: it changed meanwhile, or does not open here.
+   *[other] { $count } things stayed where they were: they changed meanwhile, or do not open here.
+}
 clients-join = Same client as…
 clients-join-who = Which client is { $name } too?
 clients-join-find = Part of their name
@@ -15147,6 +15197,8 @@ clients-kept-over = { $n ->
     [one] An archived client is past the { $years } years you keep a file. Erasing it is up to you.
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.
 }
+clients-file-stays-here = too large to go to your other devices: stays on this one
+clients-over-show = See the archived
 clients-kept-past = past the time you keep
 clients-freed-missing = { $n ->
     [one] This client was joined with one that another device erased. One part of their file was not found: it comes back here if it reaches this device.
@@ -17731,6 +17783,8 @@ connection-part-places = Places
 connection-carries-places = The words of a place or an address.
 connection-part-products = Products
 connection-carries-products = A barcode.
+connection-part-medicine-names = Medicines' names
+connection-carries-medicine-names = Nothing of yours: the whole list is fetched, never a box's code.
 connection-part-keys = Encryption keys
 connection-carries-keys = A correspondent's address, or your public key.
 connection-part-shield-ai = Reading by the AI
