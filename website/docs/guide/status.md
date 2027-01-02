@@ -11,6 +11,7 @@ This guide describes Sioul as it is being developed (the code on `main`). The ve
 - **Tried for real**: run with a real service, a real account, a real device or a real AI client, and with which.
 - **Stand-ins only**: tried only against programs that imitate the service, in Sioul's tests.
 - **Unknown**: no trial is on record, either way.
+- **The chores Sioul offers are sorted anew**: hand laundry is apart from machine laundry, and the everyday cleaning (vacuum or sweep, dishes, bins…) is apart from the deep cleaning, where the toilet, floors, shower, fridge, windows, and the descaling or cleaning of the coffee machine, washing machine, dishwasher and dryer each come back at their own rhythm. A search looks in the groups and the steps too, and unfolds the list. A chore you already took stays as it is ([Tasks](tasks.md)). Tried with stand-ins only.
 
 For an AI agent, **connection tested** means that the client started `sioul mcp`, listed its tools and got an answer from one; **whole workflow tested** means that someone used it to read and prepare real work, through to the result in Sioul's window.
 

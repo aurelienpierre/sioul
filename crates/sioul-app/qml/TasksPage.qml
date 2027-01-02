@@ -1657,7 +1657,7 @@ Item {
                                 theme: page.theme
                                 model: page.shown && page.shown.routines ? page.shown.routines : ({})
                                 stoppedShown: page.routineStates.indexOf("stopped") >= 0
-                                searched: page.query.trim() !== ""
+                                words: page.query.trim()
                                 onPlayed: routine => page.window.playRoutine(routine)
                                 // The admin hours' sequence, made with the tab on the plan's thread (`admin_play`,
                                 // review 24 R24-13): never a plan made on the window's thread.
