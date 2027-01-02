@@ -226,6 +226,8 @@ fn main() {
         "qml/ReachesTab.qml",
         "qml/WordsTab.qml",
         "qml/PersonSheet.qml",
+        "qml/SenderCard.qml",
+        "qml/SenderButton.qml",
         "qml/PhoneCard.qml",
         "qml/Fold.qml",
         "qml/Link.qml",

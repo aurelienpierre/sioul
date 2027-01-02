@@ -3084,6 +3084,8 @@ const PRESETS: &[PresetDecl] = &[
     preset(crate::healthsupplies::REFILL_BY_RHYTHM, "K.2", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
     preset(crate::healthsupplies::REFILL_BY_STOCK, "K.3", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
     preset(crate::healthsupplies::RENEWAL_BY_STOCK, "K.4", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::EXPIRED_RETURNED, "K.5", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
+    preset(crate::healthsupplies::RETURNED_COUNTED, "K.6", ("task", "is-done"), ("supply", "take-out"), NOT_PLANNED),
     preset(crate::healthsupplies::STOCK_FOLLOWS_DOSES, "K.7", ("clock", "moment-begins"), ("supply", "take-out"), NOT_PLANNED),
     preset(crate::healthsupplies::REFILL_FREE, "K.8", ("clock", "day-comes"), ("task", "make"), NOT_PLANNED),
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
@@ -3165,6 +3167,8 @@ pub const RUN_ELSEWHERE: &[&str] = &[
     crate::healthsupplies::REFILL_BY_RHYTHM,
     crate::healthsupplies::REFILL_BY_STOCK,
     crate::healthsupplies::RENEWAL_BY_STOCK,
+    crate::healthsupplies::EXPIRED_RETURNED,
+    crate::healthsupplies::RETURNED_COUNTED,
     crate::healthsupplies::STOCK_FOLLOWS_DOSES,
     crate::healthsupplies::REFILL_FREE,
 ];
@@ -3856,7 +3860,7 @@ mod tests {
         }
     }
 
-    /// Health's errands and a medicine's stock (K.1 to K.4, K.7, K.8) are
+    /// Health's errands and a medicine's stock (K.1 to K.8) are
     /// presets their own module runs: declared, kept beside the engine, never
     /// offered as a rule, each with a switch of its own that is on until
     /// turned off on the Rules page, and off means off.
@@ -3876,7 +3880,7 @@ mod tests {
         }
         let all_off: String = crate::healthsupplies::PRESETS.iter().map(|id| format!("[presets.{id}]\non = false\n")).collect();
         let none = crate::healthsupplies::Presets::of(&toml::from_str(&all_off).unwrap());
-        assert_eq!(none, crate::healthsupplies::Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None });
+        assert_eq!(none, crate::healthsupplies::Presets { renewal: None, refill_by_rhythm: None, refill_by_stock: None, renewal_by_stock: None, refill_free: None, counts: None, expired_returned: false, returned_counted: false });
     }
 
     /// Every name the catalogue gives exists in English and French.

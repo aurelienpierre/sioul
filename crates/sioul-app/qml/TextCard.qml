@@ -164,6 +164,13 @@ CardFrame {
             font.pixelSize: 13
             color: card.theme.muted
         }
+        // Whom it is with, in your contacts, or where to add their number (SenderCard.qml).
+        SenderButton {
+            sioul: card.sioul
+            theme: card.theme
+            window: card.window
+            who: card.there && (card.shown.number || "") !== "" ? { text: card.shown.address, tie: card.shown.address, follow: true } : null
+        }
         // Its whole conversation, where texts are read on this device.
         Button {
             objectName: "textOpenConversation"
