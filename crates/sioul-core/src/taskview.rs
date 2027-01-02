@@ -1067,15 +1067,15 @@ pub fn meanwhile_from<'a>(cx: &Context<'a>, aside: &std::collections::BTreeSet<S
 /// done now, what is optional among them, in no order of its own; those of a
 /// list kept out of the plan too, which the plan is not asked about.
 pub fn leisure_now<'a>(cx: &Context<'a>) -> Vec<&'a Task> {
-    let whole: std::collections::BTreeSet<&str> = cx.tasks.iter().filter(|t| t.status.is_open()).filter_map(|t| t.parent()).collect();
-    // The plan says it of its own tasks (`Tie::asked`).
-    let by_steps = |t: &Task| whole.contains(t.uid.as_str()) && !cx.planned(&t.uid).is_some_and(|p| p.tie.asked);
-    cx.tasks.iter().filter(|t| !by_steps(t) && free_out_of_plan_too(cx, t)).collect()
+    cx.tasks.iter().filter(|t| free_out_of_plan_too(cx, t)).collect()
 }
 
-/// Whether `task` can be done now, asked of a list kept out of the plan too.
+/// Whether `task` can be done now, asked of a list kept out of the plan too:
+/// there, a bigger task whose steps are open is done through them, as in the
+/// plan (`Tie::asked`).
 fn free_out_of_plan_too(cx: &Context, task: &Task) -> bool {
-    cx.planned(&task.uid).is_some_and(|p| task.status.is_open() && p.open_steps == 0 && crate::possible::of_tie(task, &p.tie, p.left, &cx.moment(cx.quiet_for(task), &[])).now())
+    let free = cx.planned(&task.uid).filter(|p| task.status.is_open() && p.open_steps == 0 && crate::possible::of_tie(task, &p.tie, p.left, &cx.moment(cx.quiet_for(task), &[])).now());
+    free.is_some_and(|p| p.tie.asked || !cx.tasks.iter().any(|t| t.status.is_open() && t.parent() == Some(task.uid.as_str())))
 }
 
 pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<String>) -> NowView {

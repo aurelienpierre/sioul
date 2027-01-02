@@ -25,7 +25,6 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use serde::Serialize;
-use std::collections::BTreeSet;
 
 /// Why a task is held back, in the order they are looked at: the first that
 /// holds is the one said.
@@ -109,8 +108,8 @@ impl Possible {
 
 /// Whether `first` is still to be done for `waiter` to start: open, or given
 /// up for good (`turns::given_up`); a task that comes back, one of its turns
-/// (`turns::waits_for_turn`). Whoever it is assigned to, and whether it is in
-/// the plan, changes nothing.
+/// (`turns::waits_for_turn`). Whoever it is assigned to changes nothing; the
+/// plan asks it of no task it leaves out.
 pub fn holds(waiter: &Task, first: &Task, today: Date) -> bool {
     crate::turns::given_up(first) || still_open(waiter, first, today)
 }
@@ -166,19 +165,37 @@ impl Wait {
 /// step of, as the plan reads it (`plan::Graph`): its own DEPENDS-ON, and the
 /// FINISHTOSTART or NEXT another holds for it. One pass over `tasks`.
 pub fn wait_among(tasks: &[Task], task: &Task, now: &Zoned) -> Wait {
-    let mut holders: Vec<&Task> = vec![task];
-    let mut seen: BTreeSet<&str> = BTreeSet::from([task.uid.as_str()]);
-    while let Some(whole) = holders.last().and_then(|t| t.parent()).and_then(|uid| tasks.iter().find(|t| t.uid == uid)).filter(|t| seen.insert(t.uid.as_str())) {
-        holders.push(whole);
-    }
-    // Every wait said for it, at either end: the longest counts (`Wait::of`). Never for itself nor
-    // for a bigger task it is a part of, when a bigger task waits for its own step.
-    let waits_for = |first: &Task| -> Vec<Gap> {
-        let own = holders.iter().filter(|h| h.uid != first.uid).flat_map(|h| h.depends_on().filter(|r| r.uid == first.uid));
-        let theirs = first.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid != first.uid && seen.contains(r.uid.as_str()));
-        own.chain(theirs).map(|r| r.wait()).collect()
+    wait_among_those(tasks, task, now, |_| true)
+}
+
+/// `wait_among`, for the tasks `counted` alone.
+fn wait_among_those(tasks: &[Task], task: &Task, now: &Zoned, counted: impl Fn(&Task) -> bool) -> Wait {
+    // A task and its bigger ones, the nearest first; a loop of them read once.
+    let up = |task: &Task| -> Vec<&str> {
+        let mut found: Vec<&str> = Vec::new();
+        let mut at = task.parent();
+        while let Some(whole) = at.and_then(|uid| tasks.iter().find(|t| t.uid == uid)).filter(|t| t.uid != task.uid && !found.contains(&t.uid.as_str())) {
+            found.push(&whole.uid);
+            at = whole.parent();
+        }
+        found
     };
-    let firsts = tasks.iter().filter(|first| !seen.contains(first.uid.as_str())).flat_map(|first| waits_for(first).into_iter().map(move |gap| (first, gap)));
+    let above = up(task);
+    let waits_for = |first: &Task| -> Vec<Gap> {
+        // Never for itself nor for a bigger task it is a part of; and a bigger task that waits for its
+        // own step makes no other step wait for it (`plan::Graph::predecessors`).
+        if first.uid == task.uid || above.contains(&first.uid.as_str()) {
+            return Vec::new();
+        }
+        let of_first: std::cell::OnceCell<Vec<&str>> = std::cell::OnceCell::new();
+        let counts = |holder: &str| holder == task.uid || (above.contains(&holder) && !of_first.get_or_init(|| up(first)).contains(&holder));
+        // Every wait said for it, at either end: the longest counts (`Wait::of`).
+        let own = std::iter::once(task).chain(above.iter().filter_map(|uid| tasks.iter().find(|t| t.uid == *uid)));
+        let own = own.flat_map(|h| h.depends_on().filter(|r| r.uid == first.uid).map(move |r| (h.uid.as_str(), r)));
+        let theirs = first.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT")).map(|r| (r.uid.as_str(), r));
+        own.chain(theirs).filter(|(holder, _)| counts(holder)).map(|(_, r)| r.wait()).collect()
+    };
+    let firsts = tasks.iter().filter(|first| counted(first)).flat_map(|first| waits_for(first).into_iter().map(move |gap| (first, gap)));
     Wait::of(task, firsts, now.timestamp().as_second(), now.date(), now.time_zone())
 }
 

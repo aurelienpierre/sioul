@@ -7,7 +7,7 @@ use crate::plan::{Column, Plan, Settings, plan};
 use crate::tasks::{Relation, Rhythm};
 use crate::taskview::{Context, Filter};
 use crate::window::AdminWindow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Thursday 1 October 2026, half past nine.
 fn at(text: &str) -> Zoned {
@@ -215,41 +215,41 @@ fn a_wait_said_twice_is_the_longer() {
     }
 }
 
-/// A task of a list kept out of the plan, still open, is waited for as any other.
+/// An open task the plan leaves out (a list kept out of it, a child's other
+/// holder) holds nothing in the plan: nothing would offer it, and what waits
+/// for it would go out of sight too. A delay after one of its turns counts.
 #[test]
-fn a_task_kept_out_of_the_plan_is_waited_for() {
+fn a_task_kept_out_of_the_plan_holds_nothing() {
     let usual = Settings { out_of_plan: ["local/issues".to_string()].into(), ..settings(&now()) };
     let issue = Task { list_id: "local/issues".into(), ..task("issue") };
-    let made = planned(&[after(task("t"), "issue", 0), issue.clone()], &usual, &[]);
-    assert!(!made.ready.contains(&"t".to_string()));
-    assert_eq!((made.items["t"].column, made.items["t"].start, made.items["t"].waits_for.clone()), (Column::Waiting, None, vec!["issue".to_string()]));
-    let closed = Task { status: Status::Completed, completed: Some(second("2026-10-01T09:00")), ..issue };
-    assert_eq!(planned(&[after(task("t"), "issue", 0), closed], &usual, &[]).ready, ["t"]);
+    for issue in [issue.clone(), Task { elsewhere: true, ..task("issue") }] {
+        for due in ["", "2026-10-01", "2026-10-05"] {
+            for non_negotiable in [false, true] {
+                let asked = |t: Task| planned(&[Task { due: due.into(), non_negotiable, ..t }, issue.clone()], &usual, &[]);
+                let (made, alone) = (asked(after(task("t"), "issue", 0)), asked(task("t")));
+                assert_eq!((made.ready.clone(), made.items["t"].waits_for.len()), (vec!["t".to_string()], 0), "{due}");
+                assert!(made.items["t"].start.is_some() && made.items["t"].start == alone.items["t"].start, "{due}");
+            }
+        }
+        // Nor through another: the first comes first, both today.
+        let made = planned(&[after(task("t"), "middle", 0), after(task("middle"), "issue", 0), issue.clone()], &usual, &[]);
+        assert_eq!((made.ready.clone(), ["middle", "t"].map(|uid| made.items[uid].start)), (vec!["middle".to_string()], [Some(day("2026-10-01")); 2]));
+        let turn = crate::tasks::Turn { day: Some(day("2026-09-30")), at: second("2026-09-30T12:00"), how: crate::tasks::TurnEnd::Done };
+        let weekly = Task { repeat: "weekly".into(), start: "2026-10-07".into(), turn: Some(turn), ..issue.clone() };
+        let coat = planned(&[after(task("t"), "issue", 2 * 1440), weekly], &usual, &[]);
+        assert_eq!(coat.items["t"].tie.held(now().date(), &crate::zone::current()), held(Held::Waits, Some(Back::Day(day("2026-10-02")))));
+    }
 }
 
-/// On its day, or not negotiable that day, a task never waits for one the
-/// plan leaves out: nothing would offer either.
+/// A routine whose next turn is later never holds a task due today, whoever
+/// that turn waits for.
 #[test]
-fn on_its_day_a_task_waits_for_nothing_the_plan_leaves_out() {
-    let usual = Settings { out_of_plan: ["local/issues".to_string()].into(), ..settings(&now()) };
-    let issue = Task { list_id: "local/issues".into(), ..task("issue") };
-    let due = |day: &str| Task { due: day.into(), ..after(task("t"), "issue", 0) };
-    let start = |t: Task| planned(&[t, issue.clone()], &usual, &[]).items["t"].start;
-    assert_eq!(start(due("2026-10-01")), Some(day("2026-10-01")));
-    assert_eq!(start(due("2026-10-05")), None, "its day is to come: it waits");
-    let firm = Task { non_negotiable: true, ..due("2026-10-01") };
-    assert!(planned(&[firm, issue.clone()], &usual, &[]).ready.contains(&"t".to_string()));
-    // Nor one it waits for, without a date: it comes first, both today.
-    let middle = Task { due: "2026-10-01".into(), ..after(task("t"), "middle", 0) };
-    let made = planned(&[middle, after(task("middle"), "issue", 0), issue.clone()], &usual, &[]);
-    assert_eq!((made.ready.clone(), ["middle", "t"].map(|uid| made.items[uid].start)), (vec!["middle".to_string()], [Some(day("2026-10-01")); 2]));
-    // A delay after a turn of one that comes back still counts.
+fn a_later_turn_held_by_others_holds_nothing_today() {
     let turn = crate::tasks::Turn { day: Some(day("2026-09-30")), at: second("2026-09-30T12:00"), how: crate::tasks::TurnEnd::Done };
-    let weekly = Task { repeat: "weekly".into(), start: "2026-10-07".into(), turn: Some(turn), ..issue.clone() };
-    let coat = Task { due: "2026-10-01".into(), ..after(task("t"), "issue", 2 * 1440) };
-    assert_eq!(planned(&[coat, weekly], &usual, &[]).items["t"].tie.held(now().date(), &crate::zone::current()), held(Held::Waits, Some(Back::Day(day("2026-10-02")))));
-    // One the plan holds still holds it.
-    assert!(!planned(&[due("2026-10-01"), task("issue")], &usual, &[]).ready.contains(&"t".to_string()));
+    let wash = Task { repeat: "weekly".into(), start: "2026-10-07".into(), turn: Some(turn), ..after(task("wash"), "theirs", 0) };
+    let iron = Task { due: "2026-10-01".into(), ..after(task("iron"), "wash", 0) };
+    let made = planned(&[iron, wash, Task { not_yours: true, for_others: true, ..task("theirs") }], &settings(&now()), &[]);
+    assert_eq!(made.items["iron"].start, Some(day("2026-10-01")));
 }
 
 /// Two routines at rest in a chain, before a task due today: each is offered
@@ -274,6 +274,15 @@ fn a_step_never_waits_for_itself() {
     let tasks = [step(task("photo"), "s"), step(task("s"), "whole"), after(task("whole"), "s", 0)];
     assert_eq!(plain(&tasks, "photo"), Possible::default());
     assert!(!wait_among(&tasks, &tasks[0], &now()).any());
+    // Nor one step for another, when the bigger task waits for both.
+    let tasks = [step(task("s"), "whole"), step(task("r"), "whole"), after(after(task("whole"), "s", 0), "r", 0)];
+    for t in &tasks[..2] {
+        assert_eq!(plain(&tasks, &t.uid), Possible::default());
+        assert!(!wait_among(&tasks, t, &now()).any());
+    }
+    // A step that waits for another by itself still does.
+    let tasks = [step(task("s"), "whole"), step(after(task("r"), "s", 0), "whole"), task("whole")];
+    assert!(wait_among(&tasks, &tasks[1], &now()).open && plain(&tasks, "r").held == Some(Held::Waits));
 }
 
 /// What the rules read of a wait: a delay under a day, one said in the one
@@ -360,15 +369,9 @@ fn every_reader_of_a_task_agrees() {
             let rules = wait_among(&tasks, t, &now);
             assert_eq!(crate::composed::waits_open_at(&tasks, t, &now), rules.any(), "{round} {t:?}");
             assert_eq!((rules.day, rules.at), (item.tie.wait.day, item.tie.wait.at), "{round} {t:?}");
-            if rules.open && !item.tie.wait.open {
-                // The one case where the plan lets through what a rule leaves: a day has come, and
-                // all that is waited for is left out of the plan.
-                let up: BTreeSet<&str> = std::iter::successors(Some(t), |t| tasks.iter().find(|w| Some(w.uid.as_str()) == t.parent())).map(|t| t.uid.as_str()).collect();
-                let held: Vec<Task> = tasks.iter().filter(|o| !(o.elsewhere && o.status.is_open()) || up.contains(o.uid.as_str())).cloned().collect();
-                assert!(!wait_among(&held, t, &now).open, "{round} {t:?}");
-            } else {
-                assert_eq!(rules.open, item.tie.wait.open, "{round} {t:?}");
-            }
+            // The plan alone is not held by what it leaves out.
+            let those = wait_among_those(&tasks, t, &now, |first| !(first.elsewhere && first.status.is_open()));
+            assert_eq!(those.open, item.tie.wait.open, "{round} {t:?}");
             if t.status == Status::NeedsAction {
                 assert_eq!(item.column == Column::Waiting, item.tie.ahead(), "{round} {t:?}");
             }

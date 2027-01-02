@@ -1464,8 +1464,10 @@ impl Graph {
         let mut out: Vec<(usize, Gap)> = Vec::new();
         let above = self.ancestors(i);
         for holder in std::iter::once(i).chain(above.iter().copied()) {
-            // Never for itself nor for a bigger task it is a part of, when a bigger task waits for its own step.
-            for &(from, gap) in self.before[holder].iter().filter(|(from, _)| *from != i && !above.contains(from)) {
+            // Never for a bigger task it is a part of; and a bigger task that waits for its own step
+            // makes no other step wait for it.
+            let inside = |from: usize| holder != i && self.ancestors(from).contains(&holder);
+            for &(from, gap) in self.before[holder].iter().filter(|(from, _)| !above.contains(from) && !inside(*from)) {
                 match out.iter_mut().find(|(f, _)| *f == from) {
                     Some((_, known)) => *known = longer(*known, gap),
                     None => out.push((from, gap)),
@@ -1632,21 +1634,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         .collect();
     let meal_gone: Vec<bool> = cook.iter().map(|c| matches!(c, crate::mealtie::Cook::Gone)).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
-    // A task whose day has come, its own or a bigger task's, or that such a task waits for, never
-    // waits for an open task that the plan leaves out (a list kept out of it, a child's other
-    // holder): nothing would offer either. A delay after one of its turns still counts.
+    // An open task the plan leaves out (a list kept out of it, a child's other holder) holds nothing
+    // here: nothing would offer it, so what waits for it would go out of sight with it. A delay after
+    // one of its turns still counts.
     let left_out: Vec<bool> = tasks.iter().map(|&t| t.status.is_open() && !kept(t)).collect();
-    let mut come: Vec<bool> = (0..n).map(|i| std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()).is_some_and(|due| due <= today)).collect();
-    let mut reached: Vec<usize> = (0..n).filter(|&i| come[i] && tasks[i].status.is_open()).collect();
-    while let Some(i) = reached.pop() {
-        let first = preds[i].iter().map(|&(p, _)| p).filter(|&p| crate::possible::still_open(tasks[i], tasks[p], today));
-        for p in first.chain(graph.children[i].iter().copied().filter(|&c| tasks[c].due_date().is_none() && tasks[c].status.is_open())) {
-            if !come[p] && !left_out[p] {
-                come[p] = true;
-                reached.push(p);
-            }
-        }
-    }
     // The pantry step (places §6) is no tie of the plan's own (review 20, R20-6: written nowhere,
     // it could not be untied and a cancelled check held the shop for good): the shop's step waits
     // for the check only through a wait written in the task (`RELATED-TO`), by its template, the
@@ -1674,9 +1665,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // What waits for a task that comes back waits for one of its turns, never for the series
     // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
     // turn. A task done once is waited for while it is open, as before.
-    // An open task of a list kept out of the plan, or of a child's other holder, is waited for too,
-    // until the day has come.
-    let waits_on = |i: usize, p: usize| !(come[i] && left_out[p]) && crate::possible::still_open(tasks[i], tasks[p], today);
+    let waits_on = |i: usize, p: usize| !left_out[p] && crate::possible::still_open(tasks[i], tasks[p], today);
     // A task given up for good holds what waits for it (decided on 15 December 2026): no longer
     // offered nor laid, until it is given up too or no longer needs it. Never a task set aside.
     let held_by_given_up: Vec<bool> = (0..n).map(|i| open[i] && preds[i].iter().any(|&(p, _)| crate::turns::given_up(tasks[p]))).collect();
@@ -1700,15 +1689,15 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // offered, never laid; never when it cannot wait.
     let free_turn: Vec<bool> = (0..n).map(|i| edge[i].is_none() && tasks[i].optional_on == Some(today)).collect();
     let optional: Vec<bool> = (0..n).map(|i| (edge[i].is_none() && optional[i]) || free_turn[i]).collect();
-    // Held by others: it waits for an open task the plan does not lay (theirs, or in a list kept out
-    // of the plan), or for one of yours held so, further up the chain. Nobody here knows when they
-    // finish: it is laid nowhere until then.
+    // Held by others: it waits for an open task of theirs, which the plan does not lay, or for one of
+    // yours held so, further up the chain. Nobody here knows when they finish: it is laid nowhere
+    // until then.
     let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && (held_by_given_up[i] || preds[i].iter().any(|&(p, _)| !open[p] && waits_on(i, p)))).collect();
     let mut changed = true;
     while changed {
         changed = false;
         for i in 0..n {
-            if open[i] && !held_by_others[i] && preds[i].iter().any(|&(p, _)| open[p] && held_by_others[p]) {
+            if open[i] && !held_by_others[i] && preds[i].iter().any(|&(p, _)| open[p] && held_by_others[p] && waits_on(i, p)) {
                 held_by_others[i] = true;
                 changed = true;
             }

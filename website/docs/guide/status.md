@@ -195,7 +195,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **An invoice whose service gives no file** is asked for again after four weeks, or when it changes, no longer at every refresh. Tried with stand-ins only.
 - **An extension's refresh** no longer stops by chance, said too long or too large, when it reads much: it goes on where it was. Tried with stand-ins only.
 - **Whether a task can be done now** is decided in one place, for the Now page, the plan, the rules and the agents: **What to do meanwhile?**, Free time and what you want to do no longer offer a task out of its hours, put off for today, or whose office is closed ([Tasks](tasks.md#in-the-background)). An AI agent is told the reason, and when the task comes back. Tried with stand-ins only.
-- **A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, a task you keep out of the plan is waited for too, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only.
+- **A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

@@ -945,8 +945,8 @@ msgstr "**Si une tâche peut se faire maintenant** se décide à un seul endroit
 
 #. item
 #: docs/guide/status.md:198
-msgid "**A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, a task you keep out of the plan is waited for too, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only."
-msgstr "**Une tâche qui attend** attend tout ce qu'on lui a dit d'attendre : un délai de moins d'un jour empêche une règle de terminer la tâche ou de la mettre de côté, une tâche gardée hors du plan est attendue aussi, et de deux délais pour une même attente, le plus long compte ([Tâches](tasks.md)). Essayé avec des doublures seulement."
+msgid "**A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only."
+msgstr "**Une tâche qui attend** attend tout ce qu'on lui a dit d'attendre : un délai de moins d'un jour empêche une règle de terminer la tâche ou de la mettre de côté, et de deux délais pour une même attente, le plus long compte ([Tâches](tasks.md)). Essayé avec des doublures seulement."
 
 #. heading
 #: docs/guide/status.md:200
