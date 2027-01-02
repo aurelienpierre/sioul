@@ -394,11 +394,17 @@ text.fr = "Indemnité forfaitaire pour frais de recouvrement : 40 € (art. L441
 # ecb.europa.eu (key ECB interest rates; the release of 17 December 2026); the
 # legal rate for professional creditors from the arrêtés of 26 June 2026 (SP
 # A15398) and 17 December 2026 (NOR ECOT2635111A). Both checked 2 January 2027.
+# A rate is known here until `known_until`, a half-year's last day: an invoice
+# of a later one says the law's own words with no number, never an old rate.
 [penalty]
 points = 1000
+known_until = "2027-06-30"
 floor_times = 3
 default_note.en = "ECB rate + 10 points"
 default_note.fr = "taux BCE + 10 points"
+# In place of the number; « taux de { $rate } » drops its own « taux de » (`life::filled_line`).
+rule.en = "the ECB's refinancing rate plus 10 points"
+rule.fr = "taux de refinancement de la BCE majoré de 10 points"
 reference = [
     { from = "2025-06-11", rate = 215 },
     { from = "2026-06-17", rate = 240 },

@@ -58,6 +58,9 @@ pub const AGAIN: i64 = 5 * 60;
 /// The hour at which what was said outside any hours ends, at the latest.
 const DAY_ENDS: i8 = 4;
 
+/// How long a device that looks no more stays in the file, in seconds.
+const KEPT: i64 = 24 * 3600;
+
 /// The device's table before this device shares anything (`everywhere::own_id` is empty then).
 const ALONE: &str = "here";
 
@@ -304,15 +307,23 @@ impl File {
     /// What the person says of where they are, until `until` (`Hours::until`): a place by its id or
     /// `AWAY`; None gives it back to Sioul.
     pub fn say(&mut self, place: Option<&str>, until: i64, now: i64) {
+        self.forget(now);
         self.said = place.map(|place| Said { place: place.to_string(), since: now, until });
         if let Some(place) = place {
             self.stays(place, now);
         }
     }
 
+    /// What no longer says where the person is goes: a word past its end, a sight of another day.
+    fn forget(&mut self, now: i64) {
+        self.said.take_if(|s| now >= s.until);
+        self.seen.retain(|_, s| now - s.at <= KEPT);
+    }
+
     /// What the device `id` sees now (`Book::sees`): a place by its id, `AWAY`, or nothing it
     /// knows. The same place again is written once in `AGAIN`; nothing new, nothing changes.
     pub fn see(&mut self, id: &str, place: Option<&str>, now: i64) {
+        self.forget(now);
         let id = device(id);
         if id != ALONE {
             self.seen.remove(ALONE);
@@ -330,6 +341,12 @@ impl File {
         match self.seen.get_mut(id) {
             // Seen again within ten minutes of losing it: the same stay (a walk to the letterbox).
             Some(seen) if seen.place == place && (seen.lost == 0 || now - seen.lost < FRESH) => {
+                // A computer locked or asleep does not look, nor says that it lost the place: a
+                // sight after a while begins anew, and ends a word said since the last one. The
+                // stay goes on: nobody is told that they arrive because a computer wakes up.
+                if (now - seen.at).abs() > FRESH {
+                    seen.since = now;
+                }
                 if seen.lost != 0 || !(0..AGAIN).contains(&(now - seen.at)) {
                     (seen.at, seen.lost) = (now, 0);
                 }
@@ -350,9 +367,9 @@ impl File {
     }
 
     /// What the person said, while it holds at `now`: until its end, or until a device saw them
-    /// arrive elsewhere after it.
+    /// arrive elsewhere after it. One said while the clock was ahead says nothing.
     fn said_at(&self, book: &Book, now: i64) -> Option<&Said> {
-        let said = self.said.as_ref().filter(|s| now < s.until)?;
+        let said = self.said.as_ref().filter(|s| now < s.until && s.since <= now + FRESH)?;
         book.resolve_or_away(&said.place)?;
         let moved = self.seen.values().any(|s| s.since > said.since && s.place != said.place && book.resolve_or_away(&s.place).is_some());
         (!moved).then_some(said)

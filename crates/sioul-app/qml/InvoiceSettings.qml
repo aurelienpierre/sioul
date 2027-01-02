@@ -591,10 +591,22 @@ ColumnLayout {
             inputMethodHints: Qt.ImhFormattedNumbersOnly
             given: [block.view && block.view.penalty_rate !== null ? String(block.view.penalty_rate) : ""]
             placeholderText: block.view ? block.theme.plain(block.view.penalty_default) : ""
+            Accessible.name: block.sioul.text("invoices-settings-penalty")
             onEditingFinished: {
                 const rate = block.number(text)
                 block.save("penalty_rate", isNaN(rate) ? "" : rate)
             }
+        }
+        // The law's rate now, and the half-year it holds for: what an empty field prints.
+        Label {
+            objectName: "penaltyHelp"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: block.view && block.view.penalty_help ? block.view.penalty_help : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            color: block.theme.muted
         }
         // Language and currency of invoices, by default.
         Flow {

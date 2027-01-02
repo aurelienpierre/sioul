@@ -950,8 +950,8 @@ msgstr "**Une tâche qui attend** attend tout ce qu'on lui a dit d'attendre : 
 
 #. item
 #: docs/guide/status.md:199
-msgid "**The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate ([Time and invoices](time.md))."
-msgstr "**Le taux des pénalités de retard des factures françaises** aux professionnels est de 12,90 % au premier semestre 2027, d’après le taux de la BCE du 23 décembre 2026 : la version 0.7.1 imprime 12,65 %, sauf si vous avez écrit votre propre taux ([Temps et factures](time.md))."
+msgid "**The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate. **Settings ▸ Invoices** says which rate an empty field prints, and until when ([Time and invoices](time.md))."
+msgstr "**Le taux des pénalités de retard des factures françaises** aux professionnels est de 12,90 % au premier semestre 2027, d’après le taux de la BCE du 23 décembre 2026 : la version 0.7.1 imprime 12,65 %, sauf si vous avez écrit votre propre taux. **Paramètres ▸ Factures** dit quel taux imprime un champ vide, et jusqu’à quand ([Temps et factures](time.md))."
 
 #. item
 #: docs/guide/status.md:200

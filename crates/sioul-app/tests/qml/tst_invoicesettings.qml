@@ -36,7 +36,7 @@ Item {
             ids: [{ kind: "siret", value: "732 829 320 00017", printed: true }], id_kinds: [{ kind: "siren", name: "SIREN" }, { kind: "siret", name: "SIRET" }, { kind: "vat", name: "VAT number" }], older_siret: "",
             name: "Camille Exemple", trade_name: "", address: "2 place de l’Exemple", postcode: "69001", city: "Lyon", country: "", country_default: "FR", email: "",
             banks: [{ holder: "Camille Exemple", iban: "FR76 3000 6000 0112 3456 7890 189", bic: "", valid: true }], qr: true, payment: "",
-            terms_days: null, terms_default: 30, end_of_month: false, penalty_rate: null, penalty_default: "12.15 % (ECB rate + 10 points)",
+            terms_days: null, terms_default: 30, end_of_month: false, penalty_rate: null, penalty_default: "12.15 % (ECB rate + 10 points)", penalty_help: mock.penaltyHelp,
             language: "", currency: "", currency_default: "EUR", pattern: "", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", reset: mock.reset, credit_pattern: "", next: "2026-015",
             lines: [{ id: "penalties", text: "Late payment: { $rate }.", own: "", subject: "PMT", off: false, preset: true }], insurance: "", capital: "",
             declares: true, activities: ["services-bic"], activity_choices: [{ id: "services-bic", name: "Services (BIC)" }, { id: "bnc", name: "Liberal profession (BNC)" }], declare: "", periods: [{ id: "quarter", name: "Each quarter" }, { id: "month", name: "Each month" }],
@@ -50,8 +50,20 @@ Item {
         property bool asked: true
         property var saved: []
         property var taxRows: []
+        // The law's rate now, beside the field: what is printed when it is left empty.
+        function test_the_late_payment_rate_says_what_an_empty_field_prints() {
+            mock.asked = false
+            mock.penaltyHelp = "Left empty: 12.15 % until 30 June 2026."
+            let block = createTemporaryObject(blockComponent, root, { width: 700 })
+            tryVerify(() => named(block, "penaltyHelp").length === 1, 3000)
+            compare(named(block, "penaltyHelp")[0].text, mock.penaltyHelp)
+            block.destroy()
+            mock.penaltyHelp = ""
+        }
+
         // A service's numbers of the same shape as yours, said under the next number.
         property string overlap: ""
+        property string penaltyHelp: ""
         // The numbering's reset, as the settings say it.
         property string reset: "yearly"
 

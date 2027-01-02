@@ -598,7 +598,7 @@ pub struct Invoice {
     pub order: String,
     #[serde(default)]
     pub notes: Vec<Note>,
-    /// The late-payment rate printed, in basis points; 0 when none.
+    /// The late-payment rate printed, in basis points; 0 when none, or when its line says the rule with no number.
     #[serde(default)]
     pub penalty_rate: i64,
     /// Its payments, from its life (`lives`), never from its record's file.

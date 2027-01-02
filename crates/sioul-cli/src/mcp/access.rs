@@ -78,7 +78,7 @@ pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents
 
 /// What a tool says of where the person is, and of what recognises their places, while the
 /// person keeps both from agents (`[mcp] whereabouts`).
-pub const WHEREABOUTS_CLOSED: &str = "Where the person is, and the networks and points of their places, are kept from agents: the person closed them. Nothing was read or written; do not look for it another way.";
+pub const WHEREABOUTS_CLOSED: &str = "Where the person is, and the networks and points of their places, are kept from agents until the person opens them. Nothing was read or written; do not look for it another way.";
 
 /// Why the person's own health is kept from agents, as a tool says it:
 /// closed in Settings ▸ AI agents (or unsaid on a new profile), or kept

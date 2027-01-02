@@ -2206,7 +2206,7 @@ pub struct McpSettings {
     #[serde(default)]
     pub share_availability: bool,
     /// Where the person is now, and what recognises their places (their
-    /// networks, their points): given to agents unless set to false
+    /// networks, their points): kept from agents unless set to true
     /// (`agents::Access::whereabouts`). Closed, an agent's plan is the one
     /// of somebody who was not seen, and it says nothing of where they are.
     #[serde(default)]

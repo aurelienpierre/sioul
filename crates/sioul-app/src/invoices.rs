@@ -1732,7 +1732,16 @@ pub(crate) fn settings_view() -> String {
     // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
     let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     // The rate as the invoice prints it: yours, else the preset's with its note (review 39 R39-5).
-    let penalty = Some(life::penalty_on(s, today)).filter(|bp| *bp > 0).map(|bp| life::rate_words(s, preset, bp, tr));
+    let penalty = Some(life::rate_words(s, preset, life::penalty_on(s, today), tr)).filter(|t| !t.is_empty());
+    // The rate left empty, said beside the field: the law's, and the half-year it holds for.
+    let unset = InvoiceSettings { penalty_rate: None, ..s.clone() };
+    let usual = life::rate_words(&unset, preset, life::penalty_on(&unset, today), tr);
+    let penalty_help = match preset.penalty_until(today) {
+        _ if usual.is_empty() => String::new(),
+        Some(until) => say(if penalty.as_ref() == Some(&usual) { "invoices-settings-penalty-usual" } else { "invoices-settings-penalty-yours" }, &[("rate", usual.clone()), ("until", sioul_core::books::long_day(tr, until))]),
+        None if s.penalty_rate.is_some_and(|p| p > 0.0) => tr.text("invoices-settings-penalty-yours-unknown", None),
+        None => say("invoices-settings-penalty-unknown", &[("rule", usual.clone())]),
+    };
     let lines: Vec<Value> = preset
         .line
         .iter()
@@ -1786,7 +1795,8 @@ pub(crate) fn settings_view() -> String {
         "terms_default": preset.terms_days.unwrap_or(30),
         "end_of_month": s.end_of_month,
         "penalty_rate": s.penalty_rate,
-        "penalty_default": penalty.unwrap_or_default(),
+        "penalty_default": if preset.penalty_until(today).is_some() { usual } else { String::new() },
+        "penalty_help": penalty_help,
         "language": s.language,
         "currency": s.currency,
         "currency_default": if preset.currency.is_empty() { "EUR".to_string() } else { preset.currency.clone() },

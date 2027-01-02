@@ -926,7 +926,7 @@ const INVOICE_FORM: &[FormRule] = &[
     ("deposit_of", ReadOnly, "A deposit invoice's draft, chosen when the deposit is made, in the window.", ""),
     ("order", ReadWrite, "", "On a draft: the client's purchase order."),
     ("notes", ReadWrite, "", "On a draft: its own notes, each {text}; the preset's legal lines (legal) stay its own."),
-    ("penalty_rate", ReadOnly, "From Settings ▸ Invoices, frozen at issue.", ""),
+    ("penalty_rate", ReadOnly, "From Settings ▸ Invoices, frozen at issue; 0: none, or the rule.", ""),
     ("file", ReadOnly, ISSUED, ""),
     ("file_sha256", ReadOnly, ISSUED, ""),
     ("record_sha256", ReadOnly, ISSUED, ""),
