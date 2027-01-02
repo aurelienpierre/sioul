@@ -45,6 +45,7 @@ Item {
         property var settings: []
         property var views: ({})
         property string pageText: JSON.stringify(root.page)
+        property string focusSession: ""
         // Sioul keeps no reading yet: `ask` answers "" and the page waits for `answered`,
         // as on every first opening of the real window.
         property bool keepsNothing: false
@@ -430,6 +431,19 @@ Item {
             page.taskMenuFor(Object.assign({}, bin, { firm: true }), page)
             verify(!find(page, "dayTaskNotToday").visible, "never on a task that cannot wait")
             verify(find(page, "dayTaskNotNow").visible)
+            // A routine that skips, minutes on its turn or its timer a minute in: the press ends it done, and says so.
+            const word = (row, timer) => {
+                mock.focusSession = timer ? JSON.stringify(timer) : ""
+                page.taskMenuFor(Object.assign({}, bin, row), page)
+                return find(page, "dayTaskNotToday").text
+            }
+            const since = seconds => ({ task: "zz-step", of: ["zz-step", "zz-bin"], start: Math.floor(Date.now() / 1000) - seconds, paused_at: null, paused: 0 })
+            compare(word({ skips: true }, null), "task-not-today")
+            compare(word({ skips: true, worked: true }, null), "task-enough-today")
+            compare(word({ skips: true }, since(120)), "task-enough-today")
+            compare(word({ skips: true }, since(10)), "task-not-today")
+            compare(word({}, since(120)), "task-not-today", "a turn that waits is put off, never ended")
+            mock.focusSession = ""
         }
 
         // Enter writes a plain line on the day shown, and the page reads itself again once told.

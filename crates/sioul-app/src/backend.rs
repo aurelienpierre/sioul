@@ -1735,7 +1735,7 @@ pub mod qobject {
         #[qinvokable]
         fn resume_now(self: Pin<&mut Sioul>, uid: &QString);
 
-        /// « Temps passé » after « Fait »: the minutes and what was done, kept off the window's thread.
+        /// « Temps passé » after « Fait »: the minutes (0: as they are) and what was done, kept off the window's thread.
         #[qinvokable]
         fn correct_done(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, did: &QString);
 
@@ -4563,9 +4563,10 @@ pub mod qobject {
         fn routine_taken(self: Pin<&mut Sioul>, uid: QString, title: QString, day: QString, line: QString);
 
         /// The minutes « Fait » says of a task just done (tasks-availability §4.5): measured
-        /// by the timer today, else about its estimate (`measured` false); 0 with none.
+        /// by the timer today, else about its estimate (`measured` false); 0 with none. `turn`: a
+        /// routine's or its step's, of its turn; else that day's.
         #[qsignal]
-        fn done_minutes(self: Pin<&mut Sioul>, uid: QString, minutes: i32, measured: bool);
+        fn done_minutes(self: Pin<&mut Sioul>, uid: QString, minutes: i32, measured: bool, turn: bool);
 
         /// Items changed (`changes::said_of`, here or in another program,
         /// `changes::arrived_came`), or one that only its own cards show (a
@@ -11031,7 +11032,7 @@ impl qobject::Sioul {
 
     fn correct_done(self: Pin<&mut Self>, uid: &QString, minutes: i32, did: &QString) {
         let (qt, shared, uid, did) = (self.qt_thread(), self.shared(), uid.to_string(), did.to_string());
-        let minutes = u32::try_from(minutes.clamp(1, 1440)).unwrap_or(1);
+        let minutes = u32::try_from(minutes.clamp(0, 1440)).unwrap_or(0);
         // The time record read and written on a thread of its own, never the window's.
         crate::spawn_named("backend", move || work::correct_done(&qt, &shared, &uid, minutes, &did));
     }

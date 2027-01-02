@@ -79,17 +79,20 @@ pub fn is_estimated(entry: &Entry) -> bool {
 /// (no stretch, measured or noted, ever), each counted at its estimate,
 /// ending when it was ticked (tasks-availability §4.5, T9): worked out where
 /// minutes are listed, never written, marked « estimé » (`is_estimated`), and
-/// never billed. A routine's turns have their own record (`routines_by_domain`),
+/// never billed. None for the steps done the same day as a task done once that
+/// has time noted at its own tick (« Temps passé »): that total holds theirs. A routine's turns have their own record (`routines_by_domain`),
 /// its steps' ticks with them: neither counts here.
 pub fn estimated(sessions: &[Session], tasks: &[Task], projects: &[Project], zone: &TimeZone, from: Date, to: Date) -> Vec<Entry> {
     let timed: std::collections::BTreeSet<&str> = sessions.iter().filter(|s| !s.task.is_empty()).map(|s| s.task.as_str()).collect();
     let by_uid = crate::turns::by_uid(tasks);
+    let day_of = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
+    let said = |uid: &str, step: &Task| by_uid.get(uid).and_then(|t| t.completed).is_some_and(|tick| step.completed.is_some_and(|at| day_of(at) == day_of(tick)) && sessions.iter().any(|s| crate::timelog::noted_at_the_tick(s, uid, i64::MIN, tick)));
     let stand_ins: Vec<Session> = tasks
         .iter()
-        .filter(|t| t.status == crate::tasks::Status::Completed && crate::turns::routine_of(&by_uid, t).is_none() && t.estimate > 0 && !timed.contains(t.uid.as_str()))
+        .filter(|t| t.status == crate::tasks::Status::Completed && crate::turns::routine_of(&by_uid, t).is_none() && t.estimate > 0 && !timed.contains(t.uid.as_str()) && !crate::turns::above(&by_uid, &t.uid).iter().skip(1).any(|uid| said(uid, t)))
         .filter_map(|t| {
             let done = t.completed?;
-            let day = jiff::Timestamp::from_second(done).ok()?.to_zoned(zone.clone()).date();
+            let day = day_of(done)?;
             (day >= from && day <= to).then(|| Session { task: t.uid.clone(), start: done - i64::from(t.estimate) * 60, minutes: t.estimate, unbilled: true, done: true, ..Session::default() })
         })
         .collect();
@@ -222,8 +225,10 @@ pub struct DomainTime {
 /// domaine » when it says none (`area_of` gives every domain; review 24
 /// R24-12: never « Ménage » by default); one whose domain meets none of those
 /// `ticked` is left out, one that says none always shown. Quiet lines: no
-/// comparison, no arrow. A domain with no time has no line.
-pub fn routines_by_domain(entries: &[&Entry], untimed: &[crate::turns::Untimed], tasks: &[Task], area_of: &dyn Fn(&Task) -> crate::areas::Area, ticked: crate::areas::Area, from: Date, to: Date, tr: &Translator) -> Vec<DomainTime> {
+/// comparison, no arrow. A domain with no time has no line. `project`: one
+/// project chosen, the routines of it alone, whatever the domains ticked; "" for all.
+#[allow(clippy::too_many_arguments)]
+pub fn routines_by_domain(entries: &[&Entry], untimed: &[crate::turns::Untimed], tasks: &[Task], project: &str, area_of: &dyn Fn(&Task) -> crate::areas::Area, ticked: crate::areas::Area, from: Date, to: Date, tr: &Translator) -> Vec<DomainTime> {
     let said = |minutes: u32, estimated: u32| {
         if estimated == 0 {
             return duration(minutes);
@@ -238,7 +243,7 @@ pub fn routines_by_domain(entries: &[&Entry], untimed: &[crate::turns::Untimed],
     let by_uid = crate::turns::by_uid(tasks);
     // A routine that is a step of a task done once has its own line; one under another routine is counted in it.
     let apart = |t: &Task| t.parent().and_then(|p| by_uid.get(p)).is_none_or(|bigger| crate::turns::routine_of(&by_uid, bigger).is_none());
-    for task in tasks.iter().filter(|t| t.comes_back() && apart(t)) {
+    for task in tasks.iter().filter(|t| t.comes_back() && apart(t) && (project.is_empty() || t.projects.iter().any(|p| p == project))) {
         let ours = crate::turns::family(tasks, &task.uid);
         let measured: u32 = entries.iter().filter(|e| e.day >= from && e.day <= to && ours.contains(e.task.as_str())).map(|e| e.minutes).sum();
         let estimated: u32 = untimed.iter().filter(|t| t.task == task.uid && t.day.parse::<Date>().is_ok_and(|d| d >= from && d <= to)).map(|t| t.minutes).sum();
@@ -247,7 +252,7 @@ pub fn routines_by_domain(entries: &[&Entry], untimed: &[crate::turns::Untimed],
         }
         let area = area_of(task);
         let unsaid = area == crate::areas::Area::ALL;
-        if !unsaid && !area.meets(ticked) {
+        if project.is_empty() && !unsaid && !area.meets(ticked) {
             continue;
         }
         let slot = if unsaid { 4 } else if area.household { 0 } else if area.work { 1 } else if area.admin { 2 } else { 3 };
@@ -597,7 +602,7 @@ mod tests {
         let tr = Translator::new("en");
         let (from, to) = bounds("week", "2026-10-07".parse().unwrap());
         let turns = crate::turns::untimed(&turns, &tasks, &sessions, &zone);
-        let by = routines_by_domain(&shown, &turns, &tasks, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
+        let by = routines_by_domain(&shown, &turns, &tasks, "", &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
         assert_eq!(by.iter().map(|d| (d.area, d.minutes, d.estimated)).collect::<Vec<_>>(), [("household", 70, 40), ("leisure", 30, 0)], "« Ménage » first; the letter is no routine");
         // Review 24 R24-12: a routine that says no domain is under « Sans domaine », never « Ménage »;
         // the domains ticked keep theirs alone, one that says none still shown.
@@ -607,9 +612,9 @@ mod tests {
         with_read.push(Session { task: "read".into(), start: at("2026-10-06", 21), minutes: 25, ..Session::default() });
         let all_more = entries(&with_read, &more, &[], &zone);
         let shown_more: Vec<&Entry> = all_more.iter().collect();
-        let unsaid = routines_by_domain(&shown_more, &turns, &more, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
+        let unsaid = routines_by_domain(&shown_more, &turns, &more, "", &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
         assert_eq!(unsaid.iter().map(|d| (d.area, d.minutes)).collect::<Vec<_>>(), [("household", 70), ("leisure", 30), ("none", 25)]);
-        let work = routines_by_domain(&shown_more, &turns, &more, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::WORK, from, to, &tr);
+        let work = routines_by_domain(&shown_more, &turns, &more, "", &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::WORK, from, to, &tr);
         assert_eq!(work.iter().map(|d| d.area).collect::<Vec<_>>(), ["none"], "work ticked: no « Ménage » line");
         assert_eq!(by[0].routines.iter().map(|r| (r.title.as_str(), r.minutes)).collect::<Vec<_>>(), [("Dishes", 70)], "its step's time with it");
         assert!(by[0].said.contains("40 min") && by[0].said != duration(70), "the estimated part said: {}", by[0].said);
@@ -620,6 +625,42 @@ mod tests {
         let spent = vec![Session { task: "wash".into(), start: at("2026-10-06", 19), minutes: 25, ..Session::default() }, Session { task: "taxes".into(), start: at("2026-10-06", 9), minutes: 30, ..Session::default() }];
         let rows = estimates_by_area(&entries(&spent, &finished, &[], &zone), &finished, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), &|_| true, from, to, &zone);
         assert_eq!(rows.iter().map(|r| r.area).collect::<Vec<_>>(), ["admin", "household"]);
+    }
+
+    /// Time noted at the tick of a task done once holds its steps ticked that day without a timer:
+    /// the page adds no estimate of theirs to it. A step of an earlier day keeps its own.
+    #[test]
+    fn the_time_said_of_a_day_holds_its_steps() {
+        let zone = TimeZone::UTC;
+        let day: Date = "2026-10-07".parse().unwrap();
+        let tick = day.at(18, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let under = |uid: &str, parent: &str, estimate: u32| Task { uid: uid.into(), title: uid.into(), estimate, status: crate::tasks::Status::Completed, completed: Some(tick), relations: if parent.is_empty() { Vec::new() } else { vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..Default::default() }] }, ..Task::default() };
+        let tasks = [under("shelf", "", 0), under("drill", "shelf", 10), under("paint", "shelf", 15), Task { completed: Some(tick - 86_400), ..under("buy", "shelf", 7) }];
+        let time = std::env::temp_dir().join(format!("sioul-timereport-whole-{}", std::process::id()));
+        let shown = || {
+            let sessions = crate::timelog::sessions_in(&time);
+            entries(&sessions, &tasks, &[], &zone).iter().chain(&estimated(&sessions, &tasks, &[], &zone, day.yesterday().unwrap(), day)).map(|e| e.minutes).collect::<Vec<_>>()
+        };
+        let _ = std::fs::remove_dir_all(&time);
+        crate::timelog::record_in(&time, &Session { task: "drill".into(), start: tick - 3600, minutes: 10, kind: Some(crate::timelog::Kind::Measured), ..Session::default() }).unwrap();
+        assert_eq!(shown().iter().sum::<u32>(), 10 + 15 + 7, "nothing said: its steps at their estimates");
+        for _ in 0..2 {
+            crate::turns::correct_done_in(&time, &time.join("turns"), &tasks[0], &tasks, tick, 30, "", &zone).unwrap();
+            assert_eq!(shown().iter().sum::<u32>(), 30 + 7);
+        }
+        std::fs::remove_dir_all(&time).unwrap();
+    }
+
+    /// One project chosen: the routines of that project alone, a turn ticked without a timer counted.
+    #[test]
+    fn a_project_chosen_shows_its_routines() {
+        let day: Date = "2026-10-07".parse().unwrap();
+        let routine = |uid: &str, project: &str| Task { uid: uid.into(), title: uid.into(), repeat: "weekly".into(), every: 1, projects: vec![project.into()], ..Task::default() };
+        let tasks = [routine("report", "client"), routine("plants", "home")];
+        let untimed = ["report", "plants"].map(|task| crate::turns::Untimed { task: task.into(), day: day.to_string(), minutes: 20 });
+        let of = |project: &str, ticked| routines_by_domain(&[], &untimed, &tasks, project, &|_| crate::areas::Area::WORK, ticked, day, day, &Translator::new("en")).into_iter().flat_map(|d| d.routines).map(|r| r.uid).collect::<Vec<_>>();
+        assert_eq!(of("client", crate::areas::Area::LEISURE), ["report"]);
+        assert_eq!(of("", crate::areas::Area::WORK), ["plants", "report"]);
     }
 
     /// A routine that is a step of a task done once has its own line, its steps counted in it; one
@@ -635,7 +676,7 @@ mod tests {
         let sessions = [Session { task: "filter".into(), start: at - 3600, minutes: 5, ..Session::default() }];
         let untimed = [crate::turns::Untimed { task: "laundry".into(), day: day.to_string(), minutes: 20 }];
         let all = entries(&sessions, &tasks, &[], &zone);
-        let by = routines_by_domain(&all.iter().collect::<Vec<_>>(), &untimed, &tasks, &|_| crate::areas::Area::ALL, crate::areas::Area::ALL, day, day, &Translator::new("en"));
+        let by = routines_by_domain(&all.iter().collect::<Vec<_>>(), &untimed, &tasks, "", &|_| crate::areas::Area::ALL, crate::areas::Area::ALL, day, day, &Translator::new("en"));
         assert_eq!(by.iter().flat_map(|d| &d.routines).map(|r| (r.uid.as_str(), r.minutes, r.estimated)).collect::<Vec<_>>(), [("laundry", 25, 20)]);
         assert!(estimated(&sessions, &tasks, &[], &zone, day, day).is_empty(), "never twice");
     }

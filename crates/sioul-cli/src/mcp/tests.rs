@@ -8757,10 +8757,20 @@ fn a_chore_ended_any_way_keeps_its_turn_and_its_time() {
     }
 }
 
-/// The minutes said of a task done are its whole time, noted by hand or timed, on the day it was
-/// done; time on an invoice is never changed, and minutes below it are refused, in words.
+/// An entry of `time` carries its own stretch, whatever the places of the two in their lists.
 #[test]
-fn minutes_said_are_the_whole_time_and_never_what_is_billed() {
+fn an_entry_of_time_is_its_own_stretch() {
+    let stretch = |task: &str, start: i64| sioul_core::timelog::Session { task: task.into(), start, minutes: 15, ..Default::default() };
+    let (open, hidden) = (stretch("zz-open", 1000), stretch("zz-hidden", 2000));
+    let entries = sioul_core::timereport::entries(&[open.clone()], &[], &[], &sioul_core::zone::current());
+    assert_eq!(super::records::stretch_of(&[hidden.clone(), open.clone()], &entries[0]), Some(&open));
+    assert_eq!(super::records::stretch_of(&[hidden], &entries[0]), None);
+}
+
+/// The minutes said of a task done are that day's, noted by hand or timed: the days before are
+/// never written; time on an invoice is never changed, and minutes below it are refused, in words.
+#[test]
+fn minutes_said_are_that_day_s_and_never_what_is_billed() {
     let _home = home_lock();
     let mut server = server();
     let zone = sioul_core::zone::current();
@@ -8772,19 +8782,80 @@ fn minutes_said_are_the_whole_time_and_never_what_is_billed() {
     let stretch = |start: i64, minutes: u32, invoice: &str| sioul_core::timelog::Session { task: uid.clone(), start, minutes, invoice: invoice.into(), kind: Some(sioul_core::timelog::Kind::Typed), ..Default::default() };
     sioul_core::timelog::record_in(&time, &stretch(noon - 7200, 30, "zz-2026-1")).unwrap();
     sioul_core::timelog::record_in(&time, &stretch(noon - 3600, 15, "")).unwrap();
-    let of = || sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid).collect::<Vec<_>>();
+    let before = stretch(noon - 21 * 86_400, 600, "");
+    sioul_core::timelog::record_in(&time, &before).unwrap();
+    let of = || sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid && x.start > before.start).collect::<Vec<_>>();
     assert_eq!(call(&mut server, "complete_task", json!({ "task": uid, "done_on": past.to_string() }))["isError"], false);
     let said = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 40 }));
     assert_eq!(said["isError"], false, "{said}");
     let now = of();
-    assert_eq!(now.iter().map(|x| x.minutes).sum::<u32>(), 40, "the day it was done, not today: {now:?}");
+    assert_eq!(now.iter().map(|x| x.minutes).sum::<u32>(), 40, "that day: {now:?}");
     let billed = now.iter().find(|x| !x.invoice.is_empty()).cloned().unwrap();
     assert_eq!((billed.start, billed.minutes), (noon - 7200, 30));
     let refused = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 20 }));
     assert_eq!(refused["isError"], true, "{refused}");
     assert!(refused.to_string().contains("30"), "the minutes billed are said: {refused}");
     assert_eq!(of(), now, "nothing written");
-    sioul_core::timelog::remove_in(&time, &now.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+    assert!(sioul_core::timelog::sessions().iter().any(|x| x.key() == before.key()), "three weeks before: as it was");
+    sioul_core::timelog::remove_in(&time, &now.iter().chain([&before]).map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// A routine's open turn holds time on an invoice above the minutes said: refused before anything
+/// is written, its turn still open. What cannot be written once it is done is said in the answer,
+/// never as an error, which would have it done twice.
+#[test]
+fn a_turn_ended_by_an_agent_is_never_called_a_failure() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let now = sioul_core::zone::now();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz weekly report", "estimate": 40, "fields": { "start": now.date().to_string(), "repeat": "weekly", "every": 1 } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = || tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == uid).map(|t| std::fs::read_to_string(&t.key).unwrap()).unwrap();
+    let time = sioul_core::timelog::folder();
+    let billed = sioul_core::timelog::Session { task: uid.clone(), start: now.timestamp().as_second() - 3600, minutes: 45, invoice: "zz-2026-2".into(), kind: Some(sioul_core::timelog::Kind::Measured), ..Default::default() };
+    sioul_core::timelog::record_in(&time, &billed).unwrap();
+    let was = file();
+    let refused = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 30 }));
+    assert!(refused["isError"] == true && refused.to_string().contains("45"), "{refused}");
+    assert_eq!(file(), was, "nothing written");
+    // The year's record does not read: the turn ends, and the answer says what was not kept.
+    let year = sioul_core::turns::folder().join(format!("{}.toml", now.timestamp().to_zoned(jiff::tz::TimeZone::UTC).year()));
+    let kept = std::fs::read(&year).ok();
+    std::fs::create_dir_all(year.parent().unwrap()).unwrap();
+    std::fs::write(&year, "not a year").unwrap();
+    let done = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 60 }));
+    let after = file();
+    match kept {
+        Some(bytes) => std::fs::write(&year, bytes).unwrap(),
+        None => std::fs::remove_file(&year).unwrap(),
+    }
+    assert_eq!(done["isError"], false, "{done}");
+    assert!(done.to_string().contains("do not mark it done again"), "{done}");
+    assert_ne!(after, was, "its turn ended");
+    let keys: Vec<String> = sioul_core::timelog::sessions().iter().filter(|x| x.task == uid).map(sioul_core::timelog::Session::key).collect();
+    sioul_core::timelog::remove_in(&time, &keys).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
+/// « Not today » on a turn whose timer has run less than a minute skips it: nothing is done.
+#[test]
+fn a_timer_just_started_never_ends_a_turn_done() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz just started", "estimate": 20, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "skips" } }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "timer", json!({ "action": "start", "task": uid }))["isError"], false);
+    let put = call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }));
+    assert_eq!(put["structuredContent"]["skipped"], true, "{put}");
+    assert!(sioul_core::timelog::running().is_none(), "its timer stopped");
+    let turns = call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"]["turns"].clone();
+    assert_eq!((turns.as_array().map(Vec::len), turns[0]["how"].as_str()), (Some(1), Some("skipped")), "{turns}");
+    let kept: Vec<_> = sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid).collect();
+    assert!(kept.iter().all(|x| !x.done), "{kept:?}");
+    sioul_core::timelog::remove_in(&sioul_core::timelog::folder(), &kept.iter().map(sioul_core::timelog::Session::key).collect::<Vec<_>>()).unwrap();
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 

@@ -1378,6 +1378,7 @@ Item {
                                                             openSteps: nowMenu.task !== null ? nowMenu.task.open_steps || 0 : 0
                                                             // A routine's turn, read as its card reads it (chores-routines §4.5).
                                                             routine: nowMenu.task !== null && nowMenu.task.routine === true
+                                                            uid: nowMenu.task !== null ? nowMenu.task.uid : ""
                                                             worked: nowMenu.task !== null && nowMenu.task.worked === true
                                                             tight: nowMenu.task !== null ? nowMenu.task.undone || "" : ""
                                                             limited: nowMenu.task !== null && nowMenu.task.limited === true

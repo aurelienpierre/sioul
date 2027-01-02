@@ -6,7 +6,9 @@
 // « + 5 »; the line « Ce qui a été fait » (16z's line, the same field);
 // « Garder ». A pop-up on a computer, a sheet on a phone (LinePopup.qml).
 // Nothing is written until « Garder »: then `correctDone`, off the window's
-// thread, writes one stretch noted by hand, or the timer's corrected.
+// thread, writes one stretch noted by hand, or the timer's corrected. Minutes
+// measured and left as they were are not sent (0): what was done alone is.
+// A task done once: the time of that day alone. A routine's: of its turn.
 //
 // Keys, none a letter (BÉPO): Enter keeps, Escape leaves, Tab goes from one
 // control to the next.
@@ -24,15 +26,20 @@ LinePopup {
     property int minutes: 0
     // The minutes as they stand in the pop-up.
     property int shown: 0
+    // Measured or noted, not about its estimate; and of a routine's turn, not of that day.
+    property bool measured: false
+    property bool turn: false
 
     objectName: "timeSpent"
     wanted: 320
 
     // Opened for `uid` with the minutes said; the line empty.
-    function ask(uid, minutes) {
+    function ask(uid, minutes, measured, turn) {
         spent.uid = uid
         spent.minutes = minutes
-        spent.shown = Math.max(5, minutes)
+        spent.measured = measured === true && minutes > 0
+        spent.turn = turn === true
+        spent.shown = spent.measured ? minutes : Math.max(5, minutes)
         didField.text = ""
         spent.open()
         // Not with a finger: a phone's keyboard would rise over the minutes.
@@ -43,12 +50,12 @@ LinePopup {
     function keep() {
         if (spent.uid === "")
             return
-        spent.sioul.correctDone(spent.uid, spent.shown, didField.text.trim())
+        spent.sioul.correctDone(spent.uid, spent.measured && spent.shown === spent.minutes ? 0 : spent.shown, didField.text.trim())
         spent.close()
     }
 
     Label {
-        text: spent.sioul.text("done-time-title")
+        text: spent.sioul.text(spent.turn ? "done-time-title" : "done-day-title")
         textFormat: Text.PlainText
         font.bold: true
     }

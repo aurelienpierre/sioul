@@ -1601,7 +1601,7 @@ sioul-core/src/supplies.rs	unrecord	1	write_whole(&file, &doc.to_string())
 sioul-core/src/tasks.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
 sioul-core/src/tasks.rs	save	1	crate::files::rename(&temporary, path)
 # sioul-core/src/turns.rs: the turns' record (TOML, « Temps passé » after « Fait »): no item.
-sioul-core/src/turns.rs	correct_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+sioul-core/src/turns.rs	revise_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
 # sioul-core/src/uidrename.rs: « Envoyer comme nouvel élément »: the TOML records that named the old UID (links, own time, the time noted) under their lock, and their Undo; the items themselves go through vdir::write_item and the agents' Undo.
 sioul-core/src/uidrename.rs	put_back	1	crate::files::write(&change.path, before)
 sioul-core/src/uidrename.rs	rename	1	crate::files::write(path, &after)

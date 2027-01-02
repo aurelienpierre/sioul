@@ -180,6 +180,10 @@ pub struct Work {
     /// Digests of the papers' files kept here, by paper id, read when first asked.
     pub papers: Option<Vec<(String, u64, std::path::PathBuf)>>,
     pub taken_out: Vec<String>,
+    /// A timer stopped with the task a rule closed (`Outcome::timer_stopped`).
+    pub timer_stopped: bool,
+    /// What a task closed by a rule could not do after it (`Outcome::unfinished`).
+    pub unfinished: Vec<String>,
     /// The mail index of each account, built when an action first needs it there (a code to join, a message sent).
     pub index: std::collections::BTreeMap<String, crate::mailindex::MailIndex>,
     /// What the external invoices are tied in (clients, cards, projects, appointments), read when a preset first needs it.
@@ -189,7 +193,7 @@ pub struct Work {
 impl Work {
     /// Nothing gathered yet, the ties as `place` has them.
     pub fn new(place: &Place) -> Work {
-        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), index: Default::default(), external: None }
+        Work { ties: LocalLinks::load(&place.ties), new_ties: Vec::new(), topics: None, topic_lines: Vec::new(), records: Vec::new(), problems: Vec::new(), papers: None, taken_out: Vec::new(), timer_stopped: false, unfinished: Vec::new(), index: Default::default(), external: None }
     }
 
     /// Whether `object` and `other` are tied, either way, with `how` when said.
@@ -514,6 +518,8 @@ impl Engine<'_> {
             })
             .collect();
         pass.out.taken_out.extend(std::mem::take(&mut work.taken_out));
+        pass.out.timer_stopped |= work.timer_stopped;
+        pass.out.unfinished.extend(std::mem::take(&mut work.unfinished));
         pass.out.problems.extend(std::mem::take(&mut work.problems));
         (pass.out, Vec::new())
     }
@@ -648,7 +654,10 @@ pub fn back_made_task(act: &Act, u: &Undoing) -> Result<bool, String> {
 
 /// A task a rule closed (after a call, a message sent, anything tied to it):
 /// open again while it is as the rule left it. A call's `X-SIOUL-CALLED`
-/// line stays: no call closes it again (`callback`).
+/// line stays: no call closes it again (`callback`). One that comes back had
+/// its turn ended, not itself closed: its turn is open again as it was
+/// (`kept::turn_back`), out of the record, and its steps are done again. An act
+/// written by an older Sioul does not say what it was: not put back.
 pub fn back_closed(act: &Act, u: &Undoing) -> Result<bool, String> {
     let uid = links::id_of(&act.result);
     match engine::task_file(&uid, &act.list, u.find_list, u.all_lists) {
@@ -659,6 +668,9 @@ pub fn back_closed(act: &Act, u: &Undoing) -> Result<bool, String> {
             if as_left {
                 let zone = crate::zone::current();
                 let now = jiff::Timestamp::from_millisecond(u.now_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH).to_zoned(zone.clone());
+                if crate::tasks::task_of_text(&text, &zone).is_some_and(|t| t.comes_back()) {
+                    return super::kept::back_turn_ended(&uid, &path, &text, act, u, &now);
+                }
                 let open = crate::tasks::set_status(&text, crate::tasks::Status::NeedsAction, &zone, &now)?;
                 crate::vdir::write_item(&path, &open)?;
             }

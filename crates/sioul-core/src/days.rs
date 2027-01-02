@@ -729,6 +729,12 @@ pub struct Placed {
     /// A task « Non négociable »: its menu has no « Pas aujourd'hui » (review 32 R32-13).
     #[serde(default)]
     pub firm: bool,
+    /// A routine whose turn « Pas aujourd'hui » skips, or ends done once worked on (`turns::enough_ends_done`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skips: bool,
+    /// Minutes are on that turn already, set by the window.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub worked: bool,
     /// A task whose date asked is behind (`OfDay::asked_before`): that date, "2026-12-14"; "" otherwise.
     #[serde(default)]
     pub asked: String,
@@ -891,7 +897,7 @@ pub fn placed_from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::
 
 /// A task of the day as a row of the page.
 fn placed_task(task: &crate::tasks::Task, of: &OfDay) -> Placed {
-    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
+    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, skips: crate::turns::enough_ends_done(task, 1), worked: false, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
 }
 
 /// The time budget to an hour of today (tasks-availability §4.6, T8): the

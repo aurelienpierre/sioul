@@ -397,6 +397,28 @@ pub fn enough_ends_done(task: &Task, worked: u32) -> bool {
     task.comes_back() && task.status.is_open() && !task.resting() && !crate::runs::limited(task) && task.tight == crate::tasks::Tight::Skips && worked > 0
 }
 
+/// The least a timer has run, in seconds, for its turn to be one worked on: one
+/// started by mistake ends no turn.
+pub const LEAST_WORKED: i64 = 60;
+
+/// Whether « Pas aujourd'hui » pressed at `now` on `task`, a routine that
+/// skips, ends its turn done (`enough_ends_done`): minutes are on it already
+/// (`spent`), or the timer `running` on it or on a step has run a whole minute.
+/// Its words say the same before it is pressed (PutOffMenu.qml).
+pub fn enough_now(task: &Task, tasks: &[Task], spent: &BTreeMap<String, u32>, running: Option<&crate::timelog::Running>, now: i64) -> bool {
+    let timed = running.is_some_and(|r| family(tasks, &task.uid).contains(r.task.as_str()) && r.elapsed(now) >= LEAST_WORKED);
+    enough_ends_done(task, worked_now(task, tasks, spent).max(u32::from(timed)))
+}
+
+/// `uid` and every task above it, each once: those a timer on `uid` is timing.
+pub fn above(by: &BTreeMap<&str, &Task>, uid: &str) -> Vec<String> {
+    let mut out = vec![uid.to_string()];
+    while let Some(parent) = by.get(out.last().map_or("", String::as_str)).and_then(|t| t.parent()).filter(|p| !out.iter().any(|o| o == p)) {
+        out.push(parent.to_string());
+    }
+    out
+}
+
 /// One turn that ended, as the record keeps it. Since chores-routines R3 it
 /// says the minutes spent on the turn and how they are known (a turn ticked
 /// without a timer counts its length, marked estimated), and the periods a
@@ -495,8 +517,17 @@ pub struct TurnTime {
 /// at the estimates they say. No minute anywhere: `usual`, estimated. A wait
 /// between two steps is nobody's time: it is never counted.
 pub fn time_of(task: &Task, tasks: &[Task], sessions: &[Session], usual: u32, at: i64, zone: &jiff::tz::TimeZone) -> TurnTime {
+    time_with(task, tasks, sessions, None, usual, at, zone)
+}
+
+/// `time_of`; the stretch `stopped` with the turn (its key) is this turn's
+/// whatever the day it began, never one begun before the last turn ended: paused
+/// for long, its minutes alone do not say that it went on past midnight.
+fn time_with(task: &Task, tasks: &[Task], sessions: &[Session], stopped: Option<&str>, usual: u32, at: i64, zone: &jiff::tz::TimeZone) -> TurnTime {
     let from = since_among(&by_uid(tasks), task, zone, Some(at));
-    let worked: Vec<&Session> = sessions_since(task, tasks, sessions, from).into_iter().filter(|s| s.start <= at).collect();
+    let ours = family(tasks, &task.uid);
+    let held = |s: &Session| from.is_none_or(|from| from.holds(s) || (s.start >= from.after && stopped.is_some_and(|key| s.key() == key)));
+    let worked: Vec<&Session> = sessions.iter().filter(|s| ours.contains(s.task.as_str()) && s.start <= at && held(s)).collect();
     let (minutes, known) = minutes_known(&worked, usual);
     // A stretch that ran into the turn's first day began before it.
     let opened = from.map_or(0, |from| worked.iter().map(|s| s.start).fold(from.opened(), i64::min));
@@ -564,13 +595,18 @@ pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
 /// amount and the periods it covered (`amount::of`). `usual` its usual
 /// length (`amount::usual_of`); the turn's day in `zone` (review 22 R22-18).
 pub fn ended_with(before: &Task, after: &Task, tasks: &[Task], sessions: &[Session], usual: u32, zone: &jiff::tz::TimeZone) -> Option<Ended> {
+    ended_having(before, after, tasks, sessions, None, usual, zone)
+}
+
+/// `ended_with`, the stretch `stopped` with the turn being its own (`time_with`).
+fn ended_having(before: &Task, after: &Task, tasks: &[Task], sessions: &[Session], stopped: Option<&str>, usual: u32, zone: &jiff::tz::TimeZone) -> Option<Ended> {
     let mut turn = ended(before, after)?;
     if turn.how != "done" {
         return Some(turn);
     }
     let day = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default();
     let amount = crate::amount::of(before, usual, &|_| 0, day);
-    let time = time_of(before, tasks, sessions, amount.map_or(usual, |a| a.minutes.max(usual)), turn.at, zone);
+    let time = time_with(before, tasks, sessions, stopped, amount.map_or(usual, |a| a.minutes.max(usual)), turn.at, zone);
     turn.minutes = Some(time.minutes);
     turn.known = time.known.to_string();
     turn.estimated = Some(time.estimated).filter(|m| *m > 0);
@@ -636,6 +672,17 @@ pub fn forget(task: &str, at: i64) -> Result<(), String> {
 /// (`TYPED`), none of them estimated any more. Its other fields stay. Whether
 /// it was found.
 pub fn correct_in(dir: &Path, task: &str, at: i64, minutes: u32) -> Result<bool, String> {
+    revise_in(dir, task, at, |turn| {
+        turn.minutes = Some(minutes);
+        turn.known = TYPED.to_string();
+        turn.estimated = None;
+        turn.estimated_steps.clear();
+    })
+}
+
+/// The turn of `task` that ended done at `at`, changed in its year's file under
+/// that file's lock. Whether it was found.
+fn revise_in(dir: &Path, task: &str, at: i64, change: impl FnOnce(&mut Ended)) -> Result<bool, String> {
     let year = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).year()).unwrap_or(1970);
     let path = dir.join(format!("{year}.toml"));
     if !all_in(dir).iter().any(|t| t.task == task && t.at == at && t.how == "done") {
@@ -645,10 +692,7 @@ pub fn correct_in(dir: &Path, task: &str, at: i64, minutes: u32) -> Result<bool,
         let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let mut kept: Year = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         let Some(found) = kept.turns.iter_mut().find(|t| t.task == task && t.at == at && t.how == "done") else { return Ok(false) };
-        found.minutes = Some(minutes);
-        found.known = TYPED.to_string();
-        found.estimated = None;
-        found.estimated_steps.clear();
+        change(found);
         let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
         crate::files::write_whole(&path, &path.with_extension("toml.new"), text).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(true)
@@ -683,19 +727,61 @@ pub fn correct_done_in(time: &Path, turns: &Path, task: &Task, tasks: &[Task], t
     crate::timelog::correct_total_in(time, &held, &task.uid, from, ticked, minutes, did)?;
     if task.comes_back() {
         correct_in(turns, &task.uid, ticked, minutes.max(1))?;
+        return Ok(());
     }
+    let Some(routine) = routine_of(&by_uid(tasks), task) else {
+        return Ok(());
+    };
+    // A step whose routine's turn ended meanwhile: that turn holds its minutes as they are now.
+    let sessions = crate::timelog::sessions_in(time);
+    let (held, _) = just_done(turns, routine, tasks, &sessions, ticked, zone);
+    let timed: BTreeSet<&str> = held.iter().map(|s| s.task.as_str()).collect();
+    let spent = held.iter().fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    revise_in(turns, &routine.uid, ticked, |turn| {
+        let named = turn.estimated_steps.values().fold(0u32, |sum, m| sum.saturating_add(*m));
+        turn.estimated_steps.retain(|step, _| family(tasks, step).iter().all(|uid| !timed.contains(uid)));
+        let left = turn.estimated_steps.values().fold(0u32, |sum, m| sum.saturating_add(*m));
+        // What an older Sioul counted without naming the steps stays.
+        let estimated = turn.estimated.unwrap_or(0).saturating_sub(named - left);
+        turn.minutes = Some(spent.saturating_add(estimated));
+        turn.estimated = Some(estimated).filter(|m| *m > 0);
+        turn.known = TYPED.to_string();
+    })?;
     Ok(())
+}
+
+/// What was done (`did`) said alone for `task`, done at `ticked`, its minutes
+/// left as they are: on the last stretch of what was just done (`just_done`).
+/// Those minutes. Nothing timed nor noted there: refused, nothing written.
+pub fn say_did_in(time: &Path, turns: &Path, task: &Task, tasks: &[Task], ticked: i64, did: &str, zone: &jiff::tz::TimeZone) -> Result<u32, crate::timelog::Uncorrected> {
+    let sessions = crate::timelog::sessions_in(time);
+    let (held, from) = just_done(turns, task, tasks, &sessions, ticked, zone);
+    let minutes = held.iter().fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    if minutes == 0 {
+        return Err(crate::timelog::Uncorrected::Changed);
+    }
+    if !did.trim().is_empty() {
+        crate::timelog::correct_total_in(time, &held, &task.uid, from, ticked, minutes, did)?;
+    }
+    Ok(minutes)
+}
+
+/// The day of `ticked`, from its first instant.
+fn day_of(ticked: i64, zone: &jiff::tz::TimeZone) -> Since {
+    Since { after: i64::MIN, day: jiff::Timestamp::from_second(ticked).ok().and_then(|t| day_begins(t.to_zoned(zone.clone()).date(), zone)).unwrap_or(ticked) }
 }
 
 /// The `sessions` of what was just done on `task`, its steps' with them, done
 /// at `ticked`, and when the turn before it ended (`i64::MIN` with none): a
 /// routine's, those of its turn that ended then, as its record says it; a
 /// step's, those of its routine's turn; any other task's, those of the day it
-/// was done, one begun the evening before and still going with them. What a
-/// correction noted until the tick is among them.
+/// was done, one begun the evening before and still going with them: earlier
+/// days are never read nor written. What a correction noted until the tick is
+/// among them.
 pub fn just_done<'a>(turns: &Path, task: &Task, tasks: &[Task], sessions: &'a [Session], ticked: i64, zone: &jiff::tz::TimeZone) -> (Vec<&'a Session>, i64) {
     let by = by_uid(tasks);
-    let that_day = Since { after: i64::MIN, day: jiff::Timestamp::from_second(ticked).ok().and_then(|t| day_begins(t.to_zoned(zone.clone()).date(), zone)).unwrap_or(ticked) };
+    let that_day = day_of(ticked, zone);
+    let ours = family(tasks, &task.uid);
     let from = match routine_of(&by, task) {
         None => that_day,
         // A step still done: its routine's turn is open.
@@ -709,9 +795,19 @@ pub fn just_done<'a>(turns: &Path, task: &Task, tasks: &[Task], sessions: &'a [S
             }
         }
     };
-    let ours = family(tasks, &task.uid);
-    let held = sessions.iter().filter(|s| (ours.contains(s.task.as_str()) && s.start <= ticked && from.holds(s)) || crate::timelog::noted_at_the_tick(s, &task.uid, ticked)).collect();
-    (held, from.after)
+    // The turn before ended after this tick, by another device's clock: this one holds from its own tick at the latest.
+    let floor = from.after.min(ticked);
+    let held = sessions.iter().filter(|s| (ours.contains(s.task.as_str()) && s.start <= ticked && from.holds(s)) || crate::timelog::noted_at_the_tick(s, &task.uid, floor, ticked)).collect();
+    (held, floor)
+}
+
+/// The minutes on an invoice among those `correct_done_in` would read once
+/// `task`, open, is done at `ticked`: a total under them is refused, so it is
+/// asked before the tick is written.
+pub fn billed_if_done(task: &Task, tasks: &[Task], sessions: &[Session], ticked: i64, zone: &jiff::tz::TimeZone) -> u32 {
+    let by = by_uid(tasks);
+    let from = if routine_of(&by, task).is_none() { Some(day_of(ticked, zone)) } else { since_among(&by, task, zone, Some(ticked)) };
+    sessions_since(task, tasks, sessions, from).into_iter().filter(|s| !s.invoice.is_empty() && s.start <= ticked).fold(0, |sum, s| sum.saturating_add(s.minutes))
 }
 
 /// `began`; for the first turn kept of an older Sioul's record, which does not
@@ -859,15 +955,16 @@ pub fn all_in(dir: &Path) -> Vec<Ended> {
 /// `estimate`: the settings' estimate for a task that says none, given by the
 /// caller that holds the settings (review 22 R22-16).
 pub fn keep(before: &Task, after_text: &str, tasks: &[Task], zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
-    keep_in(&folder(), &crate::timelog::sessions(), before, after_text, tasks, zone, estimate)
+    keep_in(&folder(), &crate::timelog::sessions(), None, before, after_text, tasks, zone, estimate)
 }
 
-fn keep_in(turns: &Path, sessions: &[Session], before: &Task, after_text: &str, tasks: &[Task], zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn keep_in(turns: &Path, sessions: &[Session], stopped: Option<&str>, before: &Task, after_text: &str, tasks: &[Task], zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
     let Some(after) = crate::tasks::task_of_text(after_text, zone) else { return Ok(()) };
     // Its minutes (R3): the sessions of the turn, else its usual length (`amount::usual_of`, as every reader).
     let today = after.turn.and_then(|t| jiff::Timestamp::from_second(t.at).ok()).map_or_else(|| crate::zone::now().date(), |t| t.to_zoned(zone.clone()).date());
     let usual = crate::amount::usual_of(before, estimate, today);
-    match ended_with(before, &after, tasks, sessions, usual, zone) {
+    match ended_having(before, &after, tasks, sessions, stopped, usual, zone) {
         Some(turn) => record_in(turns, &turn),
         None => Ok(()),
     }
@@ -890,16 +987,19 @@ pub struct After {
 /// that ends (`timelog::stop_with_in`); each turn that ended is kept in the
 /// record (`keep`); and the steps of each routine that comes back open again
 /// (`steps_reopened`). One that fails never stops the next. `before`: every
-/// task as it was; `now` the instant of the tick, `estimate` the settings'.
-pub fn after_done(before: &[Task], done: &[String], now: &jiff::Zoned, estimate: u32) -> After {
-    after_done_in(&crate::timelog::folder(), &crate::stopped::Stopped::default_path(), &folder(), before, done, now, estimate)
+/// task as it was; `tick` the instant the tick is stamped with (a rule's is its
+/// moment's own, earlier than now), `estimate` the settings'. The timer stops
+/// at the real now, whatever the stamp: what it measured is never cut.
+pub fn after_done(before: &[Task], done: &[String], tick: &jiff::Zoned, estimate: u32) -> After {
+    after_done_in(&crate::timelog::folder(), &crate::stopped::Stopped::default_path(), &folder(), before, done, tick, crate::zone::now().timestamp().as_second(), estimate)
 }
 
-fn after_done_in(time: &Path, stopped: &Path, turns: &Path, before: &[Task], done: &[String], now: &jiff::Zoned, estimate: u32) -> After {
-    let zone = now.time_zone().clone();
+#[allow(clippy::too_many_arguments)]
+fn after_done_in(time: &Path, stopped: &Path, turns: &Path, before: &[Task], done: &[String], tick: &jiff::Zoned, now: i64, estimate: u32) -> After {
+    let zone = tick.time_zone().clone();
     let mut after = After::default();
     for uid in done {
-        match crate::timelog::stop_with_in(time, stopped, before, uid, now.timestamp().as_second()) {
+        match crate::timelog::stop_with_in(time, stopped, before, uid, now) {
             Ok(stopped) => after.stopped = after.stopped.take().or(stopped),
             Err(e) => after.problems.push(e),
         }
@@ -917,14 +1017,17 @@ fn after_done_in(time: &Path, stopped: &Path, turns: &Path, before: &[Task], don
     let tasks: Vec<Task> = before.iter().map(|t| if done.contains(&t.uid) { fresh(t).map_or_else(|| t.clone(), |(_, now)| now) } else { t.clone() }).collect();
     let sessions = crate::timelog::sessions_in(time);
     for was in routines {
-        let Some((text, is)) = fresh(was) else { continue };
-        if let Err(e) = keep_in(turns, &sessions, was, &text, &tasks, &zone, estimate) {
+        let Some((text, is)) = fresh(was) else {
+            after.problems.push(format!("{}: does not read after its tick", was.key));
+            continue;
+        };
+        if let Err(e) = keep_in(turns, &sessions, after.stopped.as_ref().map(Session::key).as_deref(), was, &text, &tasks, &zone, estimate) {
             after.problems.push(e);
         }
         if !is.status.is_open() {
             continue;
         }
-        for (path, reopened) in steps_reopened(&tasks, &is, &zone, now) {
+        for (path, reopened) in steps_reopened(&tasks, &is, &zone, tick) {
             let text = crate::files::read_to_string(&path).ok();
             match crate::vdir::write_item(&path, &reopened) {
                 Ok(()) => after.files.push(crate::agentwrites::FileChange { path, before: text, after: Some(reopened) }),
@@ -1142,7 +1245,7 @@ mod tests {
             crate::vdir::write_item(&file(uid), &crate::tasks::set_status(&written(uid), Status::Completed, &zone, &now).unwrap()).unwrap();
         }
         let ended = written("after-done-wash");
-        let after = after_done_in(&time, &stopped, &turns, &before, &["after-done-hang".to_string(), "after-done-wash".to_string()], &now, 30);
+        let after = after_done_in(&time, &stopped, &turns, &before, &["after-done-hang".to_string(), "after-done-wash".to_string()], &now, now.timestamp().as_second(), 30);
         assert!(after.problems.is_empty(), "{:?}", after.problems);
         assert!(crate::timelog::running_in(&time).is_none(), "the step's timer stops");
         assert_eq!(after.stopped.map(|s| (s.task, s.minutes)), Some(("after-done-load".to_string(), 12)));
@@ -1436,6 +1539,178 @@ mod tests {
 
     fn total(time: &Path) -> u32 {
         crate::timelog::sessions_in(time).iter().map(|s| s.minutes).sum()
+    }
+
+    /// Turns ticked close together (said after the fact, or by an agent): each keeps its own
+    /// minutes, though they cannot fit between its two ticks.
+    #[test]
+    fn turns_ticked_close_together_keep_each_their_time() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (root, time, turns) = kept_in("close");
+        for apart in [30, 300] {
+            let _ = std::fs::remove_dir_all(&root);
+            let (mut before, _) = laundry();
+            for n in 0..3 {
+                let tick = at("2026-03-04", 18, 0) + n * apart;
+                let after = Task { turn: Some(Turn { how: TurnEnd::Done, at: tick, day: Some(day("2026-03-04")) }), ..before.clone() };
+                let tasks = [after.clone()];
+                record_in(&turns, &ended_with(&before, &after, std::slice::from_ref(&before), &crate::timelog::sessions_in(&time), 40, &zone).unwrap()).unwrap();
+                correct_done_in(&time, &turns, &after, &tasks, tick, 30, "", &zone).unwrap();
+                correct_done_in(&time, &turns, &after, &tasks, tick, 40, "", &zone).unwrap();
+                before = after;
+            }
+            assert_eq!(total(&time), 120, "{apart} s apart");
+            assert_eq!(all_in(&turns).iter().map(|t| t.minutes).collect::<Vec<_>>(), [Some(40); 3]);
+            assert!(untimed(&all_in(&turns), &[before], &crate::timelog::sessions_in(&time), &zone).is_empty());
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A turn said longer than the time since the one before it, which was ticked without a minute:
+    /// that one keeps its estimate. Ticked by a clock late on the other's, it is said twice and
+    /// counted once.
+    #[test]
+    fn a_turn_said_longer_than_its_gap_leaves_the_one_before_as_it_is() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (root, time, turns) = kept_in("gap");
+        for (gap, first) in [(20 * 60, 40), (-120, 0)] {
+            let _ = std::fs::remove_dir_all(&root);
+            let (mut before, _) = laundry();
+            let first_tick = at("2026-03-04", 18, 0);
+            for (tick, said) in [(first_tick, [0, 0]), (first_tick + gap, [40, 30])] {
+                let after = Task { turn: Some(Turn { how: TurnEnd::Done, at: tick, day: Some(day("2026-03-04")) }), ..before.clone() };
+                let tasks = [after.clone()];
+                record_in(&turns, &ended_with(&before, &after, std::slice::from_ref(&before), &crate::timelog::sessions_in(&time), 40, &zone).unwrap()).unwrap();
+                for minutes in said.into_iter().filter(|m| *m > 0) {
+                    correct_done_in(&time, &turns, &after, &tasks, tick, minutes, "", &zone).unwrap();
+                }
+                before = after;
+            }
+            assert_eq!(total(&time), 30, "the last word alone");
+            if first > 0 {
+                let estimated = untimed(&all_in(&turns), &[before], &crate::timelog::sessions_in(&time), &zone);
+                assert_eq!(estimated.iter().map(|u| u.minutes).collect::<Vec<_>>(), [first]);
+            }
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A task done once, worked on two days: « Fait » and « Temps passé » are of the day of its tick;
+    /// the days before are never written. What was done, said alone, leaves the minutes.
+    #[test]
+    fn a_task_done_once_is_corrected_on_the_day_of_its_tick() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let tick = at("2026-03-04", 18, 0);
+        let report = ticked(Task { uid: "report".into(), ..Task::default() }, tick);
+        let (root, time, turns) = kept_in("two-days");
+        for s in [spent("report", tick - 86_400, 60), spent("report", tick - 1800, 30)] {
+            crate::timelog::record_in(&time, &s).unwrap();
+        }
+        let tasks = [report.clone()];
+        assert_eq!(said_done(&turns, &crate::timelog::sessions_in(&time), &report, &tasks, tick, &zone), Some((30, true)));
+        for minutes in [90, 100, 20] {
+            correct_done_in(&time, &turns, &report, &tasks, tick, minutes, "", &zone).unwrap();
+            assert_eq!(total(&time), 60 + minutes);
+        }
+        let before = crate::timelog::sessions_in(&time);
+        assert_eq!(before[0].minutes, 60, "the day before as it was");
+        assert_eq!(say_did_in(&time, &turns, &report, &tasks, tick, "the summary", &zone).unwrap(), 20);
+        let after = crate::timelog::sessions_in(&time);
+        assert_eq!(after.iter().map(|s| (s.start, s.minutes, s.did.as_str())).collect::<Vec<_>>(), [(before[0].start, 60, ""), (before[1].start, 20, "the summary")]);
+        assert!(say_did_in(&time, &turns, &Task { uid: "other".into(), ..report.clone() }, &tasks, tick, "x", &zone).is_err(), "no minute of its own");
+        assert_eq!(crate::timelog::sessions_in(&time), after);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A rule's tick is stamped with its moment, earlier than now: the timer stops at the real now.
+    /// A timer paused over midnight and stopped with the turn is that turn's, its minutes alone not
+    /// reaching the day. A record that does not read, a file that no longer does: each said.
+    #[test]
+    fn a_timer_stopped_with_its_turn_keeps_all_it_measured() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let moment = |t: i64| jiff::Timestamp::from_second(t).unwrap().to_zoned(zone.clone());
+        let (root, time, turns) = kept_in("stopped");
+        let stopped = root.join("stopped.toml");
+        let once = Task { uid: "cave".into(), ..Task::default() };
+        let tick = at("2026-03-04", 9, 0);
+        let run = |task: &str, start: i64, paused: i64| crate::timelog::keep_running_in(&time, Some(&crate::timelog::Running { task: task.into(), start, paused, ..Default::default() })).unwrap();
+        for (start, minutes) in [(tick + 3600, 60), (tick - 1800, 150)] {
+            run("cave", start, 0);
+            let after = after_done_in(&time, &stopped, &turns, std::slice::from_ref(&once), &["cave".to_string()], &moment(tick), tick + 7200, 30);
+            assert_eq!(after.stopped.map(|s| s.minutes), Some(minutes));
+        }
+        // Monday's turn went by itself; timed from 23:00, paused from 23:05 to 23:58, ticked at 00:20.
+        let file = root.join("wash.ics");
+        let edit = crate::tasks::TaskEdit { title: "wash".into(), repeat: "daily".into(), every: 1, start: "2026-03-03".into(), due: "2026-03-03".into(), tight: crate::tasks::Tight::Skips, ..Default::default() };
+        let text = crate::tasks::new_task(&edit, "wash", &zone, &moment(tick - 9 * 86_400)).unwrap();
+        crate::vdir::write_item(&file, &text).unwrap();
+        let wash = Task { key: file.to_string_lossy().into_owned(), ..crate::tasks::task_of_text(&text, &zone).unwrap() };
+        let tick = at("2026-03-03", 0, 20);
+        run("wash", at("2026-03-02", 23, 0), 53 * 60);
+        crate::vdir::write_item(&file, &crate::tasks::set_status(&text, Status::Completed, &zone, &moment(tick)).unwrap()).unwrap();
+        let done = |turns: &Path| after_done_in(&time, &stopped, turns, std::slice::from_ref(&wash), &["wash".to_string()], &moment(tick), tick, 40);
+        assert!(done(&turns).problems.is_empty());
+        let kept = all_in(&turns);
+        assert_eq!(kept.iter().map(|t| (t.minutes, t.known.as_str())).collect::<Vec<_>>(), [(Some(27), MEASURED)]);
+        let now = [crate::tasks::task_of_text(&std::fs::read_to_string(&file).unwrap(), &zone).unwrap()];
+        let of_wash = || crate::timelog::sessions_in(&time).iter().filter(|s| s.task == "wash").map(|s| s.minutes).sum::<u32>();
+        correct_done_in(&time, &turns, &now[0], &now, tick, 30, "", &zone).unwrap();
+        assert_eq!(of_wash(), 30, "« Temps passé » reads it too");
+        // What fails is said.
+        let broken = root.join("broken");
+        std::fs::create_dir_all(&broken).unwrap();
+        std::fs::write(broken.join("2026.toml"), "not a year").unwrap();
+        assert_eq!(done(&broken).problems.len(), 1);
+        std::fs::write(&file, "no task").unwrap();
+        assert_eq!(done(&turns).problems.len(), 1, "a routine that no longer reads");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// « Pas aujourd'hui » with a timer running: a whole minute in, the turn ends done; under it,
+    /// the turn is skipped. A step's timer counts, one on another task never.
+    #[test]
+    fn a_timer_a_minute_in_ends_the_turn_done() {
+        let wash = Task { tight: crate::tasks::Tight::Skips, ..daily("wash", "2026-03-04") };
+        let tasks = [wash.clone(), step("load", "wash", 5), daily("other", "2026-03-04")];
+        let now = at("2026-03-04", 9, 0);
+        let run = |task: &str, seconds: i64| crate::timelog::Running { task: task.into(), start: now - seconds, ..Default::default() };
+        let enough = |spent: &[(&str, u32)], running: Option<crate::timelog::Running>| enough_now(&wash, &tasks, &spent.iter().map(|(t, m)| ((*t).to_string(), *m)).collect(), running.as_ref(), now);
+        assert!(!enough(&[], None) && !enough(&[], Some(run("load", 59))) && !enough(&[], Some(run("other", 600))));
+        assert!(enough(&[], Some(run("load", 60))) && enough(&[], Some(run("wash", 600))) && enough(&[("load", 1)], None));
+        assert_eq!(above(&by_uid(&tasks), "load"), ["load", "wash"]);
+    }
+
+    /// A step corrected once its chore was ticked: the turn's record follows, what it counted at
+    /// that step's estimate taken off.
+    #[test]
+    fn a_step_corrected_after_its_chore_changes_the_turn() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (before, after) = laundry();
+        let tick = at("2026-03-04", 18, 0);
+        let then = vec![before.clone(), step("load", "laundry", 5), ticked(step("hang", "laundry", 15), tick - 60), ticked(step("fold", "laundry", 8), tick - 60)];
+        let (root, time, turns) = kept_in("step-after");
+        crate::timelog::record_in(&time, &spent("load", tick - 7200, 10)).unwrap();
+        record_in(&turns, &ended_with(&before, &after, &then, &crate::timelog::sessions_in(&time), 40, &zone).unwrap()).unwrap();
+        assert_eq!((all_in(&turns)[0].minutes, all_in(&turns)[0].estimated), (Some(33), Some(23)));
+        let now = vec![after, then[1].clone(), step("hang", "laundry", 15), step("fold", "laundry", 8)];
+        correct_done_in(&time, &turns, &now[2], &now, done_at(&now[2], &now).unwrap(), 5, "", &zone).unwrap();
+        let turn = all_in(&turns).remove(0);
+        assert_eq!((turn.minutes, turn.estimated, turn.estimated_steps), (Some(23), Some(8), BTreeMap::from([("fold".to_string(), 8)])));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// What an invoice holds of a task or of a routine's open turn, known before it is ticked; the
+    /// turns before are not of it.
+    #[test]
+    fn what_is_billed_is_known_before_the_tick() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (before, _) = laundry();
+        let tick = at("2026-03-04", 18, 0);
+        let billed = |task: &str, start: i64, minutes: u32| Session { invoice: "2026-1".into(), ..spent(task, start, minutes) };
+        let tasks = [before.clone(), step("load", "laundry", 5)];
+        let sessions = [billed("laundry", at("2026-03-02", 8, 0), 60), billed("load", tick - 3600, 45), spent("laundry", tick - 600, 5)];
+        assert_eq!(billed_if_done(&before, &tasks, &sessions, tick, &zone), 45);
+        assert_eq!(billed_if_done(&Task { uid: "laundry".into(), ..Task::default() }, &tasks, &sessions, tick, &zone), 45, "a task done once: that day's");
     }
 
     /// « Ça saute » done before its own day: the time of that day, and of the days since its last

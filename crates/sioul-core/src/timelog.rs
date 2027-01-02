@@ -326,9 +326,13 @@ impl Uncorrected {
 
 /// Whether `s` is what « Temps passé » noted on `task`, ticked done at
 /// `done_at`: typed, marked done, and lasting until the tick. Time noted by
-/// hand elsewhere is never marked done.
-pub fn noted_at_the_tick(s: &Session, task: &str, done_at: i64) -> bool {
-    s.task == task && s.kind == Some(Kind::Typed) && s.done && s.start <= done_at && s.start + i64::from(s.minutes) * 60 > done_at - 60
+/// hand elsewhere is never marked done. One begun before `floor`, when the turn
+/// before ended, is that turn's, even when it lasts past this tick (two turns
+/// ticked close together); unless it ends at the tick itself, as an older Sioul
+/// placed it.
+pub fn noted_at_the_tick(s: &Session, task: &str, floor: i64, done_at: i64) -> bool {
+    let end = s.start.saturating_add(i64::from(s.minutes) * 60);
+    s.task == task && s.kind == Some(Kind::Typed) && s.done && s.start <= done_at && end > done_at - 60 && (s.start >= floor || end == done_at)
 }
 
 /// « Temps passé » after « Fait » (tasks-availability §4.5, §7.2): `minutes`
@@ -339,8 +343,8 @@ pub fn noted_at_the_tick(s: &Session, task: &str, done_at: i64) -> bool {
 ///
 /// More goes on the task itself: on what an earlier correction noted, else its
 /// last stretch timed (`Kind::Corrected`), else one noted by hand
-/// (`Kind::Typed`) that lasts until the tick, marked done, begun at `floor` at
-/// the earliest. Less comes off what an earlier correction noted, then the last
+/// (`Kind::Typed`) that lasts until the tick, marked done, begun after `floor`, whose
+/// second is the turn before's. Less comes off what an earlier correction noted, then the last
 /// stretch timed and those before it, then those noted by hand: a minute left
 /// to each while the total allows it, none after. A stretch on an invoice
 /// counts in the total and is never written; those alone above `minutes`:
@@ -356,14 +360,14 @@ pub fn correct_total_in(dir: &Path, held: &[&Session], task: &str, floor: i64, d
     }
     let was: Vec<&Session> = held.iter().copied().filter(|s| s.invoice.is_empty()).collect();
     let mut now: Vec<Session> = was.iter().map(|s| (*s).clone()).collect();
-    let noted: Vec<bool> = was.iter().map(|s| noted_at_the_tick(s, task, done_at)).collect();
+    let noted: Vec<bool> = was.iter().map(|s| noted_at_the_tick(s, task, floor, done_at)).collect();
     let (wanted, total) = (minutes - billed, sum(&mut now.iter().map(|s| s.minutes)));
     // Lasting until the tick, as far as the turn goes back; never the key of another stretch,
     // which every other writer names a stretch by.
     let every = sessions_in(dir);
     let placed = |minutes: u32| {
-        let mut s = Session { task: task.to_string(), start: (done_at - i64::from(minutes) * 60).max(floor).min(done_at), minutes, done: true, kind: Some(Kind::Typed), ..Session::default() };
-        while every.iter().any(|o| o.key() == s.key() && !(o.invoice.is_empty() && noted_at_the_tick(o, task, done_at))) {
+        let mut s = Session { task: task.to_string(), start: (done_at - i64::from(minutes) * 60).max(floor.saturating_add(1)).min(done_at), minutes, done: true, kind: Some(Kind::Typed), ..Session::default() };
+        while every.iter().any(|o| o.key() == s.key() && !(o.invoice.is_empty() && noted_at_the_tick(o, task, floor, done_at))) {
             s.start += 1;
         }
         s
@@ -481,8 +485,17 @@ fn replace_in(dir: &Path, changes: &[(&Session, Option<&Session>)], added: Optio
 /// minutes are in the turn that ends. Kept with the line left at a pause, as
 /// every Stop. None when nothing of it ran.
 pub fn stop_with_in(dir: &Path, stopped: &Path, tasks: &[crate::tasks::Task], uid: &str, now: i64) -> Result<Option<Session>, String> {
+    stop_of_in(dir, stopped, tasks, uid, now, true)
+}
+
+/// `stop_with_in` for a turn that is skipped: its time is kept, its task not done.
+pub fn stop_undone_in(dir: &Path, stopped: &Path, tasks: &[crate::tasks::Task], uid: &str, now: i64) -> Result<Option<Session>, String> {
+    stop_of_in(dir, stopped, tasks, uid, now, false)
+}
+
+fn stop_of_in(dir: &Path, stopped: &Path, tasks: &[crate::tasks::Task], uid: &str, now: i64, done: bool) -> Result<Option<Session>, String> {
     let Some(running) = running_in(dir).filter(|r| !r.task.is_empty() && crate::turns::family(tasks, uid).contains(r.task.as_str())) else { return Ok(None) };
-    stop_in(dir, stopped, now, running.task == uid, "")
+    stop_in(dir, stopped, now, done && running.task == uid, "")
 }
 
 /// Takes out the sessions `keys` names (time noted by mistake).
@@ -912,7 +925,7 @@ mod tests {
     /// `correct_total_in` over the stretches of `task` and its `steps` begun from `from` to the tick.
     fn correct_from(dir: &Path, task: &str, steps: &BTreeSet<&str>, from: i64, tick: i64, minutes: u32, did: &str) -> Result<(), Uncorrected> {
         let all = sessions_in(dir);
-        let held: Vec<&Session> = all.iter().filter(|s| noted_at_the_tick(s, task, tick) || ((s.task == task || steps.contains(s.task.as_str())) && s.start >= from && s.start <= tick)).collect();
+        let held: Vec<&Session> = all.iter().filter(|s| noted_at_the_tick(s, task, i64::MIN, tick) || ((s.task == task || steps.contains(s.task.as_str())) && s.start >= from && s.start <= tick)).collect();
         correct_total_in(dir, &held, task, i64::MIN, tick, minutes, did)
     }
 

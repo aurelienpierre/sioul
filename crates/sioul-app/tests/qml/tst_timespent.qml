@@ -95,6 +95,30 @@ Item {
             tryVerify(() => !spent.opened)
         }
 
+        // Measured minutes left as they were are not sent: what was done alone is. About its
+        // estimate, « Garder » says them. The title names the day, or a routine's turn.
+        function test_minutes_left_as_they_were_are_not_sent() {
+            const spent = createTemporaryObject(spentComponent, root)
+            const title = () => Array.from(spent.column.children).find(c => String(c.text).startsWith("done-")).text
+            const kept = (minutes, measured, turn, more) => {
+                mock.kept = []
+                spent.ask("zz-shop", minutes, measured, turn)
+                tryVerify(() => spent.opened)
+                if (more)
+                    child(spent.column, "timeSpentMore").clicked()
+                child(spent.column, "timeSpentDid").text = "Zz bread"
+                child(spent.column, "timeSpentKeep").clicked()
+                tryVerify(() => !spent.visible)
+                return mock.kept
+            }
+            compare(kept(1500, true, false, false), [["zz-shop", 0, "Zz bread"]])
+            compare(title(), "done-day-title")
+            compare(kept(3, true, true, false), [["zz-shop", 0, "Zz bread"]])
+            compare(title(), "done-time-title")
+            compare(kept(20, true, false, true), [["zz-shop", 25, "Zz bread"]])
+            compare(kept(20, false, false, false), [["zz-shop", 20, "Zz bread"]], "about its estimate: said")
+        }
+
         function test_escape_writes_nothing() {
             const spent = createTemporaryObject(spentComponent, root)
             spent.ask("zz-call", 0)
