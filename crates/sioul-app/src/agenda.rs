@@ -2588,7 +2588,7 @@ pub(crate) mod tests {
         let replan = &work[work.find("fn replan_now(").unwrap()..];
         let replan = &replan[..replan.find("\n}\n").unwrap()];
         assert!(replan.contains("if !published {\n            crate::agenda::show_agenda(&qt, shared);"), "not published: the agenda asked");
-        assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, &shared);"), "published: the agenda asked");
+        assert!(replan.contains("due.published();\n        crate::agenda::show_agenda(&qt, shared);"), "published: the agenda asked");
     }
 
     /// The Agenda's one state in the grids (22 December 2026): nothing set, every

@@ -251,7 +251,7 @@ pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
         draft.signature_below = false;
         return;
     }
-    let closing = before.trim().is_empty() || before.ends_with("\n\n") || before.trim_end_matches('\n').lines().next_back().is_some_and(closes_here);
+    let closing = before.trim().is_empty() || before.lines().next_back().is_some_and(|line| line.trim().is_empty()) || before.trim_end_matches('\n').lines().next_back().is_some_and(closes_here);
     if !form.contains('\n') && !closing {
         return;
     }

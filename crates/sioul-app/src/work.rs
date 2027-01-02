@@ -7363,7 +7363,7 @@ mod tests {
         let source = include_str!("work.rs");
         let replan = &source[source.find("fn replan_now(").unwrap()..];
         let replan = &replan[..replan.find("\n}\n").unwrap()];
-        assert!(replan.contains("routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date())") && replan.contains("crate::taskwrites::reopen(&qt, &shared, &uid)"), "the re-plan asks the queue");
+        assert!(replan.contains("routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date())") && replan.contains("crate::taskwrites::reopen(&qt, shared, &uid)"), "the re-plan asks the queue");
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 

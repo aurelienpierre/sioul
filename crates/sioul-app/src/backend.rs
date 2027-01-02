@@ -16123,7 +16123,7 @@ mod tests {
         assert!(!code.contains(&["fn persons_made(", "self: &Sioul"].concat()) && !code.contains(&["fn persons_made(", "&self"].concat()), "no synchronous reader");
         assert!(code.contains("\"persons-made\" => Arc::new(crate::persons::made_card),"));
         let said = code.split("    fn persons_made_said(&self) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
-        assert!(said.contains("form_writes.put(") && said.contains("crate::persons::made_said()"), "{said}");
+        assert!(said.contains("form_writes.put(") && said.contains("crate::persons::made_said"), "{said}");
         let porch = std::fs::read_to_string(dir.join("qml/PorchPage.qml")).unwrap();
         assert!(porch.contains("kind: \"persons-made\"") && !porch.contains("sioul.personsMade("), "the Porch asks it");
         for (gone, door, act) in doors {
