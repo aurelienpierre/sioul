@@ -231,8 +231,6 @@ const EVENT_READ_AS: &[(&str, &str)] = &[
     ("related", "relations"),
     ("people", "participants"),
     ("guests", "participants"),
-    ("declined_by", "participants"),
-    ("organizer", "participants"),
     ("cancelled", "status"),
     ("tentative", "status"),
     ("task", "task_block"),

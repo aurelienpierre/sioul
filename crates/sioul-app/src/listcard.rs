@@ -269,7 +269,9 @@ pub(crate) fn moved(from: &str, to: &str) {
     if !on() {
         return;
     }
-    changing(false, |cards| followed(cards, from, to));
+    let (from, to) = (from.to_string(), to.to_string());
+    // Off the window's thread, which waits a second at most for a lock the background may hold longer.
+    crate::spawn_named("listcard", move || changing(false, |cards| followed(cards, &from, &to)));
 }
 
 fn followed(cards: &mut Cards, from: &str, to: &str) {
@@ -475,10 +477,19 @@ fn show(id: &str, key: &str) -> Value {
         return json!({});
     }
     // A file that does not open for good would leave every card without its list: put aside, the
-    // other cards choose theirs again.
-    if kept().is_err()
-        && let Err(e) = crate::kept::set_aside(FILE)
-    {
+    // other cards choose theirs again. Not one that could not be read this once (Android's store of
+    // keys busy): looked at again for two seconds.
+    for wait in [100, 300, 600, 1000] {
+        if kept().is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+    }
+    let aside = {
+        let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+        sioul_core::filelock::with_lock(&sioul_core::config::state_dir().join(FILE), || if kept().is_err() { crate::kept::set_aside(FILE) } else { Ok(()) })
+    };
+    if let Err(e) = aside {
         eprintln!("sioul: list cards: {e}");
     }
     changing(true, |cards| {

@@ -87,6 +87,8 @@ SafeDialog {
     // Files being attached off the window's thread (`actOff` "letter-attach"): the editor waits,
     // so that nothing typed meanwhile is lost under the source the answer brings.
     property bool attaching: false
+    // The letter they go to, `{id, stamp}`, as it was last written.
+    property var attachesTo: null
     // Acts whose answer the editor waits for, made off the window's thread (ActsOff.qml): a
     // file chosen looked at, files attached; a phone's document is copied first there.
     readonly property ActsOff actsOff: ActsOff {
@@ -141,6 +143,8 @@ SafeDialog {
     function begin(id) {
         renderTimer.stop()
         editor.shownCount += 1
+        editor.attaching = false
+        editor.attachesTo = null
         editor.rendering = false
         editor.letterId = id
         editor.folder = ""
@@ -319,6 +323,10 @@ SafeDialog {
         // Made while its recipient may be half typed: named again once it is asked for.
         if (quiet === true && editor.letterId === "")
             editor.namedEarly = true
+        if (editor.attachesTo !== null && editor.attachesTo.id === editor.letterId) {
+            editor.attachesTo.id = done.id
+            editor.attachesTo.stamp = done.stamp || ""
+        }
         editor.letterId = done.id
         editor.pdf = done.pdf
         editor.stamp = done.stamp || ""
@@ -333,8 +341,11 @@ SafeDialog {
 
     // Saved, and what is shown is what its folder holds, before it is printed, sent or copied:
     // changed by another writer meanwhile, the letter shows as it is now, and nothing else is done.
-    function settled() {
+    // `printed`: its PDF leaves, and is made again unless it just was: another device's source may
+    // have come without it.
+    function settled(printed) {
         const id = editor.letterId
+        const fresh = editor.dirty
         if (!editor.save() || (id !== "" && editor.letterId !== id))
             return false
         if (editor.letterId === "")
@@ -344,8 +355,12 @@ SafeDialog {
             editor.problem = now.error
             return false
         }
-        if ((now.stamp || "") === editor.stamp && now.state === editor.letterState)
-            return true
+        if ((now.stamp || "") === editor.stamp && now.state === editor.letterState) {
+            if (printed !== true || fresh || editor.frozen)
+                return true
+            editor.dirty = true
+            return editor.save()
+        }
         editor.show(editor.letterId, now)
         // Its PDF made again from this source before it leaves.
         editor.dirty = !editor.frozen
@@ -366,7 +381,7 @@ SafeDialog {
 
     // Export: saved, then the PDF opened in the system's reader, to print it or keep a copy.
     function exportPdf() {
-        if (!editor.settled() || editor.pdf === "")
+        if (!editor.settled(true) || editor.pdf === "")
             return
         Qt.openUrlExternally(editor.theme.fileUrl(editor.pdf))
     }
@@ -378,7 +393,7 @@ SafeDialog {
 
     // La Poste's page for an online registered letter, and the PDF's folder to drop it from.
     function sendOnline() {
-        if (!editor.settled())
+        if (!editor.settled(true))
             return
         Qt.openUrlExternally(editor.sioul.letterLaPoste())
         editor.openFolder()
@@ -433,6 +448,23 @@ SafeDialog {
         editor.fields = read.fields
         editor.body = read.body
         return true
+    }
+
+    // Files attached to a letter closed meanwhile, another one shown since: written in their own.
+    function attachedLate(whose, made) {
+        let error = made.error || ""
+        if ((made.source || "") !== "") {
+            const done = JSON.parse(editor.sioul.letterSave(whose.id, made.source, "", whose.stamp))
+            error = done.error || error
+            if (!done.error) {
+                editor.saved(done.id)
+                // The same one, opened again: as it is now.
+                if (editor.opened && editor.letterId === whose.id && !editor.dirty)
+                    editor.openLetter(whose.id)
+            }
+        }
+        if (error !== "")
+            editor.sioul.status = error
     }
 
     // A source an attachment's action changed (`{source, error}`): shown, then saved.
@@ -1376,9 +1408,17 @@ SafeDialog {
             // Copied off the window's thread, the editor waiting; the first that fails stops the
             // rest, the ones before kept and the problem said.
             const asked = { id: editor.letterId, source: editor.source, items: attached }
+            const count = editor.shownCount
+            const whose = { id: asked.id, stamp: editor.stamp }
             editor.attaching = true
+            editor.attachesTo = whose
             editor.actsOff.act("letter-attach", asked, () => attachDialog.attachEach(asked), made => {
+                if (count !== editor.shownCount) {
+                    editor.attachedLate(whose, made)
+                    return
+                }
                 editor.attaching = false
+                editor.attachesTo = null
                 editor.adopt({ source: made.source || asked.source, error: "" })
                 if ((made.error || "") !== "")
                     editor.problem = made.error
@@ -1658,6 +1698,11 @@ SafeDialog {
         }
 
         function confirm() {
+            // Changed by another writer while the day was typed: shown as it is now, still a draft.
+            if (!editor.settled()) {
+                sentDialog.close()
+                return
+            }
             const wrong = editor.sioul.letterMarkSent(editor.letterId, sentDay.text, sentHow.currentValue, sentTracking.text)
             if (wrong !== "") {
                 sentProblem.text = wrong

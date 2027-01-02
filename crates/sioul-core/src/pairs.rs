@@ -148,19 +148,10 @@ pub fn appointments_of(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String,
 /// which are still here and park nothing (`switched_off_events`). A copy the
 /// pages show wins over one of an account switched off. The date follows
 /// the pages' events alone (`upkeep`): a copy left in an account switched
-/// off never moves it. One you declined is no appointment of yours: what
-/// prepares it is parked as a cancelled one's, and nothing is set aside.
+/// off never moves it. One you declined stays one: what
+/// prepares it is laid as any other task, with no time to leave (`dayview`).
 pub fn appointments_here(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String, Appointment> {
     let mut all = appointments_of(events, zone);
-    let own = agenda::own_addresses();
-    for event in events.iter().filter(|e| e.declined(&own)) {
-        // In another calendar too, where it stands without that answer: kept.
-        if !events.iter().any(|e| e.uid == event.uid && !e.cancelled && !e.declined(&own))
-            && let Some(appointment) = all.get_mut(&event.uid)
-        {
-            appointment.cancelled = true;
-        }
-    }
     for (uid, appointment) in appointments_of(&switched_off_events(zone), zone) {
         all.entry(uid).or_insert(appointment);
     }
@@ -2957,10 +2948,9 @@ mod tests {
     }
 
     /// One kept in two calendars is cancelled for the plan only when no copy stands, whichever is
-    /// read last. One you declined parks what prepares it; another guest's answer, your other
-    /// address declining your own meeting, or a series with a time of its own answer, do not.
+    /// read last. One you declined parks nothing: sending excuses, giving a file back are still to do.
     #[test]
-    fn what_you_declined_is_no_appointment_to_prepare() {
+    fn an_appointment_in_two_calendars_or_declined_still_has_its_preparation() {
         let zone = zone();
         let event = |uid: &str, more: &str| {
             let text = read_event(uid, "20261103T130000Z").replace("SUMMARY:", &format!("{more}SUMMARY:"));
@@ -2972,14 +2962,8 @@ mod tests {
         }
         assert!(appointments_of(&[cancelled.clone(), cancelled], &zone)["two"].cancelled);
         agenda::own_addresses_here(Some(&["you@example.org", "other@example.org"]));
-        let invited = |organizer: &str, who: &str, answer: &str| event("asked", &format!("ORGANIZER:mailto:{organizer}\r\nATTENDEE;PARTSTAT={answer}:mailto:{who}\r\n"));
-        let parked = |events: &[EventRef]| appointments_here(events, &zone)["asked"].cancelled;
-        let no = invited("camille@example.org", "You@example.org", "DECLINED");
-        assert!(parked(std::slice::from_ref(&no)));
-        assert!(!parked(&[invited("camille@example.org", "you@example.org", "ACCEPTED")]));
-        assert!(!parked(&[invited("camille@example.org", "sam@example.org", "DECLINED")]), "another guest");
-        assert!(!parked(&[invited("you@example.org", "other@example.org", "DECLINED")]), "your own meeting");
-        assert!(!parked(&[no, event("asked", "")]), "it stands in another calendar");
+        let no = event("asked", "ORGANIZER:mailto:camille@example.org\r\nATTENDEE;PARTSTAT=DECLINED:mailto:you@example.org\r\n");
+        assert!(!appointments_here(&[no], &zone)["asked"].cancelled);
         agenda::own_addresses_here(None);
     }
 

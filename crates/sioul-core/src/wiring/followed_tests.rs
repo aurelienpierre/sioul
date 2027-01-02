@@ -1282,6 +1282,13 @@ fn an_appointment_in_two_calendars_is_cancelled_when_no_copy_stands() {
             assert!(look().is_empty(), "one copy stands");
         }
         assert_eq!(std::fs::read(tasks.dir.join(format!("{go}.ics"))).unwrap(), before, "nothing written");
+        // The one that stands half written for a moment: as it was.
+        let standing = other.dir.join(format!("{uid}.ics"));
+        let text = std::fs::read(&standing).unwrap();
+        std::fs::write(&standing, &text[..60]).unwrap();
+        assert!(look().is_empty(), "there, not read");
+        std::fs::write(&standing, &text).unwrap();
+        assert!(look().is_empty());
         stands(&other, uid, true, "2026-11-23T10:00");
         assert_eq!(look(), ["unprepared", "unprepared"], "no copy stands");
         assert!(look().is_empty() && !status(&tasks, go).is_open());
@@ -1289,6 +1296,30 @@ fn an_appointment_in_two_calendars_is_cancelled_when_no_copy_stands() {
         assert_eq!(look(), ["prepared-again", "prepared-again"]);
         assert!(look().is_empty() && status(&tasks, go).is_open());
     }
+    for gone in [&one.dir, &other.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// An appointment removed from a calendar whose other ones are all in another calendar too is gone.
+#[test]
+fn one_removed_beside_events_kept_twice_is_seen_gone() {
+    let dir = scratch("beside-copies");
+    let (one, path) = appointment_alone("beside-copies");
+    let other = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "beside-copies shared", None, &["VEVENT"]).unwrap();
+    let tasks = preparation_of("beside-copies");
+    let _ = std::fs::remove_file(&path);
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    stands(&one, "beside-copies-both", false, "2026-11-10T08:00");
+    // The one read, by its later stamp.
+    stands(&other, "beside-copies-both", false, "2026-11-11T08:00");
+    stands(&one, "beside-copies-alone", false, "2026-11-10T08:00");
+    let mut look = || pass_over(&dir, "desk", &BOTH, &[&one, &other], &tasks, crate::moves::Pull::default(), &mut memory);
+    look();
+    std::fs::remove_file(one.dir.join("beside-copies-alone.ics")).unwrap();
+    look();
+    let seen: Vec<&String> = memory.seen.keys().filter(|a| a.starts_with("sioul:event/")).collect();
+    assert_eq!(seen, ["sioul:event/beside-copies-both"]);
     for gone in [&one.dir, &other.dir, &tasks.dir, &dir] {
         let _ = std::fs::remove_dir_all(gone);
     }
