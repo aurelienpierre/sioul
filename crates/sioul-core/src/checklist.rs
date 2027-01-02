@@ -377,35 +377,56 @@ pub fn appended(notes: &str, text: &str, mark: Mark, detail: &[String]) -> Strin
 
 /// `given`, notes written over `before`: an item of the same words keeps the tick it has in
 /// `before` when `given` has it to do (a tick is never lost: `ticked` takes it away); every other
-/// byte as given. Of several items of the same words, those of the same mark are matched first,
-/// then the others in order.
-pub fn with_ticks(before: &str, given: &str) -> String {
-    let old = items(before);
+/// byte as given. Items of the same words are matched in their own group first, in order, then
+/// anywhere; a group that holds them with the same marks in another order is as given. An item of
+/// `before` on a line of `hidden` is matched by none.
+pub fn with_ticks(before: &str, given: &str, hidden: &[bool]) -> String {
+    let old: Vec<Item> = items(before).into_iter().filter(|i| !hidden.get(i.line).copied().unwrap_or(false)).collect();
     let new = items(given);
-    let same = |a: &Item, b: &Item| crate::words::folded(&a.text) == crate::words::folded(&b.text);
+    let words = |i: &Item| crate::words::folded(&i.text);
+    let place = |i: &Item| (crate::words::folded(&i.group), words(i));
     let mut taken = vec![false; old.len()];
-    let mut met = vec![false; new.len()];
-    for (item, met) in new.iter().zip(met.iter_mut()) {
-        if let Some(at) = (0..old.len()).find(|&i| !taken[i] && old[i].mark == item.mark && same(&old[i], item)) {
-            (taken[at], *met) = (true, true);
+    let mut marks: Vec<Option<Mark>> = vec![None; new.len()];
+    for at in 0..new.len() {
+        if new[..at].iter().any(|i| place(i) == place(&new[at])) {
+            continue;
+        }
+        let was: Vec<usize> = (0..old.len()).filter(|&i| place(&old[i]) == place(&new[at])).collect();
+        let now: Vec<usize> = (at..new.len()).filter(|&i| place(&new[i]) == place(&new[at])).collect();
+        let sorted = |mut marks: Vec<Mark>| {
+            marks.sort();
+            marks
+        };
+        let as_given = sorted(was.iter().map(|&i| old[i].mark).collect()) == sorted(now.iter().map(|&i| new[i].mark).collect());
+        for (&i, &j) in was.iter().zip(&now) {
+            taken[i] = true;
+            marks[j] = Some(if as_given { new[j].mark } else { old[i].mark });
+        }
+    }
+    for at in 0..new.len() {
+        if marks[at].is_none()
+            && let Some(i) = (0..old.len()).find(|&i| !taken[i] && words(&old[i]) == words(&new[at]))
+        {
+            taken[i] = true;
+            marks[at] = Some(old[i].mark);
         }
     }
     let mut out = given.to_string();
-    for item in new.iter().zip(&met).filter(|(item, met)| !**met && item.mark == Mark::Open).map(|(item, _)| item) {
-        if let Some(at) = (0..old.len()).find(|&i| !taken[i] && same(&old[i], item)) {
-            taken[at] = true;
-            out = ticked(&out, item.line, old[at].mark).unwrap_or(out);
+    for (item, mark) in new.iter().zip(marks) {
+        if let Some(mark) = mark.filter(|m| item.mark == Mark::Open && *m != Mark::Open) {
+            out = ticked(&out, item.line, mark).unwrap_or(out);
         }
     }
     out
 }
 
 /// The words of the items of `before` that `after` no longer holds, in order; as many of the same
-/// words as are gone.
-pub fn gone(before: &str, after: &str) -> Vec<String> {
+/// words as are gone. Those on a line of `hidden` are left out.
+pub fn gone(before: &str, after: &str, hidden: &[bool]) -> Vec<String> {
     let mut left: Vec<String> = items(after).iter().map(|i| crate::words::folded(&i.text)).collect();
     items(before)
         .into_iter()
+        .filter(|i| !hidden.get(i.line).copied().unwrap_or(false))
         .filter(|i| {
             let folded = crate::words::folded(&i.text);
             left.iter().position(|l| *l == folded).map(|at| left.swap_remove(at)).is_none()
@@ -1081,17 +1102,23 @@ mod tests {
         let before = "Bring:\n- [x] Carte Vitale\n- [-] Scarf\n\nThen call.\n\n1. [ ] Ask the price\n2. [x] Écharpe";
         // Two lists, words between them, each kept where it is; an item given to do keeps its tick.
         let given = "Early.\n\nBring:\n* [ ] carte vitale\n- [ ] Scarf\n- [ ] Keys\n\nThen write.\n\n1. [x] Ask the price\n2. [ ] echarpe";
-        let kept = with_ticks(before, given);
+        let kept = with_ticks(before, given, &[]);
         assert_eq!(kept, "Early.\n\nBring:\n* [x] carte vitale\n- [-] Scarf\n- [ ] Keys\n\nThen write.\n\n1. [x] Ask the price\n2. [x] echarpe");
-        assert_eq!(gone(before, &kept), Vec::<String>::new());
-        assert_eq!(with_ticks(before, before), before);
+        assert_eq!(gone(before, &kept, &[]), Vec::<String>::new());
+        assert_eq!(with_ticks(before, before, &[]), before);
         // Two of the same words: each its own mark, whatever the order.
-        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [x] A"), "- [ ] A\n- [x] A");
-        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [ ] A"), "- [ ] A\n- [x] A");
+        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [x] A", &[]), "- [ ] A\n- [x] A");
+        assert_eq!(with_ticks("- [x] A\n- [ ] A", "- [ ] A\n- [ ] A", &[]), "- [x] A\n- [ ] A");
+        // The same words in two lists: each list its own ticks.
+        let two = "Outbound:\n- [x] Passport\n\nReturn:\n- [ ] Passport";
+        assert_eq!(with_ticks(two, "Outbound:\n- [ ] Passport\n\nReturn:\n- [ ] Passport\n- [ ] Keys", &[]), format!("{two}\n- [ ] Keys"));
+        // A hidden line: matched by none, never said gone.
+        assert_eq!(with_ticks("- [x] A", "- [ ] A", &[true]), "- [ ] A");
+        assert_eq!(gone("- [x] A\n- [ ] B", "", &[true, false]), ["B"]);
         // A line drawn in a block of code is no item.
-        assert_eq!(with_ticks("- [x] A", "```\n- [ ] A\n```"), "```\n- [ ] A\n```");
-        assert_eq!(gone("- [x] A\n- [ ] A\n- [ ] B\n- [ ] C", "- [ ] c\n- [x] A"), ["A", "B"]);
-        assert_eq!(gone("Words.", ""), Vec::<String>::new());
+        assert_eq!(with_ticks("- [x] A", "```\n- [ ] A\n```", &[]), "```\n- [ ] A\n```");
+        assert_eq!(gone("- [x] A\n- [ ] A\n- [ ] B\n- [ ] C", "- [ ] c\n- [x] A", &[]), ["A", "B"]);
+        assert_eq!(gone("Words.", "", &[]), Vec::<String>::new());
     }
 
     #[test]

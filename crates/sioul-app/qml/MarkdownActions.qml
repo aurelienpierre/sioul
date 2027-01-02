@@ -164,9 +164,37 @@ QtObject {
         return { from: from, to: to }
     }
 
+    // The length of the address written at `i` (« https://… », « www.… », a mail address, any between < and >); 0 for none.
+    function addressAt(text, i, to) {
+        const c = text[i]
+        if (c === "<") {
+            const held = /^<(?:[a-z][a-z0-9+.-]+:[^\s<>]*|[a-z0-9._+-]+@[a-z0-9.-]+)>/i.exec(text.slice(i, Math.min(to, i + 4000)))
+            return held ? held[0].length : 0
+        }
+        if (!/[a-z0-9]/i.test(c) || (i > 0 && /[a-z0-9]/i.test(text[i - 1])))
+            return 0
+        if (/[hw]/i.test(c)) {
+            const bare = /^(?:https?:\/\/|www\.)[^\s<>\[\]`]+/i.exec(text.slice(i, Math.min(to, i + 4000)))
+            if (bare) {
+                // The signs at its end are the sentence's, and the mark of a parenthesis it does not open.
+                let read = bare[0]
+                for (let was = ""; was !== read;) {
+                    was = read
+                    read = read.replace(/[?!.,:;*_~'"»…]+$/, "")
+                    if (read.endsWith(")") && !actions.balanced(read))
+                        read = read.slice(0, -1)
+                }
+                return read.length
+            }
+        }
+        const mail = /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i.exec(text.slice(i, Math.min(to, i + 320)))
+        return mail ? mail[0].length : 0
+    }
+
     // What is emphasised between `from` and `to`, as CommonMark reads it: each { kind, open, close,
     // size }, its marks' places and their length. Code and links' addresses hold none, and are given
-    // too: a `code` by its marks; a `link` from its bracket, `tail` the length of its address.
+    // too: a `code` by its marks; a `link` from its bracket, `tail` the length of its address; an
+    // `address` written alone, or between < and >.
     function spans(text, from, to) {
         const found = []
         const waiting = []
@@ -198,6 +226,12 @@ QtObject {
                 if (close < to)
                     found.push({ kind: "code", open: i, close: close, size: size })
                 i = close < to ? close + size : i + size
+                continue
+            }
+            const far = actions.addressAt(text, i, to)
+            if (far > 0) {
+                found.push({ kind: "address", open: i, close: i + far - (c === "<" ? 1 : 0), size: c === "<" ? 1 : 0 })
+                i += far
                 continue
             }
             if (c === "[")
@@ -267,7 +301,7 @@ QtObject {
         return span.close + (span.tail || span.size)
     }
     function literal(span, a, b) {
-        return span.kind === "code" ? span.open < a && b < actions.endOf(span) : span.kind === "link" && span.close < a && b < actions.endOf(span)
+        return span.kind === "code" || span.kind === "address" ? span.open < a && b < actions.endOf(span) : span.kind === "link" && span.close < a && b < actions.endOf(span)
     }
 
     function inline(id, text, start, end) {
@@ -403,7 +437,7 @@ QtObject {
             grown = false
             for (const s of all) {
                 const shut = actions.endOf(s)
-                if (shut <= a || s.open >= b || (a <= s.open && shut <= b) || (s.kind !== "code" && s.open + s.size <= a && b <= s.close))
+                if (shut <= a || s.open >= b || (a <= s.open && shut <= b) || (s.kind !== "code" && s.kind !== "address" && s.open + s.size <= a && b <= s.close))
                     continue
                 a = Math.min(a, s.open)
                 b = Math.max(b, shut)
@@ -444,7 +478,7 @@ QtObject {
             }
         }
         const around = actions.paragraph(text, from)
-        const code = actions.spans(text, around.from, around.to).filter(s => s.kind === "code")
+        const code = actions.spans(text, around.from, around.to).filter(s => s.kind === "code" || (s.kind === "address" && s.size > 0))
         if (code.some(s => actions.literal(s, from, to)))
             return null
         while (from < to && actions.isSpace(text[from]))

@@ -184,8 +184,12 @@ Item {
         body.cursorPosition = Math.min(cursor, same)
     }
 
+    // The text as last shown or saved.
+    property string savedWords: ""
+
     function save() {
         autosave.stop()
+        compose.savedWords = compose.words()
         const refused = compose.sioul.saveDraft(compose.edit())
         if (refused) {
             compose.note = refused
@@ -419,6 +423,7 @@ Item {
 
     Component.onCompleted: {
         body.show(compose.draft ? compose.draft.body : "")
+        compose.savedWords = compose.words()
         compose.reloadAttachments()
         // Long addresses and subjects show their start: a field set shows its end.
         for (const field of [to, cc, bcc, subject])
@@ -640,8 +645,8 @@ Item {
                         background: null
                         // Ctrl+Enter sends.
                         finishes: false
-                        // Typed or formatted, never as it is shown.
-                        onTextChanged: if (!body.showing) autosave.restart()
+                        // Typed or formatted, never as it is shown: its spacing set says « changed » too.
+                        onTextChanged: if (!body.showing && compose.words() !== compose.savedWords) autosave.restart()
 
                         // Formatted text pasted as Markdown (frommarkup.rs), one step of undo;
                         // Ctrl+Shift+V pastes its plain words.
@@ -651,7 +656,7 @@ Item {
                                 return
                             const markdown = compose.sioul.pastedMarkdown()
                             if (markdown === "") {
-                                body.paste()
+                                body.pasteWords()
                                 return
                             }
                             const start = body.selectionStart
@@ -663,7 +668,7 @@ Item {
 
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_V && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))
-                                body.paste()
+                                body.pasteWords()
                             else if (event.matches(StandardKey.Paste))
                                 body.pasteHere()
                             else

@@ -116,6 +116,14 @@ Item {
                 // Nothing in code, in an address, in a note's properties, on a rule.
                 { id: "bold", before: "`a b¦c`", after: "nothing" },
                 { id: "bold", before: "[x](http://a.or¦g)", after: "nothing" },
+                // An address written alone stays whole: nothing in it, the marks around it from its edge.
+                { id: "bold", before: "see <https://a.org/pa¦th>", after: "nothing" },
+                { id: "bold", before: "see https://a.org/pa¦th.", after: "nothing" },
+                { id: "italic", before: "jane.do¦e@example.org", after: "nothing" },
+                { id: "italic", before: "(jane.⟦do⟧e@example.org)", after: "nothing" },
+                { id: "link", before: "<http://a¦.org>", after: "nothing" },
+                { id: "bold", before: "see ⟦https⟧://a.org/b_c.", after: "see **⟦https⟧://a.org/b_c**." },
+                { id: "bold", before: "**⟦https://a.org/b⟧**", after: "⟦https://a.org/b⟧" },
                 { id: "link", before: "`a b¦c`", after: "nothing" },
                 { id: "bold", before: "```\na¦b\n```", after: "nothing" },
                 { id: "list", before: "~~~\na¦b", after: "nothing" },

@@ -149,6 +149,31 @@ Item {
             compare(field.written(), "- a\n")
         }
 
+        // A paste that ends with a line's end is no Enter: what is pasted, alone.
+        function test_a_line_end_pasted_begins_no_item() {
+            for (const words of ["y\n", "\n"]) {
+                field.show(words)
+                field.forceActiveFocus()
+                field.selectAll()
+                field.copy()
+                for (const way of ["keys", "menu"]) {
+                    field.show("- milk")
+                    field.select(words === "\n" ? 6 : 5, 6)
+                    if (way === "keys")
+                        keyClick(Qt.Key_V, Qt.ControlModifier)
+                    else
+                        field.pasteHere()
+                    wait(20)
+                    compare(field.text, (words === "\n" ? "- milk" : "- mil") + words, way)
+                }
+            }
+            // Enter is heard again after it.
+            field.show("- milk")
+            field.cursorPosition = field.length
+            field.insert(field.length, "\n")
+            tryCompare(field, "text", "- milk\n- ")
+        }
+
         // Each field written in place is this one.
         function test_each_page_that_writes_markdown_uses_it_with_its_bar() {
             for (const name of ["CardNotes.qml", "NotesPage.qml", "EventDialog.qml", "Compose.qml", "SignatureForm.qml", "DayReview.qml", "LetterEditor.qml"]) {

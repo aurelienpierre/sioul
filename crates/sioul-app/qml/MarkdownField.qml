@@ -51,7 +51,19 @@ TextArea {
 
     // The text from `start` to `end` replaced by `words`, as one step of its undo.
     function write(start: int, end: int, words: string) {
+        field.putting = true
         reading.replace(field, start, end, words)
+        field.putting = false
+    }
+
+    // What is copied, pasted as its plain words: by the field's menu, or a field with a paste of its own.
+    function pasteWords() {
+        field.putting = true
+        field.paste()
+        field.putting = false
+    }
+    function pasteHere() {
+        field.pasteWords()
     }
 
     // The text from `start` on replaced by `words`, as one step of its undo.
@@ -92,7 +104,7 @@ TextArea {
     }
 
     // A phone's keyboard may give Enter as a line's end written in the text, with no key: in a list,
-    // the next item all the same. Never for a text shown, an action, nor what Undo or Redo brings back.
+    // the next item all the same. Never for a text shown, pasted, an action, nor what Undo or Redo brings back.
     property bool putting: false
     property int lengthWas: 0
     onTextChanged: {
@@ -206,8 +218,15 @@ TextArea {
         if (field.ends(event) || field.formatOf(event) !== "")
             event.accepted = true
     }
+    function putDone() {
+        field.putting = false
+    }
     Keys.onPressed: event => {
-        if (field.ends(event)) {
+        if (event.matches(StandardKey.Paste)) {
+            // Pasted by the field itself, right after this.
+            field.putting = true
+            Qt.callLater(field.putDone)
+        } else if (field.ends(event)) {
             field.finished()
             event.accepted = true
         } else if (field.formatOf(event) !== "") {

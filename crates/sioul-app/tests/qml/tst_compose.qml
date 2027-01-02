@@ -185,6 +185,20 @@ Item {
             body.show(before)
         }
 
+        // A text said changed though it is the same (its lines' spacing set): nothing saved.
+        function test_nothing_typed_is_nothing_saved() {
+            const body = find(compose, "composeBody")
+            autosaved()
+            mock.saved = 0
+            body.textChanged()
+            autosaved()
+            compare(mock.saved, 0)
+            body.insert(0, "A")
+            tryVerify(() => mock.saved === 1, 2000)
+            body.remove(0, 1)
+            tryVerify(() => mock.saved === 2, 2000, "taken away again: saved too")
+        }
+
         // Signed or encrypted with S/MIME, it is said under the boxes, and only when one is ticked.
         function test_a_message_that_goes_with_smime_says_so() {
             const line = find(compose, "withSmime")
