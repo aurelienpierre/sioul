@@ -390,6 +390,9 @@ Item {
         } else {
             // The mailbox: as Mail opens anyway, once its addresses are read (`onAccountsChanged`).
             page.keptAsk = Object.assign({ box: true }, ask)
+            // Mail there already (Back after a link): at once.
+            if (page.accounts.length > 0)
+                page.openBox(false)
         }
         // A message a link or the opener brought: open again at once, whatever the list shows.
         if (state.link) {
@@ -534,6 +537,7 @@ Item {
         // Chosen in Mail's own list: Mail's, its Back Mail's own.
         page.answer = null
         page.window.mailFrom = null
+        page.window.openedByHand()
         const item = page.listItems[index] && page.listItems[index].key === key ? page.listItems[index] : page.rowOf({ key: key })
         if (item && item.server) {
             page.bringing = key
@@ -543,7 +547,7 @@ Item {
         // The mailbox's row: through the window's one opener, by its address,
         // its file a hint; Back closes it, the list where it was.
         if (page.boxListed && item && item.uri) {
-            page.window.openMail({ address: item.uri, file: key, account: item.account, folder: item.folder })
+            page.window.openMailRow({ address: item.uri, file: key, account: item.account, folder: item.folder })
             return
         }
         page.openKey = key
@@ -1237,16 +1241,18 @@ Item {
             page.openKey = answer.file
     }
 
-    // The message left (Back, Escape, filed away): a message the opener brought
-    // from another page returns there; else the list again.
+    // The message left (Back, Escape, filed away): one a link opened returns where that link
+    // was, another message of Mail too; else the list again.
     function leaveMessage() {
         page.forgetKept()
-        const elsewhere = page.answer !== null && page.window.mailFrom !== null
+        const elsewhere = page.window.cameByLink === true || page.answer !== null && page.window.mailFrom !== null
+        // Before this one closes: what Back gives is told from what shows. Given back in Mail
+        // itself, nothing more to close.
+        if (elsewhere && page.window.mailBack() === true && page.window.shownPage === page)
+            return
         page.openKey = ""
         page.answer = null
         page.askedTicket = 0
-        if (elsewhere)
-            page.window.mailBack()
     }
 
     // A message by its subject, for the window's tests.

@@ -106,10 +106,15 @@ QtObject {
         opener.sioul.status = title !== "" ? opener.sioul.textWith("link-gone-named", "title", title) : opener.sioul.text("link-gone")
     }
 
-    function open(item, fromCard) {
+    // What waits for the lists is asked no more (another page chosen meanwhile).
+    function drop() {
         opener.again.stop()
         opener.waiting = null
         opener.asks = 0
+    }
+
+    function open(item, fromCard) {
+        opener.drop()
         // A person named by words alone (`links::NAME_SCHEME`): nothing to open.
         if (item && /^name:/.test(item.uri || ""))
             return
@@ -134,6 +139,9 @@ QtObject {
             opener.gone(it)
             return
         }
+        // A phone's card covers the page: whatever is opened from there comes from it.
+        if (opener.window.compact === true && opener.window.cardHost.open === true)
+            fromCard = true
         // The place left kept for Back (LinkTrail.qml).
         if (["web", "file", "other", "dose", "need", "stopped", "review"].indexOf(it.kind) < 0)
             opener.window.linkLeaves(it.title || "")
@@ -141,8 +149,9 @@ QtObject {
         // the page closes first, so that the place shows, even the page already shown. A task
         // and an appointment open their card, as a call and a supply; a dose and a meal answer a
         // notification; a text closes it itself, once Back knows the card it came from; the
-        // browser opens over the window.
-        if (["task", "event", "call", "supply", "dose", "need", "stopped", "text", "web", "file", "other"].indexOf(it.kind) < 0)
+        // browser opens over the window. What may have a dated card is asked first: that card
+        // goes over the one it came from, else its page's own door closes it.
+        if (["task", "event", "call", "supply", "dose", "need", "stopped", "text", "web", "file", "other", "paper", "contract", "letter", "invoice", "budget"].indexOf(it.kind) < 0)
             opener.window.cardHost.leave()
         // A rule kept in Mail ⚙ (a row of the Rules page): "mail-settings:mail.filter".
         if (it.kind.startsWith("mail-settings:"))

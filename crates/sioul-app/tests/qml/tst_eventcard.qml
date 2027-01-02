@@ -357,6 +357,10 @@ Item {
             compare(card.placeLink, "https://meet.example.org/abc")
             verify(directions.visible && link.visible)
             compare(card.placeWords, "Room 2, 8 rue des Tanneurs", "the map is asked for the place alone")
+            moved("Zoom: https://meet.example.org/abc")
+            verify(!directions.visible && link.visible, "a call's name is no place")
+            moved("Town hall https://hall.example.org")
+            verify(directions.visible && link.visible)
             moved("https://maps.example.org/Hall_(town)")
             compare(card.placeLink, "https://maps.example.org/Hall_(town)")
         }

@@ -301,6 +301,12 @@ SioulWindow {
             sioul.crashPlace(window.pageNames[window.page] || "")
         // On a phone the card covers the page: the page asked for shows (review of 590eb18, M3).
         cardHost.leave()
+        // By hand: what a link still waits for no longer opens over the page chosen.
+        if (!linkTrail.moving) {
+            thingOpener.drop()
+            datedOpener.opening = null
+            textsDoor.opening = null
+        }
         linkTrail.pageLeft()
         // Texts left any other way than its Back: where a link opened it from is forgotten.
         if (window.page !== 14)
@@ -394,7 +400,9 @@ SioulWindow {
     // The page in view; on a phone, a page showing one thing it opened
     // (a message, a task) says so (canGoBack) and closes it (back()).
     readonly property var shownPage: pages.children[window.page] ? pages.children[window.page].item : null
-    readonly property bool canGoBack: window.compact && (cardHost.open || linkTrail.any || window.shownPage !== null && window.shownPage.canGoBack === true)
+    readonly property bool oneShown: window.compact && (cardHost.open || window.shownPage !== null && window.shownPage.canGoBack === true)
+    // Back goes somewhere: that one thing's list, or the place a link left.
+    readonly property bool canGoBack: window.oneShown || window.compact && linkTrail.any
     // The way back after links (LinkTrail.qml): each door to another place leaves a step first.
     LinkTrail {
         id: linkTrail
@@ -411,31 +419,20 @@ SioulWindow {
         else
             linkTrail.back()
     }
-    // A message, a conversation chosen by hand in its list: on a phone, whose one Back then
-    // goes to that list, the trail ends.
-    onMailFromChanged: {
-        if (window.compact && window.page === 2 && window.mailFrom === null)
-            linkTrail.pageLeft()
-    }
-    onTextsFromChanged: {
-        if (window.compact && window.page === 14 && window.textsFrom === null)
-            linkTrail.pageLeft()
+    // What a page shows was opened by a link: leaving it goes back along the trail. A row chosen
+    // by hand in its list (`openedByHand`) goes back to that list.
+    readonly property bool cameByLink: linkTrail.cameByLink
+    function openedByHand() {
+        linkTrail.byHand()
     }
     // Every object's card, where you are (CardHost.qml), and what it shows: the agenda, Tasks
     // and Health outline the open thing.
     readonly property alias cardHost: cardHost
     readonly property var cardRef: cardHost.ref
 
-    // Back, on a phone (its button and Android's): the card first, then what the page opened by
-    // hand since a link led here, then the place that link left, then what the page opened.
+    // Back, on a phone (its button and Android's): one step (LinkTrail.qml, `stepBack`).
     function goBack() {
-        const deeper = window.shownPage !== null && window.shownPage.canGoBack === true
-        if (cardHost.open)
-            cardHost.back()
-        else if (linkTrail.any && !(deeper && !linkTrail.arrivedOpen && window.page !== 2 && window.page !== 14))
-            linkTrail.back()
-        else if (window.shownPage !== null && window.shownPage.canGoBack === true)
-            window.shownPage.back()
+        linkTrail.stepBack()
     }
 
     // Android's Back (and a mouse's), under whatever popup is open, which closes first
@@ -673,12 +670,14 @@ SioulWindow {
 
     // A contact card's « Lire »: « S'abonner à un agenda… » in Agenda ⚙, its address filled in.
     function subscribeTo(url, owner, card) {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.askSubscribe(url, owner, card)
     }
 
     // A contact card's line of an agenda read here: that agenda's card in Agenda ⚙ ▸ Your agendas.
     function openAgendaSetup(place) {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.openSettings(true, "agendas")
         Qt.callLater(() => agendaPage.openAgendaLine(place))
@@ -686,12 +685,14 @@ SioulWindow {
 
     // Today in the agenda's Day: what Tasks ▸ The day opens (the unified agenda, part 2).
     function showAgendaDay() {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.showDay(window.today)
     }
 
     // This week in the agenda's Week: what Health's Week opens (part 5, for one release).
     function showAgendaWeek() {
+        window.linkLeaves("")
         window.page = 4
         agendaPage.anchor = new Date(window.today + "T12:00:00")
         if (agendaPage.mode === "week")
@@ -1563,15 +1564,19 @@ SioulWindow {
         sioul: sioul
     }
     property alias mailFrom: mailOpener.from
+    // A row of the mailbox's list: the same opener, no link followed.
+    function openMailRow(ref) {
+        mailOpener.open(ref)
+    }
     function openMail(ref) {
         window.linkLeaves("")
         mailOpener.open(ref)
     }
     function mailBack() {
-        if (linkTrail.any)
-            linkTrail.back()
-        else
-            mailOpener.back()
+        if (linkTrail.back())
+            return true
+        mailOpener.back()
+        return false
     }
 
     // A web bookmark's page in Sioul's view, on the Bookmarks page (its side card's « Ouvrir »;
@@ -1674,6 +1679,7 @@ SioulWindow {
 
     // A project's tasks, as a board, a list or a calendar.
     function showTasksOf(id, mode) {
+        window.linkLeaves("")
         window.page = 1
         tasksPage.showProject(id, mode)
     }
@@ -1864,7 +1870,7 @@ SioulWindow {
         textsDoor.openText(address, title, fromCard)
     }
     function textsBack() {
-        linkTrail.back()
+        return linkTrail.back()
     }
 
     // A setting, by its key, where it lives (SettingDoor.qml): Settings at its
@@ -9168,8 +9174,20 @@ SioulWindow {
                         anchors.rightMargin: theme.gap
                         spacing: 4
 
+                        // Back to the page's list, from what it opened, or to the place a link left.
                         ToolButton {
-                            visible: !window.canGoBack
+                            visible: window.canGoBack
+                            Layout.preferredWidth: 48
+                            Layout.fillHeight: true
+                            icon.name: "go-previous"
+                            icon.color: theme.text
+                            display: AbstractButton.IconOnly
+                            Accessible.name: sioul.text("ui-back")
+                            onClicked: window.goBack()
+                        }
+                        // The places; with what the page opened by itself, not offered: Back first.
+                        ToolButton {
+                            visible: !window.oneShown
                             Layout.preferredWidth: 48
                             Layout.fillHeight: true
                             icon.name: "application-menu"
@@ -9193,23 +9211,12 @@ SioulWindow {
                                 anchors.margins: 10
                             }
                         }
-                        // Back to the page's list, from what it opened.
-                        ToolButton {
-                            visible: window.canGoBack
-                            Layout.preferredWidth: 48
-                            Layout.fillHeight: true
-                            icon.name: "go-previous"
-                            icon.color: theme.text
-                            display: AbstractButton.IconOnly
-                            Accessible.name: sioul.text("ui-back")
-                            onClicked: window.goBack()
-                        }
                         // A page that gives its tabs to the bar (the agenda's views, design B): they ride
                         // here in place of the page's name, which stays their accessible name.
                         Tabs {
                             id: barTabs
 
-                            readonly property var given: window.shownPage && window.shownPage.barTabs && !window.canGoBack ? window.shownPage.barTabs : null
+                            readonly property var given: window.shownPage && window.shownPage.barTabs && !window.oneShown ? window.shownPage.barTabs : null
 
                             objectName: "barTabs"
                             visible: barTabs.given !== null
@@ -9243,8 +9250,8 @@ SioulWindow {
                             readonly property var where: window.shownPage && window.shownPage.barWhere ? window.shownPage.barWhere : ({ title: "", icon: "" })
 
                             objectName: "barTree"
-                            visible: barTree.drop !== null && !window.canGoBack
-                            Layout.maximumWidth: parent.width - 60
+                            visible: barTree.drop !== null && !window.oneShown
+                            Layout.maximumWidth: parent.width - (window.canGoBack ? 112 : 60)
                             theme: theme
                             iconName: barTree.where.icon || "folder-symbolic"
                             text: theme.plain(barTree.where.title || "")
@@ -9268,7 +9275,7 @@ SioulWindow {
                         // The page's ⚙, where the page gives its rows' whole width to its tabs (Money: `barSettings`).
                         ToolButton {
                             objectName: "barSettings"
-                            visible: !window.canGoBack && window.shownPage !== null && window.shownPage.barSettings === true
+                            visible: !window.oneShown && window.shownPage !== null && window.shownPage.barSettings === true
                             Layout.preferredWidth: 48
                             Layout.fillHeight: true
                             icon.name: "settings-configure"

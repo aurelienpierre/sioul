@@ -151,7 +151,8 @@ CardFrame {
     }
     // The place without that address: what a map is asked for.
     readonly property string placeWords: !card.there ? "" : card.placeLink === "" ? card.event.location : card.event.location.replace(card.placeLink, "").replace(/\(\s*\)|<\s*>|\[\s*\]/g, "").replace(/^[\s.,;:–-]+|[\s.,;:–-]+$/g, "")
-    readonly property bool placeOnline: card.placeLink !== "" && card.event.location.replace(card.placeLink, "").replace(/[\s.,;:!?()\[\]<>-]+/g, "") === ""
+    // The words beside it may only name the call ("Zoom:", "Google Meet").
+    readonly property bool placeOnline: card.placeLink !== "" && card.placeWords.split(/[\s.,;:!?()\[\]<>–-]+/).every(word => word === "" || /^(zoom|microsoft|ms|teams|google|meet|meeting|webex|cisco|jitsi|skype|whereby|visio|visioconf[ée]rence|video|vid[ée]o|call|online|en|ligne)$/i.test(word))
     // Where that address leads, after any "name@" put before it to mislead.
     readonly property string placeHost: (/^https?:\/\/(?:[^\/?#]*@)?([^\/?#:]*)/i.exec(card.placeLink) || ["", ""])[1]
 

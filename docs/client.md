@@ -316,13 +316,15 @@ A newsletter or a list's message says how to leave it in `List-Unsubscribe` (RFC
 ### Back after links
 2 January 2027. After one or several links, Back returns to each object they left, the last first.
 
-- **The trail** (`LinkTrail.qml`): every door of main.qml that opens a place calls `window.linkLeaves(title)` before anything changes. A step is the page, what it showed (its `keptState`, which PageKeeper.qml takes too; Money's tab, budget and invoice, read from the page) and the card open there, with the cards behind it; thirty at most, in memory only. A link that leads to no other place (a card beside the page, the browser, a thing gone) leaves none. Steps are kept until a page is chosen by hand: the places, a key.
+- **The trail** (`LinkTrail.qml`): every door that opens a place calls `window.linkLeaves(title)` before anything changes (`tests/links_open.rs`). A step is the page, what it showed (its `keptState`, which PageKeeper.qml takes too; Money's tab, budget and invoice, read from the page) and the card open there, with the cards behind it; thirty at most, in memory only. A link that leads to no other place (a card beside the page, the browser, a thing gone) leaves none. Steps are kept until a page is chosen by hand: the places, a key.
 - **The card's own Back** goes through every card opened from another (`CardHost.previous`, `older`), no longer the last one alone.
 - **On a computer**: **Back to: …** over the page (`LinkBack.qml`), naming the card, the thing or the page it goes to; there only once a link led here; a mouse's back button does the same. Escape on a message or a conversation a link opened goes there too.
-- **On a phone**: the bar's arrow and Android's Back: the card first, then what was opened by hand in the page since the link, then the place the link left. A message or a conversation chosen in its list ends the trail: Back then goes to that list.
+- **On a phone**: the bar's arrow and Android's Back: one step at a time (`LinkTrail.stepBack`): the card first, then what was opened by hand in the page since the link (a message chosen in Mail's list goes back to that list), then the place the link left. The bar keeps the places' button, the page's tabs, its folders and its ⚙ beside the arrow where the page shows its list (`window.oneShown`).
+- **Escape in Mail and Texts** follows the trail too when a link opened what shows (`window.cameByLink`), else it goes to the list. Messages read row by row leave no step.
+- **An opening that waits for its answer** (a text, a dated card, a thing asked as Sioul starts) is let go once another page is chosen by hand.
 - **A new thing's form** is never given back: leaving it made the thing, or nothing.
-- **Not given back**: a bookmark's page and a site, once another was opened in their page.
-- **Tested**: `tst_linktrail.qml`, `tst_cards.qml` (`test_back_through_every_card`), `tst_textobjects.qml`.
+- **Not given back**: a bookmark's page and a site, once another was opened in their page; in Money, the declaration, a contract and a movement (their tab alone).
+- **Tested**: `tst_linktrail.qml`, `tst_backwalks.qml`, `tst_openmail.qml` (Mail's own), `tst_cards.qml` (`test_back_through_every_card`), `tst_textobjects.qml`.
 
 ### A message opened from elsewhere
 The unified mailbox's part 0 (30 October 2026):

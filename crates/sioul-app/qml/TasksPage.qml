@@ -334,8 +334,8 @@ Item {
         page.doneShown = state.done === true
         page.joyShown = state.joy === true
         page.laterShown = state.later !== false
-        if (state.query)
-            page.search(state.query)
+        if ((state.query || "") !== page.query)
+            page.search(state.query || "")
         page.picked = state.picked || ({})
         page.pickAnchor = state.anchor || ""
         page.selecting = state.selecting === true

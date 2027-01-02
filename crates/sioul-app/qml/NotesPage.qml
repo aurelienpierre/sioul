@@ -701,8 +701,8 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        if (state.query)
-            page.searchFor(state.query)
+        if ((state.query || "") !== page.query)
+            page.searchFor(state.query || "")
         if (state.path) {
             if (!page.open(state.path))
                 return

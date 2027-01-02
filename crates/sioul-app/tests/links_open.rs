@@ -64,3 +64,30 @@ fn links_go_through_the_one_opener() {
         }
     }
 }
+
+/// Back after links (docs/client.md): a door that shows another page leaves a
+/// step first (`linkLeaves`), else the page counts as chosen by hand and the
+/// whole way back is forgotten.
+#[test]
+fn every_door_to_another_page_leaves_a_step() {
+    // Chosen by hand: a new thing's page, Back's own, a filter made from a search.
+    let by_hand = ["backTaken", "closeChain", "newThing", "newFilterFrom"];
+    let main = qml("main.qml");
+    let mut doors = 0;
+    for function in main.split("\n    function ").skip(1) {
+        let name = function.split('(').next().unwrap();
+        // Up to its own closing brace; the pictures' steps are no function of the window.
+        let body = function.split("\n    }").next().unwrap();
+        let Some(at) = body.find("window.page = ") else { continue };
+        doors += 1;
+        assert!(by_hand.contains(&name) || body[..at].contains("window.linkLeaves("), "main.qml's {name} shows another page without leaving a step");
+    }
+    assert!(doors > 20, "{doors}");
+    for file in ["AgendaPage.qml", "HealthPage.qml", "PorchPage.qml", "SitesPage.qml", "SettingDoor.qml"] {
+        let text = qml(file);
+        for (at, _) in text.match_indices("indow.page = ") {
+            let before: Vec<&str> = text[..at].lines().rev().take(3).collect();
+            assert!(before.iter().any(|line| line.contains("indow.linkLeaves(")), "{file} shows another page without leaving a step");
+        }
+    }
+}

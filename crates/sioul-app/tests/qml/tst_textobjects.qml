@@ -142,6 +142,8 @@ Item {
         function openCard(ref) {
             stand.cards = stand.cards.concat([ref])
         }
+        function openedByHand() {
+        }
         function textsBack() {
             stand.wentBack += 1
             stand.textsFrom = null

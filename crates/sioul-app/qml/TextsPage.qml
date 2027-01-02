@@ -159,10 +159,10 @@ Item {
 
     // Back: to the list, or to where the link that opened the conversation was.
     function back() {
-        const linked = !!page.window.textsFrom
-        page.close()
-        if (linked)
-            page.window.textsBack()
+        const linked = !!page.window.textsFrom || page.window.cameByLink === true
+        // Asked before this one closes: another conversation, or the list, may be given back here.
+        if (!linked || page.window.textsBack() !== true || page.window.shownPage !== page)
+            page.close()
     }
 
     // What the page writes or opens (a text to send, a conversation archived, a picture's copy),
@@ -401,6 +401,7 @@ Item {
     function choose(id) {
         if (page.window.textsFrom)
             page.window.textsFrom = null
+        page.window.openedByHand()
         page.select(id)
     }
 

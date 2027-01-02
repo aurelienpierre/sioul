@@ -65,6 +65,10 @@ Item {
 
         property string openId: ""
         property int tab: 0
+        readonly property bool canGoBack: money.openId !== "" || money.tab === 4 && money.invoices.invoice !== null
+        function back() {
+            money.invoices.invoice = null
+        }
         property var invoices: QtObject {
             property var invoice: null
             property var external: null
@@ -144,7 +148,7 @@ Item {
 
         function init() {
             stand.page = 0
-            wait(0)
+            settle()
             projects.openId = ""
             contacts.openId = ""
             projects.list = 0
@@ -153,10 +157,15 @@ Item {
             host.close()
             trail.clear()
         }
+        // What a link or Back opened is there.
+        function settle() {
+            wait(0)
+            tryCompare(trail, "moving", false)
+        }
         // A link followed, and the window back to rest.
         function link(page, item, id, title) {
             stand.open(page, item, id, title)
-            wait(0)
+            settle()
         }
         function button() {
             return findChild(bar, "linkBack")
@@ -173,13 +182,13 @@ Item {
             link(5, contacts, "sam", "Sam")
             compare(button().words, "link-back-to Noa")
             button().clicked()
-            wait(0)
+            settle()
             compare([stand.page, contacts.openId], [5, "noa"])
             button().clicked()
-            wait(0)
+            settle()
             compare([stand.page, projects.openId, projects.list], [7, "house", 120])
             button().clicked()
-            wait(0)
+            settle()
             compare(stand.page, 0)
             verify(!bar.visible)
             verify(!trail.back(), "nothing further back")
@@ -196,12 +205,12 @@ Item {
         function test_a_link_that_leads_nowhere_leaves_no_step() {
             stand.page = 7
             trail.leaving("")
-            wait(0)
+            settle()
             verify(!trail.any)
             // A card alone beside the page: its own Back.
             trail.leaving("")
             host.show({ kind: "task", title: "Form" })
-            wait(0)
+            settle()
             verify(!trail.any)
         }
 
@@ -224,7 +233,7 @@ Item {
             compare(button().words, "link-back-to Dentist")
             host.show({ kind: "call", title: "A call" })
             button().clicked()
-            wait(0)
+            settle()
             compare([stand.page, host.ref.title, host.previous.title], [0, "Dentist", "Form"])
             host.show({ kind: "task", title: "New", making: true })
             link(5, contacts, "noa", "Noa")
@@ -245,6 +254,36 @@ Item {
             stand.compact = false
         }
 
+        // On a phone, what you open yourself where a link led goes back to its list first.
+        function test_opened_by_hand_goes_to_its_list() {
+            stand.compact = true
+            link(7, projects, "", "")
+            projects.openId = "house"
+            // A link that leads nowhere changes nothing of it.
+            trail.leaving("")
+            settle()
+            trail.stepBack()
+            compare([stand.page, projects.openId], [7, ""])
+            trail.stepBack()
+            settle()
+            compare(stand.page, 0)
+            // Opened by the link, closed, another opened by hand.
+            link(7, projects, "house", "")
+            projects.openId = ""
+            projects.openId = "garden"
+            trail.stepBack()
+            compare([stand.page, projects.openId], [7, ""])
+            trail.stepBack()
+            compare(stand.page, 0)
+            settle()
+            // Opened by the link: straight back.
+            link(7, projects, "house", "")
+            trail.stepBack()
+            compare(stand.page, 0)
+            settle()
+            stand.compact = false
+        }
+
         // Money opens on its Overview each time: its invoice, its budget, shown again.
         function test_money() {
             stand.page = 9
@@ -253,7 +292,18 @@ Item {
             money.invoices.invoice = null
             trail.back()
             compare([stand.page, money.tab, money.invoices.invoice.number], [9, 4, "2027-1"])
-            wait(0)
+            // Left at the invoices' list: the one a link opened closes.
+            settle()
+            trail.clear()
+            stand.page = 9
+            money.tab = 4
+            money.back()
+            trail.leaving("")
+            money.openInvoice("2027-2")
+            settle()
+            trail.back()
+            compare([money.tab, money.invoices.invoice], [4, null])
+            settle()
             trail.clear()
             stand.page = 9
             money.tab = 1

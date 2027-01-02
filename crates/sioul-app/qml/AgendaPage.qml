@@ -442,8 +442,10 @@ Item {
         // From Tasks ▸ The day: the Agenda shown first, which makes its page the first time it
         // is shown this session, then looked up (as the window's showAgendaDay does; review-3 T3:
         // looked up first, it was not there yet and the press did nothing).
-        if (page.embedded && page.window)
+        if (page.embedded && page.window) {
+            page.window.linkLeaves("")
             page.window.page = 4
+        }
         const agenda = page.embedded ? (page.window ? page.window.agendaPage : null) : page
         if (!agenda)
             return
@@ -467,8 +469,8 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        if (state.at) {
-            page.anchor = new Date(state.at)
+        if (state.at || !page.followsToday) {
+            page.anchor = state.at ? new Date(state.at) : new Date(page.window.today + "T12:00:00")
             page.load()
         }
         comesScroll.restore(state.list)

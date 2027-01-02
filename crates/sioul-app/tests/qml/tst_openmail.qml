@@ -166,13 +166,29 @@ Item {
         onPageChanged: {
             if (fakeWindow.page === 2 && fakeWindow.mailPage === null)
                 fakeWindow.mailPage = mailComponent.createObject(fakeWindow, { width: fakeWindow.width, height: fakeWindow.height })
+            trail.pageLeft()
         }
 
+        // The links' trail, as main.qml ties it, for the tests that walk back (`trailed`).
+        property bool trailed: false
+        readonly property var shownPage: fakeWindow.page === 2 ? fakeWindow.mailPage : quietPage
+        readonly property bool cameByLink: trail.cameByLink
+        function openedByHand() {
+            trail.byHand()
+        }
+        function openMailRow(ref) {
+            opener.open(ref)
+        }
         function openMail(ref) {
+            if (fakeWindow.trailed)
+                trail.leaving("")
             opener.open(ref)
         }
         function mailBack() {
+            if (trail.back())
+                return true
             opener.back()
+            return false
         }
         // As main.qml's `openThing` takes a message: a place, so the card over the page left
         // first (on a phone it closes), then the opener, by its reference.
@@ -193,6 +209,15 @@ Item {
         }
     }
 
+    // Any other page: it shows nothing of its own.
+    QtObject {
+        id: quietPage
+    }
+    LinkTrail {
+        id: trail
+
+        window: fakeWindow
+    }
     MailOpener {
         id: opener
 
@@ -249,6 +274,9 @@ Item {
         }
 
         function init() {
+            fakeWindow.trailed = false
+            trail.moving = false
+            trail.clear()
             if (fakeWindow.mailPage !== null) {
                 fakeWindow.mailPage.destroy()
                 fakeWindow.mailPage = null
@@ -323,6 +351,84 @@ Item {
             compare(page.openKey, "", label + ": the reader closed")
             verify(host.open && host.ref.owner === "t1", label + ": the card again")
             compare(opener.from, null, label + ": one level")
+        }
+
+        // Mail's own list, its rows come.
+        function boxRows() {
+            mock.mailboxPage(JSON.stringify({ start: 0, more: false, rows: ["a", "b"].map(k => ({ key: "/stand-in/mail/alice/cur/" + k, account: "alice", folder: "INBOX", uri: "mid:" + k + "@example.org", who: "Ben", address: "ben@example.org", subject: "Message " + k, day: "today", time: "09:00" })), addresses: [], hidden: [], sentence: "", chip: "all", prefix: "" }))
+        }
+        function settle() {
+            tryCompare(trail, "moving", false)
+        }
+        // The mailbox by a notification, a message chosen in it by hand: Back gives the list, then where you were.
+        function test_back_gives_the_list_of_a_message_chosen_by_hand() {
+            fakeWindow.trailed = true
+            fakeWindow.compact = true
+            fakeWindow.page = 4
+            trail.leaving("")
+            fakeWindow.page = 2
+            const page = fakeWindow.mailPage
+            page.openBoxTop()
+            settle()
+            boxRows()
+            compare(page.listItems.length, 2)
+            page.clickRow(0, "/stand-in/mail/alice/cur/a", 0)
+            tryVerify(() => page.openKey !== "")
+            wait(20)
+            trail.stepBack()
+            settle()
+            compare([fakeWindow.page, page.reading], [2, false], "Mail's list")
+            trail.stepBack()
+            compare(fakeWindow.page, 4, "where the notification was tapped")
+        }
+
+        // Rows read one after the other on a computer: no link followed, no step; Escape gives the list.
+        function test_rows_leave_no_step() {
+            fakeWindow.trailed = true
+            fakeWindow.page = 2
+            const page = fakeWindow.mailPage
+            tryVerify(() => page.boxShown)
+            boxRows()
+            for (const [i, key] of ["a", "b", "a"].entries()) {
+                page.clickRow(i % 2, "/stand-in/mail/alice/cur/" + key, 0)
+                tryVerify(() => page.openKey !== "")
+                wait(20)
+            }
+            verify(!trail.any)
+            page.back()
+            compare([fakeWindow.page, page.reading], [2, false])
+        }
+
+        // From a message to another of Mail and back: Escape as Back, the mailbox again though a
+        // folder was chosen meanwhile, and nothing left waiting for the next list.
+        function test_back_gives_the_mailbox_again() {
+            fakeWindow.trailed = true
+            fakeWindow.page = 1
+            fakeWindow.openMail({ address: "mid:plan@example.org" })
+            settle()
+            const page = fakeWindow.mailPage
+            tryCompare(page, "openKey", root.messageKey)
+            tryVerify(() => page.boxShown)
+            page.query = "plan"
+            trail.leaving("")
+            fakeWindow.page = 5
+            settle()
+            trail.leaving("")
+            fakeWindow.page = 2
+            page.openFolder("alice", "INBOX")
+            settle()
+            verify(!page.boxShown)
+            trail.back()
+            settle()
+            compare(fakeWindow.page, 5)
+            trail.back()
+            settle()
+            compare([fakeWindow.page, page.boxShown, page.query, page.openKey], [2, true, "plan", root.messageKey])
+            compare(page.keptAsk, null, "nothing waits for the next list")
+            // Opened by a link: Escape goes on along the trail, not to the list.
+            page.back()
+            compare(fakeWindow.page, 1)
+            verify(!trail.any)
         }
 
         function test_every_path_opens_its_message_data() {

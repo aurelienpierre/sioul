@@ -1269,8 +1269,10 @@ pub(crate) fn next_link(text: &str) -> Option<(usize, usize, std::borrow::Cow<'_
             return Some((at, words.len(), words.into()));
         }
         // "www." then a name and its ending, letters alone ("www.example.org").
-        let host = words.split(['/', '?', '#', ':']).next().unwrap_or("");
-        if bare && !host.contains('@') && host["www.".len().min(host.len())..].rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && !name.starts_with('.') && end.chars().count() >= 2 && end.chars().all(char::is_alphabetic)) {
+        // What stands before an "@" is a name, never the site it leads to.
+        let site = words.split(['/', '?', '#']).next().unwrap_or("");
+        let host = site.split(':').next().unwrap_or("");
+        if bare && !site.contains('@') && host["www.".len().min(host.len())..].rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && !name.starts_with('.') && end.chars().count() >= 2 && end.chars().all(char::is_alphabetic)) {
             return Some((at, words.len(), format!("https://{words}").into()));
         }
     }
@@ -1596,6 +1598,7 @@ mod tests {
         assert!(!html.contains("href=\"javascript") && !html.contains("href=\"smsto"), "{html}");
         assert!(html.contains("<br>http://") && html.matches("<a ").count() == 1, "an address with nothing after it is no link: {html}");
         let html = linkify_whole("See www.example.org/parcel?id=1, or HTTPS://example.org; not me@www.example.org, www. nor www.v2");
+        assert!(!linkify_whole("www.example.org:80@elsewhere.example").contains("<a "), "what stands before an @ is no site");
         assert!(html.starts_with("See <a href=\"https://www.example.org/parcel?id=1\">www.example.org/parcel?id=1</a>, or <a href=\"HTTPS://example.org\">HTTPS://example.org</a>; not me@www"), "{html}");
         assert_eq!(html.matches("<a ").count(), 2, "{html}");
     }

@@ -5,8 +5,9 @@
 // another place leaves a step here first (`leaving`, called by every door of main.qml that
 // opens one), and Back takes them one by one, the last first: the page, what it showed
 // (its `keptState`, as PageKeeper.qml takes it) and the card open there, with the cards
-// behind it. A page chosen by hand (the places, a key) ends the trail (`pageLeft`). Cards
-// opened from a card are the card host's own steps (CardHost.qml, `previous`).
+// behind it. A page chosen by hand (the places, a key) ends the trail (`pageLeft`); a thing
+// opened by hand in the page a link led to keeps it: its list comes first (`cameByLink`).
+// Cards opened from a card are the card host's own steps (CardHost.qml, `previous`).
 
 import QtQuick
 
@@ -15,7 +16,7 @@ QtObject {
 
     // The main window (main.qml): `page`, `shownPage`, `cardHost`, `compact`, `budgetsPage`.
     required property var window
-    // The steps, the oldest first: {page, state, card, previous, older, title}.
+    // The steps, the oldest first: {page, state, card, previous, older, title, arrived, byLink}.
     property var steps: []
     readonly property bool any: trail.steps.length > 0
     // What the place Back leads to was called, "" when only its page says it.
@@ -27,8 +28,19 @@ QtObject {
     property bool moving: false
     // The title of what the last link opened, while its page shows.
     property string arrived: ""
-    // The page already showed one thing as the link arrived (a phone's `canGoBack`).
+    // The one thing the page shows was opened by the link that led here (or given back by Back
+    // as one was), not by hand since: leaving it goes back along the trail, not to its list.
     property bool arrivedOpen: false
+    readonly property bool cameByLink: trail.any && trail.arrivedOpen
+    readonly property bool deeper: {
+        const item = trail.window.shownPage
+        return !!item && item.canGoBack === true
+    }
+    // Closed (filed away, back to its list): what opens next there opens by hand.
+    onDeeperChanged: {
+        if (!trail.deeper && !trail.moving)
+            trail.arrivedOpen = false
+    }
     readonly property int money: 9
 
     // What the page shows, to be given back: none for a page that says nothing.
@@ -53,7 +65,7 @@ QtObject {
         return {
             page: trail.window.page, state: trail.stateOf(trail.window.page, trail.window.shownPage),
             card: card, previous: host.open ? host.previous : null, older: host.open ? host.older : [],
-            title: card ? card.title || "" : trail.arrived
+            title: card ? card.title || "" : trail.arrived, arrived: trail.arrived, byLink: trail.arrivedOpen
         }
     }
 
@@ -72,23 +84,29 @@ QtObject {
         trail.moving = true
         trail.steps = trail.steps.concat([trail.here()]).slice(-trail.most)
         trail.arrived = title || ""
+        Qt.callLater(trail.opening)
+    }
+    // The doors that open their thing a turn later (a letter, a chain) have by then.
+    function opening() {
         Qt.callLater(trail.settled)
     }
 
     // The link opened: no step when it led nowhere else (a card beside the page, a thing gone).
     function settled() {
         trail.moving = false
-        const item = trail.window.shownPage
-        trail.arrivedOpen = item !== null && item.canGoBack === true
         if (!trail.any)
             return
         const last = trail.steps[trail.steps.length - 1]
-        if (trail.samePlace(last, trail.here())) {
+        const host = trail.window.cardHost
+        // A phone's card closed to show the page under it: that card is what Back gives.
+        if (trail.samePlace(last, trail.here()) && !(last.card && !host.open)) {
             trail.steps = trail.steps.slice(0, -1)
+            trail.arrived = last.arrived
+            trail.arrivedOpen = last.byLink && trail.deeper
             return
         }
+        trail.arrivedOpen = trail.deeper
         // The cards behind the one still open beside the page are in the step.
-        const host = trail.window.cardHost
         if (host.open && host.ref === last.card) {
             host.previous = null
             host.older = []
@@ -103,6 +121,21 @@ QtObject {
     function clear() {
         trail.steps = []
         trail.arrived = ""
+        trail.arrivedOpen = false
+    }
+    // A row chosen by hand in a list beside what a link opened: its Back is its page's own.
+    function byHand() {
+        trail.arrivedOpen = false
+    }
+
+    // Back on a phone (its button and Android's): the card first, then what was opened by hand
+    // in the page since a link led there, then the place that link left, then the page's own.
+    function stepBack() {
+        const host = trail.window.cardHost
+        if (host.open)
+            host.back()
+        else if (!(trail.any && (trail.arrivedOpen || !trail.deeper) && trail.back()) && trail.deeper)
+            trail.window.shownPage.back()
     }
 
     // Back to the last place a link left; false when there is none.
@@ -115,6 +148,12 @@ QtObject {
             if (trail.samePlace(step, trail.here()) && sameCard)
                 continue
             trail.moving = true
+            // What is open now closes by its page's own way (`restore`), never by this one again.
+            trail.arrivedOpen = false
+            if (trail.window.mailFrom)
+                trail.window.mailFrom = null
+            if (trail.window.textsFrom)
+                trail.window.textsFrom = null
             trail.restore(step)
             if (!sameCard && host.open)
                 host.close()
@@ -124,7 +163,8 @@ QtObject {
                 host.previous = step.previous
                 host.older = step.older
             }
-            trail.arrived = step.title
+            trail.arrived = step.arrived
+            trail.arrivedOpen = step.byLink && trail.deeper
             Qt.callLater(trail.settledBack)
             return true
         }
@@ -132,8 +172,7 @@ QtObject {
     }
     function settledBack() {
         trail.moving = false
-        const item = trail.window.shownPage
-        trail.arrivedOpen = item !== null && item.canGoBack === true
+        trail.arrivedOpen = trail.arrivedOpen && trail.deeper
     }
 
     function restore(step) {
@@ -147,8 +186,13 @@ QtObject {
                 item.openInvoice(state.invoice)
             else if (state.draft)
                 item.openInvoiceDraft(state.draft)
-            else
+            else {
+                // Its list: the invoice or the draft opened since closes.
+                item.openId = ""
+                if (item.tab === 4 && state.tab === 4 && item.canGoBack === true)
+                    item.back()
                 item.tab = state.tab
+            }
             item.openId = state.open
             return
         }

@@ -106,6 +106,8 @@ Item {
         // The window's place shown and its Agenda (main.qml), for Tasks ▸ The day's way to « Liste ».
         property int page: 0
         property var agendaPage: null
+        function linkLeaves(title) {
+        }
         property var cardHost: QtObject {
             function eventMenu(row) {}
             function needMenu(row) {}

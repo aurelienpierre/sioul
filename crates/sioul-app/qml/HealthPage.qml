@@ -100,6 +100,7 @@ Item {
     }
 
     function showDay() {
+        page.window.linkLeaves("")
         page.window.page = 10
     }
 
@@ -337,6 +338,8 @@ Item {
             return
         if (state.day)
             page.goTo(state.day)
+        else if (!page.followsToday)
+            page.goTo(page.window.today)
         dayScroll.restore(state.list)
     }
     // The place in the day's list, given back as above (in memory only).
