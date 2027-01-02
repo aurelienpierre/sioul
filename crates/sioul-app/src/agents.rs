@@ -184,7 +184,7 @@ mod tests {
         let body = &source[source.find("fn put_back(qt: &QtThread").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
         let restarted = body.find("crate::backend::restart_cleared_watchers(qt, shared);").expect("restarted");
-        assert!(body.find("said.put_back()").unwrap() < restarted, "after the files are put back");
+        assert!(body.find("said.undo()").expect("put back") < restarted, "after the files are put back");
         let backend = include_str!("backend.rs");
         let restart = &backend[backend.find("pub(crate) fn restart_cleared_watchers(").unwrap()..];
         let restart = &restart[..restart.find("\n}\n").unwrap()];

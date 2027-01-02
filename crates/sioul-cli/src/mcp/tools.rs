@@ -423,7 +423,7 @@ const APPOINTMENT: &str = "An appointment it sets: a day (2026-10-05) or a day a
 /// A letter's addressee, as add_letter and update_letter take it.
 const ADDRESSEE: &str = "Whom it is addressed to, as its address block names them (\"Sam Example\"); someone of the household the person keeps from agents is refused.";
 /// The people a task is assigned to, as add_task and update_task take them.
-const ASSIGNED_TO: &str = "Whom it is assigned to: contacts' addresses (sioul:contact/<UID>, best), mail addresses, or names that match one contact alone. Written as ATTENDEE lines with no organizer: nobody is invited, nothing is sent. In update_task, the whole list in place of the one it has; [] for nobody.";
+const ASSIGNED_TO: &str = "Whom it is assigned to: contacts' addresses (sioul:contact/<UID>, best), mail addresses, or names that match one contact alone. Nobody is invited, nothing is sent. In update_task, the whole list in place of the one it has; [] for nobody, but those kept from agents, who stay.";
 const MOMENT: &str = "A day (2026-10-05) or a day and a time (2026-10-05T09:00), in the person's time zone.";
 const START: &str = "When it can start from: a day (2026-10-05) or a day and a time, in the person's time zone. Not a time it is planned at (that is `at`): the plan places it from then on, in the hours its kind belongs to.";
 const DUE: &str = "The date it is asked by, from outside (a deadline): a day (2026-10-05) or a day and a time, in the person's time zone. Never overdue: said as time left.";

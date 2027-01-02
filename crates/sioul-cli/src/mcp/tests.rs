@@ -6206,7 +6206,8 @@ fn events_and_tasks_are_changed_one_by_one() {
     assert_eq!(got["structuredContent"]["fields"]["place"]["contact"].as_str().map(|c| c.ends_with("zz-hall")), Some(true), "{got}");
     assert!(said_about("Board").put_back(), "Undo");
     // The store stays there, as it was or with no line in it: a file gone is read as unknown by the sharing.
-    assert!(store.exists() && sioul_core::meeting_lines::load(&store).events.is_empty() && store_before.is_none(), "put back");
+    assert!(store.exists() && sioul_core::meeting_lines::load(&store).events.is_empty(), "put back");
+    assert!(store_before.is_none_or(|before| std::fs::read(&store).unwrap() == before), "as it was, when it was there");
     let _ = std::fs::remove_file(&hall);
     let _ = sioul_core::own_time::set(&own_path, "meeting-1", None);
     // An event of the person's own: its CATEGORIES line, said "set".
