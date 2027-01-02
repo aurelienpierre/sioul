@@ -1380,11 +1380,11 @@ mod tests {
     #[test]
     fn every_caller_of_the_rule_is_sorted() {
         // (file, calls of the hours' rule, calls of the device's, times made, of which given the lines, why)
-        let sorted: [(&str, usize, usize, usize, usize, &str); 43] = [
+        let sorted: [(&str, usize, usize, usize, usize, &str); 44] = [
             ("sioul-core/src/areas.rs", 2, 10, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells; a device's own cells read what it is for in the week (`Line::is_for_in`: `usual`, `cell(Any)`, `holds`, `Cells::of`)"),
             ("sioul-core/src/plan.rs", 3, 0, 0, 0, "the plan gives a task room in the hours of its area: the person's week, the same on every device"),
             ("sioul-core/src/attention.rs", 4, 12, 0, 0, "hours: this row and this address never meet in your week (`meets_at`); what you set or asked for, and what Reachable lets through, held by the hour alone (`own`, `site`); the hour's answer beside the device's, to say which holds a message (`letter`). Device: `Now::brings`, `keeps_back`, step 8 for dates, mail, other apps' messages and sites; `meets_somewhere` and a task reminder's devices (`is_for`)"),
-            ("sioul-core/src/quiet.rs", 0, 9, 0, 0, "`Mode::brings`, `keeps_back`, `elsewhere` and `for_another`; what the task pages keep now (`QuietTasks`, the office's cell, a call to an office that says nothing, what the device is for in the week: `office_here`)"),
+            ("sioul-core/src/quiet.rs", 0, 10, 0, 0, "`Mode::brings`, `keeps_back`, `elsewhere` and `for_another`; what the task pages keep now (`QuietTasks`, and whether the hour or this device is the reason, the office's cell, a call to an office that says nothing, what the device is for in the week: `office_here`)"),
             ("sioul-core/src/areafilter.rs", 0, 2, 0, 0, "the filter's ticks, for Mail, Budgets, and Projects and Time (one filter for both); the status line's sentence (`elsewhere`)"),
             ("sioul-core/src/mailbox.rs", 0, 2, 0, 0, "an address rests, and says whether the hour or this device is the reason"),
             ("sioul-core/src/view.rs", 0, 1, 0, 0, "the Mail page's accounts: an address rests"),
@@ -1401,7 +1401,8 @@ mod tests {
             ("sioul-cli/src/tasks.rs", 0, 0, 1, 1, "`sioul tasks`: the lists on this device"),
             ("sioul-core/src/sealed/bench.rs", 0, 0, 1, 0, "the store's bench times the window's minute on a copy of a profile: nothing shown nor told"),
             ("sioul-cli/src/accounts.rs", 0, 0, 1, 0, "the codes' watch of the command line: no area"),
-            ("sioul-cli/src/mcp/read.rs", 0, 0, 1, 0, "agents read the hours alone"),
+            ("sioul-cli/src/mcp/read.rs", 0, 0, 3, 0, "agents read the hours alone; the hours to come, to say when a task they hold comes back (`Desk::hours_to_come`), with and without what has begun: the person's week"),
+            ("sioul-core/src/possible_tests.rs", 0, 0, 1, 0, "a test of « possible now »: the hours to come it is given, the person's week"),
             ("sioul-cli/src/mcp/records.rs", 0, 0, 2, 0, "agents read the hours alone; at a time for you, the hours at its end too, to say its end only when something else begins then (`quiet::for_you_line`)"),
             ("sioul-app/src/pauses.rs", 0, 0, 2, 0, "the card « Maintenant » (`statements::offers`, `say_work`, `say_free`) and what comes after this time: what now is for by the hours alone, the person's week, as an agent's `say_now` reads it, so that the window and agents offer the same; this device's lines narrow no statement"),
             ("sioul-cli/src/mcp/nowsaid.rs", 0, 0, 1, 0, "agents read the hours alone: the card « Maintenant »'s offers and statements (`say_now`), as the window's"),

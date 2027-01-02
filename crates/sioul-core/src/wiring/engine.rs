@@ -1652,14 +1652,14 @@ impl<'a> Engine<'a> {
     }
 
     /// Whether a task has a step still open (a task whose PARENT it is) or
-    /// waits for an open task (DEPENDS-ON), in the lists this device has.
+    /// waits, for a task or for the end of a delay, in the lists this device has.
     pub(crate) fn open_steps_or_waits(&self, uid: &str, task: &crate::tasks::Task) -> bool {
         let others: Vec<crate::tasks::Task> = (self.all_lists)().iter().flat_map(|l| l.items()).filter_map(|f| crate::files::read_to_string(&f).ok().and_then(|t| crate::tasks::task_of_text(&t, &self.zone))).collect();
         let open = |t: &crate::tasks::Task| matches!(t.status, crate::tasks::Status::NeedsAction | crate::tasks::Status::InProcess);
         let step = others.iter().any(|t| open(t) && t.relations.iter().any(|r| r.kind.eq_ignore_ascii_case("PARENT") && r.uid == uid));
-        // Its waits as the plan and the reminders read them (TODO 15s): its own DEPENDS-ON, and a
-        // wait with a delay written in the task it waits for (« two weeks after X »), per turn.
-        let waits = crate::composed::waits_open_on(&others, task, self.now.date());
+        // Its waits as the plan reads them (`possible::wait_among`): a task still to be done, or a
+        // delay still running after one (« two weeks after X », « 1 h 30 after X »), per turn.
+        let waits = crate::composed::waits_open_at(&others, task, &self.now);
         step || waits
     }
 

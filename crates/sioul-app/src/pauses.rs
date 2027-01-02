@@ -501,12 +501,14 @@ pub(crate) fn porch_rests(porch: &mut sioul_core::view::PorchView, opened_anyway
     porch.lanes.clear();
 }
 
-/// In free time, the leisure the Tasks page offers (GP7): open tasks in view
-/// now, joy and someday included, never ranked, at most eight; never a list
+/// In free time, the leisure the Tasks page offers (GP7): what can be done
+/// now (`taskview::leisure_now`), joy and someday included, never ranked, at most eight; never a list
 /// to finish (no count, no next step). Empty outside free time.
-pub(crate) fn offers(tasks: &[sioul_core::tasks::Task], quiet: Option<&sioul_core::quiet::QuietTasks>, free: bool) -> Vec<serde_json::Value> {
-    let Some(quiet) = quiet.filter(|_| free) else { return Vec::new() };
-    let mut open: Vec<&sioul_core::tasks::Task> = tasks.iter().filter(|t| t.status.is_open() && quiet.keeps(t)).collect();
+pub(crate) fn offers(cx: &sioul_core::taskview::Context, free: bool) -> Vec<serde_json::Value> {
+    if !free || cx.filter.quiet.is_none() {
+        return Vec::new();
+    }
+    let mut open = sioul_core::taskview::leisure_now(cx);
     open.sort_by_key(|t| t.created);
     open.into_iter().take(8).map(|t| serde_json::json!({ "uid": t.uid, "title": t.title })).collect()
 }

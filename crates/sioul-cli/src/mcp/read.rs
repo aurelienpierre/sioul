@@ -699,6 +699,9 @@ pub(super) struct Desk {
     stopped: BTreeMap<String, String>,
     /// The appointments and legs the agent may see (`pairs::outings`): Now's reason names no other.
     outings: BTreeMap<String, sioul_core::pairs::Outing>,
+    /// The day's overrides and blocks the moment was read with: the hours to come are made from them.
+    overrides: sioul_core::quiet::Overrides,
+    blocks: sioul_core::quiet::Blocks,
 }
 
 impl Desk {
@@ -716,7 +719,8 @@ impl Desk {
         let time_open = sioul_core::agents::Access::of(&s.config).reach("time").reads();
         let stopped = sessions.iter().filter(|x| time_open && !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
+        let blocks = sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you);
+        let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &blocks, &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
         let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
@@ -732,7 +736,25 @@ impl Desk {
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
         let outings = sioul_core::pairs::outings(&seen);
-        Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings }
+        Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings, overrides, blocks }
+    }
+
+    /// The week's hours for the two weeks to come (`quiet::frames`): when a task they hold back comes
+    /// back. They say no meal, no nap and no night to come, which are the person's own; the end of
+    /// the one under way is said by `now` already. None when the hours hold nothing back.
+    pub fn hours_to_come(&self, s: &Session) -> Vec<(jiff::Zoned, jiff::Zoned, sioul_core::quiet::Mode)> {
+        use sioul_core::quiet::{self, Blocks};
+        if self.filter.quiet.is_none() {
+            return Vec::new();
+        }
+        let now = self.offices.now.clone().unwrap_or_else(sioul_core::zone::now);
+        let (hours, days_off) = (s.config.day_hours(), sioul_core::vacations::DaysOff::of(&s.config));
+        let mode = quiet::mode(&hours, &days_off, &self.overrides, &self.blocks, &now);
+        let alone = quiet::mode(&hours, &days_off, &self.overrides, &Blocks::default(), &now);
+        // A meal, a nap, the night or a time for you now: from its end.
+        let from = if mode.reason == alone.reason { now } else { mode.until.clone().unwrap_or(now) };
+        let horizon = from.checked_add(jiff::Span::new().days(14)).unwrap_or_else(|_| from.clone());
+        quiet::frames(&hours, &days_off, &self.overrides, &Blocks::default(), &[], &from, &horizon, &[], 400)
     }
 
     /// The plan told the hours today's layout gives its errands: Now waits for them, as the window's.
@@ -1283,6 +1305,23 @@ pub(super) fn why_not_today(desk: &Desk, uid: &str) -> Option<&'static str> {
     desk.plan.items.get(uid)?.why_not_today.map(sioul_core::plan::WhyNot::id)
 }
 
+/// Whether a task can be done now, as Now and the plan say it (`possible`), put in its `data`:
+/// `possible_now` (null when it is not asked: done, out of the plan, a bigger task whose steps
+/// say it), `held_back`, the reason's word alone, which names no other task, and `comes_back`.
+/// `frames`: `Desk::hours_to_come`.
+pub(super) fn say_possible(data: &mut Value, desk: &Desk, task: Option<&Task>, frames: &[(jiff::Zoned, jiff::Zoned, sioul_core::quiet::Mode)]) {
+    use sioul_core::possible::{Back, possible};
+    let moment = sioul_core::possible::Moment { today: sioul_core::zone::now().date(), quiet: desk.filter.quiet.as_ref(), offices: &desk.offices, frames };
+    let answer = task.and_then(|task| possible(task, desk.plan.items.get(&task.uid)?, &moment));
+    data["possible_now"] = json!(answer.map(|p| p.now()));
+    data["held_back"] = json!(answer.and_then(|p| p.held).map_or("", sioul_core::possible::Held::id));
+    data["comes_back"] = json!(match answer.and_then(|p| p.back) {
+        Some(Back::Day(day)) => day.to_string(),
+        Some(Back::At(at)) => super::fields::local_time(at),
+        None => String::new(),
+    });
+}
+
 /// Why a task is an errand, as agents read it (`itinerary::Errand::id`); "" when it is none.
 pub(super) fn errand_by(desk: &Desk, uid: &str) -> &'static str {
     desk.plan.items.get(uid).map_or("", |p| p.errand)
@@ -1402,6 +1441,8 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
     }
     lines.extend(access::health_doubt(&desk.consent));
     let mut data = serde_json::to_value(&view).unwrap_or(Value::Null);
+    let by_uid: std::collections::HashMap<&str, &Task> = desk.loaded.tasks.iter().rev().map(|t| (t.uid.as_str(), t)).collect();
+    let frames = desk.hours_to_come(s);
     for row in data["groups"].as_array_mut().into_iter().flatten().flat_map(|g| g["rows"].as_array_mut().into_iter().flatten()) {
         let (start, due) = row["uid"].as_str().and_then(|uid| dates.get(uid).copied()).unwrap_or_default();
         row["start_date"] = json!(start);
@@ -1410,6 +1451,8 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         row["assigned_to"] = super::items::assignees_json(people);
         row["assigned_kept_from_agents"] = json!(unnamed);
         row["why_not_today"] = json!(row["uid"].as_str().and_then(|uid| why_not_today(desk, uid)).unwrap_or(""));
+        let task = row["uid"].as_str().and_then(|uid| by_uid.get(uid).copied());
+        say_possible(row, desk, task, &frames);
         row["for_others"] = json!(row["uid"].as_str().is_some_and(|uid| theirs.contains(uid)));
     }
     data["kept_from_agents"] = json!(closed);

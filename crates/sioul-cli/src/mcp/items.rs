@@ -1426,6 +1426,8 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     data["steps"] = steps;
     // Why the plan gives it no time today ("" when it does).
     data["why_not_today"] = json!(super::read::why_not_today(&desk, &task.uid).unwrap_or(""));
+    // Whether it can be done now, and if not why and until when.
+    super::read::say_possible(&mut data, &desk, Some(&task), &desk.hours_to_come(s));
     data["errand_by"] = json!(super::read::errand_by(&desk, &task.uid));
     let (on_way, done_at) = super::read::trip_of(&desk, &task);
     data["on_way"] = on_way;

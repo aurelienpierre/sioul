@@ -1318,7 +1318,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             first_step: first.0,
             first_step_task: first.1,
             budget: desk.next_budget(),
-            free: crate::pauses::offers(&desk.loaded.tasks, desk.filter.quiet.as_ref(), crate::hours::mode_now(&shared.hours).free()),
+            free: crate::pauses::offers(&desk.context(), crate::hours::mode_now(&shared.hours).free()),
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
@@ -5057,7 +5057,8 @@ pub(crate) fn focus_more(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes
 }
 
 /// « Que faire en attendant ? » (point G), asked by a touch: up to three
-/// tasks free now in the plan last made, each short enough to be done whole
+/// tasks that can be done now, as Now offers them from the plan last made
+/// (`taskview::meanwhile_from`), each short enough to be done whole
 /// in `minutes` and light for the mind (`background::meanwhile`), as JSON
 /// [{uid, title, line}]; never pushed, never laid by the plan for it.
 pub(crate) fn focus_meanwhile(minutes: i32) -> String {
@@ -5065,7 +5066,9 @@ pub(crate) fn focus_meanwhile(minutes: i32) -> String {
     let desk = &plan.desk;
     let left = u32::try_from(minutes).unwrap_or(0);
     let busy: BTreeSet<String> = sioul_core::background::read().held.into_keys().chain(timelog::running().map(|r| r.task)).collect();
-    let ready = desk.plan.ready.iter().filter(|uid| !busy.contains(*uid)).filter_map(|uid| desk.loaded.tasks.iter().find(|t| &t.uid == uid)).filter(|t| desk.offices.open_for(t));
+    // Whatever the page is narrowed to: its hours and this device alone.
+    let filter = Filter { quiet: desk.filter.quiet.clone(), ..Filter::default() };
+    let ready = sioul_core::taskview::meanwhile_from(&desk.context_with(&filter), &desk.today.aside).into_iter().filter(|t| !busy.contains(&t.uid));
     let picked: Vec<serde_json::Value> = sioul_core::background::meanwhile(ready, left)
         .into_iter()
         .map(|t| serde_json::json!({ "uid": t.uid, "title": t.title, "line": say("focus-background-meanwhile-item", &[("title", t.title.clone()), ("minutes", t.estimate.to_string())]) }))

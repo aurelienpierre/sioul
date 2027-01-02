@@ -442,6 +442,7 @@ pub mod plan;
 pub mod places;
 pub mod pool;
 pub mod porch;
+pub mod possible;
 pub mod presets;
 pub mod processors;
 pub mod papers;

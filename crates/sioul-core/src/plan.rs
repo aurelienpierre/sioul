@@ -1187,6 +1187,9 @@ pub struct Planned {
     /// (done, optional, others', a bigger task, whose steps say it).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why_not_today: Option<WhyNot>,
+    /// What says whether it can be done, and why not (`possible`).
+    #[serde(skip)]
+    pub tie: crate::possible::Tie,
     /// Done elsewhere (`itinerary::Errand::id`): "card", "out" or "words"; "" for none.
     #[serde(skip_serializing_if = "str::is_empty")]
     pub errand: &'static str,
@@ -1383,15 +1386,27 @@ struct Graph {
     /// The bigger task of each.
     parent: Vec<Option<usize>>,
     children: Vec<Vec<usize>>,
+    /// task → (what it waits for itself, its wait), in the tasks' order: `after` read backwards.
+    before: Vec<Vec<(usize, Gap)>>,
+}
+
+/// The longer of two waits for the same task.
+fn longer(one: Gap, other: Gap) -> Gap {
+    if other.minutes > one.minutes { other } else { one }
 }
 
 impl Graph {
     fn new(tasks: &[&Task], index: &BTreeMap<&str, usize>) -> Graph {
         let n = tasks.len();
-        let mut graph = Graph { after: vec![Vec::new(); n], parent: vec![None; n], children: vec![Vec::new(); n] };
+        let mut graph = Graph { after: vec![Vec::new(); n], parent: vec![None; n], children: vec![Vec::new(); n], before: vec![Vec::new(); n] };
         let edge = |from: usize, to: usize, gap: Gap, graph: &mut Graph| {
-            if from != to && !graph.after[from].iter().any(|(t, _)| *t == to) {
-                graph.after[from].push((to, gap));
+            if from == to {
+                return;
+            }
+            // Said twice (in the one that waits and in the one that comes first): the longer wait.
+            match graph.after[from].iter_mut().find(|(t, _)| *t == to) {
+                Some((_, known)) => *known = longer(*known, gap),
+                None => graph.after[from].push((to, gap)),
             }
         };
         for (i, task) in tasks.iter().enumerate() {
@@ -1425,6 +1440,12 @@ impl Graph {
                 graph.children[p].push(i);
             }
         }
+        for from in 0..n {
+            for k in 0..graph.after[from].len() {
+                let (to, gap) = graph.after[from][k];
+                graph.before[to].push((from, gap));
+            }
+        }
         graph
     }
 
@@ -1440,13 +1461,12 @@ impl Graph {
 
     /// What a task waits for: its own predecessors and those of its bigger tasks.
     fn predecessors(&self, i: usize) -> Vec<(usize, Gap)> {
-        let mut out = Vec::new();
+        let mut out: Vec<(usize, Gap)> = Vec::new();
         for holder in std::iter::once(i).chain(self.ancestors(i)) {
-            for (from, list) in self.after.iter().enumerate() {
-                for &(to, gap) in list {
-                    if to == holder && !out.iter().any(|(f, _)| *f == from) {
-                        out.push((from, gap));
-                    }
+            for &(from, gap) in &self.before[holder] {
+                match out.iter_mut().find(|(f, _)| *f == from) {
+                    Some((_, known)) => *known = longer(*known, gap),
+                    None => out.push((from, gap)),
                 }
             }
         }
@@ -1628,9 +1648,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // What waits for a task that comes back waits for one of its turns, never for the series
     // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
     // turn. A task done once is waited for while it is open, as before.
-    let waits_on = |i: usize, p: usize| -> bool {
-        if !tasks[p].comes_back() { open[p] || theirs[p] } else { crate::turns::waits_for_turn(tasks[i], tasks[p], today) }
-    };
+    // An open task of a list kept out of the plan, or of a child's other holder, is waited for too.
+    let waits_on = |i: usize, p: usize| crate::possible::still_open(tasks[i], tasks[p], today);
     // A task given up for good holds what waits for it (decided on 15 December 2026): no longer
     // offered nor laid, until it is given up too or no longer needs it. Never a task set aside.
     let held_by_given_up: Vec<bool> = (0..n).map(|i| open[i] && preds[i].iter().any(|&(p, _)| crate::turns::given_up(tasks[p]))).collect();
@@ -1654,9 +1673,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // offered, never laid; never when it cannot wait.
     let free_turn: Vec<bool> = (0..n).map(|i| edge[i].is_none() && tasks[i].optional_on == Some(today)).collect();
     let optional: Vec<bool> = (0..n).map(|i| (edge[i].is_none() && optional[i]) || free_turn[i]).collect();
-    // Held by others: it waits for an open task of theirs, or for one of yours held so, further up
-    // the chain. Nobody here knows when they finish: it is laid nowhere until then.
-    let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && (held_by_given_up[i] || preds[i].iter().any(|&(p, _)| theirs[p]))).collect();
+    // Held by others: it waits for an open task the plan does not lay (theirs, or in a list kept out
+    // of the plan), or for one of yours held so, further up the chain. Nobody here knows when they
+    // finish: it is laid nowhere until then.
+    let mut held_by_others: Vec<bool> = (0..n).map(|i| open[i] && (held_by_given_up[i] || preds[i].iter().any(|&(p, _)| !open[p] && waits_on(i, p)))).collect();
     let mut changed = true;
     while changed {
         changed = false;
@@ -1730,7 +1750,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     let left: Vec<u32> = (0..n).map(|i| minutes_left(i, false)).collect();
     let laid: Vec<u32> = (0..n).map(|i| minutes_left(i, true)).collect();
-    let mut not_before: Vec<Option<Date>> = (0..n)
+    let starts: Vec<Option<Date>> = (0..n)
         .map(|i| {
             let mut day = tasks[i].start_date().filter(|d| *d > today);
             // A step of a task that prepares an appointment, without a start of its own: the
@@ -1754,54 +1774,38 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     day = Some(on);
                 }
             }
-            for &(p, gap) in &preds[i] {
-                // A delay after a task that comes back counts from its last turn done (TODO 15m).
-                if !gap.is_none()
-                    && let Some(free) = crate::turns::free_after_turn(tasks[i], tasks[p], gap, &plan_zone)
-                    && free > today
-                    && day.is_none_or(|d| free > d)
-                {
-                    day = Some(free);
-                }
-                let done_on = tasks[p].completed.and_then(|t| jiff::Timestamp::from_second(t).ok()).map(|t| t.to_zoned(plan_zone.clone()).date());
-                if tasks[p].status == Status::Completed
-                    && let Some(done) = done_on
-                {
-                    // Whole days ("P14D" waits fourteen; less than a day, none), or calendar months.
-                    let free = gap.after(done);
-                    if free > today && day.is_none_or(|d| free > d) {
-                        day = Some(free);
-                    }
-                }
-            }
             day
         })
         .collect();
-    // A wait counted to the minute (TODO 15ad: "1 h 30 after", "26 h after") after a task done, or a
+    // What the plan knows of each, which says whether it can be done and why not (`possible`). A
+    // wait counted to the minute ("1 h 30 after", "26 h after") after a task done, or a
     // turn of one done: what waits is free at that instant, not at the first hour of its day. Until
     // then it waits, laid on that instant's day, and the day lays other tasks in the gap (`dayview`).
-    let until: Vec<Option<i64>> = (0..n)
-        .map(|i| {
-            preds[i]
-                .iter()
-                .filter(|(_, gap)| gap.to_the_minute())
-                .filter_map(|&(p, gap)| match (tasks[p].status, tasks[p].completed) {
-                    (Status::Completed, Some(done)) => gap.end_after(done, &plan_zone),
-                    _ => crate::turns::end_after_turn(tasks[i], tasks[p], gap, &plan_zone),
-                })
-                .filter(|end| *end > moment)
-                .max()
-                // Put back until a moment (« Pas maintenant », tasks-availability T7): the same wait.
-                .max(settings.later_from.get(&tasks[i].uid).copied().filter(|at| *at > moment && settings.later.contains(&tasks[i].uid)))
+    let ties: Vec<crate::possible::Tie> = (0..n)
+        .map(|i| crate::possible::Tie {
+            asked: (open[i] || (tasks[i].status.is_open() && (tasks[i].not_yours || tasks[i].elsewhere || tasks[i].resting()) && !settings.out_of_plan.contains(&tasks[i].list_id))) && open_steps[i] == 0,
+            no_turn: meal_gone[i] || (tasks[i].resting() && !open[i]),
+            starts: starts[i],
+            put_off: set_aside.contains(&tasks[i].uid),
+            // Put back until a moment (« Pas maintenant »).
+            later: settings.later_from.get(&tasks[i].uid).copied().filter(|at| *at > moment && settings.later.contains(&tasks[i].uid)),
+            wait: crate::possible::Wait::of(tasks[i], preds[i].iter().map(|&(p, gap)| (tasks[p], gap)), moment, today, &plan_zone),
+            parked: parked[i],
+            others: tasks[i].not_yours || tasks[i].elsewhere,
+            firm: edge[i].is_some_and(|firm| firm.date == today),
+            full: false,
+            laid: None,
         })
         .collect();
-    for (from, end) in not_before.iter_mut().zip(&until) {
-        if let Some(day) = end.and_then(|end| jiff::Timestamp::from_second(end).ok()).map(|end| end.to_zoned(plan_zone.clone()).date())
-            && from.is_none_or(|d| day > d)
-        {
-            *from = Some(day);
-        }
-    }
+    let until: Vec<Option<i64>> = ties.iter().map(|tie| tie.wait.at.max(tie.later)).collect();
+    let not_before: Vec<Option<Date>> = ties
+        .iter()
+        .zip(&until)
+        .map(|(tie, until)| {
+            let day = until.and_then(|end| jiff::Timestamp::from_second(end).ok()).map(|end| end.to_zoned(plan_zone.clone()).date());
+            tie.starts.max(tie.wait.day).max(day)
+        })
+        .collect();
 
     // A plain order first, to compute latest starts backwards.
     let topological = kahn(n, &order_edges, &open, |i| (tasks[i].created, tasks[i].title.clone(), i));
@@ -1862,14 +1866,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         Status::Completed | Status::Cancelled => Column::Done,
         Status::InProcess if parked[i] => Column::Waiting,
         Status::InProcess => Column::Doing,
-        Status::NeedsAction if !waits_for[i].is_empty() || not_before[i].is_some() || parked[i] => Column::Waiting,
+        Status::NeedsAction if ties[i].ahead() => Column::Waiting,
         Status::NeedsAction => Column::Ready,
     };
     // Today's order as first planned, in a steady plan: each kept task's place.
     let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
     let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
     let rank = |i: usize| Rank {
-        set_aside: set_aside.contains(&tasks[i].uid),
+        set_aside: ties[i].put_off,
         waiting: column(i) == Column::Waiting,
         not_firm_today: match edge[i] {
             Some(firm) if firm.date == today => (false, firm.at.unwrap_or(i64::MAX)),
@@ -1923,9 +1927,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         }
     };
 
-    // Free to do now: nothing it waits for still open, no day ahead to wait for;
-    // a step started too soon waits like the others.
-    let free_now = |i: usize| waits_for[i].is_empty() && not_before[i].is_none() && !parked[i] && !meal_gone[i];
+    // Free to do now: nothing it waits for still open, no day ahead to wait for; a step started
+    // too soon waits like the others. What was put off today is there, last (`Rank`).
+    let free_now = |i: usize| crate::possible::Tie { put_off: false, ..ties[i].clone() }.held(today, &plan_zone).held.is_none();
     let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && (!optional[i] || free_turn[i])))).collect();
     let best_ready = best_of(&ready);
     ready.sort_by_key(|&i| keyed(&best_ready, i));
@@ -2793,6 +2797,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 budget_waived: budget_waived[i],
                 dated_by: dated[i].filter(|at| dated_laid[i] && *at < i64::MAX),
                 why_not_today,
+                // The day is full for it when the plan gives it no time today and it waits for nothing.
+                tie: crate::possible::Tie { full: why_not_today.is_some_and(|why| why != WhyNot::Waits), laid: start[i], ..ties[i].clone() },
                 errand: errand[i].map_or("", crate::itinerary::Errand::id),
                 stop: stop[i].clone(),
                 on_way: on_way[i].clone(),

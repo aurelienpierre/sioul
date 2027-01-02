@@ -1738,6 +1738,14 @@ fn a_wait_with_a_delay_keeps_a_rule_from_closing_the_task() {
     std::fs::write(desk.list.dir.join("t-paint.ics"), &painted).unwrap();
     let engine = desk.engine(&[], Scanned::Clean);
     assert!(engine.open_steps_or_waits("t-books", &waiting), "painted today: two days to wait still");
+    // An hour and a half to dry: it waits for its time of day, then no more.
+    let quick = crate::tasks::set_gap(&paint, "t-books", crate::tasks::Gap::minutes(90), &now).unwrap();
+    let just = crate::tasks::set_status(&quick, crate::tasks::Status::Completed, &zone, &now).unwrap();
+    std::fs::write(desk.list.dir.join("t-paint.ics"), &just).unwrap();
+    assert!(desk.engine(&[], Scanned::Clean).open_steps_or_waits("t-books", &waiting), "painted now: an hour and a half to wait still");
+    let early = crate::tasks::set_status(&quick, crate::tasks::Status::Completed, &zone, &(&now - jiff::Span::new().hours(2))).unwrap();
+    std::fs::write(desk.list.dir.join("t-paint.ics"), &early).unwrap();
+    assert!(!desk.engine(&[], Scanned::Clean).open_steps_or_waits("t-books", &waiting), "painted two hours ago: dry");
     let _ = std::fs::remove_dir_all(&base);
 }
 

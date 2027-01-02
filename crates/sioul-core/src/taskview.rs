@@ -14,6 +14,7 @@ use crate::projects::Project;
 use crate::i18n::Translator;
 use crate::links::{Kind, Related};
 use crate::plan::{Column, Plan, Planned};
+use crate::possible::{Held, Possible};
 use crate::tasks::{Status, Task, TaskEdit};
 use crate::today::{FOG_MINUTES, Weather};
 use fluent_bundle::FluentArgs;
@@ -417,6 +418,22 @@ impl Offices {
         }
     }
 
+    /// Whether nothing of its office holds a task back now: open, and long
+    /// enough for `minutes` (`possible`).
+    pub fn open_enough_for(&self, task: &Task, minutes: u32) -> bool {
+        self.open_for(task) && self.closes_too_soon(task, minutes).is_none()
+    }
+
+    /// Whether the office a task needs is open at `at`, a moment to come.
+    pub fn open_at(&self, task: &Task, at: &jiff::Zoned) -> bool {
+        !task.office_hours || self.follows(task).open_until(&self.holidays, at).is_some()
+    }
+
+    /// When the office a task needs opens next after `at`, its own, its card's or the usual ones.
+    pub fn opens_for(&self, task: &Task, at: &jiff::Zoned) -> Option<jiff::Zoned> {
+        self.follows(task).next_opening(&self.holidays, at)
+    }
+
     /// When a task's place, asked open and followed by its card or its own
     /// hours, closes before `minutes` from now could be done there (places
     /// §5: « Ferme à 19:30 : trop court maintenant »): its closing time.
@@ -447,6 +464,21 @@ impl Offices {
 }
 
 impl Context<'_> {
+    /// The moment the views are made at, for `possible`: what `quiet` keeps, the offices, the sky.
+    fn moment<'m>(&'m self, quiet: Option<&'m crate::quiet::QuietTasks>, frames: &'m [(jiff::Zoned, jiff::Zoned, crate::quiet::Mode)]) -> crate::possible::Moment<'m> {
+        crate::possible::Moment { today: self.today, quiet, offices: &self.offices, frames }
+    }
+
+    /// Whether `task` can be done now, and why not (`possible`).
+    pub fn possible(&self, task: &Task) -> Option<Possible> {
+        self.possible_in(task, &[])
+    }
+
+    /// The same, `frames` the hours to come, to say when what they hold back comes back.
+    pub fn possible_in(&self, task: &Task, frames: &[(jiff::Zoned, jiff::Zoned, crate::quiet::Mode)]) -> Option<Possible> {
+        crate::possible::possible(task, self.planned(&task.uid)?, &self.moment(self.filter.quiet.as_ref(), frames))
+    }
+
     fn task(&self, uid: &str) -> Option<&Task> {
         self.tasks.iter().find(|t| t.uid == uid)
     }
@@ -989,36 +1021,64 @@ fn step_reason(cx: &Context, step: &Task, stamp: i64, zone: &TimeZone) -> Vec<St
     said
 }
 
+/// The plan's tasks free to start that the page's choices, this hour and this
+/// device let through, in the plan's order, each with what still holds it
+/// back (its office, the sky, the day's room: `possible`); a task put off
+/// today among them, its hours looked at as the others' (`now` sets it apart).
+fn free_now<'a>(cx: &Context<'a>) -> Vec<(&'a Task, Option<Held>)> {
+    let any_hour = Filter { quiet: None, ..cx.filter.clone() };
+    let by_uid: std::collections::HashMap<&str, &'a Task> = cx.tasks.iter().rev().map(|t| (t.uid.as_str(), t)).collect();
+    // A routine at rest the plan offers as a prerequisite (review 18 R18-4) shows as any step.
+    let chosen = |t: &Task| any_hour.wants(t) || (cx.plan.offered_at_rest.contains(&t.uid) && any_hour.wants_resting_too(t));
+    let ready = cx.plan.ready.iter().filter_map(|uid| by_uid.get(uid.as_str()).copied()).filter(|t| chosen(t));
+    ready
+        .filter_map(|t| {
+            let planned = cx.planned(&t.uid)?;
+            let tie = crate::possible::Tie { put_off: false, ..planned.tie.clone() };
+            let quiet = cx.filter.quiet.as_ref().filter(|_| !cx.filter.fresh.contains_key(&t.uid));
+            let held = crate::possible::of_tie(t, &tie, planned.left, &cx.moment(quiet, &[])).held;
+            (!matches!(held, Some(Held::Elsewhere | Held::Hours))).then_some((t, held))
+        })
+        .collect()
+}
+
+/// « Que faire en attendant ? »: the tasks that can be done now, as Now
+/// offers them, in the plan's order; none put off today.
+pub fn meanwhile_from<'a>(cx: &Context<'a>, aside: &std::collections::BTreeSet<String>) -> Vec<&'a Task> {
+    free_now(cx).into_iter().filter(|(t, held)| !aside.contains(&t.uid) && matches!(held, None | Some(Held::DayFull))).map(|(t, _)| t).collect()
+}
+
+/// What is offered in free time (docs/pauses.md): the open tasks that can be
+/// done now, what is optional among them, in no order of its own.
+pub fn leisure_now<'a>(cx: &Context<'a>) -> Vec<&'a Task> {
+    cx.tasks.iter().filter(|t| cx.possible(t).is_some_and(Possible::now)).collect()
+}
+
 pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<String>) -> NowView {
     let mut view = NowView { weather, ..NowView::default() };
     // Not negotiable and kept today (`Plan::firm`): first, in order, whatever the weather and the hour.
     let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
-    // A routine at rest the plan offers as a prerequisite (review 18 R18-4) shows as any step.
-    let at_rest = |t: &Task| cx.plan.offered_at_rest.contains(&t.uid) && cx.filter.wants_resting_too(t);
-    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || at_rest(t) || (firm_today(t) && cx.filter.wants_at_any_hour(t))).collect();
+    // Whether each can be done now (`possible`), as every reader asks it; what was put off is looked
+    // at on its own (`aside`), and a task made on the page is kept in view whatever the hours.
+    let ready: Vec<(&Task, Option<Held>)> = free_now(cx);
+    let held: BTreeMap<&str, Held> = ready.iter().filter_map(|(t, held)| Some((t.uid.as_str(), (*held)?))).collect();
+    let held = |t: &Task| held.get(t.uid.as_str()).copied();
+    let ready: Vec<&Task> = ready.into_iter().map(|(t, _)| t).collect();
     // What was put off takes its stream with it for the day: what comes next is not tied to it.
     let aside_streams: std::collections::BTreeSet<usize> = aside.iter().filter_map(|u| cx.plan.streams.get(u)).copied().collect();
     let untied = |t: &&Task| cx.plan.streams.get(&t.uid).is_none_or(|s| !aside_streams.contains(s));
     // A call to an office waits for its office to open: said once, quietly,
     // with the soonest opening among them.
     // A place that closes before the step could be done there is closed for it (places §5).
-    let doable = |t: &Task| t.margins.before.saturating_add(cx.planned(&t.uid).map_or(0, |p| p.left).saturating_sub(t.margins.before + t.margins.after));
-    let too_soon = |t: &Task| cx.offices.closes_too_soon(t, doable(t).max(1));
+    let doable = |t: &Task| crate::possible::doable(t, cx.planned(&t.uid).map_or(0, |p| p.left));
+    let too_soon = |t: &Task| cx.offices.closes_too_soon(t, doable(t));
     // A step whose daylight or dry weather fails now waits for them (conditions §3); « Commencer »
     // on its card is never refused.
     let sky_now = cx.offices.now.as_ref().map(|z| z.timestamp().as_second());
-    let sky_fails = |t: &Task| {
-        (t.daylight || t.dry)
-            && sky_now.is_some_and(|at| {
-                let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
-                matches!(crate::conditions::fits(t, at, at + i64::from(doable(t).max(1)) * 60, &cx.offices.sky, &zone), crate::conditions::Fit::Wet | crate::conditions::Fit::Dark)
-            })
-    };
-    let shut = |t: &Task| !cx.offices.open_for(t) || too_soon(t).is_some() || sky_fails(t);
-    let closed: Vec<&Task> = ready.iter().copied().filter(|t| shut(t) && !aside.contains(&t.uid)).collect();
+    let of = |reason: Held| ready.iter().copied().filter(move |t| held(t) == Some(reason) && !aside.contains(&t.uid)).collect::<Vec<&Task>>();
+    let closed = of(Held::OfficeClosed);
     // Held by the sky alone: when the soonest of them fits again, in words (« Pluie jusqu'à 15:00 »).
-    let by_sky: Vec<&Task> = closed.iter().copied().filter(|t| cx.offices.open_for(t) && too_soon(t).is_none()).collect();
-    let closed: Vec<&Task> = closed.into_iter().filter(|t| !by_sky.iter().any(|s| s.uid == t.uid)).collect();
+    let by_sky = of(Held::Sky);
     if !by_sky.is_empty()
         && let (Some(at), Some(now)) = (sky_now, cx.offices.now.as_ref())
     {
@@ -1052,7 +1112,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             }
         };
     }
-    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && !shut(t)).collect();
+    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && matches!(held(t), None | Some(Held::DayFull))).collect();
     let others: Vec<&Task> = not_aside.iter().copied().filter(untied).collect();
     if others.is_empty() && !not_aside.is_empty() {
         view.tied_note = cx.tr.text("task-only-tied", None);
@@ -1234,14 +1294,14 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         .order
         .iter()
         .filter_map(|u| cx.task(u))
-        .filter(|t| joyful(t) && cx.filter.wants(t) && cx.planned(&t.uid).is_some_and(|p| p.column == Column::Ready && p.open_steps == 0))
+        .filter(|t| joyful(t) && cx.filter.wants(t) && !aside.contains(&t.uid) && cx.planned(&t.uid).is_some_and(|p| p.column == Column::Ready) && cx.possible(t).is_some_and(Possible::now))
         .map(|t| card(cx, t))
         .collect();
     // Energy accounting: a deposit after a withdrawal (Toudal & Attwood), offered, never planned in.
     let lately = jiff::Timestamp::now().as_second() - 2 * 3600;
     let level = crate::capacity::level_of;
     if cx.tasks.iter().any(|t| t.status == Status::Completed && level(t) == crate::demands::Level::Heavy && t.completed.is_some_and(|c| c >= lately)) {
-        view.rest = cx.tasks.iter().find(|t| level(t) == crate::demands::Level::Rest && crate::plan::is_optional(t) && t.status.is_open() && cx.filter.wants(t) && cx.planned(&t.uid).is_some_and(|p| p.column != Column::Waiting && p.open_steps == 0)).map(|t| card(cx, t));
+        view.rest = cx.tasks.iter().find(|t| level(t) == crate::demands::Level::Rest && crate::plan::is_optional(t) && t.status.is_open() && cx.filter.wants(t) && !aside.contains(&t.uid) && cx.possible(t).is_some_and(Possible::now)).map(|t| card(cx, t));
     }
     // « Plus tard aujourd'hui » (tasks-availability §4.4, invariant 7): every task put back, open,
     // never out of sight on its day, in the plan's order; not the one proposed now.

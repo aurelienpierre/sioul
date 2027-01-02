@@ -8346,6 +8346,58 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
+/// Whether a task can be done now, in the list and in the task, in the same words: free, a start
+/// ahead, a wait counted to the minute, a wait for a task kept from agents, which is never named,
+/// and a bigger task, whose step says it.
+#[test]
+fn an_agent_reads_whether_a_task_can_be_done_now() {
+    let _home = home_lock();
+    let s = session();
+    let list = vdir::collections(Kind::Calendars).into_iter().find(|c| c.holds("VTODO")).unwrap();
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let uids = ["zz-now-free", "zz-now-start", "zz-now-first", "zz-now-soon", "zz-now-kept", "zz-now-whole", "zz-now-step"];
+    let write = |uid: &str, edit: TaskEdit| vdir::write_item(&list.dir.join(format!("{uid}.ics")), &tasks::new_task(&TaskEdit { title: uid.into(), estimate: 5, ..edit }, uid, &zone, &now).unwrap()).unwrap();
+    let ahead = now.date().checked_add(jiff::Span::new().days(3)).unwrap().to_string();
+    write(uids[0], TaskEdit::default());
+    write(uids[1], TaskEdit { start: ahead.clone(), ..TaskEdit::default() });
+    write(uids[3], TaskEdit::default());
+    write(uids[4], TaskEdit { waits_for: vec!["zeugma-pay".into()], ..TaskEdit::default() });
+    write(uids[5], TaskEdit::default());
+    write(uids[6], TaskEdit { parent: uids[5].into(), ..TaskEdit::default() });
+    // An hour and a half after the first, done now.
+    let first = tasks::new_task(&TaskEdit { title: uids[2].into(), ..TaskEdit::default() }, uids[2], &zone, &now).unwrap();
+    let first = tasks::set_gap(&first, uids[3], tasks::Gap::minutes(90), &now).unwrap();
+    vdir::write_item(&list.dir.join(format!("{}.ics", uids[2])), &tasks::set_status(&first, tasks::Status::Completed, &zone, &now).unwrap()).unwrap();
+    let mut desk = super::read::Desk::read(&s);
+    desk.as_if(sioul_core::areas::Time::Any);
+    let answer = super::read::tasks_list(&s, &desk, "project", false, "zz-now");
+    let rows: Vec<Value> = answer.data["groups"].as_array().unwrap().iter().flat_map(|g| g["rows"].as_array().unwrap().clone()).collect();
+    let said = |row: &Value| (row["possible_now"].as_bool(), row["held_back"].as_str().unwrap().to_string(), row["comes_back"].as_str().unwrap().to_string());
+    let row = |uid: &str| rows.iter().find(|r| r["uid"] == uid).unwrap_or_else(|| panic!("{uid}: {rows:?}"));
+    assert_eq!(said(row(uids[0])).0, Some(true), "{}", row(uids[0]));
+    assert_eq!(said(row(uids[1])), (Some(false), "not-yet".into(), ahead));
+    let end = jiff::Timestamp::from_second(now.timestamp().as_second() + 90 * 60).unwrap().to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string();
+    assert_eq!(said(row(uids[3])), (Some(false), "waits".into(), end));
+    assert_eq!(said(row(uids[4])), (Some(false), "waits".into(), String::new()));
+    assert_eq!(said(row(uids[5])), (None, String::new(), String::new()), "its step says it");
+    assert!(!answer.data.to_string().contains("Zeugma") && !answer.text.contains("Zeugma"), "{}", answer.text);
+    // Asleep, the hours hold what was free; never what waits.
+    desk.as_if(sioul_core::areas::Time::Sleep);
+    let asleep = super::read::tasks_list(&s, &desk, "project", false, uids[0]);
+    let asleep = &asleep.data["groups"][0]["rows"][0];
+    assert_eq!((asleep["possible_now"].as_bool(), asleep["held_back"].as_str()), (Some(false), Some("hours")), "{asleep}");
+    // The task read alone says the same of what the hour changes nothing to.
+    let mut server = server();
+    for uid in [uids[1], uids[3], uids[4]] {
+        let read = call(&mut server, "get_task", json!({ "task": uid }));
+        assert_eq!(said(&read["structuredContent"]), said(row(uid)), "{read}");
+        assert!(!read.to_string().contains("Zeugma"), "{read}");
+    }
+    for uid in uids {
+        let _ = std::fs::remove_file(list.dir.join(format!("{uid}.ics")));
+    }
+}
+
 /// Tasks-availability T6 (§7.4): `complete_task` takes `minutes` and `did`. Without them no
 /// minute is written for a task done once; with them one stretch noted by hand ends at the tick,
 /// done, with its line; a second call replaces it; `did` alone, with nothing measured, is refused

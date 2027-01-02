@@ -500,29 +500,17 @@ pub fn step_to_item(tasks: &[Task], uid: &str, blocks: &[PathBuf], confirm: bool
     Ok(change)
 }
 
-/// Whether a task waits for one still open: its own DEPENDS-ON, or another's
-/// FINISHTOSTART or NEXT that points at it. A task that comes back is waited
-/// for one turn at a time (`turns::waits_for_turn`, TODO 15m). The rules ask
-/// here too (TODO 15s), so that a rule never closes a task that still waits.
+/// Whether a task waits for anything: a task still to be done, or the end of
+/// a delay after one, under a day too; its own waits or a bigger task's, as
+/// the plan reads them (`possible::wait_among`). The rules ask here too, so
+/// that a rule never closes a task that still waits.
 pub fn waits_open(tasks: &[Task], task: &Task) -> bool {
-    waits_open_on(tasks, task, crate::zone::now().date())
+    waits_open_at(tasks, task, &crate::zone::now())
 }
 
-/// `waits_open` on `today`.
-pub fn waits_open_on(tasks: &[Task], task: &Task, today: jiff::civil::Date) -> bool {
-    let holds = |first: &Task| if !first.comes_back() { first.status.is_open() } else { crate::turns::waits_for_turn(task, first, today) };
-    let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && holds(t));
-    // Done, its delay still running (« two days after »): it waits until the day the delay ends.
-    let zone = crate::zone::current();
-    let delay_runs = |first: &Task, gap: crate::tasks::Gap| -> bool {
-        if gap.is_none() {
-            return false;
-        }
-        let done = if first.status == Status::Completed { first.completed.and_then(|c| jiff::Timestamp::from_second(c).ok()).map(|c| gap.after(c.to_zoned(zone.clone()).date())) } else { crate::turns::free_after_turn(task, first, gap, &zone) };
-        done.is_some_and(|free| free > today)
-    };
-    task.depends_on().any(|r| open(&r.uid))
-        || tasks.iter().any(|t| t.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == task.uid && (holds(t) || delay_runs(t, r.wait()))))
+/// `waits_open` at `now`.
+pub fn waits_open_at(tasks: &[Task], task: &Task, now: &Zoned) -> bool {
+    crate::possible::wait_among(tasks, task, now).any()
 }
 
 /// The bigger tasks that close with `done`, once it is done (docs/tasks.md,

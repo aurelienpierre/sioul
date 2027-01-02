@@ -85,7 +85,7 @@ Before 15 December 2026 this section and [attention.md](attention.md) §1.4 list
 - **One sentence says it**, the status line's: "Free time: only your safe senders, doses and codes reach you. Work comes back when you do." (GP5, GP16) (R)
 
 ### What is offered
-- **Leisure, offered, never a list** (GP7): the Tasks page shows "Free time", its line, and "If you want:" with your open leisure items (joy and someday included), at most eight, in the order you made them, unranked; no next step, no timer, no count, no "after that". (R; eight is G)
+- **Leisure, offered, never a list** (GP7): the Tasks page shows "Free time", its line, and "If you want:" with your leisure items that can be done now (`taskview::leisure_now`; joy and someday included; never one that waits, whose day is ahead, put off today, or someone else's), at most eight, in the order you made them, unranked; no next step, no timer, no count, no "after that". (R; eight is G)
 - **Movement and exercise** are offered only while "Offer movement and exercise" is on; unsaid, it is on unless "Days kept even" is (the setting for energy-limiting illness): then no exercise is suggested (GP8; categories such as sport, walk, yoga, swim, in English and French, `pause::MOVEMENT`). (R; the word list is G)
 - What you do in it counts as any item would, on its own ratings (GP8, G24). (R)
 

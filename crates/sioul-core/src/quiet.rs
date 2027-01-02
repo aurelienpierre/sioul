@@ -741,10 +741,31 @@ pub struct QuietTasks {
 impl QuietTasks {
     /// Whether a task stays in view now.
     pub fn keeps(&self, task: &crate::tasks::Task) -> bool {
+        self.keeps_area(self.areas.of(task), task)
+    }
+
+    /// Why it does not, if it does not (`possible`): this device is not for
+    /// it, now or ever, or the hours are not; None when it stays in view.
+    pub fn held(&self, task: &crate::tasks::Task) -> Option<crate::possible::Held> {
+        let area = self.areas.of(task);
+        if self.keeps_area(area, task) {
+            return None;
+        }
+        let by_device = self.here.narrows() && (!self.here.is_for(area, self.week) || QuietTasks { time: self.time, week: self.week, no_movement: self.no_movement, ..QuietTasks::default() }.keeps_area(area, task));
+        Some(if by_device { crate::possible::Held::Elsewhere } else { crate::possible::Held::Hours })
+    }
+
+    /// Whether a task of `area` stays in view in another moment of the same
+    /// device (`frames`): movement is held back in free time alone.
+    pub fn at(&self, mode: &Mode, area: Area, task: &crate::tasks::Task) -> bool {
+        QuietTasks { time: mode.time, week: mode.week, no_movement: self.no_movement && mode.free(), here: self.here, ..QuietTasks::default() }.keeps_area(area, task)
+    }
+
+    /// `keeps`, the task's area read already.
+    fn keeps_area(&self, area: Area, task: &crate::tasks::Task) -> bool {
         if self.time == Time::Sleep || (self.no_movement && crate::pause::is_movement(task)) {
             return false;
         }
-        let area = self.areas.of(task);
         if task.office_hours && area.admin && !area.work {
             return self.time.offices() && self.office_here();
         }
@@ -774,7 +795,8 @@ impl QuietTasks {
 /// first of `frames` (`frames`, from now on) whose time keeps it; none
 /// within them (decided 3 November 2026: the line a task made in quiet time says).
 pub fn back_for(quiet: &QuietTasks, task: &crate::tasks::Task, frames: &[(Zoned, Zoned, Mode)]) -> Option<Zoned> {
-    frames.iter().find(|(_, _, mode)| QuietTasks { time: mode.time, week: mode.week, ..quiet.clone() }.keeps(task)).map(|(start, _, _)| start.clone())
+    let area = quiet.areas.of(task);
+    frames.iter().find(|(_, _, mode)| quiet.at(mode, area, task)).map(|(start, _, _)| start.clone())
 }
 
 impl Situation {
