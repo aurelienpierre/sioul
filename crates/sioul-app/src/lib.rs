@@ -235,6 +235,7 @@ mod placesearch;
 mod publichours;
 mod ledger;
 mod leave;
+mod letterrecord;
 mod letters;
 mod writing;
 mod handover;

@@ -581,6 +581,9 @@ fn a_porch_row_is_a_reminder_whose_done_is_the_porch_s_word() {
     let added = call(&mut server, "add_letter", json!({ "file": inbox.join("deadline.pdf").display().to_string(), "sender": "Zz kept, water board", "date": today.to_string(), "deadline": deadline.to_string(), "project": "zz-fields" }));
     assert_ne!(added["isError"], true, "{added}");
     let letter = added["structuredContent"]["letter"].as_str().unwrap_or_else(|| panic!("{added}")).to_string();
+    // What the agent gave is marked as its, the rest as read.
+    let kept = complete(&call(&mut server, "get_letter", json!({ "letter": letter }))["structuredContent"]["fields"], "letter");
+    assert_eq!((&kept["by_agent"], &kept["said"]), (&json!(["sender", "dated", "deadline"]), &json!([])), "{kept:?}");
     let find = |server: &mut super::super::protocol::Server| {
         let read = call(server, "reminders", json!({ "days": 30 }));
         read["structuredContent"]["reminders"].as_array().unwrap().iter().find(|r| r["about"] == letter.as_str()).map(|r| complete(&r["fields"], "reminder")).unwrap_or_else(|| panic!("no reminder about {letter}: {read}"))

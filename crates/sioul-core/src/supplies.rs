@@ -2323,12 +2323,13 @@ pub fn count_item(root: &Path, device: &str, supply: &Supply, item: &str, quanti
 
 /// The product counted, all its lots together: there are `quantity` now (`whole_count`).
 pub fn count_whole(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64) -> Result<(), String> {
-    if !is_plain(root) {
-        return record(root, device, &[by_hand(supply, Kind::Count, quantity, now)], &[]);
-    }
-    let list = List::load(root)?;
     let moves = read_moves(root, device);
     let latest = latest(&moves.lines);
+    if !is_plain(root) {
+        let at = box_moment(&lines_of(&latest, supply), now);
+        return record(root, device, &[by_hand(supply, Kind::Count, quantity, at)], &[]);
+    }
+    let list = List::load(root)?;
     let line = match list.get(supply) {
         Some(supply) => whole_count(root, supply, &lines_of(&latest, &supply.id), quantity, now),
         None => by_hand(supply, Kind::Count, quantity, now),
@@ -2346,7 +2347,7 @@ pub fn receive(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64)
 /// a box of the health list: another device may have emptied another box meanwhile.
 fn lot_count(root: &Path, supply: &Supply, lines: &[&Move], item: &str, quantity: Qty, now: i64) -> Move {
     let others: Qty = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item && l.quantity > Qty::ZERO).map(|l| l.quantity).sum();
-    let at = if !is_plain(root) || !supply.medicine.is_empty() { now } else { count_moment(lines, now) };
+    let at = if !is_plain(root) || !supply.medicine.is_empty() { box_moment(lines, now) } else { count_moment(lines, now) };
     Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, at) }
 }
 
@@ -2357,7 +2358,7 @@ fn lot_count(root: &Path, supply: &Supply, lines: &[&Move], item: &str, quantity
 /// list: a plain count.
 fn whole_count(root: &Path, supply: &Supply, lines: &[&Move], quantity: Qty, now: i64) -> Move {
     if !is_plain(root) || !supply.medicine.is_empty() {
-        return by_hand(&supply.id, Kind::Count, quantity, now);
+        return by_hand(&supply.id, Kind::Count, quantity, box_moment(lines, now));
     }
     let held = lots_held(supply, lines);
     let item = match held.as_slice() {
@@ -2458,12 +2459,16 @@ fn count_moment(lines: &[&Move], now: i64) -> i64 {
     lines.iter().map(|l| l.when()).max().filter(|last| (now..now + 60).contains(last)).map_or(now, |last| last + 1)
 }
 
+/// The same for a medicine: after what came in or was counted. A dose said a little ahead of this
+/// clock stays after the count.
+fn box_moment(lines: &[&Move], now: i64) -> i64 {
+    let said: Vec<&Move> = lines.iter().copied().filter(|l| l.kind != Kind::Used).collect();
+    count_moment(&said, now)
+}
+
 /// A moment for what comes in at `now`: after a count said in the same second, or a little before
 /// it by another clock (`count_moment`), which would otherwise hold it already.
 fn arrival_moment(root: &Path, device: &str, supply: &str, now: i64) -> i64 {
-    if !is_plain(root) {
-        return now;
-    }
     let moves = read_moves(root, device);
     let latest = latest(&moves.lines);
     let counts: Vec<&Move> = lines_of(&latest, supply).into_iter().filter(|l| l.kind == Kind::Count).collect();

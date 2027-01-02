@@ -242,9 +242,19 @@ pub(crate) fn forget_removed(key: &str) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Android refusing the doses' notices, in a test's thread that says so.
+    pub(crate) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Whether reminders can show at all: on a phone, only when Android lets
 /// Sioul's notifications through; elsewhere, always.
 pub(crate) fn notifications_allowed() -> bool {
+    #[cfg(test)]
+    if REFUSED.with(std::cell::Cell::get) {
+        return false;
+    }
     #[cfg(target_os = "android")]
     // SAFETY: android/main.cpp's, without arguments; it may be called from any thread.
     return unsafe { sioul_android_notifications_allowed() };

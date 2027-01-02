@@ -326,10 +326,19 @@ pub fn body(tr: &crate::i18n::Translator, time: &str, first: &str, doubt: &str) 
     format!("{time}. {} {}", doubt.trim(), tr.text("dose-repeat-first", Some(&args)))
 }
 
+/// A repeat tried by this process whose note could not be written.
+#[derive(Debug, Clone, Copy)]
+struct Unwritten {
+    at: i64,
+    /// What the file said of the dose then (0: nothing): this note stands while the file says that
+    /// still, also when that is later (a clock set back since); another word was written after it.
+    over: i64,
+}
+
 /// The repeats tried by this process whose note could not be written (a full
-/// disk), by file: `Repeats::load` adds them to what the file says, so that a
+/// disk), by file: `Repeats::load` sets them over what the file says, so that a
 /// slot is tried once all the same, not at every minute.
-static UNWRITTEN: std::sync::Mutex<BTreeMap<PathBuf, BTreeMap<String, i64>>> = std::sync::Mutex::new(BTreeMap::new());
+static UNWRITTEN: std::sync::Mutex<BTreeMap<PathBuf, BTreeMap<String, Unwritten>>> = std::sync::Mutex::new(BTreeMap::new());
 
 /// This device's last repeat of each dose, by the dose's key (Unix seconds).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -348,13 +357,18 @@ impl Repeats {
     /// remembered, and each dose's current slot is tried once more. With
     /// those this process tried and could not write.
     pub fn load(path: &Path) -> Repeats {
-        let mut all: Repeats = crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default();
+        let mut all = Repeats::written(path);
         let unwritten = UNWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        for (key, at) in unwritten.get(path).into_iter().flatten() {
-            let last = all.last.entry(key.clone()).or_insert(*at);
-            *last = (*last).max(*at);
+        for (key, mine) in unwritten.get(path).into_iter().flatten() {
+            let said = all.last(key);
+            all.last.insert(key.clone(), if said == mine.over { mine.at } else { said.max(mine.at) });
         }
         all
+    }
+
+    /// The file alone, as it reads.
+    fn written(path: &Path) -> Repeats {
+        crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
     }
 
     /// This device's last repeat of `key`; 0 for none.
@@ -366,6 +380,7 @@ impl Repeats {
     /// under its lock: its slot is not tried again. Entries two days old go.
     /// Not written: kept in this process's memory until a write goes through.
     pub fn note(path: &Path, key: &str, now: i64) -> Result<(), String> {
+        let over = Repeats::written(path).last(key);
         let written = Repeats::write(path, key, now);
         let mut unwritten = UNWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match &written {
@@ -375,8 +390,8 @@ impl Repeats {
             }
             Err(_) => {
                 let kept = unwritten.entry(path.to_path_buf()).or_default();
-                kept.insert(key.to_string(), now);
-                kept.retain(|_, at| *at > now - KEPT);
+                kept.insert(key.to_string(), Unwritten { at: now, over });
+                kept.retain(|_, mine| mine.at > now - KEPT);
             }
         }
         written

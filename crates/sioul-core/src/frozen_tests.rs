@@ -46,7 +46,7 @@ fn profile(name: &str) -> (PathBuf, jiff::Zoned) {
     std::fs::write(dir.join("health-state.toml"), format!("# Kept as it is.\n{}", toml::to_string(&state).unwrap())).unwrap();
     let mut records = DoseRecords::default();
     records.open(&key_of("thyrolan", 10, 8, 0), "desk", stamp(10, 8, 0));
-    records.answer(&key_of("magnelia", 9, 12, 0), "phone", Answer { state: crate::doses::TAKEN.into(), at: stamp(9, 12, 10), noted: stamp(9, 12, 11), name: "phone".into(), kind: "phone".into() });
+    records.answer(&key_of("magnelia", 9, 12, 0), "phone", Answer { state: crate::doses::TAKEN.into(), at: stamp(9, 12, 10), noted: stamp(9, 12, 11), name: "phone".into(), kind: "phone".into(), other: Default::default() });
     records.answer(&key_of("dolvex", 10, 6, 0), "desk", Answer { state: crate::doses::TAKEN.into(), at: stamp(10, 6, 20), noted: stamp(10, 6, 21), ..Answer::default() });
     std::fs::write(dir.join("health-doses.toml"), format!("# Kept as it is.\n{}", toml::to_string(&records).unwrap())).unwrap();
     std::fs::write(dir.join("health-reminders.toml"), format!("# Kept as it is.\n[dose.\"{}\".desk]\nshown = {}\n", key_of("thyrolan", 10, 8, 0), stamp(10, 8, 0))).unwrap();

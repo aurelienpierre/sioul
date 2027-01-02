@@ -343,7 +343,9 @@
             android:name="com.aurelienpierre.sioul.DoseReceiver"
             android:exported="false" />
         <!-- The alarms given again after a restart, an update, or "Alarms &
-             reminders" allowed again (DoseBootReceiver.java). -->
+             reminders" allowed again; and the doses Android refused to show,
+             once Sioul's notifications or its "Doses" channel are allowed
+             (DoseBootReceiver.java). -->
         <receiver
             android:name="com.aurelienpierre.sioul.DoseBootReceiver"
             android:exported="false">
@@ -351,6 +353,8 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                <action android:name="android.app.action.APP_BLOCK_STATE_CHANGED" />
+                <action android:name="android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED" />
             </intent-filter>
         </receiver>
         <!-- The time running's buttons, Pause, Go on and Stop (package/src/

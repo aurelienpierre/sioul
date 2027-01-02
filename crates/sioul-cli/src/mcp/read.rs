@@ -986,7 +986,7 @@ fn card_lines(card: &CardView, indent: usize) -> Vec<String> {
         Status::NeedsAction => "○",
     };
     let mut out = vec![format!("{pad}{mark} {}  [{}]", card.title, card.uid)];
-    for line in [&card.due, &card.estimate, &card.waits, &card.unblocks, &card.steps, &card.stopped, &card.tight, &card.done_on] {
+    for line in [&card.importance_said, &card.due, &card.estimate, &card.waits, &card.unblocks, &card.steps, &card.stopped, &card.tight, &card.done_on] {
         if !line.is_empty() {
             out.push(format!("{pad}    {line}"));
         }

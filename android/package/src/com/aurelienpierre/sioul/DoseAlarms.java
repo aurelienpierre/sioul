@@ -19,6 +19,7 @@ import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -128,6 +129,12 @@ final class DoseAlarms
      * (Rust tags none whose take comes again in the new zone: that one rings).
      */
     static final String ZONED = "zoned";
+    /**
+     * On an entry asked again because Android refuses the doses' notices
+     * (Rust's `"refused"`, noted reminded nowhere): looked at at that time,
+     * or as soon as they are allowed ({@link #allowed}, {@link #set}).
+     */
+    static final String REFUSED = "refused";
     /** Rust's tag on a dose reminded already, listed at its next repeat. */
     static final String REPEAT = "repeat";
     /** A reminder is known by its dose's key (its tag) and this number. */
@@ -251,7 +258,12 @@ final class DoseAlarms
         final Plan plan;
         try {
             held = lockRecord(context);
-            plan = Plan.of(record(context), doses, System.currentTimeMillis(), armedHere, (pid, boot) -> alive(context, pid, boot));
+            final JSONArray kept = record(context);
+            final long now = System.currentTimeMillis();
+            // Those Android refused to show, its notices allowed since: they ring now.
+            final Set<String> freed = notificationsAllowed(context) ? Plan.allowedIn(kept, now) : Set.of();
+            plan = Plan.of(kept, doses, now, armedHere, (pid, boot) -> alive(context, pid, boot));
+            plan.armAlso(freed);
             for (String key : plan.cancel)
                 cancel(context, key);
             // Never noted reminded, so that Rust takes none away of a dose gone: said for nothing now.
@@ -296,14 +308,53 @@ final class DoseAlarms
         }
     }
 
-    /** A dose asked about again at `at`, Rust waiting for news from your other devices, or for your waking. */
-    static synchronized void again(Context context, String key, long at, String name)
+    /**
+     * Android shows the doses' notices again (DoseBootReceiver, and Android's
+     * question answered: android/main.cpp): the doses it refused ring now,
+     * once each, and Rust decides them anew. None refused: nothing.
+     */
+    static synchronized void allowed(Context context)
     {
+        if (!notificationsAllowed(context))
+            return;
+        FileLock held = null;
+        try {
+            held = lockRecord(context);
+            JSONArray doses = record(context);
+            Set<String> freed = Plan.allowedIn(doses, System.currentTimeMillis());
+            if (freed.isEmpty())
+                return;
+            for (int i = 0; i < doses.length(); i++) {
+                JSONObject dose = doses.optJSONObject(i);
+                if (freed.contains(key(dose)))
+                    alarm(context, key(dose), dose.optLong("at"), dose.optString("title"));
+            }
+            keepRecord(context, doses);
+            Log.i(TAG, "Doses: notices allowed again, " + freed.size() + " asked about now.");
+        } catch (IOException e) {
+            Log.e(TAG, "Doses: the alarms' record could not be held; those refused wait for their next look. " + Plain.kind(e));
+        } finally {
+            release(held);
+        }
+    }
+
+    /**
+     * A dose asked about again at `at`, Rust waiting for news from your other
+     * devices, or for your waking; `refused`, for Android to show its notices:
+     * allowed since Rust looked, at once.
+     */
+    static synchronized void again(Context context, String key, long at, String name, boolean refused)
+    {
+        if (refused && notificationsAllowed(context)) {
+            at = System.currentTimeMillis();
+            refused = false;
+        }
         alarm(context, key, at, name);
         FileLock held = null;
         try {
             held = lockRecord(context);
-            keepRecord(context, Plan.againIn(record(context), key, at, name));
+            JSONArray kept = Plan.againIn(record(context), key, at, name);
+            keepRecord(context, refused ? Plan.refusedIn(kept, key) : kept);
         } catch (IOException e) {
             Log.e(TAG, "Doses: the alarms' record could not be held; the alarm is given all the same. " + Plain.kind(e));
         } finally {
@@ -439,7 +490,9 @@ final class DoseAlarms
      * moved on at each slot, it might never ring. This process's first hand arms again
      * every one still to come or due within `GRACE_MS` (a force stop forgets
      * Android's alarms), but one whose alarm rang (`RANG`), whose decision may
-     * still be running (the A4 check, #0 and #22).
+     * still be running (the A4 check, #0 and #22). One Android refused to show
+     * (`REFUSED`) is asked again later like any other, until Android shows
+     * the doses' notices again: then at once (`allowedIn`, `armAlso`).
      */
     static final class Plan
     {
@@ -497,6 +550,8 @@ final class DoseAlarms
                 put(entry, "title", dose.optString("title"));
                 if (again)
                     put(entry, AGAIN, true);
+                if (again && was.optBoolean(REFUSED))
+                    put(entry, REFUSED, true);
                 if (replaces && when != at)
                     put(entry, REPLACES, true);
                 if (deciding) {
@@ -529,6 +584,53 @@ final class DoseAlarms
             return plan;
         }
 
+        /** The doses `freed` (`allowedIn`) still listed armed too, at the time the record now gives them. */
+        void armAlso(Set<String> freed)
+        {
+            for (int i = 0; i < record.length(); i++) {
+                JSONObject dose = record.optJSONObject(i);
+                if (freed.contains(key(dose)) && !arm.contains(dose))
+                    arm.add(dose);
+            }
+        }
+
+        /**
+         * The doses of `kept` that Android refused to show, its notices
+         * allowed at `now`: set to ring now, and given, by their keys. Of several
+         * doses of one medicine the latest alone; the others a minute on, once it
+         * is told: Rust then leaves them, so that two notices of one medicine
+         * never stand side by side.
+         */
+        static Set<String> allowedIn(JSONArray kept, long now)
+        {
+            Map<String, Long> latest = new HashMap<>();
+            for (int i = 0; i < kept.length(); i++) {
+                JSONObject dose = kept.optJSONObject(i);
+                if (dose != null && dose.optBoolean(REFUSED))
+                    latest.merge(medicine(key(dose)), due(key(dose), 0), Math::max);
+            }
+            Set<String> freed = new HashSet<>();
+            for (int i = 0; i < kept.length(); i++) {
+                JSONObject dose = kept.optJSONObject(i);
+                if (dose == null || !dose.optBoolean(REFUSED))
+                    continue;
+                boolean last = due(key(dose), 0) == latest.get(medicine(key(dose)));
+                put(dose, "at", last ? now : now + 60_000L);
+                dose.remove(REFUSED);
+                freed.add(key(dose));
+            }
+            return freed;
+        }
+
+        /** The record with a dose asked again noted as refused by Android (`REFUSED`). */
+        static JSONArray refusedIn(JSONArray kept, String key)
+        {
+            for (int i = 0; i < kept.length(); i++)
+                if (key.equals(key(kept.optJSONObject(i))))
+                    put(kept.optJSONObject(i), REFUSED, true);
+            return kept;
+        }
+
         /** The record without a dose whose reminder was shown: not to ring again after a restart, unless asked again (`againIn`). */
         static JSONArray remindedIn(JSONArray kept, String key)
         {
@@ -550,6 +652,7 @@ final class DoseAlarms
                     put(dose, RANG_BY, pid);
                     put(dose, RANG_BOOT, boot);
                     dose.remove(DECIDED);
+                    dose.remove(REFUSED);
                 }
                 if (dose != null)
                     out.put(dose);
@@ -585,6 +688,7 @@ final class DoseAlarms
                     dose.remove(RANG_BY);
                     dose.remove(RANG_BOOT);
                     dose.remove(DECIDED);
+                    dose.remove(REFUSED);
                     found = true;
                 }
                 if (dose != null)
@@ -679,6 +783,12 @@ final class DoseAlarms
     private static String key(JSONObject dose)
     {
         return dose == null ? "" : dose.optString("key");
+    }
+
+    /** The medicine of a dose: its key's first part. */
+    private static String medicine(String key)
+    {
+        return key.substring(0, Math.max(0, key.lastIndexOf('@')));
     }
 
     /** When a dose fell due (Unix milliseconds): the last part of its key, in seconds; `unsaid` when it says none. */
@@ -793,14 +903,24 @@ final class DoseAlarms
             Channels.quiet(CHANNEL, "Doses", NotificationManager.IMPORTANCE_DEFAULT));
     }
 
-    /** Whether reminders can show: Sioul's notifications on (from Android 13, your yes), the "Doses" channel too. */
+    /**
+     * Whether reminders can show: Sioul's notifications on (from Android 13,
+     * your yes), and the channel a dose goes to now ("Doses", or the pauses' own).
+     */
     static boolean notificationsAllowed(Context context)
     {
         NotificationManager notifications = context.getSystemService(NotificationManager.class);
         if (!notifications.areNotificationsEnabled())
             return false;
-        NotificationChannel doses = notifications.getNotificationChannel(CHANNEL);
+        NotificationChannel doses = notifications.getNotificationChannel(PauseMode.dosesChannelNow(context));
         return doses == null || doses.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /** Whether Android refuses the doses' notices while a dose still waits: one Rust says nothing of is then asked about again. */
+    static boolean refusedWhileWaiting(Context context, String key)
+    {
+        long now = System.currentTimeMillis();
+        return now - due(key, 0) < WAITS_MS && !notificationsAllowed(context);
     }
 
     /**
@@ -820,9 +940,13 @@ final class DoseAlarms
      * shown ({@link #soundsAgain}), which it replaces, as every reminder of a
      * dose does: one tag and one number per dose, never two in the shade.
      * `ends`: when the dose no longer waits (Unix milliseconds; 0, not said).
+     * `most`: how long its sound may wait (ms). Gives the sound still to make,
+     * its notice shown meanwhile; null when there is none ({@link #sounding}).
      */
-    static void remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends)
+    static Sound remind(Context context, String key, String title, String body, String name, String taken, boolean again, long ends, long most)
     {
+        // A notice of the dose that waits for its turn to sound: this one sounds in its place.
+        again = again || settled(key);
         Intent press = new Intent(context, DoseReceiver.class).setAction(TAKEN).setData(address(key))
                            .putExtra(NAME, name).putExtra(TITLE, title).putExtra(BODY, body).putExtra(ENDS, ends);
         PendingIntent button = PendingIntent.getBroadcast(context, key.hashCode(), press,
@@ -830,7 +954,8 @@ final class DoseAlarms
         Notification.Action action = new Notification.Action.Builder(
             Icon.createWithResource(context, R.drawable.sioul_notification),
             taken == null || taken.isEmpty() ? words(TAKEN_WORD) : taken, button).build();
-        show(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).setTimeoutAfter(lasts(ends, System.currentTimeMillis())).addAction(action));
+        return sounding(context, key, reminder(context, key, title, body).setOnlyAlertOnce(!again).setTimeoutAfter(lasts(ends, System.currentTimeMillis())).addAction(action),
+                        again || !showing(context, key), most);
     }
 
     /**
@@ -842,8 +967,7 @@ final class DoseAlarms
      */
     static void confirm(Context context, String key, String title, String line)
     {
-        show(context, key, reminder(context, key, title, line).setAutoCancel(true).setTimeoutAfter(CONFIRMED_MS)
-                               .setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY));
+        show(context, key, silent(reminder(context, key, title, line).setAutoCancel(true).setTimeoutAfter(CONFIRMED_MS)));
     }
 
     /**
@@ -860,12 +984,14 @@ final class DoseAlarms
     /**
      * No answer from Rust, or none in time: never silence, never a claim. A
      * dose to check in Sioul, as Rust says it then ("dose-alarm-fallback").
+     * Gives the sound still to make within `most` ms, as {@link #remind}.
      */
-    static void fallback(Context context, String key)
+    static Sound fallback(Context context, String key, long most)
     {
         Bundle said = new Bundle();
         said.putBoolean(FALLBACK, true);
-        show(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)).addExtras(said).setTimeoutAfter(lasts(0, System.currentTimeMillis())));
+        return sounding(context, key, reminder(context, key, "Sioul", words(FALLBACK_WORDS)).addExtras(said).setTimeoutAfter(lasts(0, System.currentTimeMillis())),
+                        !showing(context, key), most);
     }
 
     /**
@@ -885,7 +1011,10 @@ final class DoseAlarms
     /** A dose's reminder taken away: marked meanwhile, or said for nothing. */
     static void dismiss(Context context, String key)
     {
-        context.getSystemService(NotificationManager.class).cancel(key, REMINDER);
+        synchronized (WAITING) {
+            WAITING.remove(key);
+            context.getSystemService(NotificationManager.class).cancel(key, REMINDER);
+        }
     }
 
     /**
@@ -920,7 +1049,108 @@ final class DoseAlarms
     private static void show(Context context, String key, Notification.Builder reminder)
     {
         channel(context);
-        context.getSystemService(NotificationManager.class).notify(key, REMINDER, reminder.build());
+        synchronized (WAITING) {
+            WAITING.remove(key);
+            context.getSystemService(NotificationManager.class).notify(key, REMINDER, reminder.build());
+        }
+    }
+
+    /** A notice that makes no sound, whatever its channel: a child of a group whose summary alone may alert, and there is none. */
+    private static Notification.Builder silent(Notification.Builder reminder)
+    {
+        return reminder.setGroup(SAID).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+    }
+
+    // ---------------------------------------------------------------- the sounds, one after the other
+
+    /**
+     * When the doses' notices sound: Android keeps silent an app's notice
+     * that comes within a second of its last one that sounded, so that of two
+     * doses due together one alone was heard. The first sounds at once, each other
+     * `GAP_MS` after the one before (checked on the JVM).
+     */
+    static final class Spacing
+    {
+        static final long GAP_MS = 1_500;
+        /** A turn that comes waits this long at least: its notice, shown silently first, is in the shade by then. */
+        static final long SETTLE_MS = 300;
+
+        private long last = Long.MIN_VALUE / 2;
+
+        /** How long a notice ready at `now` waits for its turn, `most` at most; 0: it sounds at once. */
+        synchronized long turn(long now, long most)
+        {
+            long wait = last + GAP_MS - now;
+            wait = wait <= 0 || most < SETTLE_MS ? 0 : Math.min(Math.max(wait, SETTLE_MS), most);
+            last = Math.max(last, now + wait);
+            return wait;
+        }
+    }
+
+    private static final Spacing SPACING = new Spacing();
+    /** The notices shown silently that wait for their turn to sound, by their dose's key; the shade is changed under its lock. */
+    private static final Map<String, Notification.Builder> WAITING = new HashMap<>();
+
+    /** The sound of a notice shown silently already, still to make. */
+    static final class Sound
+    {
+        private final Context context;
+        private final String key;
+        private final Notification.Builder reminder;
+        private final long wait;
+
+        private Sound(Context context, String key, Notification.Builder reminder, long wait)
+        {
+            this.context = context;
+            this.key = key;
+            this.reminder = reminder;
+            this.wait = wait;
+        }
+
+        /**
+         * Waited for, then the notice posted again over itself with its sound;
+         * never once its dose was answered, or the notice replaced or swiped
+         * away meanwhile. Never on Android's main thread.
+         */
+        void make()
+        {
+            try {
+                Thread.sleep(wait);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            synchronized (WAITING) {
+                if (WAITING.get(key) == reminder && showing(context, key))
+                    show(context, key, reminder.setGroup(null).setGroupAlertBehavior(Notification.GROUP_ALERT_ALL).setOnlyAlertOnce(false));
+            }
+        }
+    }
+
+    /**
+     * A notice shown now. One that `sounds` and comes too soon after another
+     * is shown silently first, so that nothing is lost if this process ends, and
+     * its sound given to make ({@link Sound#make}), within `most` ms.
+     */
+    private static Sound sounding(Context context, String key, Notification.Builder reminder, boolean sounds, long most)
+    {
+        long wait = sounds ? SPACING.turn(SystemClock.elapsedRealtime(), most) : 0;
+        if (wait == 0) {
+            show(context, key, reminder);
+            return null;
+        }
+        synchronized (WAITING) {
+            show(context, key, silent(reminder));
+            WAITING.put(key, reminder);
+        }
+        return new Sound(context, key, reminder, wait);
+    }
+
+    /** A dose's notice no longer waits to sound (its button pressed, or another takes its place); whether it did. */
+    static boolean settled(String key)
+    {
+        synchronized (WAITING) {
+            return WAITING.remove(key) != null;
+        }
     }
 
     // ---------------------------------------------------------------- the words said here

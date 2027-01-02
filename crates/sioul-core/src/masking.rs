@@ -467,15 +467,27 @@ fn day_at(chars: &[char], start: usize) -> bool {
 
 /// Whether `start` stands in an id as programs make them, hexadecimal, 8-4-4-4-12
 /// (a task's, an event's, a contact's): about one in ten thousand holds sixteen
-/// digits with a card's key, and what it names could then not be asked for.
+/// digits with a card's key, and what it names could then not be asked for. Or in one
+/// of Sioul's own, `sioul-<the seconds>-<16 hexadecimal digits>` (`vdir::new_name`).
 fn in_an_id(chars: &[char], start: usize) -> bool {
     const LONG: usize = 36;
+    if in_our_id(chars, start) {
+        return true;
+    }
     let part = |c: &char| c.is_ascii_hexdigit() || *c == '-';
     let from = start - chars[..start].iter().rev().take(LONG).take_while(|c| part(c)).count();
     let Some(id) = chars.get(from..from + LONG) else { return false };
     let shaped = id.iter().enumerate().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { *c == '-' } else { c.is_ascii_hexdigit() });
     let apart = |c: Option<&char>| !c.is_some_and(|c| c.is_alphanumeric() || *c == '-');
     start < from + LONG && shaped && apart(from.checked_sub(1).and_then(|before| chars.get(before))) && apart(chars.get(from + LONG))
+}
+
+/// The last part of an id Sioul made: sixteen hexadecimal digits after its name and its seconds.
+fn in_our_id(chars: &[char], start: usize) -> bool {
+    let back = |to: usize, take: fn(&char) -> bool| to - chars[..to].iter().rev().take(16).take_while(|c| take(c)).count();
+    let Some(seconds_end) = start.checked_sub(1).filter(|&dash| chars[dash] == '-') else { return false };
+    let seconds = back(seconds_end, char::is_ascii_hexdigit);
+    seconds < seconds_end && chars[..seconds].ends_with(&['s', 'i', 'o', 'u', 'l', '-']) && chars.get(start..start + 16).is_some_and(|last| last.iter().all(char::is_ascii_hexdigit)) && !chars.get(start + 16).is_some_and(|c| c.is_alphanumeric() || *c == '-')
 }
 
 fn luhn(digits: &str) -> bool {
@@ -544,6 +556,12 @@ mod tests {
             assert_eq!(at(&text, from), None, "{text}");
         }
         assert!(at("4111-1111-1111-1111", 0).is_some());
+        // Sioul's own ids, whose last sixteen digits are now and then all decimal.
+        let ours = "sioul:task/sioul-69581c3f-4111111111111111";
+        assert_eq!(at(ours, ours.find("4111").unwrap()), None);
+        for other in ["sioul-4111111111111111", "other-69581c3f-4111111111111111", "sioul-69581c3f 4111111111111111", "sioul-69581c3f-4111111111111111-2"] {
+            assert!(at(other, other.find("4111").unwrap()).is_some(), "{other}");
+        }
         assert!(at("a3f0 4111-1111-1111-1111 0c9d5e7f1a2b", 5).is_some(), "no id: a card between two words");
     }
 

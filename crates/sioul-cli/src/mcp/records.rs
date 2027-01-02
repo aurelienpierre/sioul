@@ -213,6 +213,9 @@ pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
         if !folder.is_empty() {
             said.push(format!("in {folder}"));
         }
+        if !r.subject.is_empty() {
+            said.push(r.subject.clone());
+        }
         if let Some(dated) = r.dated {
             said.push(format!("dated {dated}"));
         }
@@ -237,9 +240,9 @@ pub fn letters(s: &Session, args: &Args) -> Result<Answer, String> {
             lines.push(format!("    {}", r.why));
         }
         out.push(json!({
-            "id": letter.id, "uri": links::letter_uri(&letter.id), "state": letter.state.id(), "folder": folder, "sender": r.sender, "kind": r.kind.id(), "kind_said": kind, "received": day(letter.received), "dated": day(r.dated),
+            "id": letter.id, "uri": links::letter_uri(&letter.id), "state": letter.state.id(), "folder": folder, "sender": r.sender, "subject": r.subject, "kind": r.kind.id(), "kind_said": kind, "received": day(letter.received), "dated": day(r.dated),
             "deadline": day(r.deadline), "why": r.why, "amount": r.amount.map(|a| s.tr.money(a)), "registered": r.registered,
-            "project": letter.project, "status": letter.status, "task": if letter.task.is_empty() { String::new() } else { links::task_uri(&letter.task) },
+            "project": letter.project, "status": letter.status, "task": if letter.task.is_empty() { String::new() } else { links::task_uri(&letter.task) }, "said": letter.said_now(), "by_agent": letter.by_agent,
         }));
     }
     if out.is_empty() && closed == 0 {

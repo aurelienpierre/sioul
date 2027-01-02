@@ -4,8 +4,8 @@
 // A letter's dates, put right (the unified agenda, part 4; decision 19):
 // its date asked and its appointment's day and time, read from its scan,
 // while it has neither its task nor its event. Saved through
-// `letterDates(id, edit)`: the letters' file under its lock, its other
-// fields as they are then. A date read stays as read until you change it here.
+// `letterDates(id, edit)`: the letters' file under its lock, only the dates
+// changed here (`was`: those it opened with), its other fields as they are then. A date read stays as read until you change it here.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -21,6 +21,8 @@ SafeDialog {
     required property var theme
     property string letterId: ""
     property string problem: ""
+    // The dates it opened with.
+    property var was: ({})
 
     signal saved
 
@@ -28,6 +30,7 @@ SafeDialog {
     function edit(id, item) {
         form.letterId = id
         form.problem = ""
+        form.was = { deadline: item.deadline || "", appointment: item.appointment || "", time: item.time || "" }
         deadlineField.date = item.deadline || ""
         appointmentField.date = item.appointment || ""
         timeField.text = item.time || ""
@@ -36,7 +39,7 @@ SafeDialog {
     }
 
     function save() {
-        const problem = form.sioul.letterDates(form.letterId, JSON.stringify({ deadline: deadlineField.date, appointment: appointmentField.date, time: /[0-9]/.test(timeField.text) ? timeField.said() : "" }))
+        const problem = form.sioul.letterDates(form.letterId, JSON.stringify({ deadline: deadlineField.date, appointment: appointmentField.date, time: /[0-9]/.test(timeField.text) ? timeField.said() : "", was: form.was }))
         if (problem !== "") {
             form.problem = problem
             return

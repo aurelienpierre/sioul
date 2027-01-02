@@ -408,6 +408,21 @@ void initialize(JNIEnv *env, jobject context)
     });
 }
 
+// Sioul's notifications allowed: the doses whose reminder Android refused ring
+// now (DoseAlarms.java). Any thread.
+void dosesAllowed()
+{
+    JNIEnv *env = jni();
+    const jobject context = appContext.load();
+    if (!env || !context)
+        return;
+    const LocalFrame frame(env);
+    if (const jmethodID allowed = doseMethod(env, "allowed", "(Landroid/content/Context;)V")) {
+        env->CallStaticVoidMethod(doseAlarms, allowed, context);
+        threw(env);
+    }
+}
+
 // From Android 13, reminders need your yes: asked once a run, the first time
 // doses are given while Sioul is on the screen, never as it is put away.
 // Qt's question, which needs Qt's Java side: there only with the window.
@@ -420,7 +435,10 @@ void askNotifications()
     const QString permission = QStringLiteral("android.permission.POST_NOTIFICATIONS");
     if (QtAndroidPrivate::checkPermission(permission).result() == QtAndroidPrivate::Authorized || asked.exchange(true))
         return;
-    QtAndroidPrivate::requestPermission(permission);
+    QtAndroidPrivate::requestPermission(permission).then([](QtAndroidPrivate::PermissionResult result) {
+        if (result == QtAndroidPrivate::Authorized)
+            dosesAllowed();
+    });
 }
 
 // What Rust answers at a dose's alarm, as a Java text.
@@ -628,19 +646,20 @@ extern "C" bool sioul_android_exact_alarms()
 }
 
 // Whether a reminder can show at all: Sioul's notifications on (from Android
-// 13, your yes) and its "Doses" channel not turned off. Not known: false.
+// 13, your yes) and its "Doses" channel not turned off. Not known: true, so that
+// a dose's reminder is tried rather than held back.
 extern "C" bool sioul_android_notifications_allowed()
 {
     JNIEnv *env = jni();
     const jobject context = appContext.load();
     if (!env || !context)
-        return false;
+        return true;
     const LocalFrame frame(env);
     const jmethodID allowed = doseMethod(env, "notificationsAllowed", "(Landroid/content/Context;)Z");
     if (!allowed)
-        return false;
+        return true;
     const jboolean on = env->CallStaticBooleanMethod(doseAlarms, allowed, context);
-    return !threw(env) && on;
+    return threw(env) || on;
 }
 
 // A dose marked, here or on another device: its reminder, if one shows, goes,

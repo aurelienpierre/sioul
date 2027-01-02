@@ -55,7 +55,7 @@ Four workflows, so that a change lands in minutes and a version is tested whole 
 
 | Workflow | When | What |
 |---|---|---|
-| `fast.yml`, "Fast tests" | once for each batch of changes, started by `tools/batch-ready.sh`; when `main` moves; every test each night | On Linux: the tests that can see the change, the window's pages, the checks that read the sources, [the libraries' known flaws](#the-libraries-known-flaws), [clippy](#clippy). Its job "Green" is the one to wait for before a batch lands |
+| `fast.yml`, "Fast tests" | once for each batch of changes, started by `tools/batch-ready.sh`; when `main` moves; every test each night | On Linux: the tests that can see the change, the window's pages, the checks that read the sources, [the libraries' known flaws](#the-libraries-known-flaws), [clippy](#clippy), the code's documentation (`cargo doc`, no broken link), and, when `docs/` or `website/` changed, the website as `pages.yml` builds it (`website/build.sh --strict`). Its job "Green" is the one to wait for before a batch lands |
 | `try.yml`, "Builds to try" | beside it, waiting for no test | Linux's programs and Android's app, to try by hand ([below](#trying-the-window)) |
 | `night.yml`, "Night tests" | each night when `main` changed, a second start three hours later when the first did not pass | On Windows and macOS: every test but the window's; each night, [the libraries' known flaws](#the-libraries-known-flaws). It holds nothing back; what it finds is mended the next day |
 | `build.yml`, "Build on three systems", with `android.yml` | before a version alone: by hand on the commit to tag, and by `release.yml` on the tag's | Release builds and every test on the three systems, the sharing's long simulations, the APK |

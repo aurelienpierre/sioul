@@ -813,7 +813,7 @@ impl Bank {
     ///   is the only line of that amount on its side; paired one to one, the
     ///   most words in common first, then the nearest day; the first id stays
     ///   and this one is kept as its alias. A message's line is never paired
-    ///   so: it has its own id;
+    ///   so: it has its own id, nor one whose id both sources gave, now or before;
     /// - else **added**, under the statement's account, with its origin.
     ///
     /// The balance is kept when newer. A new account is named by nothing the
@@ -830,6 +830,17 @@ impl Bank {
             .filter(|m| ours(&m.account) && self.covers(m) && self.mark_of(m).origin != origin)
             .map(|m| m.date)
             .fold(None, |span: Option<(Date, Date)>, d| Some(span.map_or((d, d), |(a, b)| (a.min(d), b.max(d)))));
+        // The ids this statement gives: an older line of one of them is that line, never another's.
+        let given: std::collections::BTreeSet<&str> = statement.movements.iter().map(|m| m.id.as_str()).filter(|id| !id.is_empty()).collect();
+        // A line this source names by its own id, paired before with another id of this source, or
+        // both given at once: that other one was another payment, which its next coming adds.
+        if origin != FROM_MAIL {
+            for old in self.movements.iter().filter(|old| ours(&old.account) && given.contains(old.id.as_str())) {
+                if let Some(mark) = self.marks.get_mut(&(old.account.clone(), old.id.clone())).filter(|mark| (mark.origin != origin || mark.aliases.iter().any(|id| given.contains(id.as_str()))) && mark.origin != FROM_MAIL && !mark.aliases.is_empty() && !mark.aliases.contains(&old.id)) {
+                    mark.aliases = vec![old.id.clone()];
+                }
+            }
+        }
         let mut paired_now: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
         // A line's merchant category, as the statement gives it, kept on the line it is (never over one known).
         let mut categories: Vec<((String, String), String)> = Vec::new();
@@ -854,6 +865,10 @@ impl Bank {
                         self.marks.insert(key.clone(), mark);
                     }
                     taken.completed.push(key.clone());
+                } else if origin != FROM_MAIL && mark.origin != origin && mark.aliases.is_empty() && !m.id.is_empty() {
+                    // Both sources name it by one id: paired with itself, so that no other payment
+                    // of its amount is ever taken for it.
+                    self.marks.entry(key.clone()).or_default().aliases.push(m.id.clone());
                 }
                 categories.extend(category.map(|c| (key, c)));
                 continue;
@@ -875,7 +890,7 @@ impl Bank {
                     ours(&old.account) && mark.origin != origin && mark.origin != FROM_MAIL && old.amount == m.amount
                 };
                 // A line of the other side still free: not paired already, now or at an earlier fetch.
-                let free = |at: usize, old: &Movement| other_side(old) && !paired_now.contains(&at) && self.mark_of(old).aliases.is_empty();
+                let free = |at: usize, old: &Movement| other_side(old) && !paired_now.contains(&at) && !given.contains(old.id.as_str()) && self.mark_of(old).aliases.is_empty();
                 // A line of this statement known already by its id, or as an alias of one.
                 let known = |n: &Movement| !n.id.is_empty() && self.movements.iter().any(|old| ours(&old.account) && (old.id == n.id || self.marks.get(&(old.account.clone(), old.id.clone())).is_some_and(|k| k.aliases.contains(&n.id))));
                 // Each the only line of that amount on its side within `within` days, of those still to pair.
@@ -1511,6 +1526,36 @@ mod tests {
         bank.import(&Statement { account: "main".into(), movements: vec![line("", "E1", "2026-12-10", -4321, "PRLV SEPA ENERGIE")], ..Statement::default() });
         let feed = Statement { account: "main".into(), movements: vec![line("", "F1", "2026-12-11", -4321, "EXEMPLE SA")], ..Statement::default() };
         assert_eq!(bank.take(&feed, FROM_FEED, &|_| false, &filler()).paired, 1);
+    }
+
+    /// A line both sources name by one id is that line: another payment of its amount, the same day
+    /// or the next, is never taken for it, in whatever order or fetch they come.
+    #[test]
+    fn a_payment_beside_one_of_the_same_id_is_never_lost() {
+        let aaa = || line("", "AAA", "2026-12-10", 4820, "SHOP ONE");
+        for day in ["2026-12-10", "2026-12-11"] {
+            for fetches in [vec![vec![aaa(), line("", "BBB", day, 4820, "SHOP TWO")]], vec![vec![line("", "BBB", day, 4820, "SHOP TWO"), aaa()]], vec![vec![aaa()], vec![line("", "BBB", day, 4820, "SHOP TWO")]], vec![vec![line("", "BBB", day, 4820, "SHOP TWO")], vec![line("", "BBB", day, 4820, "SHOP TWO"), aaa()]]] {
+                let mut bank = Bank::default();
+                bank.import(&Statement { account: "main".into(), movements: vec![aaa()], ..Statement::default() });
+                for movements in fetches {
+                    bank.take(&Statement { account: "main".into(), movements, ..Statement::default() }, FROM_FEED, &|_| false, &filler());
+                }
+                let mut ids: Vec<&str> = bank.movements.iter().map(|m| m.id.as_str()).collect();
+                ids.sort_unstable();
+                assert_eq!(ids, ["AAA", "BBB"], "{day}");
+            }
+            // One source gives both, after the other gave the second alone, paired with the first.
+            let bbb = || line("", "BBB", day, 4820, "SHOP TWO");
+            for (first, second) in [(aaa(), bbb()), (bbb(), aaa())] {
+                for (own, other) in [(FROM_EXPORT, FROM_FEED), (FROM_FEED, FROM_EXPORT)] {
+                    let mut bank = Bank::default();
+                    for (origin, movements) in [(own, vec![first.clone()]), (other, vec![second.clone()]), (own, vec![aaa(), bbb()]), (own, vec![aaa(), bbb()]), (other, vec![second.clone()])] {
+                        bank.take(&Statement { account: "main".into(), movements, ..Statement::default() }, origin, &|_| false, &filler());
+                    }
+                    assert_eq!(bank.movements.len(), 2, "{day} {own}: {:?}", bank.movements);
+                }
+            }
+        }
     }
 
     /// One line from two sources (docs/accounting.md): a feed beside an

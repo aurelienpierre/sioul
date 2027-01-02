@@ -2618,6 +2618,93 @@ Item {
             compare(boxes, ["taskArea:work", "taskArea:admin", "taskArea:household", "taskArea:leisure"], "four domains offered")
         }
 
+        // Important, normal, can wait (docs/tasks.md): always among the card's first pills, its word
+        // said; another word alone writes a number, another program's is kept; a step whose bigger
+        // task says a word takes « Normal » in writing; greyed on a list that keeps no such field;
+        // a new task takes it before it is made.
+        function test_a_task_s_importance_is_one_word() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const pill = root.find(panel, "taskImportance")
+            verify(pill !== null && pill.visible)
+            const given = (number, above) => {
+                panel.detail = Object.assign({}, panel.detail, { limited: [], importance_above: above, edit: Object.assign({}, panel.detail.edit, { priority: number }) })
+            }
+            // `from`: the number and the word above it, as the card then reads them.
+            const choose = (word, from) => {
+                const menu = panel.menu("importance")
+                menu.open()
+                tryVerify(() => menu.visible)
+                const item = root.all(menu.contentItem, c => c.objectName === "taskImportance:" + word)[0]
+                verify(item !== undefined, word)
+                if (from)
+                    given(from[0], from[1])
+                mock.calls = []
+                item.triggered()
+                menu.close()
+                return mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.priority)
+            }
+            for (const [number, above, word] of [[0, "normal", "normal"], [5, "normal", "normal"], [3, "normal", "important"], [7, "normal", "can-wait"], [0, "important", "important"], [5, "important", "normal"], [0, "can-wait", "can-wait"]]) {
+                given(number, above)
+                compare(pill.word, "task-importance-" + word, number + " under " + above)
+                compare(pill.faint, word === "normal")
+                compare(pill.iconName, word === "important" ? "mail-flag" : word === "can-wait" ? "list-remove" : "view-sort", "a shape for each word, not a colour alone")
+                verify(pill.Accessible.name !== "", "screen readers have its word")
+                compare(choose(word, [number, above]), [], "the same word writes nothing: " + number)
+            }
+            compare(choose("important", [0, "normal"]), [1])
+            compare(choose("can-wait", [3, "normal"]), [9])
+            compare(choose("normal", [3, "normal"]), [0], "normal: the line taken out")
+            compare(choose("normal", [0, "important"]), [5], "said, or its bigger task's word would hold")
+            // Another field edited: the number of another program goes back as it came.
+            given(3, "normal")
+            mock.calls = []
+            panel.change("estimate", 45)
+            compare(mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.priority), [3])
+            panel.detail = Object.assign({}, panel.detail, { limited: ["priority"] })
+            wait(10)
+            verify(!pill.enabled, "a list that keeps no such field")
+            // A new task: said before its line, written with it.
+            mock.calls = []
+            compare(host.startNewTask(null), "")
+            wait(20)
+            verify(root.find(panel, "taskImportance").visible)
+            compare(choose("important"), [], "nothing written before the line")
+            const title = root.find(panel, "taskTitle")
+            title.text = "Book the room"
+            title.accepted()
+            compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").map(c => c.edit.priority), [1])
+        }
+
+        // On a phone, a normal task's importance is in ⋮, its pill there once it says something else.
+        function test_a_normal_task_s_importance_takes_little_room_on_a_phone() {
+            const host = phoneHost()
+            try {
+                host.show({ kind: "step", owner: "t60" })
+                wait(50)
+                const pill = root.find(host.taskPanel, "taskImportance")
+                verify(!pill.visible)
+                const more = host.taskPanel.menu("more")
+                more.open()
+                tryVerify(() => more.visible)
+                const line = root.all(more.contentItem, c => c.objectName === "taskDetail:importance")[0]
+                verify(line !== undefined && line.visible && line.height > 0)
+                line.triggered()
+                more.close()
+                const menu = host.taskPanel.menu("importance")
+                tryVerify(() => menu.visible)
+                menu.close()
+                host.taskPanel.detail = Object.assign({}, host.taskPanel.detail, { edit: Object.assign({}, host.taskPanel.detail.edit, { priority: 1 }) })
+                wait(10)
+                compare(pill.word, "task-importance-important")
+                verify(pill.visible && !line.visible)
+            } finally {
+                leavePhone()
+            }
+        }
+
         // A change written apart (the test report of 30 November 2026): while it is written, the card
         // says so and takes no second order; one that failed says why, with Try again.
         function test_a_task_s_card_says_its_change_is_saving() {
@@ -3178,13 +3265,50 @@ Item {
             }
             over("2")
             verify(!why.visible, "typed over: said no more")
-            // The editor opened again shows the hour the task keeps.
+            // The editor closed on it and opened again: as typed, and why, there and in the status line.
+            mock.status = ""
             over("2077")
             editor.close()
+            wait(50)
+            verify(mock.status.indexOf("2077") >= 0, mock.status)
             editor.ask(root.find(panel, "taskWhen"))
             wait(50)
-            compare(hour.text, "14:30")
+            compare(hour.text, "2077")
+            verify(why.visible && why.text.indexOf("2077") >= 0, why.text)
+            compare(panel.detail.edit.due, "2096-11-10T14:30", "the one it keeps")
+            // Right, then emptied: said no more, anywhere.
+            over("1500")
             verify(!why.visible)
+            compare(mock.status, "")
+            over("2077")
+            day.forceActiveFocus()
+            tryVerify(() => mock.status !== "")
+            root.find(editor.contentItem, "taskNoHour").clicked()
+            compare(mock.status, "", "emptied")
+            over("1430")
+            day.forceActiveFocus()
+            wait(20)
+            // Left on it, then the card closed, or on another task: the hour goes, its reason with it.
+            for (const leave of [() => host.close(), () => host.show({ kind: "step", owner: "t1" })]) {
+                over("2077")
+                day.forceActiveFocus()
+                tryVerify(() => mock.status.indexOf("2077") >= 0)
+                mock.calls = []
+                leave()
+                wait(50)
+                compare(mock.status, "")
+                compare(saves(), [], "nothing written of it")
+                host.show({ kind: "step", owner: "t5" })
+                wait(50)
+                editor.ask(root.find(panel, "taskWhen"))
+                wait(50)
+                compare(hour.text, (panel.edit.due || "").slice(11, 16), "the one the task keeps")
+                verify(!why.visible)
+            }
+            over("1430")
+            day.forceActiveFocus()
+            wait(20)
+            mock.calls = []
             over("")
             compare(saves(), [], "emptied: not told yet")
             day.forceActiveFocus()
@@ -3534,7 +3658,7 @@ Item {
             root.all(form.footer, c => c.objectName === "letterDatesSave")[0].clicked()
             const asked = mock.calls.filter(c => c.what === "letterDates")
             compare(asked.length, 1, JSON.stringify(mock.calls))
-            compare(asked[0].id + " " + asked[0].edit.deadline, "caf-1 2096-11-03")
+            compare(asked[0].id + " " + asked[0].edit.deadline + " " + asked[0].edit.was.deadline, "caf-1 2096-11-03 2096-10-30")
             verify(shell.agendaAsked > 0, "the agenda's marks follow")
             // With its task: Edit opens the task's card.
             mock.letterTask = "t7"

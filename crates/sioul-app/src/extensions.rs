@@ -1962,6 +1962,13 @@ pub(crate) fn choose_account(qt: &QtThread, shared: &std::sync::Arc<crate::backe
     shared.extension_choices.ask(move || account_chosen(&qt, &id, &set, &choice));
 }
 
+/// The kind of a new account's card: the payment service all the extension's `hosts` belong to,
+/// so that what goes from it to the bank is the person's own money moved, else a bank's.
+fn kind_of_card(hosts: &[String]) -> String {
+    let known = sioul_core::processors::known();
+    hosts.first().and_then(|h| known.by_domain(h)).filter(|p| hosts.iter().all(|h| p.sends_from(h))).map_or_else(|| "bank".into(), |p| p.id.clone())
+}
+
 fn account_chosen(qt: &QtThread, id: &str, set: &str, choice: &str) {
     let Some(installed) = state::load(&state::path()).get(id).cloned() else { return };
     let Some(brought) = installed.money.iter().find(|s| s.id == set).cloned() else { return };
@@ -1974,7 +1981,7 @@ fn account_chosen(qt: &QtThread, id: &str, set: &str, choice: &str) {
             crate::backend::set_status(qt, say("extension-new-needs-name", &[]));
             return;
         };
-        match sioul_core::accounts::save_bank_account(&root.join(sioul_core::budget::LEDGER), "", &sioul_core::accounts::BankAccountEdit { title: name.to_string(), kind: "bank".into(), ..sioul_core::accounts::BankAccountEdit::default() }) {
+        match sioul_core::accounts::save_bank_account(&root.join(sioul_core::budget::LEDGER), "", &sioul_core::accounts::BankAccountEdit { title: name.to_string(), kind: kind_of_card(&installed.offer.hosts), ..sioul_core::accounts::BankAccountEdit::default() }) {
             Ok(made) => made,
             Err(why) => {
                 eprintln!("sioul: extensions: {id}: a bank account made: {why}");
@@ -4190,6 +4197,18 @@ pub unsafe extern "C" fn sioul_sign_in_returned(json: *const std::ffi::c_char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A new card for a payment service is of its kind, a bank's otherwise.
+    #[test]
+    fn a_new_account_s_card_is_of_its_service_s_kind() {
+        let of = |hosts: &[&str]| kind_of_card(&hosts.iter().map(|h| h.to_string()).collect::<Vec<_>>());
+        assert_eq!(of(&["api-m.paypal.com"]), "paypal");
+        assert_eq!(of(&["api.bank.example"]), "bank");
+        assert_eq!(of(&["api.bank.example", "api-m.paypal.com"]), "bank");
+        assert_eq!(of(&["api-m.paypal.com", "api.bank.example"]), "bank");
+        assert_eq!(of(&["paypal.com.example", "notpaypal.com"]), "bank");
+        assert_eq!(of(&[]), "bank");
+    }
 
     /// A list an extension's sets go into says which extension and which sets,
     /// by the names this device keeps (a list made for an extension's

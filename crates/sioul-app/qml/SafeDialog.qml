@@ -45,6 +45,64 @@ Dialog {
         }
     }
 
+    // A phone's keyboard up over a small screen (one held sideways): the room left for the form between
+    // its title and its buttons. Under a field's height and its label's, the title goes; where that is
+    // not enough, the buttons too, back at the form's end, once it is scrolled there, and as the
+    // keyboard is put away. The field being typed in is never the one that gives way.
+    readonly property real fieldRoom: 76
+    readonly property bool keyboardUp: safe.safeArea !== null && safe.safeArea.bottom > 100
+    readonly property real formRoom: safe.roomHeight - 2 * safe.safeGap - safe.topPadding - safe.bottomPadding - (safe.footer ? safe.footer.implicitHeight : 0)
+    readonly property bool titleAway: safe.keyboardUp && safe.formRoom - (safe.header ? safe.header.implicitHeight : 0) < safe.fieldRoom && !safe.typedIn(safe.header)
+    // Only for a form longer than its room, which a drag to its end then gives back its buttons.
+    readonly property bool footAway: safe.titleAway && safe.formRoom < safe.fieldRoom && !safe.atEnd && safe.scrolling !== null && safe.scrolling.contentHeight > safe.formRoom + (safe.footer ? safe.footer.implicitHeight : 0) && !safe.typedIn(safe.footer)
+    // What scrolls in it, when its form does; scrolled to its end since the keyboard went to this field.
+    readonly property Flickable scrolling: (safe.contentItem as Flickable) ?? (safe.contentItem as ScrollView)?.contentItem as Flickable ?? safe.scrollIn(safe.contentItem)
+    property bool atEnd: false
+
+    // The form's own scrolling area, laid in the content rather than being it.
+    function scrollIn(content): Flickable {
+        for (const child of content ? content.children : []) {
+            const area = (child as Flickable) ?? (child as ScrollView)?.contentItem as Flickable
+            if (area)
+                return area
+        }
+        return null
+    }
+
+    // The keyboard is in `part`, its title or its foot.
+    function typedIn(part): bool {
+        for (let at = safe.parent ? safe.parent.Window.activeFocusItem : null; at; at = at.parent)
+            if (at === part)
+                return true
+        return false
+    }
+    readonly property Item typing: safe.parent ? safe.parent.Window.activeFocusItem : null
+    onTypingChanged: safe.atEnd = false
+    onKeyboardUpChanged: safe.atEnd = false
+
+    readonly property Connections scrolled: Connections {
+        target: safe.scrolling
+
+        function onMovementEnded() {
+            if (safe.keyboardUp && safe.scrolling.atYEnd)
+                safe.atEnd = true
+        }
+    }
+    readonly property Binding titleShown: Binding {
+        target: safe.header
+        property: "visible"
+        value: false
+        when: safe.titleAway && safe.header !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+    readonly property Binding footShown: Binding {
+        target: safe.footer
+        property: "visible"
+        value: false
+        when: safe.footAway && safe.footer !== null
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+
     topMargin: (safe.safeArea ? safe.safeArea.top : 0) + safe.safeGap
     bottomMargin: (safe.safeArea ? safe.safeArea.bottom : 0) + safe.safeGap
     leftMargin: (safe.safeArea ? safe.safeArea.left : 0) + safe.safeGap

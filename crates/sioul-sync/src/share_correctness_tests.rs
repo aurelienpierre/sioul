@@ -322,7 +322,7 @@ fn a_late_dose_s_move_survives_an_edit_of_the_medicine_elsewhere() {
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
     let start = NOW / 1000 + 3600;
-    let medicine = Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = Medicine { id: "antibiotic".into(), name: "Antibiotic".into(), dose: "1 tablet".into(), schedule: Schedule::Hours { hours: 8, from: start }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     Health { medicines: vec![medicine], ..Health::default() }.save(&desk.path("data/health.toml")).unwrap();
     desk.exchange(&folder, &key, NOW);
     phone.exchange(&folder, &key, NOW + MINUTE);
@@ -1498,7 +1498,7 @@ fn a_health_file_that_does_not_read_is_left_as_it_is_everywhere() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     Health { medicines: vec![medicine("lumiel"), medicine("corvan")], ..Health::default() }.save(&desk.path("data/health.toml")).unwrap();
     desk.exchange(&folder, &key, NOW);
     phone.exchange(&folder, &key, NOW + MINUTE);
@@ -1537,7 +1537,7 @@ fn a_health_file_gone_though_witnessed_is_rebuilt_whole() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let ids = |c: &Computer| {
         let mut ids = Health::read(&c.path("data/health.toml")).map(|h| h.medicines.iter().map(|m| m.id.clone()).collect::<Vec<_>>()).unwrap_or_default();
         ids.sort();
@@ -1585,7 +1585,7 @@ fn the_medicines_removed_in_sioul_go_and_a_hold_ends_when_asked() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let ids = |c: &Computer| {
         let mut ids = Health::read(&c.path("data/health.toml")).map(|h| h.medicines.iter().map(|m| m.id.clone()).collect::<Vec<_>>()).unwrap_or_default();
         ids.sort();
@@ -1662,7 +1662,7 @@ fn a_second_emptying_is_held_too_and_the_word_takes_them_out_everywhere() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let ids = |c: &Computer| {
         let mut ids = Health::read(&c.path("data/health.toml")).map(|h| h.medicines.iter().map(|m| m.id.clone()).collect::<Vec<_>>()).unwrap_or_default();
         ids.sort();
@@ -1726,7 +1726,7 @@ fn a_hand_typed_medicine_id_never_cuts_a_letter() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let minute = std::cell::Cell::new(0i64);
     let round = |c: &Computer| {
         minute.set(minute.get() + 1);
@@ -1769,7 +1769,7 @@ fn removals_from_elsewhere_with_no_mark_wait_until_asked_here() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let ids = |c: &Computer| {
         let mut ids = Health::read(&c.path("data/health.toml")).map(|h| h.medicines.iter().map(|m| m.id.clone()).collect::<Vec<_>>()).unwrap_or_default();
         ids.sort();
@@ -1828,7 +1828,7 @@ fn the_sharing_never_takes_every_medicine_out() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = |id: &str| Medicine { id: id.into(), name: id.into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: None, until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let both = Health { medicines: vec![medicine("lumiel"), medicine("corvan")], ..Health::default() };
     both.save(&desk.path("data/health.toml")).unwrap();
     desk.exchange(&folder, &key, NOW);
@@ -1913,7 +1913,7 @@ fn a_prescription_s_paper_survives_an_older_sioul_s_save() {
     let folder = base.join("Sioul");
     let key = quick_key(&folder, "four words make a passphrase").unwrap();
     let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
-    let medicine = Medicine { id: "lumiel".into(), name: "Lumiel".into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: Some("thyroid".into()), until: None, paused: false, generic: String::new(), strength: String::new(), since: None };
+    let medicine = Medicine { id: "lumiel".into(), name: "Lumiel".into(), dose: "1 tablet".into(), schedule: Schedule::Day { times: vec!["08:00".into()], amounts: Default::default() }, prescription: Some("thyroid".into()), until: None, paused: false, generic: String::new(), strength: String::new(), since: None, other: Default::default() };
     let prescription = Prescription { id: "thyroid".into(), title: "Thyroid".into(), refill_days: Some(30), paper: "scan-1".into(), ..Prescription::default() };
     Health { prescriptions: vec![prescription], medicines: vec![medicine], ..Health::default() }.save(&desk.path("data/health.toml")).unwrap();
     desk.exchange(&folder, &key, NOW);

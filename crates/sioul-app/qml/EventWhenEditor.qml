@@ -112,7 +112,8 @@ Popup {
         return whole ? { start: startDay.date, end: endDay.date, all_day: true } : { start: startDay.date + "T" + starts, end: endDay.date + "T" + ends, all_day: false }
     }
 
-    // Its length in minutes as last read: the end follows the start.
+    // Its length in minutes as last read: the end follows the start. NaN once an end is given beside a
+    // start that does not read: that end stays as typed when the start is corrected.
     property real length: 0
 
     function minutes(day, clock) {
@@ -121,7 +122,9 @@ Popup {
 
     function follow() {
         const now = editor.times()
-        if (now !== null)
+        if (now === null)
+            editor.length = NaN
+        else
             editor.length = editor.minutes(endDay.date, now.all_day ? "00:00" : now.end.slice(11)) - editor.minutes(startDay.date, now.all_day ? "00:00" : now.start.slice(11))
     }
 
@@ -129,7 +132,13 @@ Popup {
         const now = editor.times()
         if (now === null)
             return
-        const end = new Date((editor.minutes(startDay.date, now.all_day ? "00:00" : now.start.slice(11)) + Math.max(0, editor.length)) * 60000)
+        // No length known, or an end typed before the start: the end stays, its day following a later one.
+        if (!(editor.length >= 0)) {
+            if (endDay.date < startDay.date)
+                endDay.date = startDay.date
+            return
+        }
+        const end = new Date((editor.minutes(startDay.date, now.all_day ? "00:00" : now.start.slice(11)) + editor.length) * 60000)
         endDay.date = end.toISOString().slice(0, 10)
         if (!now.all_day)
             endTime.text = end.toISOString().slice(11, 16)
@@ -145,8 +154,12 @@ Popup {
                 editor.sioul.status = editor.sioul.text("dose-time-wrong")
         }
         const now = editor.writable && editor.askedOf === editor.whose ? editor.times() : null
-        if (now === null || JSON.stringify(now) === editor.was || now.end < now.start || (!now.all_day && now.end === now.start))
+        if (now === null || JSON.stringify(now) === editor.was)
             return
+        if (now.end < now.start || (!now.all_day && now.end === now.start)) {
+            editor.sioul.status = editor.sioul.text("event-end-before-start")
+            return
+        }
         editor.was = JSON.stringify(now)
         editor.timesChanged(now)
     }
@@ -230,6 +243,11 @@ Popup {
                 sioul: editor.sioul
                 Accessible.name: editor.sioul.text("event-starts")
                 onTextEdited: editor.startMoved()
+                // Read whole: the length its end gives it, from here on.
+                onEditingFinished: {
+                    if (isNaN(editor.length) && editor.times() !== null)
+                        editor.follow()
+                }
                 onAccepted: editor.close()
             }
             ClockWrong {
