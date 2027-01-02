@@ -582,8 +582,8 @@ msgstr "Écrire"
 
 #. paragraph
 #: docs/guide/mail.md:189
-msgid "**Write** is always in the same place. You write in Markdown, and line breaks are kept as you type them, as in a chat: a blank line starts a paragraph. **Preview** shows the message as it leaves, with your signature and the message you answer; another mail program may draw it a little otherwise."
-msgstr "**Écrire** est toujours au même endroit. Vous écrivez en Markdown, et les retours à la ligne sont gardés comme vous les tapez, comme dans une messagerie instantanée : une ligne vide commence un paragraphe. **Aperçu** montre le courriel tel qu’il part, avec votre signature et le courriel auquel vous répondez ; un autre logiciel de messagerie peut le dessiner un peu autrement."
+msgid "**Write** is always in the same place. You write in Markdown, by hand or with [the formatting above the text](notes.md#formatting-a-text), and line breaks are kept as you type them, as in a chat: a blank line starts a paragraph. **Preview** shows the message as it leaves, with your signature and the message you answer; another mail program may draw it a little otherwise."
+msgstr "**Écrire** est toujours au même endroit. Vous écrivez en Markdown, à la main ou avec [la mise en forme au-dessus du texte](notes.md#formatting-a-text), et les retours à la ligne sont gardés comme vous les tapez, comme dans une messagerie instantanée : une ligne vide commence un paragraphe. **Aperçu** montre le courriel tel qu’il part, avec votre signature et le courriel auquel vous répondez ; un autre logiciel de messagerie peut le dessiner un peu autrement."
 
 #. item
 #: docs/guide/mail.md:191

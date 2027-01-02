@@ -70,7 +70,7 @@ SafeDialog {
         linkRows.clear()
         form.given = { name: account.name, signature: account.signature }
         nameField.text = account.name
-        words.text = account.signature
+        words.show(account.signature || "")
         more.open = false
         form.redraw()
         form.open()
@@ -82,7 +82,7 @@ SafeDialog {
         const links = []
         for (let i = 0; i < linkRows.count; ++i)
             links.push({ label: linkRows.get(i).label, address: linkRows.get(i).address })
-        return JSON.stringify({ id: form.account, name: nameField.text, signature: words.text, photo: form.photo, logo: form.logo, links: links, in_replies: form.inReplies })
+        return JSON.stringify({ id: form.account, name: nameField.text, signature: words.written(), photo: form.photo, logo: form.logo, links: links, in_replies: form.inReplies })
     }
 
     function redraw() {
@@ -132,8 +132,8 @@ SafeDialog {
             // The page's list may be older than the settings; what was typed meanwhile stays.
             if (got.name !== undefined && nameField.text === form.given.name)
                 nameField.text = got.name
-            if (got.signature !== undefined && words.text === form.given.signature)
-                words.text = got.signature
+            if (got.signature !== undefined && words.written() === (form.given.signature || ""))
+                words.show(got.signature)
             form.photo = got.photo || ""
             form.logo = got.logo || ""
             form.inReplies = got.in_replies === true
@@ -230,20 +230,23 @@ SafeDialog {
                 text: form.sioul.text("ui-signature")
                 color: form.theme.muted
             }
-            TextArea {
+            MarkdownBar {
+                Layout.fillWidth: true
+                sioul: form.sioul
+                theme: form.theme
+                field: words
+            }
+            MarkdownField {
                 id: words
 
                 objectName: "signatureWords"
-                // A field shows where it is: a border, darker when it has the focus.
-                background: Rectangle {
-                    color: form.theme.field
-                    radius: form.theme.radius
-                    border.color: words.activeFocus ? form.theme.focusEdge : form.theme.edge
-                    border.width: words.activeFocus ? 2 : 1
-                }
+                theme: form.theme
+                // Ctrl+Enter saves the form.
+                finishes: false
                 Layout.fillWidth: true
-                Layout.preferredHeight: 110
-                wrapMode: TextArea.Wrap
+                // Its own width, not its text's: it wraps on a phone.
+                Layout.preferredWidth: 120
+                Layout.preferredHeight: Math.max(110, words.implicitHeight)
                 placeholderText: form.sioul.text("ui-signature-note")
                 Accessible.name: form.sioul.text("ui-signature")
                 onTextChanged: redrawing.restart()

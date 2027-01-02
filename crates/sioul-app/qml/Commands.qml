@@ -116,7 +116,7 @@ Item {
     }
 
     // The keys a text, a page or the system has a use for already: no command takes them.
-    readonly property var kept: ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Y", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Shift+V", "Ctrl+E", "Ctrl+L", "Ctrl+P", "Ctrl+R", "Ctrl+Shift+R", "Ctrl+S", "F1", "Shift+F10", "Alt+F4"]
+    readonly property var kept: ["Ctrl+A", "Ctrl+B", "Ctrl+I", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Y", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Shift+V", "Ctrl+E", "Ctrl+L", "Ctrl+P", "Ctrl+R", "Ctrl+Shift+R", "Ctrl+S", "F1", "Shift+F10", "Alt+F4"]
     // Why `sequence` cannot be the key of `id`, as a message's name; "" when it can.
     function refusal(id: string, sequence: string): string {
         if (sequence === "")

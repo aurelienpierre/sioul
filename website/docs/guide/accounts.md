@@ -74,7 +74,7 @@ Below the cards, once an address lets the AI read it first, **Key for Anthropic'
 
 ### Your signature {#your-signature}
 
-**Name and signature…**, on an address's card, holds what goes below everything you write from it. Its words are in Markdown. **Photo, logo and links** unfolds the rest, and the preview below shows the signature as it leaves:
+**Name and signature…**, on an address's card, holds what goes below everything you write from it. Its words are in Markdown, with [their formatting](notes.md#formatting-a-text) above them. **Photo, logo and links** unfolds the rest, and the preview below shows the signature as it leaves:
 
 - **Photo** goes beside the words, **Logo** below them: a PNG, JPEG, WebP or GIF picture under 20 MB. Sioul makes it small, and writes it again without what a camera adds to it: the place, the date, the device.
 - **Links** have words and an address: a web page, an e-mail address or a phone number. Words left empty are the site's name.

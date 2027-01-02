@@ -650,8 +650,8 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 65] = [
-        "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
+    const TOOLS: [&str; 64] = [
+        "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile", "place_now",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
@@ -964,7 +964,7 @@ fn the_agents_texts_say_this_computer() {
 }
 
 // need_day is not listed while the person's own health is closed, as `health` (its gate).
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "place_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "place_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -3540,7 +3540,6 @@ fn health_never_reaches_an_agent() {
         ("update_task", json!({ "task": "sioul:task/prepare-appointment", "title": "Something else" }), Kept),
         ("move_step", json!({ "step": "errand-in-saturday", "before": "saturday" }), Kept),
         ("check_item", json!({ "of": "sioul:task/errand-category", "item": "1", "state": "done" }), Kept),
-        ("set_checklist", json!({ "of": "sioul:task/errand-category", "groups": [{ "items": ["Pen"] }] }), Kept),
         ("convert_item", json!({ "to": "item", "step": "errand-step" }), Kept),
         ("delete_task", json!({ "task": "errand-category" }), Kept),
         ("task_to_event", json!({ "task": "errand-title", "start": format!("{tomorrow}T09:00") }), Kept),
@@ -5228,14 +5227,15 @@ fn notes_reach_agents_masked() {
     }
     // Written back as it was shown, the masks' marks would erase what they hide: refused, nothing written (second review, item 3).
     let shown_notes = got["structuredContent"]["notes"].as_str().unwrap().to_string();
-    let back = format!("{shown_notes}\nBring a torch.");
+    // A mark moved to other words, the label of what it hides taken out, or its line changed.
+    let back = shown_notes.replace("Code: [code hidden]", "[code hidden], the door's");
     let task_uri = task["structuredContent"]["uri"].clone();
     let event_uri = event["structuredContent"]["uri"].clone();
     for (tool, arguments) in [
         ("update_task", json!({ "task": task_uri, "notes": back })),
         ("update_event", json!({ "event": event_uri, "notes": back })),
         ("update_event", json!({ "event": event_uri, "location": "Gate [code hidden]" })),
-        ("set_checklist", json!({ "of": task_uri, "groups": [{ "items": ["[link hidden]"] }] })),
+        ("update_task", json!({ "task": task_uri, "notes": format!("{shown_notes}\n- [ ] [link hidden]") })),
     ] {
         let refused = call(&mut server, tool, arguments);
         assert_eq!(refused["isError"], true, "{tool}: {refused}");
@@ -5247,8 +5247,166 @@ fn notes_reach_agents_masked() {
     // Without a mark, written.
     let fine = call(&mut server, "update_task", json!({ "task": task_uri, "title": "Fetch the keys, early" }));
     assert_eq!(fine["isError"], false, "{fine}");
+    // Words and a list added beside the lines read masked: those stay as the person wrote them, and stay hidden.
+    let more = format!("Early.\n{shown_notes}\n\nBring:\n- [ ] A torch");
+    for (tool, of, read, uri) in [("update_task", "task", "get_task", &task_uri), ("update_event", "event", "get_event", &event_uri)] {
+        let added = call(&mut server, tool, json!({ of: uri, "notes": more }));
+        assert!(added["isError"] == false && !added.to_string().contains("Ab12Cd34Ef56"), "{tool}: {added}");
+        let now = call(&mut server, read, json!({ of: uri }));
+        assert_eq!(now["structuredContent"]["notes"], json!(more), "{tool}");
+    }
+    let kept = format!("Early.\n{notes}\n\nBring:\n- [ ] A torch");
+    let written = sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| sioul_core::links::task_uri(&t.uid) == task_uri.as_str().unwrap()).unwrap();
+    assert_eq!(written.notes, kept);
+    assert_eq!(sioul_core::agenda::edit_of(Path::new(event["structuredContent"]["file"].as_str().unwrap())).unwrap().notes, kept);
     assert_ne!(call(&mut server, "delete_task", json!({ "task": task_uri }))["isError"], true);
     assert_ne!(call(&mut server, "delete_event", json!({ "event": event_uri }))["isError"], true);
+}
+
+/// A task's notes written as the person writes them, in Sioul's window.
+fn plain_notes(uid: &str, notes: &str) {
+    let zone = jiff::tz::TimeZone::system();
+    let task = sioul_core::tasks::all(&zone).into_iter().find(|t| t.uid == uid).unwrap();
+    let text = std::fs::read_to_string(&task.key).unwrap();
+    let edit = sioul_core::tasks::TaskEdit { notes: notes.into(), ..sioul_core::tasks::TaskEdit::of(&task) };
+    std::fs::write(&task.key, sioul_core::tasks::apply(&text, &edit, &zone, &jiff::Zoned::now()).unwrap()).unwrap();
+}
+
+/// What notes hide from agents: never read through another tool, moved, erased unsaid, nor
+/// guessed by trying; words and lists beside it can be written all the same.
+#[test]
+fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let made = call(&mut server, "add_task", json!({ "title": "Keys of the two doors" }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let notes_now = |uid: &str| sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap().notes;
+    let read = |server: &mut Server, uid: &str| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["notes"].as_str().unwrap_or_default().to_string();
+
+    // A line put between the label and the code, then that line made a task with the code under it.
+    plain_notes(&uid, "Your access code:\n  7319");
+    let shown = read(&mut server, &uid);
+    assert_eq!(shown, "Your access code:\n  [code hidden]");
+    let between = call(&mut server, "update_task", json!({ "task": uid, "notes": "Your access code:\n- [ ] thing\n  [code hidden]" }));
+    assert!(!between.to_string().contains("7319"), "{between}");
+    for to in ["task", "step"] {
+        let taken = call(&mut server, "convert_item", json!({ "of": uid, "item": "1", "to": to }));
+        assert!(taken["isError"] == true && !taken.to_string().contains("7319"), "{taken}");
+    }
+    // The code an item's words; its label an item's words.
+    for (notes, item) in [("Your access code:\n- [ ] 7319", "1"), ("- [ ] Your access code:\n- [ ] 7319", "1"), ("- [ ] Your access code:\n- [ ] 7319", "2")] {
+        plain_notes(&uid, notes);
+        assert!(!read(&mut server, &uid).contains("7319"), "{notes}");
+        let taken = call(&mut server, "convert_item", json!({ "of": uid, "item": item, "to": "task" }));
+        assert!(taken["isError"] == true && !taken.to_string().contains("7319"), "{taken}");
+        assert_eq!(notes_now(&uid), notes);
+    }
+
+    // Two lines hidden alike never change places; nor is one left out, or given twice.
+    for notes in [
+        "Front door. Your access code:\n7319\n\nBack door. Your access code:\n8842",
+        "Front:\n- Your access code: 7319\n\nBack:\n- Your access code: 8842",
+        "Bank:\nhttps://bank.example/login?token=Ab12Cd34Ef56\n\nTaxes:\nhttps://tax.example/login?token=Zy98Xw76Vu54",
+    ] {
+        plain_notes(&uid, notes);
+        let shown = read(&mut server, &uid);
+        let (first, second) = shown.split_once("\n\n").unwrap();
+        assert!(mask::mark_in(first).is_some() && mask::mark_in(second).is_some(), "{shown}");
+        for given in [format!("{second}\n\n{first}"), first.to_string(), format!("{shown}\n\n{first}"), String::new()] {
+            let said = call(&mut server, "update_task", json!({ "task": uid, "notes": given }));
+            assert_eq!(said["isError"], true, "{given}: {said}");
+            assert!(!text(&said).contains("without it") && notes_now(&uid) == notes, "{said}");
+        }
+        let more = call(&mut server, "update_task", json!({ "task": uid, "fields": { "notes": format!("{shown}\n\n- [ ] Ring first") } }));
+        assert_eq!(more["isError"], false, "{more}");
+        assert_eq!(notes_now(&uid), format!("{notes}\n\n- [ ] Ring first"));
+    }
+
+    // A password hides the whole: a list can be added to, and what is there stays.
+    let whole = "Password: hunter2xyz\n\nBring:\n- [x] Milk\n- [ ] Eggs";
+    plain_notes(&uid, whole);
+    let shown = read(&mut server, &uid);
+    assert!(!shown.contains("hunter2xyz"), "{shown}");
+    let added = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\n- [ ] Bread") }));
+    assert_eq!(added["isError"], false, "{added}");
+    assert_eq!(notes_now(&uid), format!("{whole}\n- [ ] Bread"));
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "notes": "- [ ] Bread" }))["isError"], true);
+    // Given by the agent over notes it reads: nothing is said gone that is there.
+    plain_notes(&uid, "- [ ] Milk\n- [x] Eggs");
+    let given = call(&mut server, "update_task", json!({ "task": uid, "notes": "- [ ] Milk\n- [ ] Eggs\n\nPassword: hunter2xyz" }));
+    assert!(given["isError"] == false && !text(&given).contains("no longer"), "{given}");
+    assert_eq!(notes_now(&uid), "- [ ] Milk\n- [x] Eggs\n\nPassword: hunter2xyz");
+
+    // Every code tried, in one call or one by one: no answer, no tick tells the one.
+    plain_notes(&uid, "- [x] Your access code: 7319");
+    let shown = read(&mut server, &uid);
+    let tries: Vec<String> = (7315..7325).map(|n| format!("- [ ] Your access code: {n}")).collect();
+    let all = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\n{}", tries.join("\n")) }));
+    assert!(!text(&all).contains("Ticks kept") && !notes_now(&uid).contains("[x] Your access code: 7319\n- [x]"), "{all}");
+    assert_eq!(notes_now(&uid).matches("[x]").count(), 1);
+    plain_notes(&uid, "Your access code:\n- [x] 7319");
+    let mut answers = Vec::new();
+    for n in ["7318", "7319"] {
+        let tried = call(&mut server, "check_item", json!({ "of": uid, "item": n, "state": "done" }));
+        answers.push(text(&tried).replace(n, "…"));
+    }
+    assert_eq!(answers[0], answers[1]);
+    assert_eq!(call(&mut server, "check_item", json!({ "of": uid, "item": "1", "state": "open" }))["isError"], false);
+
+    // Nor does the refusal of an added number, or a search by its figures.
+    plain_notes(&uid, "Your access code:\n7319\n\nThird floor, call 0140506070.");
+    let shown = read(&mut server, &uid);
+    let long = "Ring the bell and wait for the porter. ".repeat(8);
+    let tried: Vec<(bool, String)> = ["7318", "7319"].iter().map(|n| {
+        let said = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\n{long}\nRoom {n}") }));
+        (said["isError"] == true, text(&said).to_string())
+    }).collect();
+    assert!(tried[0].0 && tried[0] == tried[1], "{tried:?}");
+    let link = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\nRecipe: https://example.org/cake") }));
+    assert!(link["isError"] == true && text(&link).contains("no link"), "{link}");
+    let plain = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown} Ring at 14:30, room 12.") }));
+    assert_eq!(plain["isError"], false, "a number there already, an hour: {plain}");
+    let found = |server: &mut Server, query: &str| call(server, "list_tasks", json!({ "query": query }))["structuredContent"].to_string().contains(&uid);
+    assert!(found(&mut server, "third floor") && !found(&mut server, "7319") && !found(&mut server, "731"));
+
+    assert!(!found(&mut server, "hidden"), "the mask's own words find nothing");
+    // The whole record given back as read, beside notes given by name.
+    let shown = read(&mut server, &uid);
+    let both = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\nBring a torch."), "fields": { "notes": shown } }));
+    assert!(both["isError"] == false && notes_now(&uid).ends_with("Bring a torch."), "{both}");
+
+    // Nothing said, nothing erased: by `fields`, null or beside notes given as read.
+    let before = notes_now(&uid);
+    let shown = read(&mut server, &uid);
+    for given in [json!({ "task": uid, "fields": { "notes": null } }), json!({ "task": uid, "notes": shown, "fields": { "notes": "Gone" } })] {
+        assert_eq!(call(&mut server, "update_task", given)["isError"], true);
+        assert_eq!(notes_now(&uid), before);
+    }
+
+    // A step with a code of its own folded in between, to hide itself in the first one's place.
+    plain_notes(&uid, "Your access code:\n- [ ] thing\n7319");
+    let step = call(&mut server, "add_task", json!({ "title": "Your access code:", "parent": uid, "notes": format!("5555\n{long}") }));
+    assert_eq!(step["isError"], false, "{step}");
+    let folded = call(&mut server, "convert_item", json!({ "to": "item", "step": step["structuredContent"]["uid"], "confirm": true }));
+    assert_eq!(folded["isError"], true, "{folded}");
+    assert_eq!(notes_now(&uid), "Your access code:\n- [ ] thing\n7319");
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": step["structuredContent"]["uid"] }))["isError"], true);
+
+    // What was ticked in a turn gone by: out of the notes that hid it, hidden all the same.
+    plain_notes(&uid, "Your access code:\n- [x] 7319\n\nBring:\n- [x] Milk");
+    let task = sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
+    let turn = |ticked: &[&str]| sioul_core::turns::Ended { task: uid.clone(), ticked: ticked.iter().map(|t| t.to_string()).collect(), ..Default::default() };
+    let session = session();
+    let turns = super::items::turns_read(&session, &task, vec![turn(&["7319", "Milk"]), turn(&["8842", "Bread", "Your password is hunter2xyz", "K7Q 2M9"])]);
+    assert_eq!(turns.iter().flat_map(|t| t.ticked.clone()).collect::<Vec<_>>(), [mask::CODE, "Milk", mask::CODE, "Bread", mask::CODE, mask::CODE]);
+    // The same by get_task, whichever way the turns are asked.
+    sioul_core::turns::record(&sioul_core::turns::Ended { at: 1_790_000_000, day: "2026-09-21".into(), how: "done".into(), ..turn(&["Your password is hunter2xyz", "7319", "Milk"]) }).unwrap();
+    for asked in [json!({ "task": uid, "turns_before": 1_800_000_000 }), json!({ "task": uid, "groups": ["each_turn"] })] {
+        let got = call(&mut server, "get_task", asked).to_string();
+        assert!(got.contains("\"ticked\"") && !got.contains("hunter2xyz") && !got.contains("7319"), "{got}");
+    }
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
 }
 
 /// A link that signs in whoever opens it, in a message that says nothing of
@@ -6415,12 +6573,13 @@ fn steps_are_added_and_moved_in_their_order() {
     }
 }
 
-/// A task's checklist read apart from its words, ticked by an item's words or
-/// number, written by groups (25 October 2026): its words rewritten never wipe
-/// it; a stale name is refused with the items as they are; an event of a
-/// meeting with others is refused; each change said with Undo.
+/// A task's notes read and written whole, in Markdown, with as many lists as
+/// they hold, each where it is written; an item ticked by its words or its
+/// number. An item written again keeps its tick, one no longer there is named;
+/// a stale name is refused with the items as they are; an event of a meeting
+/// with others is refused; each change said with Undo.
 #[test]
-fn checklists_are_read_apart_ticked_and_kept() {
+fn notes_are_written_whole_and_their_lists_ticked_and_kept() {
     let _home = home_lock();
     home();
     let mut server = server();
@@ -6428,20 +6587,22 @@ fn checklists_are_read_apart_ticked_and_kept() {
     let made = call(&mut server, "add_task", json!({ "title": "Going to the dentist", "notes": notes }));
     let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
     let got = call(&mut server, "get_task", json!({ "task": uid }));
-    assert_eq!(got["structuredContent"]["notes"], "Take the green folder.", "{got}");
+    assert_eq!(got["structuredContent"]["notes"], notes, "{got}");
     assert_eq!(got["structuredContent"]["checklist"], json!(["1. [ ] Carte Vitale (Bring)", "2. [ ] Mutuelle card (Bring)"]), "{got}");
     let file = |uid: &str| sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
     // A code or a sign-in link in an item is hidden from the agent as in the notes, whatever tool answers; the file keeps it.
     let link = "https://door.example.org/open?pin=4821";
-    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": [{ "name": "Bring", "items": ["Carte Vitale", "Mutuelle card", format!("Zz door {link}")] }] }));
-    assert!(set["isError"] == false && !set.to_string().contains("4821") && text(&set).contains("Zz door"), "{set}");
+    let set = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{notes}\n- [ ] Zz door {link}") }));
+    assert!(set["isError"] == false && !set.to_string().contains("4821"), "{set}");
     let coded = call(&mut server, "check_item", json!({ "of": uid, "item": "3", "state": "done" }));
     assert!(coded["isError"] == false && !coded.to_string().contains("4821") && text(&coded).contains("3. [x] Zz door"), "{coded}");
     let unknown = call(&mut server, "check_item", json!({ "of": uid, "item": "Zz nothing", "state": "done" }));
     assert!(unknown["isError"] == true && text(&unknown).contains("Zz door") && !unknown.to_string().contains("4821"), "{unknown}");
     assert!(file(&uid).notes.contains(link), "{}", file(&uid).notes);
-    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": [{ "name": "Bring", "items": ["Carte Vitale", "Mutuelle card"] }] }));
-    assert_eq!(set["isError"], false, "{set}");
+    // Left out, it would be erased by who never read it: refused, and nothing else written.
+    let set = call(&mut server, "update_task", json!({ "task": uid, "notes": notes }));
+    assert!(set["isError"] == true && !set.to_string().contains("4821") && file(&uid).notes.contains(link), "{set}");
+    plain_notes(&uid, notes);
     // Ticked by its words, accents and capitals aside; by its number.
     let ticked = call(&mut server, "check_item", json!({ "of": uid, "item": "carte vitale", "state": "done" }));
     assert_eq!(ticked["isError"], false, "{ticked}");
@@ -6458,20 +6619,31 @@ fn checklists_are_read_apart_ticked_and_kept() {
     let stale = call(&mut server, "check_item", json!({ "of": uid, "item": "Passport", "state": "done" }));
     assert_eq!(stale["isError"], true, "{stale}");
     assert!(text(&stale).contains("1. [x] Carte Vitale") && text(&stale).contains("2. [ ] Mutuelle card"), "{stale}");
-    // Its words rewritten: the list kept as it is; a list in them refused.
-    let rewritten = call(&mut server, "update_task", json!({ "task": uid, "notes": "Ask about the crown." }));
-    assert_eq!(rewritten["isError"], false, "{rewritten}");
-    assert_eq!(file(&uid).notes, "Ask about the crown.\n\nBring:\n- [x] Carte Vitale\n- [ ] Mutuelle card");
-    let wiped = call(&mut server, "update_task", json!({ "task": uid, "notes": "- [ ] Only this" }));
-    assert_eq!(wiped["isError"], true, "{wiped}");
-    // Written by groups: the free text kept, a tick kept for the same words.
-    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": [{ "name": "Bring", "items": ["Carte Vitale", { "text": "X-rays", "state": "open" }] }, { "name": "Check", "items": ["The address"] }] }));
+    // Two lists, words between them: written as given, byte for byte but the tick an item has already; what is gone is named.
+    let before = file(&uid).notes;
+    let whole = "Ask about the crown.\n\nBring:\n- [ ] Carte Vitale\n- [ ] X-rays\n\n**Once there**, two things.\n\n1. [ ] The address\n2. [x] The code\n\nThen home.";
+    let set = call(&mut server, "update_task", json!({ "task": uid, "notes": whole }));
     assert_eq!(set["isError"], false, "{set}");
-    assert_eq!(file(&uid).notes, "Ask about the crown.\n\nBring:\n- [x] Carte Vitale\n- [ ] X-rays\n\nCheck:\n- [ ] The address");
-    said_about("list of “Going to the dentist”");
-    for arguments in [json!({ "of": uid, "groups": [{ "name": "Bring", "items": [""] }] }), json!({ "of": uid, "groups": [{ "items": [{ "text": "A", "state": "lost" }] }] }), json!({ "of": uid, "groups": [{ "title": "Bring", "items": [] }] })] {
-        assert_eq!(call(&mut server, "set_checklist", arguments.clone())["isError"], true, "{arguments}");
-    }
+    assert!(text(&set).contains("no longer in the notes: “Mutuelle card”") && text(&set).contains("Ticks kept, though given to do: “Carte Vitale”"), "{set}");
+    let now = whole.replace("[ ] Carte", "[x] Carte");
+    assert_eq!(file(&uid).notes, now);
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uid }))["structuredContent"]["notes"], json!(now));
+    // The same by `fields`; given back as read, nothing changes.
+    let set = call(&mut server, "update_task", json!({ "task": uid, "fields": { "notes": format!("{whole}\n- [ ] Keys") } }));
+    assert!(set["isError"] == false && !text(&set).contains("no longer"), "{set}");
+    assert_eq!(file(&uid).notes, format!("{now}\n- [ ] Keys"));
+    let same = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{now}\n- [ ] Keys") }));
+    assert!(text(&same).contains("Nothing changed"), "{same}");
+    // A tick taken away by check_item alone; the list's removal undone in the window.
+    assert_eq!(call(&mut server, "check_item", json!({ "of": uid, "item": "Carte Vitale", "state": "open" }))["isError"], false);
+    assert!(file(&uid).notes.contains("- [ ] Carte Vitale"));
+    assert_eq!(call(&mut server, "update_task", json!({ "task": uid, "notes": before }))["isError"], false);
+    assert_eq!(file(&uid).notes, before);
+    let emptied = call(&mut server, "update_task", json!({ "task": uid, "notes": "" }));
+    assert!(text(&emptied).contains("“Carte Vitale”, “Mutuelle card”"), "{emptied}");
+    assert_eq!(file(&uid).notes, "");
+    assert!(said_about("“Going to the dentist”").put_back(), "Undo");
+    assert_eq!(file(&uid).notes, before);
     // A meeting with others: its list is its organizer's.
     let agenda = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
     let meeting = agenda.dir.join("list-meeting.ics");
@@ -6479,7 +6651,7 @@ fn checklists_are_read_apart_ticked_and_kept() {
     let kept = std::fs::read_to_string(&meeting).unwrap();
     let got = call(&mut server, "get_event", json!({ "event": "sioul:event/list-meeting" }));
     assert_eq!(got["structuredContent"]["checklist"][0], "1. [ ] Minutes (Bring)", "{got}");
-    for (tool, arguments) in [("check_item", json!({ "of": "sioul:event/list-meeting", "item": "Minutes", "state": "done" })), ("set_checklist", json!({ "of": "sioul:event/list-meeting", "groups": [{ "items": ["Pen"] }] }))] {
+    for (tool, arguments) in [("check_item", json!({ "of": "sioul:event/list-meeting", "item": "Minutes", "state": "done" })), ("update_event", json!({ "event": "sioul:event/list-meeting", "notes": "- [ ] Pen" }))] {
         assert_eq!(call(&mut server, tool, arguments)["isError"], true, "{tool}");
     }
     assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept);
@@ -6497,7 +6669,7 @@ fn checklists_are_read_apart_ticked_and_kept() {
 
 /// Regression (TODO 15cq, 28 December 2026): an item holding French
 /// typography's narrow no-break spaces (« x » : y) and a no-break space,
-/// written by set_checklist, is in the task's file and read back byte for
+/// written in the notes, is in the task's file and read back byte for
 /// byte; sent again as it reads, nothing changes.
 #[test]
 fn a_checklist_line_keeps_its_narrow_spaces_through_mcp() {
@@ -6508,16 +6680,16 @@ fn a_checklist_line_keeps_its_narrow_spaces_through_mcp() {
     let page = "Page\u{a0}2";
     let made = call(&mut server, "add_task", json!({ "title": "Typography kept" }));
     let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
-    let groups = json!([{ "name": "Check", "items": [line, { "text": page, "state": "open" }] }]);
-    let set = call(&mut server, "set_checklist", json!({ "of": uid, "groups": groups }));
+    let notes = format!("Check:\n- [ ] {line}\n- [ ] {page}");
+    let set = call(&mut server, "update_task", json!({ "task": uid, "notes": notes }));
     assert_eq!(set["isError"], false, "{set}");
-    said_about("list of “Typography kept”");
+    said_about("“Typography kept”");
     let file = || sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
-    assert_eq!(file().notes, format!("Check:\n- [ ] {line}\n- [ ] {page}"));
+    assert_eq!(file().notes, notes);
     let got = call(&mut server, "get_task", json!({ "task": uid }));
     assert_eq!(got["structuredContent"]["checklist"], json!([format!("1. [ ] {line} (Check)"), format!("2. [ ] {page} (Check)")]), "{got}");
     let kept = std::fs::read_to_string(file().key).unwrap();
-    let again = call(&mut server, "set_checklist", json!({ "of": uid, "groups": groups }));
+    let again = call(&mut server, "update_task", json!({ "task": uid, "notes": notes }));
     assert_eq!(again["isError"], false, "{again}");
     assert!(text(&again).contains("Nothing changed"), "{again}");
     assert_eq!(std::fs::read_to_string(file().key).unwrap(), kept, "the file byte for byte");
