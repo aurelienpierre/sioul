@@ -490,6 +490,20 @@ Item {
                 verify(editor.contentItem.enabled)
                 compare(editor.fields.attachments.length, 1)
                 verify(mock.saved.length > saved, "saved with its attachment")
+                // The letter closed while its file is copied, and another one shown: each keeps its words.
+                editor.lookAt([doc])
+                mock.actedOff(asked[2].token, mock.letterLook("", "", doc, ""))
+                tryVerify(() => !dialog.reading)
+                findChild(dialog.footer, "letterAttachConfirm").clicked()
+                const first = editor.letterId
+                editor.close()
+                tryVerify(() => !editor.opened)
+                verify(editor.openLetter("2026-12-13-00000001"))
+                verify(!editor.attaching && editor.contentItem.enabled)
+                const [shown, before2] = [editor.source, mock.saved.length]
+                mock.actedOff(asked[3].token, JSON.stringify({ source: asked[3].json.source, error: "" }))
+                compare(editor.source, shown)
+                compare(mock.saved.slice(before2).map(s => [s.id, s.source]), [[first, asked[3].json.source]])
             } finally {
                 mock.actOff = undefined
             }
@@ -683,6 +697,31 @@ Item {
             compare([mock.saved[1].id, mock.saved[1].stamp], ["2026-12-12-3333cccc", "two"])
             wait(50)
             verify(!editor.visible)
+        }
+
+        // Its PDF is made again before it leaves, its source maybe come without it; and not marked
+        // as sent once another writer changed it while the day was typed.
+        function test_what_leaves_is_what_the_letter_says() {
+            editor.openLetter("2026-12-13-00000001")
+            tryVerify(() => editor.opened)
+            const saved = mock.saved.length
+            verify(editor.settled())
+            compare(mock.saved.length, saved)
+            verify(editor.settled(true))
+            compare(mock.saved.length, saved + 1)
+            compare(mock.saved[saved].source, editor.source)
+            editor.setField("subject", "Autre")
+            verify(editor.settled(true))
+            compare(mock.saved.length, saved + 2, "made once")
+            mock.marked = []
+            findChild(editor.header, "letterMarkSent").clicked()
+            tryVerify(() => editor.sentForm.opened)
+            const was = mock.stamp
+            mock.stamp = "another"
+            editor.sentForm.confirm()
+            mock.stamp = was
+            compare(mock.marked, [])
+            verify(!editor.sentForm.opened && editor.letterState === "draft" && editor.elsewhere !== "")
         }
 
         // Nothing typed here, changed elsewhere: shown as it is now before anything is sent,

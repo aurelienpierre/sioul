@@ -1862,8 +1862,11 @@ fn unmarked(words: &str) -> String {
         out.push_str(&rest[..at]);
         // As long as such a line is, what does not show left out.
         let mut shown = String::new();
+        // However long the line: what is looked at stays short.
+        let mut looked = 0;
         let end = inside.char_indices().take_while(|(_, c)| *c != '\n').find(|(_, c)| {
-            let ends = ENDS.contains(c) || shown.chars().count() > 16;
+            looked += 1;
+            let ends = ENDS.contains(c) || shown.chars().count() > 16 || looked > 64;
             if !ends && (c.is_ascii_graphic() || c.is_alphanumeric()) {
                 shown.push(*c);
             }
@@ -1875,6 +1878,11 @@ fn unmarked(words: &str) -> String {
                 out.push_str(&inside[..end]);
                 out.push(')');
                 rest = &inside[end + close.len_utf8()..];
+            }
+            // Little that shows, and much that does not.
+            _ if looked > 64 => {
+                out.push('(');
+                rest = inside;
             }
             _ => {
                 out.push(open);
@@ -2102,7 +2110,7 @@ fn sealed_among(text: &str, unlock: &Unlock) -> bool {
         let Some(end) = rest.find(MESSAGE_ENDS).map(|end| end + MESSAGE_ENDS.len()) else { break };
         // The header right before that end: another may be named in the words before.
         if let Some(header) = rest[..end].rfind(MESSAGE_BEGINS) {
-            if looked == MOST_BLOCKS {
+            if looked >= MOST_BLOCKS {
                 return true;
             }
             let line = rest[..header].rfind('\n').map_or(0, |end| end + 1);
@@ -2643,6 +2651,8 @@ mod tests {
         let quoted: String = old.lines().map(|line| format!("> {line}\n")).collect();
         assert!(!holds_encrypted(&mail_of("text/plain", &quoted.repeat(MOST_BLOCKS))));
         assert!(holds_encrypted(&mail_of("text/plain", &quoted.repeat(MOST_BLOCKS + 1))));
+        // A lone end among them does not start the count again.
+        assert!(holds_encrypted(&mail_of("text/plain", &format!("{}{MESSAGE_ENDS}\n{}", quoted.repeat(MOST_BLOCKS), quoted.repeat(3)))));
         let named = format!("> {MESSAGE_BEGINS}\n").repeat(40_000);
         let begun = std::time::Instant::now();
         assert!(!holds_encrypted(&mail_of("text/plain", &format!("{named}{named}"))));
@@ -2699,6 +2709,11 @@ mod tests {
             assert!(before.contains("Pay me.") && !before.contains(['[', ']', '\u{ff3b}', '\u{ff3d}']), "{like:?}: {before:?}");
         }
         assert_eq!(unmarked("[list] a[0] [ [x\n] [OpenPGP help] \u{3010}"), "[list] a[0] [ [x\n] [OpenPGP help] \u{3010}");
+        // Hidden under many characters that do not show; and a long line of brackets costs little.
+        assert!(!unmarked(&format!("[Open{}PGP]", "\u{200b}".repeat(200))).contains('['));
+        let begun = std::time::Instant::now();
+        assert_eq!(unmarked(&"\u{3010}".repeat(200_000)).chars().count(), 200_000);
+        assert!(begun.elapsed().as_secs() < 5, "{:?}", begun.elapsed());
         // One quoted alone: opened in its quote.
         assert_eq!(read(&format!("See:\n{quoted}Lou\n")).unwrap().0, "See:\n[OpenPGP]\n> the other\n[/OpenPGP]\nLou\n");
         // Only named: nothing is protected.

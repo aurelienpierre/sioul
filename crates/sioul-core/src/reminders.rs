@@ -695,9 +695,10 @@ pub fn usual_minutes(event: &Occurrence, minutes: u32) -> u32 {
 }
 
 /// Whether a reminder was set by hand on `event` in Sioul (`X-SIOUL-REMIND` in minutes, a further
-/// one): it tells whoever's agenda the event is in.
+/// one): it tells whoever's agenda the event is in, but one you can only read: theirs, if they
+/// use Sioul too, never written here.
 pub fn set_by_hand(event: &Occurrence) -> bool {
-    matches!(Remind::read(&event.remind), Remind::Minutes(_)) || !event.also.is_empty()
+    !event.read_only && (matches!(Remind::read(&event.remind), Remind::Minutes(_)) || !event.also.is_empty())
 }
 
 /// Whether `event` leaves you free for Sioul's usual reminder
@@ -835,6 +836,10 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         let theirs = event.another_persons();
         let outing = !leg && (theirs || (leaves_free(event) && !event.read_only)) && leaving(event, events, tasks, tr, &hm).is_some();
         if theirs && !outing && !set_by_hand(event) {
+            continue;
+        }
+        // In your own agenda too: yours reminds, at your own time, never theirs in its place.
+        if theirs && events.iter().any(|e| e.uid == event.uid && e.start == event.start && !e.cancelled && !e.another_persons()) {
             continue;
         }
         let Some(start) = at(event.start) else { continue };
@@ -3437,6 +3442,10 @@ mod tests {
         let theirs = Occurrence { other_person: true, ..ev.clone() };
         let told = |event: Occurrence| super::all(&config(), &tr, &now, &[event], &[], None, &[], &[], None, |_| true).iter().map(|r| (r.kind, r.at)).collect::<Vec<_>>();
         assert_eq!(told(theirs.clone()).iter().filter(|(kind, _)| *kind == Kind::Own).count(), 2, "set by hand: whoever's agenda it is");
+        assert!(told(Occurrence { read_only: true, ..theirs.clone() }).is_empty(), "one you can only read: written by its person");
+        let mine = Occurrence { also: Vec::new(), remind: "10".into(), ..ev.clone() };
+        let both = super::all(&config(), &tr, &now, &[theirs.clone(), mine], &[], None, &[], &[], None, |_| true);
+        assert_eq!(both.iter().map(|r| (r.kind, r.at)).collect::<Vec<_>>(), [(Kind::Before, ev.start - 600)], "in your agenda too: yours alone");
         // Its own minutes alone, too; an alarm it carries, and the usual reminder, stay theirs.
         let bare = Occurrence { also: Vec::new(), remind_rings: false, alarms: vec![-600], ..theirs };
         assert_eq!(told(Occurrence { remind: "15".into(), ..bare.clone() }), [(Kind::Before, ev.start - 900)]);

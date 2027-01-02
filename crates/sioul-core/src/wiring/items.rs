@@ -159,6 +159,8 @@ impl Engine<'_> {
         if !self.may_act() {
             return empty;
         }
+        // Each list something is in, a calendar whose events are all in another one too.
+        let places: BTreeSet<(&'static str, String)> = items.iter().filter(|i| kinds.contains(i.kind)).map(|i| (i.kind, i.list.clone())).collect();
         let items = &*objects::one_of_each(items);
         let presets = self.presets();
         let rules: Vec<(&Rule, String)> = self.rules.running().chain(&presets).filter(|r| kinds.contains(r.when.kind.as_str())).map(|r| (r, engine::same(r))).collect();
@@ -183,7 +185,11 @@ impl Engine<'_> {
         let known: BTreeSet<(String, String)> = memory.seen.values().filter(|m| !m.digest.is_empty()).map(|m| (m.kind.clone(), m.list.clone())).collect();
         let mut pass = Pass::new(&self.place);
         let mut present: BTreeSet<String> = BTreeSet::new();
-        let mut places: BTreeSet<(&'static str, String)> = BTreeSet::new();
+        // An event whose copy seen standing can't be read for now, another one cancelled: as it was.
+        let hidden = |item: &Item, memory: &Memory| {
+            let Some(mark) = memory.seen.get(&item.address).filter(|m| item.kind == "event" && item.cancelled && m.list != item.list && m.memo.get("cancelled").map(String::as_str) == Some("no")) else { return false };
+            crate::vdir::collections(crate::vdir::Kind::Calendars).iter().any(|c| format!("{}/{}", c.account, c.id) == mark.list && objects::unread_there(&c.dir, &item.address, mark))
+        };
         // What prepares an appointment is cancelled with it (phase 28): an appointment gone from its calendar, or
         // one time of it left out, is a cancellation to those rules alone; to the others, a removal or a change.
         let cancels = rules.iter().any(|(r, _)| r.when.kind == "event" && r.then.action == "cancel-preparation");
@@ -191,7 +197,9 @@ impl Engine<'_> {
         let mut returned: Vec<(Item, &'static str, String, i64)> = Vec::new();
         for item in items.iter().filter(|i| kinds.contains(i.kind)) {
             present.insert(item.address.clone());
-            places.insert((item.kind, item.list.clone()));
+            if hidden(item, memory) {
+                continue;
+            }
             let first_look = baselines.contains(item.kind);
             // A text is one place: one restored onto a new phone is the one already seen (its fingerprint).
             let new_place = !matches!(item.kind, "note" | "text") && !known.contains(&(item.kind.to_string(), item.list.clone()));

@@ -309,7 +309,9 @@ pub(crate) fn of_event(key: &str, start: i64) -> String {
 /// count as theirs since a later Sioul: said once too, with the way back,
 /// under a mark of their own (`told-server-owner-reminds`).
 pub(crate) fn tell_once_since_whose(qt: &QtThread) {
-    if let Some(line) = once_since_whose(&load_config()) {
+    let mut config = load_config();
+    config.unread |= crate::backend::config_read().is_none() && crate::backend::config_path().present();
+    if let Some(line) = once_since_whose(&config) {
         crate::backend::set_status(qt, line);
     }
 }
