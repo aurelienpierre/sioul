@@ -907,6 +907,12 @@ pub fn set_project_state(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo. Its open tasks are left as they are."), data: json!({ "project": project.id, "state": state.id(), "changed": true }) })
 }
 
+/// What could not be written after a task was marked done, in a sentence of the answer, never an
+/// error: an agent told that it failed would mark it done again, and end a second turn.
+pub(super) fn missed_said(missed: &[String]) -> Option<String> {
+    (!missed.is_empty()).then(|| format!("It is done; do not mark it done again. Not written after it: {}", one_line(&missed.join("; "))))
+}
+
 pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let desk = Desk::read(s);
@@ -937,7 +943,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         // Its timer still running, or a step's, is stopped by this call: measured too.
         let runs = !already && (done_at.is_none() || task.comes_back()) && sioul_core::timelog::running().is_some_and(|r| sioul_core::turns::family(&desk.loaded.tasks, &task.uid).contains(r.task.as_str()));
         if !runs && last_timed(&sessions, ticked).is_none() {
-            return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+            return Err("“did” goes with “minutes” when the timer measured nothing of it: say the minutes too. Nothing was written.".into());
         }
     }
     // The minutes said: the stretches of what was done at `ticked` add up to them, else one typed
@@ -967,6 +973,14 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         vdir::write_item(Path::new(&task.key), &completed_on(&current, &at, &now)?)?;
         let day = at.date().to_string();
         return Ok(Answer { text: format!("{said} {}  [{}]  ({day})", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "done_on": day }) });
+    }
+    // What is on an invoice already, above the minutes said: refused now, nothing written, not once the turn is ended.
+    if let Some(m) = minutes {
+        let ticked = if task.comes_back() { &now } else { &at }.timestamp().as_second();
+        let billed = sioul_core::turns::billed_if_done(task, &desk.loaded.tasks, &sioul_core::timelog::sessions(), ticked, at.time_zone());
+        if billed > m {
+            return Err(sioul_core::timelog::Uncorrected::Billed(billed).said(&s.tr));
+        }
     }
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let mut text = tasks::set_status(&current, Status::Completed, &sioul_core::zone::current(), &now)?;
@@ -999,8 +1013,8 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let closed = closing.write()?;
     // Done while its timer runs, or a step's: the time stops there, in the turn that ends; the
     // turn kept, its steps open again.
-    crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid);
-    crate::tasks::after_closing(s, &desk.loaded.tasks, &closed);
+    let mut missed = crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid).problems;
+    missed.extend(crate::tasks::after_closing(s, &desk.loaded.tasks, &closed));
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.
     let used = crate::tasks::supplies_after(s, task, &text, true);
     // What finishing it changed, said once.
@@ -1013,8 +1027,12 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let comes_back = task.comes_back();
     // At the tick its file says now: the day of the turn, or the day given.
     let ticked = tasks::task_of_text(&text, &sioul_core::zone::current()).and_then(|t| sioul_core::turns::done_at(&t, &[])).unwrap_or_else(|| at.timestamp().as_second());
-    say_minutes(ticked)?;
-    let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
+    let kept = say_minutes(ticked);
+    if let Err(why) = &kept {
+        missed.push(format!("the minutes said (note them with add_time or update_time): {why}"));
+    }
+    let minutes = minutes.filter(|_| kept.is_ok());
+    let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used), missed_said(&missed).unwrap_or_default()].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used, "minutes": minutes, "did": did }) })
 }
 

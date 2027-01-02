@@ -2032,6 +2032,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     other_ends_checked(s, &desk.consent, &desk.loaded.events, &task.uid, &text, &task.key, &task.list_id, &asked)?;
     let mut files = Vec::new();
     let mut used = String::new();
+    let mut missed = Vec::new();
     // The ties kept off a shared list written first, put back if the task's write fails (review 27 R27-7).
     let ((), tied) = super::write::apart_then(&task.uid, &apart, || if text != current { vdir::write_item(Path::new(&task.key), &text) } else { Ok(()) })?;
     if text != current {
@@ -2039,7 +2040,9 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         used = crate::tasks::supplies_after(s, &task, &text, finished);
         // Its timer, its turn and its steps, as complete_task.
         if finished {
-            merge_files(&mut files, crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid));
+            let after = crate::tasks::after_done(s, &desk.loaded.tasks, &task.uid);
+            merge_files(&mut files, after.files);
+            missed = after.problems;
         }
     }
     files.extend(tied);
@@ -2050,11 +2053,14 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     if let Some((closing, Some(whole))) = closing {
         let closed = closing.write()?;
-        crate::tasks::after_closing(s, &desk.loaded.tasks, &closed);
+        missed.extend(crate::tasks::after_closing(s, &desk.loaded.tasks, &closed));
         merge_files(&mut files, closed);
         line = format!("{line} {}", s.say("composed-done-too", &[("whole", one_line(&whole))]));
     } else if let Some(whole) = soon {
         line = format!("{line} {}", s.say("composed-closes-soon", &[("whole", one_line(&whole))]));
+    }
+    if let Some(said) = super::write::missed_said(&missed) {
+        line = format!("{line} {said}");
     }
     if let Some(list) = args.text("list")?.filter(|l| *l != task.list_id) {
         let target = tasks::lists().into_iter().find(|c| !c.read_only && format!("{}/{}", c.account, c.id) == list).ok_or_else(|| s.tr.text("task-list-no-tasks", None))?;

@@ -4556,6 +4556,18 @@ Item {
             mock.calls = []
             root.find(menu.contentItem, "taskNotToday").triggered()
             compare(mock.calls.map(c => c.what + " " + c.uid), ["notToday t64"], "no turn written as done")
+            // A step's timer running: a whole minute in, the turn would end done, and the line says so;
+            // under it, or on another task, or paused before it, the turn is skipped.
+            const timed = (of, seconds, paused) => {
+                const start = Math.floor(Date.now() / 1000) - seconds
+                mock.focusSession = JSON.stringify({ task: of[0], of: of, start: start, paused_at: paused ? start + 20 : null, paused: 0 })
+                return [root.find(menu.contentItem, "taskNotToday").word, means("taskNotToday")]
+            }
+            compare(timed(["t64-step", "t64"], 120, false), ["task-enough-today", "task-enough-skips"])
+            compare(timed(["t64-step", "t64"], 20, false), ["task-not-today", "task-not-today-skips"])
+            compare(timed(["t64-step", "t64"], 120, true), ["task-not-today", "task-not-today-skips"])
+            compare(timed(["t61"], 120, false), ["task-not-today", "task-not-today-skips"])
+            mock.focusSession = ""
             // R7: its checklist and no step: ▶ plays its items one at a time.
             menu.close()
             const play = root.find(panel, "taskChecklistPlay")

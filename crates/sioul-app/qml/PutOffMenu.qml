@@ -16,6 +16,7 @@
 //         theme: card.theme
 //         firm: task.non_negotiable
 //         repeats: task.repeats
+//         uid: task.uid
 //         onNotNow: card.sioul.notNow(uid)
 //         onNotToday: card.sioul.notToday(uid)
 //         onDoAt: card.askDoAt()
@@ -52,6 +53,21 @@ SioulMenu {
     property bool routine: false
     property bool worked: false
     property string tight: ""
+    // The task it is for: its timer running, or a step's, counts as minutes spent once a whole
+    // minute is in (`turns::enough_now`), so that the line says what its press does.
+    property string uid: ""
+    property real nowMs: Date.now()
+    readonly property var timer: typeof putOff.sioul.focusSession === "string" && putOff.sioul.focusSession !== "" ? JSON.parse(putOff.sioul.focusSession) : null
+    readonly property bool timed: putOff.timer !== null && putOff.uid !== "" && (putOff.timer.of || [putOff.timer.task]).includes(putOff.uid)
+                                  && (putOff.timer.paused_at ? putOff.timer.paused_at : putOff.nowMs / 1000) - putOff.timer.start - (putOff.timer.paused || 0) >= 60
+    readonly property bool enough: putOff.worked || putOff.timed
+    property Timer clock: Timer {
+        running: putOff.visible && putOff.timer !== null
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: putOff.nowMs = Date.now()
+    }
 
     // « Après… » offered (tasks-availability §6.4): where the place can ask the moment (Now).
     property bool canAfter: false
@@ -113,8 +129,8 @@ SioulMenu {
         objectName: "taskNotToday"
         visible: !putOff.firm
         height: visible ? implicitHeight : 0
-        word: putOff.sioul.text(putOff.routine && putOff.worked ? "task-enough-today" : "task-not-today")
-        means: putOff.routine ? putOff.sioul.text((putOff.worked ? "task-enough-" : "task-not-today-") + (putOff.tight === "skips" || putOff.tight === "adds" ? putOff.tight : "waits"))
+        word: putOff.sioul.text(putOff.routine && putOff.enough ? "task-enough-today" : "task-not-today")
+        means: putOff.routine ? putOff.sioul.text((putOff.enough ? "task-enough-" : "task-not-today-") + (putOff.tight === "skips" || putOff.tight === "adds" ? putOff.tight : "waits"))
                               : putOff.repeats && putOff.skippable ? putOff.sioul.text("task-skip-turn-said") : putOff.sioul.text("task-not-today-said")
         onTriggered: putOff.notToday()
     }

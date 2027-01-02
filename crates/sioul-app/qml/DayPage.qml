@@ -916,6 +916,18 @@ Item {
         id: taskMenu
 
         property var row: null
+        // Its timer running, or a step's, a whole minute in: worked on, as PutOffMenu.qml reads it.
+        property real nowMs: Date.now()
+        readonly property var timer: typeof page.sioul.focusSession === "string" && page.sioul.focusSession !== "" ? JSON.parse(page.sioul.focusSession) : null
+        readonly property bool timed: taskMenu.timer !== null && taskMenu.row !== null && (taskMenu.timer.of || [taskMenu.timer.task]).includes(taskMenu.row.key)
+                                      && (taskMenu.timer.paused_at ? taskMenu.timer.paused_at : taskMenu.nowMs / 1000) - taskMenu.timer.start - (taskMenu.timer.paused || 0) >= 60
+        property Timer clock: Timer {
+            running: taskMenu.visible && taskMenu.timer !== null
+            interval: 1000
+            repeat: true
+            triggeredOnStart: true
+            onTriggered: taskMenu.nowMs = Date.now()
+        }
 
         MenuItem {
             objectName: "dayTaskOpen"
@@ -941,7 +953,8 @@ Item {
             // Never on a task « Non négociable », as Now's menu (review 32 R32-13).
             visible: taskMenu.row !== null && !taskMenu.row.done && taskMenu.row.firm !== true && page.shown !== null && page.shown.today
             height: visible ? implicitHeight : 0
-            text: page.sioul.text("task-not-today")
+            // A routine that skips, worked on: this press ends its turn done, and the line says so.
+            text: page.sioul.text(taskMenu.row !== null && taskMenu.row.skips === true && (taskMenu.row.worked === true || taskMenu.timed) ? "task-enough-today" : "task-not-today")
             onTriggered: page.sioul.notToday(taskMenu.row.key)
         }
     }

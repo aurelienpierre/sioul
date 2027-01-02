@@ -530,7 +530,9 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     // Each routine under the domain it says (its own, its bigger task's, its categories' and
     // projects'), « Sans domaine » when it says none; the domains ticked kept (review 24 R24-12).
     let said_area = |t: &sioul_core::tasks::Task| sioul_core::areas::Area::parse(&t.area).or_else(|| sioul_core::areas::Area::parse(&t.parent_area)).unwrap_or_else(|| task_areas.by_tags(t));
-    let routines = if project.is_empty() { timereport::routines_by_domain(&shown, &untimed, &loaded.tasks, &said_area, ticked, from, to, tr()) } else { Vec::new() };
+    // One project chosen: its routines' time, those turns with it that no stretch holds.
+    let shown: Vec<&Entry> = shown.into_iter().filter(|e| project.is_empty() || e.project == project).collect();
+    let routines = timereport::routines_by_domain(&shown, &untimed, &loaded.tasks, project, &said_area, ticked, from, to, tr());
     #[derive(serde::Serialize)]
     struct Shown {
         #[serde(flatten)]

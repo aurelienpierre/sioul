@@ -4310,25 +4310,26 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         tell(qt, shared, tr().text("task-not-today-firm", None));
         return;
     }
-    // « Assez pour aujourd'hui » on a routine that skips, minutes worked on its open turn: this
-    // time ends here, done with its minutes (chores-routines §4.5), decided from the routine and
-    // the time kept, never from words shown. Its timer, or a step's, stops
-    // first: its minutes are this turn's.
+    // « Assez pour aujourd'hui » on a routine that skips, minutes worked on its open turn or its
+    // timer, or a step's, a whole minute in: this time ends here, done with its minutes
+    // (chores-routines §4.5), decided from the routine and the time kept (`turns::enough_now`),
+    // never from words shown. Under a minute, the turn is skipped as the menu says, its timer stopped.
     if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) && sioul_core::turns::not_today(task, sioul_core::zone::now().date()) == sioul_core::turns::NotToday::SkipTurn {
-        match timelog::stop_with_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), tasks, uid, Timestamp::now().as_second()) {
+        let spent = timelog::spent_now(&timelog::sessions(), tasks, &sioul_core::zone::current());
+        let stamp = Timestamp::now().as_second();
+        if sioul_core::turns::enough_now(task, tasks, &spent, timelog::running().as_ref(), stamp) {
+            if let Err(e) = set_status_said(qt, shared, uid, "completed") {
+                tell(qt, shared, e);
+            }
+            return;
+        }
+        match timelog::stop_undone_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), tasks, uid, stamp) {
             Ok(Some(_)) => timer_stopped(qt, shared),
             Ok(None) => {}
             Err(e) => {
                 tell(qt, shared, e);
                 return;
             }
-        }
-        let spent = timelog::spent_now(&timelog::sessions(), tasks, &sioul_core::zone::current());
-        if sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_now(task, tasks, &spent)) {
-            if let Err(e) = set_status_said(qt, shared, uid, "completed") {
-                tell(qt, shared, e);
-            }
-            return;
         }
     }
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway, or
@@ -4527,7 +4528,7 @@ fn resume_now_all(qt: &QtThread, shared: &Arc<Shared>, each: &[String], said: bo
 }
 
 /// The timer stopped with its task: the window, the notification and the calls told.
-fn timer_stopped(qt: &QtThread, shared: &Arc<Shared>) {
+pub(crate) fn timer_stopped(qt: &QtThread, shared: &Arc<Shared>) {
     focus_said(qt, shared);
     crate::calls::timer_changed(&shared.hours);
 }
@@ -4746,6 +4747,8 @@ fn found_tasks(tasks: &[Task], query: &str, except: &str) -> Vec<serde_json::Val
 struct FocusShown {
     /// The task in hand; "" when none is and only tasks in the background show.
     task: String,
+    /// It and every task above it (`turns::above`): what a menu of theirs says while it runs.
+    of: Vec<String>,
     title: String,
     start: i64,
     planned: u32,
@@ -4829,12 +4832,12 @@ fn focus_view(running: Option<&Running>, tasks: &[Task], left: Option<sioul_core
         if background.is_empty() {
             return String::new();
         }
-        return crate::backend::json(&FocusShown { task: String::new(), title: String::new(), start: 0, planned: 0, paused_at: None, paused: 0, stopped: String::new(), background, ended: None });
+        return crate::backend::json(&FocusShown { task: String::new(), of: Vec::new(), title: String::new(), start: 0, planned: 0, paused_at: None, paused: 0, stopped: String::new(), background, ended: None });
     };
     let title = tasks.iter().find(|t| t.uid == running.task).map(|t| t.title.clone()).unwrap_or_default();
     let left = left.filter(|s| s.task == running.task && s.at >= running.start).map(|s| s.text);
     let stopped = left.or_else(|| last.get(&running.task).cloned()).unwrap_or_default();
-    crate::backend::json(&FocusShown { stopped, task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused, background, ended })
+    crate::backend::json(&FocusShown { stopped, of: sioul_core::turns::above(&sioul_core::turns::by_uid(tasks), &running.task), task: running.task.clone(), title, start: running.start, planned: running.planned, paused_at: running.paused_at, paused: running.paused, background, ended })
 }
 
 /// The focus window from the time folder `dir` and the tasks read: the

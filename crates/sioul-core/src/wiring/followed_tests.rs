@@ -124,6 +124,23 @@ fn a_bigger_task_closes_with_its_last_step_once() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A pass of the desk with one rule of the person's own alone: a task's last step done, it is done.
+fn pass_mine(dir: &Path, list: &Collection, desk: &mut Memory) -> engine::Outcome {
+    let items = steps_counted(&tasks_of(list));
+    let mut engine = engine(dir, "desk", Acts::read(&dir.join("acts")), &[]);
+    let mut rules = Rules::default();
+    rules.rules.push(crate::wiring::store::Rule {
+        id: "r-chore-done".into(),
+        on: true,
+        since: at("2026-11-20T00:00").timestamp().as_second(),
+        when: crate::wiring::store::When { kind: "task".into(), event: "last-step-done".into(), ..Default::default() },
+        then: crate::wiring::store::Then { kind: "task".into(), action: "mark-done".into(), ..Default::default() },
+        ..Default::default()
+    });
+    engine.rules = rules;
+    engine.on_items(&items, &kinds_of(&items), desk, &Translator::new("en"))
+}
+
 /// A routine closed by a rule of the person's own with its last step ends its turn as a tick does:
 /// kept in the record, its steps open again in the same Undo.
 #[test]
@@ -134,21 +151,7 @@ fn a_routine_closed_with_its_last_step_keeps_its_turn() {
     write(&list, "rule-closes-the-wash", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), ..TaskEdit::default() }, &made);
     write(&list, "rule-closes-the-load", TaskEdit { parent: "rule-closes-the-wash".into(), ..TaskEdit::default() }, &made);
     let mut desk = Memory::load(&dir.join("desk.json"));
-    let pass = |desk: &mut Memory| {
-        let items = steps_counted(&tasks_of(&list));
-        let mut engine = engine(&dir, "desk", Acts::read(&dir.join("acts")), &[]);
-        let mut rules = Rules::default();
-        rules.rules.push(crate::wiring::store::Rule {
-            id: "r-chore-done".into(),
-            on: true,
-            since: at("2026-11-20T00:00").timestamp().as_second(),
-            when: crate::wiring::store::When { kind: "task".into(), event: "last-step-done".into(), ..Default::default() },
-            then: crate::wiring::store::Then { kind: "task".into(), action: "mark-done".into(), ..Default::default() },
-            ..Default::default()
-        });
-        engine.rules = rules;
-        engine.on_items(&items, &kinds_of(&items), desk, &Translator::new("en"))
-    };
+    let pass = |desk: &mut Memory| pass_mine(&dir, &list, desk);
     assert!(pass(&mut desk).done.is_empty());
     set(&list, "rule-closes-the-load", Status::Completed, &at("2026-11-23T11:00"));
     let out = pass(&mut desk);
@@ -160,6 +163,59 @@ fn a_routine_closed_with_its_last_step_keeps_its_turn() {
     assert_eq!(out.done[0].said.files.len(), 2, "the step in the same Undo");
     assert_eq!(out.done[0].said.undo(), crate::agentwrites::Undone::Whole);
     assert!(of().is_empty(), "put back: out of the record");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Undo of a rule's act on a routine (its history, the status line): its turn open again with its
+/// dates, out of the record, its step done as it was, and the rule never acts on it again. An act
+/// that does not say what the routine was is not put back, and nothing is written.
+#[test]
+fn a_rule_undone_on_a_routine_opens_its_turn_again() {
+    let dir = scratch("routine-undone");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "undo-the-wash", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), ..TaskEdit::default() }, &made);
+    write(&list, "undo-the-load", TaskEdit { parent: "undo-the-wash".into(), ..TaskEdit::default() }, &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass_mine(&dir, &list, &mut desk).done.is_empty());
+    set(&list, "undo-the-load", Status::Completed, &at("2026-11-23T11:00"));
+    let act = pass_mine(&dir, &list, &mut desk).done.remove(0).act;
+    let read = |uid: &str| tasks_of(&list).into_iter().find(|t| t.uid == uid).unwrap();
+    let kept = || crate::turns::all_in(&crate::turns::folder()).iter().filter(|t| t.task == "undo-the-wash").count();
+    assert_eq!((read("undo-the-wash").due.as_str(), kept()), ("2026-11-24", 1));
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    let undo = |act: &crate::wiring::acts::Act| engine::undo(act, &place, None, &|_: &str| Some(list.clone()), noon().timestamp().as_millisecond()).unwrap().put_back;
+    assert!(!undo(&crate::wiring::acts::Act { was: String::new(), ..act.clone() }), "not said put back");
+    assert_eq!((read("undo-the-wash").due.as_str(), kept()), ("2026-11-24", 1));
+    assert!(undo(&act));
+    let wash = read("undo-the-wash");
+    assert_eq!((wash.start.as_str(), wash.due.as_str(), wash.turn, wash.status, kept()), ("2026-11-23", "2026-11-23", None, Status::NeedsAction, 0));
+    let load = read("undo-the-load");
+    assert_eq!((load.status, load.completed), (Status::Completed, Some(at("2026-11-23T11:00").timestamp().as_second())));
+    assert!(pass_mine(&dir, &list, &mut desk).done.is_empty(), "undone: never closed again");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A bigger task closed by a rule whose moment is long past, while its own timer runs here: the
+/// timer stops now, its minutes whole, and the window is told.
+#[test]
+fn a_rule_stops_the_timer_now_and_says_so() {
+    let dir = scratch("timer-now");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    write(&list, "rule-stops-the-cave", TaskEdit::default(), &made);
+    write(&list, "rule-stops-the-boxes", TaskEdit { parent: "rule-stops-the-cave".into(), ..TaskEdit::default() }, &made);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass(&dir, "desk", &mut desk).done.is_empty());
+    let start = crate::zone::now().timestamp().as_second() - 59 * 60;
+    crate::timelog::keep_running(Some(&crate::timelog::Running { task: "rule-stops-the-cave".into(), start, ..Default::default() })).unwrap();
+    set(&list, "rule-stops-the-boxes", Status::Completed, &at("2026-11-23T09:00"));
+    let out = pass(&dir, "desk", &mut desk);
+    assert!(out.timer_stopped && out.unfinished.is_empty(), "{:?}", out.unfinished);
+    assert!(crate::timelog::running().is_none());
+    let kept: Vec<_> = crate::timelog::sessions().into_iter().filter(|s| s.task == "rule-stops-the-cave").collect();
+    assert!(kept.len() == 1 && (59..=60).contains(&kept[0].minutes), "{kept:?}");
+    crate::timelog::remove_in(&crate::timelog::folder(), &[kept[0].key()]).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -201,6 +201,13 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
         }
     }
     let mut before = shown.as_ref().map(|s| days::placed_from_before(date, laid.as_ref(), &loaded.tasks, &later, s.aside(), &sioul_core::agendas::out_of_plan(&config))).unwrap_or_default();
+    // « Pas aujourd'hui » says what it does on a turn worked on (PutOffMenu.qml says it the same way).
+    if date == today && placed.iter().chain(&before).any(|p| p.skips && !p.done) {
+        let spent = sioul_core::timelog::spent_now(&sioul_core::timelog::sessions(), &loaded.tasks, &zone);
+        for row in placed.iter_mut().chain(before.iter_mut()).filter(|p| p.skips && !p.done) {
+            row.worked = loaded.tasks.iter().find(|t| t.uid == row.key).is_some_and(|t| sioul_core::turns::worked_now(t, &loaded.tasks, &spent) > 0);
+        }
+    }
     // A date asked that is behind is said as the date it was (docs/tasks.md).
     for row in placed.iter_mut().chain(before.iter_mut()) {
         if let Ok(asked) = row.asked.parse() {

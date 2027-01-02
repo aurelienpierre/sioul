@@ -742,6 +742,51 @@ fn skip_was(task: &Task) -> String {
     format!("{}\n{}\n{}", task.start, task.due, task.turn.map(|t| crate::tasks::turn_line(&t)).unwrap_or_default())
 }
 
+/// What a routine whose turn a rule ended was (`skip_was`), then, a line each,
+/// its steps opened again with it that were done: when, and their UID.
+pub(crate) fn ended_was(task: &Task, steps: &[FileChange], zone: &jiff::tz::TimeZone) -> String {
+    let done = steps.iter().filter_map(|f| crate::tasks::task_of_text(f.before.as_deref()?, zone)).filter_map(|t| t.completed.filter(|_| t.status == Status::Completed).map(|at| format!("\n{at} {}", t.uid)));
+    format!("{}{}", skip_was(task), done.collect::<String>())
+}
+
+/// The turn of `task` put back in `text`, as `was` says it (`skip_was`): its
+/// dates and the trace of its turn before, the day its series was made for kept.
+fn turn_back(text: &str, task: &Task, was: &str, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<String, String> {
+    let mut was = was.split('\n');
+    let (start, due, trace) = (was.next().unwrap_or_default(), was.next().unwrap_or_default(), was.next().unwrap_or_default());
+    let dated = crate::tasks::apply(text, &TaskEdit { start: start.to_string(), due: due.to_string(), ..TaskEdit::of(task) }, zone, now)?;
+    // Editing the dates drops the series' day (`tasks::SERIES_DAY`): it is the same series, kept.
+    let mut kept: Vec<String> = if trace.trim().is_empty() { Vec::new() } else { vec![trace.to_string()] };
+    if let Some(day) = task.series_day {
+        kept.push(format!("{}:{}", crate::tasks::SERIES_DAY, day.strftime("%Y%m%d")));
+    }
+    crate::tasks::replace_lines(&dated, |l| matches!(crate::lines::name(l).as_str(), crate::tasks::TURN_ENDED | crate::tasks::SERIES_DAY), kept, now)
+}
+
+/// The turn a rule ended on a routine (`ended_was`) open again: its file, its
+/// steps done again while they are still open, its turn out of the record.
+/// Whether it was put back: not when the act does not say what it was.
+pub(crate) fn back_turn_ended(uid: &str, path: &std::path::Path, text: &str, act: &Act, u: &Undoing, now: &jiff::Zoned) -> Result<bool, String> {
+    let zone = now.time_zone().clone();
+    let task = crate::tasks::task_of_text(text, &zone).ok_or("no task")?;
+    let Some(turn) = task.turn.filter(|_| act.was.split('\n').count() >= 3) else { return Ok(false) };
+    let mut back = turn_back(text, &task, &act.was, &zone, now)?;
+    // Its last turn had ended the series.
+    if !task.status.is_open() {
+        back = crate::tasks::set_status(&back, Status::NeedsAction, &zone, now)?;
+    }
+    crate::vdir::write_item(path, &back)?;
+    for (at, step) in act.was.split('\n').skip(3).filter_map(|l| l.split_once(' ')) {
+        let Some((file, ticked)) = engine::task_file(step, &act.list, u.find_list, u.all_lists).zip(at.parse().ok().and_then(|at| jiff::Timestamp::from_second(at).ok())) else { continue };
+        let text = crate::files::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        if crate::tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::NeedsAction && !t.comes_back()) {
+            crate::vdir::write_item(&file, &crate::tasks::set_status(&text, Status::Completed, &zone, &ticked.to_zoned(zone.clone()))?)?;
+        }
+    }
+    crate::turns::forget(uid, turn.at)?;
+    Ok(true)
+}
+
 /// The task that heard `turn-skipped`, as it is now, among every task of
 /// the lists this device has.
 fn skipped_task(c: &Call, tasks: &[Task]) -> Result<Task, &'static str> {
@@ -926,15 +971,7 @@ pub fn back_turn(act: &Act, u: &Undoing) -> Result<bool, String> {
     let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
     let back = match act.act.as_str() {
         "skipped" => {
-            let mut was = act.was.splitn(3, '\n');
-            let (start, due, trace) = (was.next().unwrap_or_default(), was.next().unwrap_or_default(), was.next().unwrap_or_default());
-            let dated = crate::tasks::apply(&text, &TaskEdit { start: start.to_string(), due: due.to_string(), ..TaskEdit::of(&task) }, &zone, &now)?;
-            // Editing the dates drops the series' day (`tasks::SERIES_DAY`): it is the same series, kept.
-            let mut kept: Vec<String> = if trace.trim().is_empty() { Vec::new() } else { vec![trace.to_string()] };
-            if let Some(day) = task.series_day {
-                kept.push(format!("{}:{}", crate::tasks::SERIES_DAY, day.strftime("%Y%m%d")));
-            }
-            let back = crate::tasks::replace_lines(&dated, |l| matches!(crate::lines::name(l).as_str(), crate::tasks::TURN_ENDED | crate::tasks::SERIES_DAY), kept, &now)?;
+            let back = turn_back(&text, &task, &act.was, &zone, &now)?;
             if let Some(turn) = task.turn {
                 crate::turns::forget(&uid, turn.at)?;
             }

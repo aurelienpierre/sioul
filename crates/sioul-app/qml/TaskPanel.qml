@@ -4380,6 +4380,7 @@ CardFrame {
                 canGiveUp: panel.canEdit && !panel.busy
                 openSteps: panel.openSteps().length
                 routine: panel.comesBack
+                uid: panel.uid
                 worked: panel.detail !== null && (panel.detail.worked || 0) > 0
                 tight: panel.edit ? panel.edit.tight || "" : ""
                 onNotNow: panel.notNow()
