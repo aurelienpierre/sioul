@@ -4556,6 +4556,12 @@ health-row-other-schedule = { $when } ; sa propre fiche change quand il se pre
 health-taken = Pris
 health-errand-refill = Pharmacie : { $title }
 health-errand-renew = Médecin : renouveler l’ordonnance de { $title }
+health-return-title = Rapporter les médicaments périmés à la pharmacie
+health-return-note = Le carton et la notice vont au tri du papier ; seuls les médicaments retournent à la pharmacie.
+health-return-counted = { $boxes ->
+    [one] 1 boîte périmée rapportée : comptée à zéro.
+   *[other] { $boxes } boîtes périmées rapportées : comptées à zéro.
+}
 health-category = santé
 health-unreadable = Vos médicaments n’ont pas pu être lus ici : ils ne sont pas montrés.
 health-card-unread = Vos médicaments n’ont pas pu être lus ici : vérifiez avant d’en prendre un.
@@ -12993,6 +12999,7 @@ supplies-doses-about-only = { $doses ->
 supplies-lowers-at-marks = baisse à chaque prise notée
 supplies-box-of = { $left } sur { $full }
 supplies-box-expires = périme le { $day }
+supplies-box-expired = périmée depuis le { $day }
 supplies-arrived-title = Combien en sont arrivés ?
 supplies-card-planned = Prévu
 supplies-card-planned-none = Aucune tâche ouverte ne prévoit de l’utiliser.
@@ -14657,6 +14664,8 @@ rule-preset-prescription-renewal = Quand une ordonnance se termine dans les 14 j
 rule-preset-pharmacy-by-rhythm = Quand les médicaments d’une ordonnance viennent à manquer dans les 2 jours, d’après le nombre de jours que la pharmacie délivre à la fois, une tâche est créée : « Pharmacie : … ». Pas tant que chacun de ses médicaments a un stock compté.
 rule-preset-pharmacy-by-stock = Quand le stock d’un médicament sur ordonnance se termine dans les 7 jours et que l’ordonnance est encore valable à ce moment, une tâche est créée : « Pharmacie : … ». Une fois par comptage ou par arrivée.
 rule-preset-prescription-renewal-by-stock = Quand le stock d’un médicament sur ordonnance se termine dans les 7 jours et que l’ordonnance est terminée, ou se termine avant, la tâche pour renouveler l’ordonnance est créée : une seule tâche avec le renouvellement par date.
+rule-preset-expired-medicines-returned = Quand une boîte de médicament qui contient encore quelque chose dépasse sa date de péremption, elle a sa ligne sur une seule tâche : « Rapporter les médicaments périmés à la pharmacie ». Une fois par boîte.
+rule-preset-returned-medicines-counted = Quand la tâche pour rapporter les médicaments périmés est faite, chaque boîte de sa liste est comptée à zéro. Si certaines lignes sont cochées, seules les boîtes cochées le sont.
 rule-preset-medicine-stock-follows-doses = Quand une prise arrive à son heure, ce qu’elle utilise sort du stock de son médicament ; dite non prise, cela y revient. Une prise peut aussi n’être comptée qu’une fois notée prise.
 rule-preset-pharmacy-without-prescription = Quand le stock d’un médicament acheté sans ordonnance se termine dans les 7 jours, plus les jours que vous gardez d’avance, une tâche est créée : « Pharmacie : … », avec sa commande habituelle en note.
 rule-preset-letter-task-done = Quand la tâche faite pour une lettre est faite, la lettre est traitée : elle quitte le Porche et reste dans le Courrier, parmi les lettres classées.
