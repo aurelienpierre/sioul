@@ -687,7 +687,7 @@ Item {
                 selectionActs: BatchBar {
                     objectName: "tasksBatch"
                     inHead: true
-                    room: head.toolsLine.width - 260
+                    room: head.actsRoom
                     sioul: page.sioul
                     theme: page.theme
                     things: page.pickedList
