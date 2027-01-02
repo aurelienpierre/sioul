@@ -1090,8 +1090,8 @@ msgstr "**Règles : la séance d’un client à écrire.** Un nouveau prérég
 
 #. item
 #: docs/guide/status.md:227
-msgid "**AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses, nor a message that carries one of their invoices; what is left out is counted, without a name. Sioul reads your mail's list again once for this. Tried with stand-ins only."
-msgstr "**Agents d’IA : un client gardé hors de leur vue l’est aussi dans votre messagerie.** Quand un client est gardé des agents d’IA, aucun outil ne leur donne les courriels venant de ses adresses ou allant à elles, ni un message qui porte une de ses factures ; ce qui est laissé de côté est compté, sans nom. Sioul relit une fois la liste de vos courriels pour cela. Essayé avec des doublures seulement."
+msgid "**AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses; what is left out is counted, without a name. Sioul reads your mail's list again once for this. Tried with stand-ins only."
+msgstr "**Agents d’IA : un client gardé hors de leur vue l’est aussi dans votre messagerie.** Quand un client est gardé des agents d’IA, aucun outil ne leur donne les courriels venant de ses adresses ou allant à elles ; ce qui est laissé de côté est compté, sans nom. Sioul relit une fois la liste de vos courriels pour cela. Essayé avec des doublures seulement."
 
 #. heading
 #: docs/guide/status.md:229

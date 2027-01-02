@@ -224,7 +224,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Clients: what you link to a client shows on their page.** **Link to…** a client, from a message, a task, a note, a letter or an appointment, now shows on that client's page as on the thing itself, and **Undo this link** takes it away from both, with **Undo**. The links you made before show there too. Tried with stand-ins only.
 - **Clients: write a session on any past day.** On a client's page, **⋮** on an appointment that is over writes its session, each time of a repeating one apart, or opens the one written. A record shows its appointment, and the appointment's card its record. Descriptions, notes and records have the formatting bar above them. Tried with stand-ins only.
 - **Rules: a client's session to write.** A new preset, there once you have a kind of record that appointments make, tells you **Write the session** once when a client's appointment is over and nothing is written on it; it is on, and you can turn it off. It names neither the client nor the appointment. Tried with stand-ins only.
-- **AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses, nor a message that carries one of their invoices; what is left out is counted, without a name. Sioul reads your mail's list again once for this. Tried with stand-ins only.
+- **AI agents: a client kept from them keeps their mail too.** When a client is kept from AI agents, no tool gives them mail from or to that client's addresses; what is left out is counted, without a name. Sioul reads your mail's list again once for this. Tried with stand-ins only.
 
 ## Systems {#systems}
 
