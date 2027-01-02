@@ -170,8 +170,8 @@ msgstr "**Une note** : une ligne qui dit de qui est le SMS et quand, puis ses 
 
 #. item
 #: docs/guide/texts.md:45
-msgid "**Their number, to your contacts**: a new contact with the number, when none of your contacts has it."
-msgstr "**Son numéro, dans vos contacts** : un nouveau contact avec ce numéro, quand aucun de vos contacts ne l’a."
+msgid "**Their number, to your contacts**: a new contact with the number, when none of your contacts has it. **Contact card**, beside the conversation's name (under it in a narrow window), does it too, and can add the number to a card you have ([From a message to a contact card](contacts.md#from-a-message))."
+msgstr "**Son numéro, dans vos contacts** : un nouveau contact avec le numéro, quand aucun de vos contacts ne l’a. **Fiche contact**, à côté du nom de la conversation (dessous dans une fenêtre étroite), le fait aussi, et peut ajouter le numéro à une fiche que vous avez ([D’un message à une fiche contact](contacts.md#from-a-message))."
 
 #. item
 #: docs/guide/texts.md:46
@@ -362,6 +362,9 @@ msgstr "Pour les lecteurs techniques"
 #: docs/guide/texts.md:106
 msgid "How it is built, with every rule that keeps a text from being sent twice: [Texts](../dev/texts.md). The research behind it: [Texts and notifications on the computer](../dev/research/sms.md)."
 msgstr "Comment c’est construit, avec chaque règle qui empêche un SMS de partir deux fois : [les notes sur les SMS (en anglais)](../dev/texts.md). La recherche derrière : [Texts and notifications on the computer (en anglais)](../dev/research/sms.md)."
+
+#~ msgid "**Their number, to your contacts**: a new contact with the number, when none of your contacts has it."
+#~ msgstr "**Son numéro, dans vos contacts** : un nouveau contact avec ce numéro, quand aucun de vos contacts ne l’a."
 
 #~ msgid "**AI agents**, while you allow texts for them (Settings ▸ AI agents), find texts by their words, follow what is tied to them and tie them to other things, as for mail ([AI agents](ai-agent.md))."
 #~ msgstr "**Les agents d’IA**, tant que vous leur autorisez les SMS (Paramètres ▸ Agents d’IA), trouvent les SMS par leurs mots, suivent ce qui leur est lié et les lient à d’autres choses, comme pour les courriels ([Agents d’IA](ai-agent.md))."

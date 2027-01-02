@@ -299,6 +299,15 @@ Item {
             })
     }
 
+    // Whom the conversation is with, in your contacts, or where to add their number
+    // (SenderCard.qml); none for several people at once.
+    component TalkContact: SenderButton {
+        sioul: page.sioul
+        theme: page.theme
+        window: page.window
+        who: page.newestText !== null && page.talk !== null && page.talk.group !== true ? { text: page.newestText.address, tie: page.newestText.address } : null
+    }
+
     // What the texts of a conversation (texts.rs `conversation`'s answer) are tied to.
     function readTies(talk) {
         const addresses = talk && talk.messages ? talk.messages.map(m => m.address).filter(a => !!a) : []
@@ -594,6 +603,11 @@ Item {
                 page.readTies(page.talk)
         }
         function onPorchChanged() {
+            if (page.visible)
+                page.reload()
+        }
+        // A number put on a contact's card, or a card made for it: the conversations by that name.
+        function onContactsChanged() {
             if (page.visible)
                 page.reload()
         }
@@ -941,6 +955,9 @@ Item {
                     elide: Text.ElideRight
                     color: page.theme.text
                 }
+                TalkContact {
+                    visible: who !== null && !page.window.compact
+                }
                 // Something new from its newest text received (a task to answer, an
                 // appointment, their number to your contacts…), tied to that text.
                 Button {
@@ -972,6 +989,10 @@ Item {
                     text: page.sioul.text("texts-delete")
                     onClicked: deleteChoice.now().ask(page.talk !== null ? page.talk.title : "", page.sioul.text("texts-delete-said"), page.sioul.text("texts-delete-action"))
                 }
+            }
+            // In a narrow window, under the name: the other buttons leave it no room beside.
+            TalkContact {
+                visible: who !== null && page.window.compact
             }
             Rectangle {
                 Layout.fillWidth: true
