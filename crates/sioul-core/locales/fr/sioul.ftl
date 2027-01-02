@@ -2751,7 +2751,18 @@ task-sort-due = Par date demandée
 task-title = Titre
 task-steps = Étapes
 task-add-step = Une étape, en une ligne
-checklist-add = Ajouter une liste à cocher
+text-format-bold = Gras
+text-format-italic = Italique
+text-format-strike = Barré
+text-format-list = Liste
+text-format-numbers = Numéros
+text-format-tick = À cocher
+text-format-link = Lien
+text-format-heading1 = Titre 1
+text-format-heading2 = Titre 2
+text-format-heading3 = Titre 3
+text-format-bar = Mise en forme du texte
+text-format-more = Autres mises en forme
 checklist-done = Fait
 checklist-open = À faire
 checklist-skipped = Pas besoin cette fois
@@ -10715,7 +10726,6 @@ agent-item-checked = Un agent d’IA a marqué « { $item } » { $state ->
         [skipped] pas utile cette fois
        *[open] à faire
     } dans « { $title } ».
-agent-list-written = Un agent d’IA a écrit la liste de « { $title } ».
 agent-step-moved = Un agent d’IA a déplacé l’étape « { $title } » parmi les étapes de « { $whole } ».
 agent-task-to-event = Un agent d’IA a fait de la tâche « { $title } » un rendez-vous, dans { $calendar }.
 agent-event-to-task = Un agent d’IA a fait de l’événement « { $title } » une tâche, dans { $list }.
