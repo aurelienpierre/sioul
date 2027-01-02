@@ -496,6 +496,22 @@ Item {
             tryVerify(() => headings(named(page, "outlineSide")).length === 8, 3000, "the heading added, after a pause")
         }
 
+        // Formatted by a press on the bar, the note is to be saved, and typing goes on in it.
+        function test_the_note_formatted_by_its_bar() {
+            openAt(1600)
+            mouseClick(named(page, "noteEdit"))
+            const editor = named(page, "noteEditor")
+            tryVerify(() => editor.visible && editor.text === mock.noteText && editor.width > 300)
+            editor.insert(editor.length, "\n\nlast words")
+            editor.cursorPosition = editor.length
+            mouseClick(named(page, "markdown-italic"))
+            compare(editor.text.slice(-12), "last *words*")
+            verify(editor.activeFocus)
+            page.finishWriting()
+            verify(mock.savedNotes.length > 0)
+            verify(JSON.stringify(mock.savedNotes[mock.savedNotes.length - 1]).indexOf("last *words*") > 0)
+        }
+
         // Two quick taps on a row of a list card (`homecard::tap`): the note open to be written, at that line of its file.
         function test_a_list_card_opens_the_note_at_its_line() {
             openAt(1600)

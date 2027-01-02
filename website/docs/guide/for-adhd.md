@@ -50,7 +50,7 @@ What the agent then does, with Sioul's own tools:
 - **It looks before it writes**: what now is for (`now`), your projects (`list_projects`), and the tasks you have (`list_tasks`, `find`), so that nothing is written twice.
 - **It sorts.** Something to do becomes a task (`add_task`); something somewhere at a set time, an appointment (`add_event`). When it cannot tell which you mean, Sioul's tools tell it to ask you. A date you said becomes the date asked; a time, an address or a price you did not say is left out, never guessed.
 - **It cuts the big ones into steps of a few minutes**, one action each, starting with a verb, in the order they happen (`add_steps`): "Open the drawer and find last year's notice", "Sign in to the tax site", "Check the amounts it fills in". A step without an estimate counts five minutes.
-- **It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other; what to carry goes on a list to tick (`set_checklist`), which the appointment's card shows under **Bring**.
+- **It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other; what to carry goes on a list to tick in the task's notes (`update_task`), which the appointment's card shows under **Bring**.
 
 Each thing written is said once in Sioul's status line, with **Undo**. [What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)
 
