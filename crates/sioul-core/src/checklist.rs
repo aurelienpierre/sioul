@@ -411,12 +411,19 @@ pub fn with_ticks(before: &str, given: &str, hidden: &[bool]) -> String {
             continue;
         }
         // Moved to another list, or its list named otherwise: its tick goes with it, when it is the only one of its words.
-        let same: Vec<usize> = (0..old.len()).filter(|&i| words(&old[i]) == words(&new[at])).collect();
-        if let [one] = same.as_slice()
-            && !taken[*one]
-            && new.iter().filter(|i| words(i) == words(&new[at])).count() == 1
-        {
-            marks[at] = Some(old[*one].mark);
+        // Under another heading, the only one of its words in a list of that name.
+        let listed = |i: &Item| (!new[at].group.is_empty()).then(|| crate::words::folded(&i.group));
+        let same = |i: &Item, list: bool| words(i) == words(&new[at]) && (!list || (listed(i).is_some() && listed(i) == listed(&new[at])));
+        for list in [true, false] {
+            let was: Vec<usize> = (0..old.len()).filter(|&i| same(&old[i], list)).collect();
+            if let [one] = was.as_slice()
+                && !taken[*one]
+                && new.iter().filter(|i| same(i, list)).count() == 1
+            {
+                taken[*one] = true;
+                marks[at] = Some(old[*one].mark);
+                break;
+            }
         }
     }
     let mut out = given.to_string();
@@ -1134,6 +1141,9 @@ mod tests {
         let weeks = "## W1\n- [x] Bins\n\n## W2\n- [ ] Bins";
         let next = "## W2\n- [ ] Bins\n\n## W3\n- [ ] Bins";
         assert_eq!(with_ticks(weeks, next, &[]), next);
+        // A heading put above two lists that share an item: each keeps its own ticks.
+        let trip = "Outbound:\n- [x] Passport\n\nBack:\n- [-] Passport";
+        assert_eq!(with_ticks(trip, "# Lyon\nOutbound:\n- [ ] Passport\n\nBack:\n- [ ] Passport", &[]), format!("# Lyon\n{trip}"));
         // Alone of its words, under another name: its tick goes with it.
         assert_eq!(with_ticks(old, "Take:\n- [ ] Passport", &[]), "Take:\n- [x] Passport");
         // A hidden line: matched by none, never said gone.

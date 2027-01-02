@@ -23,6 +23,11 @@ Item {
     width: 412
     height: 891
 
+    property var senders: []
+    function openSender(who) {
+        root.senders = root.senders.concat([who])
+    }
+
     Theme {
         id: testTheme
     }
@@ -249,6 +254,17 @@ Item {
             section.changed.disconnect(counted)
             section.problem = ""
             compare(mock.forHere, 0, "nothing written on the window's thread")
+        }
+
+        // A received letter's card opens its sender's contact card, asked by the letter.
+        function test_a_letter_s_sender_is_one_press_away() {
+            root.senders = []
+            const button = findChild(page.section, "senderContact")
+            verify(button !== null && button.visible)
+            compare(past(button, []), [], "within a phone's width")
+            button.clicked()
+            compare(root.senders, [{ letter: "l1", tie: "sioul:letter/l1" }])
+            compare(page.section.senderOf({ id: "l2", sender: "Example Water", state: "sent" }), null, "one's own letter")
         }
 
         // A letter's task, its appointment and Done are made by the forms' thread (`datedAct`,

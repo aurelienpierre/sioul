@@ -49,6 +49,8 @@ CardFrame {
     // A new thing, before its title makes it: its title as typed, what its card held, the
     // ties « Lier à… » held ({uri, title, kind}), and once asked, the order's token.
     property string typedTitle: ""
+    // The name it was given in its record alone (`tookNew`): a contact's, a person's, a supply's.
+    property string titleGiven: ""
     property var held: ({})
     property var heldTies: []
     property string makingToken: ""
@@ -122,8 +124,8 @@ CardFrame {
     // is a title while it is left as it was, never a line (review 51–53 R5153-2).
     readonly property string typedLine: {
         const typed = card.titleTyping.trim() !== "" ? card.titleTyping : card.typedTitle
-        const given = card.fill && typeof card.fill.title === "string" ? card.fill.title.trim() : ""
-        return given !== "" && typed.trim() === given ? "" : typed
+        const given = [card.fill ? card.fill.title : "", card.titleGiven].filter(t => typeof t === "string" && t.trim() !== "")
+        return given.some(t => t.trim() === typed.trim()) ? "" : typed
     }
     // Shown in a page's place rather than the window's card place (a person's page in Contacts,
     // PersonPage.qml): the type's own block is the page's (`PersonBlock`), « Sa page » is not offered.
@@ -490,6 +492,7 @@ CardFrame {
         card.makeAsked = false
         card.fill = fill || ({})
         card.typedTitle = card.fill.title || ""
+        card.titleGiven = ""
         card.held = ({})
         card.heldTies = card.fill.tie ? [{ uri: card.fill.tie, title: "", kind: "" }] : []
         card.makingToken = ""
@@ -529,6 +532,12 @@ CardFrame {
         // would become https://Impôts (review 51–53 R5153-5).
         if (card.askedSpot.only_new === true && card.askedSpot.field !== "title" && card.typedTitle !== "" && card.typedTitle === (card.fill.title || ""))
             card.typedTitle = ""
+        // A type whose title is a field of its own (`name`: a contact's, whose `title` is their
+        // work's) was given it there: it is its title, and makes it as a title given does.
+        if (card.askedSpot.only_new !== true && card.askedSpot.field !== "title" && card.typedTitle === "" && card.given(card.askedSpot.field) && typeof card.fill[card.askedSpot.field] === "string") {
+            card.titleGiven = card.fill[card.askedSpot.field]
+            card.typedTitle = card.titleGiven
+        }
         card.writeTitle()
         Qt.callLater(() => {
             if (card.making && card.titleEditing)
@@ -926,6 +935,12 @@ CardFrame {
         card.endTitle()
         if (card.making && (card.typedTitle.trim() !== "" || card.standInHeld))
             card.makeNow(true)
+        // A contact given a number or an address and left without a name: not made, said.
+        else if (card.making && card.there && card.kind === "contact" && ["phones", "emails", "addresses"].some(f => card.given(f))) {
+            card.said(card.sioul.textWith("thing-not-made-empty", "field", card.askedSpot.word))
+            // Said once: the next card shown leaves this one again.
+            card.making = false
+        }
     }
 
     function stepBack() {

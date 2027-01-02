@@ -5384,6 +5384,14 @@ fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
         assert_eq!(notes_now(&uid), before);
     }
 
+    // The code guessed in `fields`, beside notes given as read: a right one answers as a wrong one.
+    let told: Vec<String> = ["7318", "7319"].iter().map(|n| text(&call(&mut server, "update_task", json!({ "task": uid, "notes": shown, "fields": { "notes": before.replace("7319", n) } }))).to_string()).collect();
+    assert_eq!(told[0], told[1]);
+    // Ticks no rule can place, lost as given: said.
+    plain_notes(&uid, "# A\n- [x] Bins\n\n# B\n- [x] Bins");
+    let moved = call(&mut server, "update_task", json!({ "task": uid, "notes": "# C\n- [ ] Bins\n\n# D\n- [ ] Bins" }));
+    assert!(text(&moved).contains("to do now as given: “Bins”"), "{moved}");
+
     // A step with a code of its own folded in between, to hide itself in the first one's place.
     plain_notes(&uid, "Your access code:\n- [ ] thing\n7319");
     let step = call(&mut server, "add_task", json!({ "title": "Your access code:", "parent": uid, "notes": format!("5555\n{long}") }));
