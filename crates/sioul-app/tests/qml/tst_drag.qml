@@ -50,6 +50,7 @@ Item {
         function dragNeed(json) { mock.calls.push({ what: "dragNeed", edit: JSON.parse(json) }); return "" }
         function moveEvent(key, start, newStart, newEnd, onlyThis) { mock.calls.push({ what: "moveEvent", key: key, start: start, newStart: newStart, newEnd: newEnd, onlyThis: onlyThis }); return "" }
         function pinTask(uid, at, minutes) { mock.calls.push({ what: "pinTask", uid: uid, at: at, minutes: minutes }); return "" }
+        function moveInDay(uid, to) { mock.calls.push({ what: "moveInDay", uid: uid, to: to }) }
         function setTaskStatus(uid, status) { mock.calls.push({ what: "setTaskStatus", uid: uid, status: status }); return "" }
         // The zoom kept on this device (`work::view_number`): {name: value}.
         property var numbers: ({})
@@ -201,7 +202,7 @@ Item {
         }
 
         function step(uid, day, from, to, held) {
-            return placed({ id: "step:" + uid + "@" + day.date, kind: "step", time: span(day, from, to), certainty: held ? "held" : "planned", source: { type: "plan", uid: uid, date: day.date, part: 0 }, can: { edit: "task", drag: "pin" }, owner: uid, title: uid }, day, from, to)
+            return placed({ id: "step:" + uid + "@" + day.date, kind: "step", time: span(day, from, to), certainty: held ? "held" : "planned", source: { type: "plan", uid: uid, date: day.date, part: 0 }, can: { edit: "task", drag: held ? "pin" : "order" }, owner: uid, title: uid }, day, from, to)
         }
 
         function meal(key, day, lead, from, to, tail) {
@@ -515,14 +516,19 @@ Item {
 
         // The plan's step, lunch and the night, each by its own writer.
         function test_agenda_step_meal_and_night() {
-            const planning = makeWeek()
-            // The step, 09:00, an hour and a half later: pinned there, as long as it is.
+            const days = week()
+            days[1].timed.push(step("call", days[1], 600, 620, true))
+            const planning = makeWeek({ days: days, today: "2099-01-06" })
+            // The step pinned at 10:00, an hour and a half later: pinned there, as long as it is.
+            drag(planning, planningPoint(planning, 1, 610), planningPoint(planning, 1, 700))
+            compare(mock.calls.length, 1, JSON.stringify(mock.calls))
+            compare([mock.calls[0].what, mock.calls[0].uid, mock.calls[0].at, mock.calls[0].minutes].join(" "), "pinTask call 2099-01-06T11:30 20")
+            // The step the plan laid, 09:00, an hour and a half later: today's order, nothing pinned.
+            mock.calls = []
             drag(planning, planningPoint(planning, 1, 550), planningPoint(planning, 1, 640))
             compare(mock.calls.length, 1, JSON.stringify(mock.calls))
-            compare(mock.calls[0].what, "pinTask")
-            compare(mock.calls[0].uid, "letter")
-            compare(mock.calls[0].at, "2099-01-06T10:30")
-            compare(mock.calls[0].minutes, 30)
+            compare([mock.calls[0].what, mock.calls[0].uid, mock.calls[0].to].join(" "), "moveInDay letter at " + (days[1].start + 660 * 60))
+            verify(planning.landed === null, "the day draws it once laid again")
             // Lunch by its middle, 35 minutes down: moved from its getting ready, that day.
             mock.calls = []
             drag(planning, planningPoint(planning, 1, 755), planningPoint(planning, 1, 790))
@@ -550,6 +556,36 @@ Item {
             drag(planning, planningPoint(planning, 1, 420, -3), planningPoint(planning, 1, 450, -3))
             compare(mock.calls.length, 1, JSON.stringify(mock.calls))
             compare([mock.calls[0].edit.date, mock.calls[0].edit.from, mock.calls[0].edit.bed, mock.calls[0].edit.to].join(" "), "2099-01-05 22:30 23:00 07:30")
+        }
+
+        // A step of the plan changes the order of today alone: sooner by its start, later by
+        // its end; another day's, or one let go on another day, stays and says why. Alt+↑ and
+        // Alt+↓ go by one place, at once.
+        function test_agenda_a_step_changes_the_order_of_today() {
+            const days = week()
+            days[2].timed = [step("tomorrow", days[2], 540, 570, false)]
+            const planning = makeWeek({ days: days, today: "2099-01-06" })
+            drag(planning, planningPoint(planning, 1, 550), planningPoint(planning, 1, 490))
+            compare(mock.calls.length, 1, JSON.stringify(mock.calls))
+            compare([mock.calls[0].what, mock.calls[0].to].join(" "), "moveInDay at " + (days[1].start + 480 * 60), "sooner: by its start")
+            mock.calls = []
+            drag(planning, planningPoint(planning, 1, 550), planningPoint(planning, 2, 640))
+            compare(mock.calls.length, 0, JSON.stringify(mock.calls))
+            compare(mock.status, "day-order-not-today")
+            mock.status = ""
+            drag(planning, planningPoint(planning, 2, 550), planningPoint(planning, 2, 640))
+            compare(mock.calls.length, 0, JSON.stringify(mock.calls))
+            compare(mock.status, "day-order-not-today")
+            const on = planningPoint(planning, 1, 550)
+            mouseClick(planning, on.x, on.y)
+            keyClick(Qt.Key_Up, Qt.AltModifier)
+            keyClick(Qt.Key_Down, Qt.AltModifier)
+            compare(mock.calls.map(c => [c.what, c.uid, c.to].join(" ")), ["moveInDay letter earlier", "moveInDay letter later"])
+            mock.calls = []
+            mock.status = ""
+            keyClick(Qt.Key_Right, Qt.AltModifier)
+            compare(mock.calls.length, 0)
+            compare(mock.status, "day-order-not-today")
         }
 
         // A publish that changes one thing changes that card in place: no
@@ -593,7 +629,9 @@ Item {
             compare(paths.drop(rowOf(meal("meal:1", day, 730, 750, 780, 780)), "body", to, false), "")
             compare(paths.drop(rowOf(event("ro.ics", day, 540, 600, { read_only: true })), "body", to, false), "")
             compare(paths.drop(rowOf(dose("m@1", day, 480)), "body", to, false), "")
-            compare(mock.calls.map(c => c.what).join(" "), "moveEvent pinTask dragNeed")
+            compare(paths.drop(rowOf(step("plan", day, 540, 570)), "body", to, false), "")
+            compare(mock.calls.map(c => c.what).join(" "), "moveEvent pinTask dragNeed moveInDay")
+            compare(mock.calls[3].to, "at " + to.end)
             compare([mock.calls[0].key, mock.calls[0].newStart, mock.calls[0].newEnd].join(" "), ["a.ics", to.start, to.end].join(" "))
             compare([mock.calls[1].uid, mock.calls[1].at, mock.calls[1].minutes].join(" "), "letter 2099-01-06T10:00 60")
             compare([mock.calls[2].edit.date, mock.calls[2].edit.key, mock.calls[2].edit.action, mock.calls[2].edit.from].join(" "), "2099-01-06 meal:1 move 10:00")
@@ -1012,11 +1050,12 @@ Item {
             verify(planning.landed === null)
         }
 
-        // Nothing moves to before now, nor on a day gone by: a step dragged to
+        // Nothing moves to before now, nor on a day gone by: a pinned step dragged to
         // before now is given a time from now on (`blocks::pin`'s rule); a meal
         // its writer says cannot move (a day past, or over: `can.drag` none) stays.
         function test_agenda_nothing_moves_before_now() {
             const days = week()
+            days[1].timed[0] = step("letter", days[1], 540, 570, true)
             days[1].timed[1].item.can = { edit: "none", drag: "none", ends: false, why: "need-past" }
             const planning = makeWeek({ days: days, now: days[1].start + 600 * 60, today: days[1].date })
             drag(planning, planningPoint(planning, 1, 550), planningPoint(planning, 1, 480))

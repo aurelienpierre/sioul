@@ -1145,16 +1145,17 @@ Item {
                                     color: page.theme.muted
                                 }
                                 // A steady plan (Settings ▸ Tasks, docs/tasks.md): today's order kept as
-                                // first planned, said once, and Plan again beside it; nothing in an adaptive one.
+                                // first planned, or an order set by hand today, said once, and Plan again beside it;
+                                // nothing in an adaptive one that no hand ordered.
                                 RowLayout {
                                     objectName: "planSteady"
-                                    visible: page.shown !== null && page.shown.steady === true
+                                    visible: page.shown !== null && (page.shown.steady === true || page.shown.by_hand === true)
                                     Layout.fillWidth: true
                                     spacing: 6
 
                                     Label {
                                         Layout.fillWidth: true
-                                        text: page.sioul.text("task-plan-steady")
+                                        text: page.sioul.text(page.shown && page.shown.by_hand === true ? "day-order-by-hand" : "task-plan-steady")
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
                                         color: page.theme.muted

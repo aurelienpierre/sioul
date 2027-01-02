@@ -907,7 +907,7 @@ Item {
         if (row.kind === "event" || row.kind === "block" || row.kind === "leg") {
             page.window.cardHost.eventMenu(row)
         } else if ((row.kind === "step" || row.kind === "done") && row.owner !== "") {
-            page.stepTarget = { owner: row.owner, title: row.title, held: row.certainty === "held", way: row.way || null }
+            page.stepTarget = { owner: row.owner, title: row.title, held: row.certainty === "held", way: row.way || null, ordered: row.kind === "step" && row.mover === "order" && row.date === timeline.today }
             stepMenu.now().popup()
         } else if (row.kind === "meal" || row.kind === "nap" || row.kind === "night") {
             page.window.cardHost.needMenu(row)
@@ -2165,6 +2165,21 @@ Item {
                 MenuItem {
                     text: page.sioul.text("ui-open")
                     onTriggered: page.window.openTask(page.stepTarget.owner)
+                }
+                // Its place among today's tasks: the hours follow, nothing is pinned.
+                MenuItem {
+                    objectName: "stepEarlier"
+                    visible: page.stepTarget !== null && page.stepTarget.ordered === true
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("day-order-earlier")
+                    onTriggered: page.sioul.moveInDay(page.stepTarget.owner, "earlier")
+                }
+                MenuItem {
+                    objectName: "stepLater"
+                    visible: page.stepTarget !== null && page.stepTarget.ordered === true
+                    height: visible ? implicitHeight : 0
+                    text: page.sioul.text("day-order-later")
+                    onTriggered: page.sioul.moveInDay(page.stepTarget.owner, "later")
                 }
                 MenuItem {
                     visible: page.stepTarget !== null && page.stepTarget.held

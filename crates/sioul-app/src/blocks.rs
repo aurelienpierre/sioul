@@ -5,7 +5,7 @@
 //! pinned to a time is an event in a calendar, made, moved and taken away
 //! here, the task tied to it; the plan reads them (`sioul_core::blocks`).
 //!
-//! - "Do at…" and a drag in the Tasks day view move the task's block, or make
+//! - "Do at…" and a pinned step's drag in the day move the task's block, or make
 //!   one in the calendar for blocks (made at first use); "Undo" puts back what
 //!   was there.
 //! - "Let the plan place it" takes its blocks to come away after ten seconds

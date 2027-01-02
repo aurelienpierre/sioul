@@ -377,6 +377,10 @@ pub struct Settings {
     /// after a task that must start today for its date to hold. Empty: an
     /// adaptive plan, each change followed at once.
     pub kept: Vec<String>,
+    /// Today's order set by hand (`today::Today::by_hand`, docs/tasks.md, "The
+    /// day's order by hand"): over the words, over what is started and over
+    /// `kept`; never over what is not negotiable, waits or is put off. Empty: none.
+    pub hand: crate::dayorder::ByHand,
     /// Tasks put back for later today ("Not now", `today::Today::later`):
     /// still laid today, after the day's other steps, so that the next step
     /// comes from the others; offered again once nothing else is free.
@@ -477,6 +481,7 @@ impl Settings {
             places: None,
             pinned_at: Vec::new(),
             kept: Vec::new(),
+            hand: crate::dayorder::ByHand::default(),
             later: BTreeSet::new(),
             now: None,
             zone: None,
@@ -1663,6 +1668,10 @@ struct Rank {
     /// Not negotiable and kept today (`Firm`): first, the earliest hour first;
     /// before a heavy step's place in fog and before a task started.
     not_firm_today: (bool, i64),
+    /// Today's order set by hand (`Settings::hand`): first a task that must start today for its
+    /// date to hold and is not in it (0), then that order (1, its place there), then the rest (2).
+    /// With none, 2 for all.
+    hand: (u8, usize),
     /// Heavy, on a day that takes none: after the others.
     too_heavy: bool,
     /// It can wait: after every other that can be done now, started or not, its date near or past.
@@ -2072,6 +2081,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     // Today's order as first planned, in a steady plan: each kept task's place.
     let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
+    // Today's order set by hand: each task's place.
+    let hand_at = settings.hand.places();
+    let by_hand: Vec<bool> = tasks.iter().map(|t| hand_at.contains_key(t.uid.as_str())).collect();
     // The latest start that orders: the date of a task that can wait presses nothing that it waits for.
     let pressing: Vec<Option<Date>> = if importance.contains(&Importance::CanWait) { latest_by(&|i| due_by[i].filter(|_| !can_wait(i))) } else { latest.clone() };
     let must_start_today = |i: usize| !can_wait(i) && pressing[i].is_some_and(|d| d <= today);
@@ -2096,10 +2108,16 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let here = crate::whereabouts::Here { at: settings.at.clone(), book: settings.stand.book.clone(), computer: None };
     let rank = |i: usize| Rank {
         set_aside: ties[i].put_off,
-        waiting: column(i) == Column::Waiting,
+        // One of the order by hand comes as soon as what it waits for is done, in its place.
+        waiting: column(i) == Column::Waiting && !by_hand[i],
         not_firm_today: match edge[i] {
             Some(firm) if firm.date == today => (false, firm.at.unwrap_or(i64::MAX)),
             _ => (true, 0),
+        },
+        hand: match hand_at.get(tasks[i].uid.as_str()) {
+            Some(&k) => (1, k),
+            None if !hand_at.is_empty() && must_start_today(i) => (0, 0),
+            None => (2, 0),
         },
         too_heavy: heavy[i] && settings.heavy_today == 0,
         can_wait: can_wait(i),
@@ -2136,8 +2154,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // among them goes; among themselves in their sequence, softly: one
     // started first, a heavy one on a day that takes none after the others.
     // A queue that is not negotiable stays whole, at the most important of it.
+    // A step put somewhere by hand goes there, out of its group.
     let group_of = |i: usize| -> Option<(usize, Importance)> {
-        let p = graph.parent[i]?;
+        let p = graph.parent[i].filter(|_| !by_hand[i] || edge[i].is_some())?;
         let whole = || graph.children[p].iter().filter(|&&c| open[c] && edge[c].is_some()).map(|&c| importance[c]).min();
         Some((p, edge[i].and_then(|_| whole()).unwrap_or(importance[i])))
     };
@@ -2360,6 +2379,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             pressing[i] = open[i] && open_steps[i] == 0 && must_start_today(i) && tight_group(i) == 0 && preds[i].iter().all(|&(p, _)| !open[p] || pressing[p]);
         }
     }
+    // Of today's order by hand, once all it waits for is laid as early.
+    let mut hand_first = vec![false; n];
+    for &i in &order {
+        hand_first[i] = by_hand[i] && open[i] && open_steps[i] == 0 && preds[i].iter().all(|&(p, _)| !open[p] || hand_first[p] || pressing[p]);
+    }
     // The long version holds today, and a short one exists: its minutes less the difference.
     let long_today: Vec<bool> = (0..n).map(|i| tasks[i].long_for(today) && tasks[i].estimate > 0 && tasks[i].estimate_long > tasks[i].estimate).collect();
     // A turn that adds up, laid at what waits: on a day without that room, laid at its usual
@@ -2556,7 +2580,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         // What gives way first is laid last (`tight_group`), the plan's order kept within each.
         let mut laying: Vec<usize> = order.clone();
         // Chores first, in the hours that are theirs alone to need (`chore_first`), after what presses more.
-        laying.sort_by_key(|&i| if pressing[i] || ahead.contains_key(&i) { (0, 0) } else { (if chore_first[i] { 1 } else { 2 }, tight_group(i)) });
+        // Today's order by hand before both, so that it keeps today (`hand_first`).
+        laying.sort_by_key(|&i| if pressing[i] || ahead.contains_key(&i) { (0, 0) } else if hand_first[i] { (0, 1) } else { (if chore_first[i] { 1 } else { 2 }, tight_group(i)) });
         for &i in &laying {
             if firm_laid[i] || out.dated[i] {
                 continue;
