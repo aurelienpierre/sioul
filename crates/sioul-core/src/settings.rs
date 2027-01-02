@@ -3319,7 +3319,7 @@ mod tests {
         person_rows(&mut b, &household);
         rows.extend(b.out);
         // The clients' switches: what agents reach has its row, the rest says nothing of them.
-        let crate::clients::protect::Protect { agents_files: _, keep_tied: _, rules_files: _, health_profession: _, health_marked: _, archive_by_itself: _, active_years: _, kept_years: _, .. } = &config.clients.protect;
+        let crate::clients::protect::Protect { agents_files: _, keep_tied: _, rules_files: _, health_profession: _, health_marked: _, archive_by_itself: _, active_years: _, kept_years: _ } = &config.clients.protect;
         let crate::config::McpSettings {
             // Each with its row in `keys` below.
             open_unsaid: _, earlier_said: _, spam: _, outside: _, texts: _, work_accounts: _, reach: _, show_codes: _, show_numbers: _, purge_trash: _, calls: _, rules_on: _, autoreplies: _, unsubscribe: _, ring: _, share_availability: _, whereabouts: _,
