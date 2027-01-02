@@ -22,7 +22,8 @@ import java.nio.file.Paths;
  * each leaving it on while the other needs it. The doses' alarms
  * (DoseAlarms.java) do nothing of it. The window says when (main.qml's
  * RecentsGuard, and for the open card CardHost.qml's healthShown): the Health page,
- * a dose's question, a dose's card, a prescription's date, an errand's task card.
+ * a dose's question, a dose's card, a prescription's date, an errand's task card,
+ * and anything of a client's file (ClientsPage.qml's fileShown).
  */
 public final class RecentsCheck
 {
@@ -97,6 +98,13 @@ public final class RecentsCheck
         String window = read(root.resolve("crates/sioul-app/qml/main.qml"));
         String guarded = body(window, "    RecentsGuard {");
         expect("main.qml's guard", guarded.contains("window.page === 10") && guarded.contains("doseTaken.item.opened") && guarded.contains("|| cardHost.healthShown"));
+        // Of a client's file: their page, a record's or a note's form, a search's results, Count's answer and records.
+        expect("a client's file", guarded.contains("|| (window.clientsPage !== null && window.clientsPage.fileShown)"));
+        String clients = read(root.resolve("crates/sioul-app/qml/ClientsPage.qml"));
+        int fileAt = clients.indexOf("readonly property bool fileShown:");
+        String fileShown = fileAt < 0 ? "" : clients.substring(fileAt, clients.indexOf('\n', fileAt));
+        expect("its forms", fileShown.contains("rowDialog.visible || noteDialog.visible"));
+        expect("its page, a search, Count", fileShown.contains("page.openId !== \"\"") && fileShown.contains("page.searching && page.found !== null") && fileShown.contains("countView.answer !== null"));
         // Which open card names health is the card host's word (CardHost.qml's healthShown).
         String host = read(root.resolve("crates/sioul-app/qml/CardHost.qml"));
         int from = host.indexOf("readonly property bool healthShown:");

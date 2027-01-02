@@ -21,8 +21,8 @@ pub enum Error {
     NotOpen,
     /// No such client, row, note, attachment, kind or field.
     NotFound,
-    /// A row written with a newer template, or a field of a type this Sioul
-    /// does not know: read only on this device.
+    /// A row that holds a field, a type or a choice this device does not know,
+    /// or a record of a later format: read only on this device.
     NewerTemplate,
     /// A row saved untouched: not kept.
     Empty,
@@ -45,7 +45,7 @@ impl std::fmt::Display for Error {
             Error::NoRoom => write!(f, "the disk is full: nothing was written"),
             Error::NotOpen => write!(f, "what Sioul keeps on this device is not open yet"),
             Error::NotFound => write!(f, "it is no longer there"),
-            Error::NewerTemplate => write!(f, "written with a newer template: read only on this device"),
+            Error::NewerTemplate => write!(f, "it holds something this device does not know, such as a field or a choice: read only on this device"),
             Error::Empty => write!(f, "nothing was filled in"),
             Error::KeptUntil(day) => write!(f, "kept until {day} by the keeping times you set"),
             Error::NotHere => write!(f, "this client's file is not on this device"),
@@ -83,6 +83,7 @@ impl Error {
             Error::KeptUntil(_) => "clients-erase-kept-until",
             Error::NotHere => "clients-error-not-here",
             Error::NotOpen => "clients-error-not-open",
+            Error::Refused("op") => "clients-error-op",
             Error::Locked | Error::NoRoom | Error::Refused(_) | Error::Io(_) => "clients-error-other",
         }
     }

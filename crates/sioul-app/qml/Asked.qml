@@ -13,7 +13,9 @@
 // later, what is shown stays until the new answer comes, so that a switch you
 // just turned never turns back for a moment. Asked another question (another
 // folder), its own answer last made shows at once, or nothing: never the
-// previous question's. `known`: an answer came.
+// previous question's. `known`: an answer came. `fresh`: a form filled once from
+// its answer never takes the one last made, which may be older than what was
+// written since.
 
 import QtQuick
 
@@ -30,6 +32,7 @@ QtObject {
     // What reads the same on the window's thread, for a stand-in of the backend
     // without `ask` (the window's tests): its answer taken at each ask.
     property var direct: null
+    property bool fresh: false
     readonly property bool known: asked.text !== ""
     // The question `text` answers ("" none): another question's answer is never kept as this one's.
     property string textKey: ""
@@ -66,8 +69,9 @@ QtObject {
         if (asked.textKey !== key) {
             asked.text = ""
             asked.textKey = key
-            asked.take(kept, key)
-        } else if (asked.text === "") {
+            if (!asked.fresh)
+                asked.take(kept, key)
+        } else if (asked.text === "" && !asked.fresh) {
             asked.take(kept, key)
         }
     }

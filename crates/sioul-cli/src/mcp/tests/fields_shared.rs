@@ -495,6 +495,15 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
         assert_eq!(super::super::settings::part_refusal(name, &open).is_none(), name != "health", "{name}");
     }
     assert_eq!(std::fs::read_to_string(&here).unwrap(), parts_before, "a part kept from agents is as it was");
+    // The clients' files: every row open, an agent stops sharing them, and never starts again.
+    let mut whole = super::super::protocol::Server::new(&opened, "en");
+    let off = part(&mut whole, "clients", "off");
+    assert_eq!((off["isError"].as_bool(), off["structuredContent"]["value"].as_str()), (Some(false), Some("off")), "{off}");
+    let stays = std::fs::read_to_string(&here).unwrap();
+    let refused = part(&mut whole, "clients", "on");
+    assert!(refused["isError"] == true && text(&refused).contains("in Sioul's window alone"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&here).unwrap(), stays);
+    std::fs::write(&here, &parts_before).unwrap();
     let twice = call(&mut server, "devices", json!({ "action": "set", "device": id, "field": "name", "value": "Desk", "fields": { "name": "Desk" } }));
     assert!(twice["isError"] == true && text(&twice).contains("given twice"), "{twice}");
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "nothing written");

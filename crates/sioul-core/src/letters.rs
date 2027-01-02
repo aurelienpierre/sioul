@@ -402,7 +402,7 @@ pub fn addressee_among(text: &str, household: Option<&dyn Fn(&str) -> bool>) -> 
     let heads_names = heads.iter().map(|block| block.address.name.lines().map(str::to_string).collect::<Vec<_>>());
     for lines in heads_names.chain(stacks) {
         // « Résidence Rose » is a place, not someone known as Rose; « Appartement 4 Léa MARTIN » is hers.
-        let place = |l: &String| !addressee_said(l) && is_place(l) && l.split_whitespace().any(|word| theirs(word));
+        let place = |l: &String| !addressee_said(l) && is_place(l) && l.split_whitespace().any(theirs);
         let (found, rest): (Vec<String>, Vec<String>) = lines.into_iter().filter(|l| !place(l)).partition(|l| theirs(without_civility(l).unwrap_or(l)));
         names.extend(bare(&found));
         // A name on two lines, or more: of lines that each begin a name of their own, no third is made.

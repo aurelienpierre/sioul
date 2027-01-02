@@ -1031,8 +1031,18 @@ const MOVEMENT_FACTS: &[Fact] = &[
 /// work accounts, the spam filter's tools; the clients' files and what is
 /// tied to a client; the master switch of AI agents; the person's own
 /// health, whose row writes the persons' store). Agents never change their
-/// own access.
-pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai", crate::agents::OWN_HEALTH_KEY];
+/// own access; nor what keeps a client's file from being erased too soon
+/// (the keeping time, the answer on the health profession and what has it asked).
+pub const ACCESS_SWITCHES: &[&str] = &[
+    "mcp",
+    "clients.protect.agents_files",
+    "clients.protect.keep_tied",
+    "clients.protect.health_profession",
+    "clients.protect.health_marked",
+    "clients.protect.kept_years",
+    "features.ai",
+    crate::agents::OWN_HEALTH_KEY,
+];
 
 /// Where scans arrive: every PDF and picture there is read as a letter, whose
 /// text agents get. Set by the person alone, in Settings (the owner's yes of
@@ -1043,10 +1053,23 @@ pub const SCANS_FOLDER: &str = "letters.inbox";
 /// Why an agent never sets `SCANS_FOLDER`.
 pub const SCANS_FOLDER_KEPT: &str = "Where scans arrive is the person's own to choose (the Letters page's ⚙): every PDF and picture there is read as a letter, whose text agents get. Agents read it, never change it.";
 
-/// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below one.
+/// Whether a setting's key is the health mark of a folder, a kind of record
+/// or a field of the clients' files (`clients.folder.<id>.health`…): what it
+/// marks is kept from agents with it, so that it is the person's alone.
+fn is_client_health_mark(key: &str) -> bool {
+    (key.starts_with("clients.folder.") || key.starts_with("clients.kind.")) && key.rsplit('.').next().is_some_and(|last| last.trim_matches(['"', '\'']) == "health")
+}
+
+/// Whether a key is a table of the clients' template that can hold such a mark.
+fn holds_client_health_mark(key: &str) -> bool {
+    matches!(key.split('.').collect::<Vec<_>>().as_slice(), ["clients", "folder" | "kind"] | ["clients", "folder" | "kind", _] | ["clients", "kind", _, "field"] | ["clients", "kind", _, "field", _])
+}
+
+/// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below
+/// one, or a health mark of the clients' files.
 pub fn is_access_switch(key: &str) -> bool {
     let key = key.trim().trim_matches('.');
-    ACCESS_SWITCHES.iter().any(|switch| key == *switch || key.starts_with(&format!("{switch}.")))
+    is_client_health_mark(key) || ACCESS_SWITCHES.iter().any(|switch| key == *switch || key.starts_with(&format!("{switch}.")))
 }
 
 /// Whether a setting's key is a table that holds one of the person's
@@ -1054,7 +1077,7 @@ pub fn is_access_switch(key: &str) -> bool {
 /// would change them; each of its other keys is written alone.
 pub fn holds_access_switch(key: &str) -> bool {
     let key = key.trim().trim_matches('.');
-    !key.is_empty() && ACCESS_SWITCHES.iter().any(|switch| switch.starts_with(&format!("{key}.")))
+    holds_client_health_mark(key) || !key.is_empty() && ACCESS_SWITCHES.iter().any(|switch| switch.starts_with(&format!("{key}.")))
 }
 
 const ACCESS_SWITCH: &str = "The person's own switch for agents (Settings ▸ AI agents): agents never change their own access.";
@@ -1773,6 +1796,11 @@ mod tests {
             assert!(settings.iter().any(|f| f.name == key && f.access == ReadWrite), "{key}");
         }
         assert!(is_access_switch("clients.protect.agents_files") && !is_access_switch("clients.protect.rules_files") && holds_access_switch("clients.protect") && holds_access_switch("clients") && !holds_access_switch("reading"));
+        // The health marks of the clients' template, and the tables that hold one; its other keys stay an agent's to write.
+        for mark in ["clients.folder.consents.health", "clients.kind.visit.health", "clients.kind.visit.field.skin.health"] {
+            assert!(is_access_switch(mark) && holds_access_switch(mark.rsplit_once('.').unwrap().0), "{mark}");
+        }
+        assert!(holds_access_switch("clients.folder") && holds_access_switch("clients.kind.visit.field") && !is_access_switch("clients.kind.visit.name") && !holds_access_switch("clients.kind.visit.name") && !is_access_switch("clients.word"));
         assert!(is_access_switch("mcp") && is_access_switch("mcp.texts") && !is_access_switch("mcpx"));
         // The person's own health: its row writes the persons' store, and no agent's tool writes it.
         assert!(is_access_switch(crate::agents::OWN_HEALTH_KEY) && !is_access_switch("agents"));

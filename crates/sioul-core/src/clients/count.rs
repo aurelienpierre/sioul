@@ -144,6 +144,18 @@ fn folded(text: &str) -> String {
     crate::text::fold(text.trim()).into_iter().collect()
 }
 
+/// Whether a field of this type can answer a condition of this `op`; else the
+/// question is refused (the field's type changed since it was kept), never
+/// answered as if no record held it.
+fn answers(kind: &FieldType, op: &str) -> bool {
+    match op {
+        "is" => matches!(kind, FieldType::Choice | FieldType::Choices | FieldType::YesNo),
+        "holds" => matches!(kind, FieldType::Line | FieldType::Text),
+        "at-least" | "at-most" => matches!(kind, FieldType::Number | FieldType::Amount | FieldType::Duration),
+        _ => false,
+    }
+}
+
 fn holds(condition: &Where, def: &FieldDef, value: &Value, language: &str) -> Result<bool, Error> {
     let wanted = condition.value.trim();
     match condition.op.as_str() {
@@ -172,7 +184,11 @@ fn held(base: &Base, q: &Question, def: &KindDef) -> Result<Read<Vec<Counted>>, 
     let (from, to) = time_of(q, base.today)?;
     let mut conditions = Vec::new();
     for c in q.conditions.iter().filter(|c| !c.field.is_empty() && !c.value.trim().is_empty()) {
-        conditions.push((c, def.field.get(&c.field).ok_or(Error::NotFound)?));
+        let field = def.field.get(&c.field).ok_or(Error::NotFound)?;
+        if !answers(&field.kind, &c.op) {
+            return Err(Error::Refused("op"));
+        }
+        conditions.push((c, field));
     }
     let mut out: Read<Vec<Counted>> = Read::default();
     for client in base.clients.iter().filter(|c| c.listed()) {
@@ -549,6 +565,36 @@ mod tests {
             let rows = behind(base, &q("client", "", ""), Some(marie)).unwrap();
             assert_eq!(rows.iter().map(|r| plain(&r.line)).collect::<Vec<_>>(), ["Saturday 5 December · Calm · €50.00", "Tuesday 3 November · Dry · €40.00"]);
             assert_eq!(behind(base, &q("", "", ""), None).unwrap().len(), 4);
+        });
+    }
+
+    /// A choice renamed or put away counts as before, by its name of now; a field that
+    /// became words before the two were kept apart keeps the names of its choices, and a question
+    /// it can't answer any more is refused.
+    #[test]
+    fn a_choice_renamed_or_put_away_still_counts() {
+        with_base(|base, _| {
+            let mut settings = base.settings.clone();
+            let kind = settings.kind.get_mut("treatment").unwrap();
+            kind.line = String::new();
+            let dry = kind.field.get_mut("skin").unwrap().choice.get_mut("dry").unwrap();
+            dry.name = "Very dry".into();
+            dry.archived = 4;
+            let q = Question { kind: "treatment".into(), by: "field".into(), by_field: "skin".into(), ..Question::default() };
+            let now = Base { settings: &settings, ..*base };
+            assert_eq!(said(&now, &q).0, ["Calm: 2", "Very dry: 2"]);
+            let is = Question { conditions: vec![Where { field: "skin".into(), op: "is".into(), value: "dry".into() }], ..Question { by: String::new(), ..q.clone() } };
+            let rows = behind(&now, &is, None).unwrap();
+            assert_eq!(rows.iter().map(|r| plain(&r.line)).collect::<Vec<_>>(), ["Sunday 6 December · No · €90.50 · Very dry", "Tuesday 3 November · Face, Hands · Yes · €40.00"], "a kind with no line of its own says its first fields");
+            let mut words = settings.clone();
+            let skin = words.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap();
+            (skin.kind, skin.retyped) = (FieldType::Line, 99);
+            let words = Base { settings: &words, ..*base };
+            assert_eq!(said(&words, &q).0, ["Calm: 2", "Very dry (dry): 2"]);
+            assert_eq!(answer(&words, &is), Err(Error::Refused("op")), "never none, as if it were true");
+            assert!(behind(&words, &is, None).is_err());
+            let nobody = Base { clients: &[], ..words };
+            assert!(answer(&nobody, &is).is_err(), "whatever the records");
         });
     }
 
