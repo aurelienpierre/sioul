@@ -1093,6 +1093,15 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
         lines.push(note);
     }
     lines.extend(access::health_doubt(&desk.consent));
+    // A task kept from agents is not told by its place. Where the person is follows its own switch,
+    // and the names of their other places are the profile's.
+    view.place_note = view.place_said(|uid| desk.allows(uid));
+    if !sioul_core::agents::Access::of(&s.config).whereabouts {
+        view.place = None;
+    }
+    if let Some(place) = &mut view.place {
+        place.choices.clear();
+    }
     let mut data = serde_json::to_value(&view).unwrap_or(Value::Null);
     if kept_now {
         for field in ["now", "then", "why", "picked"] {

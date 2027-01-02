@@ -69,7 +69,10 @@ Popup {
         field.text = editor.was
         editor.suggestions = editor.was === "" ? editor.own() : []
         editor.open()
-        if (editor.writable && editor.location === "")
+        // One more place of the person's own: nothing is typed, the keys go to the lines.
+        if (editor.ownOnly)
+            Qt.callLater(() => editor.goTo(0))
+        else if (editor.writable && editor.location === "")
             field.forceActiveFocus()
     }
 
@@ -80,6 +83,12 @@ Popup {
         const named = JSON.parse(editor.sioul.placesNamed("", false) || "[]").filter(c => editor.held.indexOf((c.place.mine || [])[0]) < 0)
         const off = editor.placed && !editor.ownOnly ? [{ label: editor.sioul.text("task-place-anywhere"), off: true }] : []
         return off.concat(named.slice(0, 12).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place })))
+    }
+
+    function goTo(index) {
+        const line = lines.itemAt(index)
+        if (line)
+            line.forceActiveFocus()
     }
 
     function commit() {
@@ -204,6 +213,8 @@ Popup {
             }
         }
         Repeater {
+            id: lines
+
             model: editor.suggestions
 
             delegate: ItemDelegate {
@@ -213,12 +224,16 @@ Popup {
                 required property int index
 
                 objectName: "eventPlaceSuggestion"
-                focusPolicy: Qt.NoFocus
-                highlighted: suggestion.index === editor.at
+                focusPolicy: editor.ownOnly ? Qt.StrongFocus : Qt.NoFocus
+                highlighted: editor.ownOnly ? suggestion.activeFocus : suggestion.index === editor.at
                 Layout.fillWidth: true
                 text: editor.theme.plain(suggestion.modelData.label)
                 icon.name: suggestion.modelData.search === true ? "edit-find" : suggestion.modelData.off === true ? "edit-delete-remove" : !editor.forEvent && ((suggestion.modelData.pointer || {}).mine || []).length > 0 ? "mark-location" : suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
                 onClicked: editor.choose(suggestion.modelData)
+                Keys.onDownPressed: editor.goTo(suggestion.index + 1)
+                Keys.onUpPressed: editor.goTo(suggestion.index - 1)
+                Keys.onReturnPressed: suggestion.click()
+                Keys.onEnterPressed: suggestion.click()
             }
         }
         Label {

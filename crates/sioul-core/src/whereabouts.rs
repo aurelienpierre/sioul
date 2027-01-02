@@ -337,7 +337,7 @@ impl File {
         self.forget(now);
         self.said = place.map(|place| Said { place: place.to_string(), since: now, until });
         if let Some(place) = place {
-            self.stays(place, now);
+            self.stays(place, now, now);
         }
     }
 
@@ -375,18 +375,23 @@ impl File {
             }
             return;
         };
-        let mut begins = true;
+        // Since when they are there, should the stay begin: a sight that never stopped, since it began.
+        let (mut begins, mut since) = (true, now);
         match self.seen.get_mut(id) {
             // Seen again within ten minutes of losing it: the same stay (a walk to the letterbox).
             Some(seen) if seen.place == place && (seen.lost == 0 || now - seen.lost < FRESH) => {
-                // A computer locked or asleep does not look, nor says that it lost the place: a
-                // sight after a while begins anew, and ends a word said since the last one. The
-                // stay goes on: nobody is told that they arrive because a computer wakes up.
+                // A computer locked or asleep does not look, nor says that it lost the place, and a
+                // phone looks only while Sioul shows: the same place after a while is no arrival,
+                // and a place said holds. « None of your places » ends: they are back at one.
                 let woke = (now - seen.at).abs() > FRESH;
-                if woke {
+                let back = woke && self.said.as_ref().is_some_and(|s| s.place == AWAY && s.since >= seen.since);
+                if back {
                     seen.since = now;
                 }
-                begins = woke || seen.lost != 0;
+                begins = back || seen.lost != 0;
+                if !begins && !woke {
+                    since = seen.since;
+                }
                 if seen.lost != 0 || !(0..AGAIN).contains(&(now - seen.at)) {
                     (seen.at, seen.lost) = (now, 0);
                 }
@@ -398,7 +403,7 @@ impl File {
         // A sight that goes on takes no stay that another device or the person's word holds: of two
         // computers in use in two places, each arrives once.
         if begins || !self.held_by_another(id, place, now) {
-            self.stays(place, now);
+            self.stays(place, now, since);
         }
     }
 
@@ -409,11 +414,11 @@ impl File {
         self.said.as_ref().is_some_and(|s| s.place == stay.place) || self.seen.iter().any(|(other, s)| other != id && s.place == stay.place && s.holds(now))
     }
 
-    /// The stay at `place`: the one under way, else a new one from `now`.
-    fn stays(&mut self, place: &str, now: i64) {
+    /// The stay at `place`: the one under way at `now`, else a new one from `since`.
+    fn stays(&mut self, place: &str, now: i64, since: i64) {
         match self.stay.as_mut().filter(|s| s.place == place && (s.left == 0 || now - s.left < FRESH)) {
             Some(stay) => stay.left = 0,
-            None => self.stay = Some(Stay { place: place.to_string(), since: now, left: 0 }),
+            None => self.stay = Some(Stay { place: place.to_string(), since, left: 0 }),
         }
     }
 

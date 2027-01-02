@@ -2250,9 +2250,20 @@ Item {
             const editor = root.all(host.taskPanel, c => c.objectName === "eventPlaceEditor" && c.opened)[0]
             const rows = root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
             compare(rows.map(r => r.modelData.label), ["Workshop", "With a computer"], "not the one it has")
-            rows[1].clicked()
+            // By the keyboard alone: nothing is typed here.
+            const line = () => root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible).find(r => r.activeFocus)
+            tryVerify(() => !!line())
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
             wait(20)
             compare(last().place.mine, ["home", "computer"])
+            // The last one left: pressed, then none is offered.
+            another.clicked()
+            tryVerify(() => !!line() && line().modelData.label === "Workshop")
+            line().clicked()
+            wait(20)
+            compare(last().place.mine, ["home", "computer", "me/w"])
+            verify(!another.visible, "no empty list")
         }
 
         // Where a task can be done: with nothing typed, its place's editor lists the person's own

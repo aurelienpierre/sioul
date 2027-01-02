@@ -273,6 +273,11 @@ CardFrame {
             panel.change("priority", word === "important" ? 1 : word === "can-wait" ? 9 : panel.importanceAbove === "normal" ? 0 : 5)
     }
 
+    // Whether one of the person's own places is left to add beside `held`.
+    function ownPlaceLeft(held) {
+        return typeof panel.sioul.placesNamed === "function" && JSON.parse(panel.sioul.placesNamed("", false) || "[]").some(c => held.indexOf((c.place.mine || [])[0]) < 0)
+    }
+
     // Whether a place holds a pointer: the person's places or a card's address.
     function hasPlace(place) {
         return !!place && ((place.mine || []).length > 0 || (place.contact || "") !== "")
@@ -3460,7 +3465,7 @@ CardFrame {
                     objectName: "taskAnotherPlace"
                     Layout.fillWidth: true
                     Layout.maximumWidth: implicitWidth
-                    visible: panel.edit !== null && !!panel.edit.place && (((panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3) || ((panel.edit.place.mine || []).length > 0 && panel.edit.place.mine.length < 4))
+                    visible: panel.edit !== null && !!panel.edit.place && (((panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3) || ((panel.edit.place.mine || []).length > 0 && panel.edit.place.mine.length < 4 && panel.ownPlaceLeft(panel.edit.place.mine)))
                     flat: true
                     enabled: panel.canEdit
                     icon.name: "list-add"

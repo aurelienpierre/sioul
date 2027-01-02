@@ -1190,16 +1190,17 @@ fn place_at(m: &Moment, stand: &sioul_core::whereabouts::Stand, at: &Zoned) -> s
     if stand.sure_until(m.now).is_some_and(|until| at.timestamp().as_second() < until) { stand.here(m.now) } else { stand.later().here(at) }
 }
 
-/// The card's frames, the first cut where the place stops being sure when its step changes then: a
+/// The card's frames, one cut where the place stops being sure when its step changes then: a
 /// card drawn while Sioul is closed never keeps a step back, nor offers one, for a place left since.
 fn cut_by_place(m: &Moment, plan: Option<&PlanInput>, stand: &sioul_core::whereabouts::Stand, mut frames: Vec<(Zoned, Zoned, Mode)>) -> Vec<(Zoned, Zoned, Mode)> {
     let Some(plan) = plan.filter(|_| !stand.book.is_empty()) else { return frames };
-    let Some((from, until, mode)) = frames.first().cloned() else { return frames };
-    let Some(ends) = stand.sure_until(m.now).and_then(|at| Timestamp::from_second(at).ok()).map(|t| t.to_zoned(from.time_zone().clone())).filter(|ends| *ends > from && *ends < until) else { return frames };
+    let Some(ends) = stand.sure_until(m.now).and_then(|at| Timestamp::from_second(at).ok()).map(|t| t.to_zoned(m.now.time_zone().clone())) else { return frames };
+    let Some(cut) = frames.iter().position(|(from, until, _)| ends > *from && ends < *until) else { return frames };
+    let (from, until, mode) = frames[cut].clone();
     let step = |here| step_at(m, plan, &mode, &from, &here).map(|s| (s.uid, s.why));
     if step(stand.here(m.now)) != step(stand.later().here(&ends)) {
-        frames[0].1 = ends.clone();
-        frames.insert(1, (ends, until, mode));
+        frames[cut].1 = ends.clone();
+        frames.insert(cut + 1, (ends, until, mode));
     }
     frames
 }
@@ -2033,6 +2034,15 @@ mod tests {
         assert_eq!(uid(&seen.card.frames[0]), None, "seen at home: work's step waits");
         assert_eq!(seen.card.frames[0].until, (second + FRESH) * 1000, "no longer sure then");
         assert_eq!(uid(seen.at("2026-10-05T14:20[Europe/Paris]")).as_deref(), Some("form"), "a card drawn again while Sioul is closed");
+        // Seen five minutes before the hours change: what was seen ends inside the next frame.
+        let early = at("2026-10-05T08:55[Europe/Paris]");
+        let before = Moment { now: &early, config: &config, overrides: &overrides, blocks: &blocks, tr: &tr, details: true, dnd: None };
+        let mut left = File::default();
+        left.see("phone", Some("me/h"), early.timestamp().as_second());
+        let stand = Stand { book: book.clone(), file: left, hours: Hours::of(&config), device: "phone".into(), computer: false };
+        let left = Made { card: snapshot_with(&before, None, Some(&plan), None, &[], &More { stand, ..More::default() }) };
+        assert_eq!(uid(left.at("2026-10-05T09:02[Europe/Paris]")), None, "still sure");
+        assert_eq!(uid(left.at("2026-10-05T09:30[Europe/Paris]")).as_deref(), Some("form"), "at work since");
         let mut said = File::default();
         said.say(Some("me/h"), second + 3600, second);
         let said = card(&said);

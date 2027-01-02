@@ -964,6 +964,12 @@ pub struct NowView {
     pub place: Option<HereView>,
     /// "2 steps wait for another place.": those their place alone holds back now.
     pub place_note: String,
+    /// The same apart, for who may not see every task (agents): each that cannot wait, by its uid,
+    /// and the count.
+    #[serde(skip)]
+    pub place_firm: Vec<(String, String)>,
+    #[serde(skip)]
+    pub place_held: String,
     /// Said when only steps tied to what was put off are free: "Only steps tied to what you put off are free now."
     pub tied_note: String,
     /// What the day's weather changes, in a sentence; empty when clear.
@@ -998,6 +1004,15 @@ pub struct NowView {
     pub put_back: Vec<CardView>,
 }
 
+impl NowView {
+    /// What waits for another place, of the tasks `shown` lets through: those that cannot wait by
+    /// their name, the others counted.
+    pub fn place_said(&self, shown: impl Fn(&str) -> bool) -> String {
+        let firm = self.place_firm.iter().filter(|(uid, _)| shown(uid)).map(|(_, line)| line.as_str());
+        firm.chain(Some(self.place_held.as_str()).filter(|n| !n.is_empty())).collect::<Vec<_>>().join(" ")
+    }
+}
+
 /// Where the person is, as Now says it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct HereView {
@@ -1019,12 +1034,11 @@ pub struct HereChoice {
 }
 
 /// Where the person is, in a line, with what they may say instead: once a place of theirs is
-/// recognised by something, an open task or their hours name one, or they said where they are. A
-/// home's address alone asks nothing.
+/// recognised by something, their hours name one, or they said where they are. A home's address
+/// asks nothing, nor does a task to be done there.
 fn here_view(cx: &Context) -> Option<HereView> {
     let here = &cx.offices.here;
-    let named = || cx.tasks.iter().any(|t| t.status.is_open() && t.place.mine.iter().any(|token| here.book.resolve(token).is_some()));
-    if here.book.is_empty() || !(here.at.how != How::Unknown || here.book.has_signs() || named()) {
+    if here.book.is_empty() || (here.at.how == How::Unknown && !here.book.has_signs()) {
         return None;
     }
     let (zone, _) = moment(cx);
@@ -1185,7 +1199,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     view.place = here_view(cx);
     let placed = placed_elsewhere(cx, aside).len();
     if placed > 0 {
-        view.place_note = cx.counted("task-place-held", placed, &[]);
+        view.place_held = cx.counted("task-place-held", placed, &[]);
     }
     let held: BTreeMap<&str, Held> = ready.iter().filter_map(|(t, held)| Some((t.uid.as_str(), (*held)?))).collect();
     let held = |t: &Task| held.get(t.uid.as_str()).copied();
@@ -1413,8 +1427,8 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     }
     // What cannot wait today and is to be done elsewhere, when another step is first: in sight by its name.
     let shown = view.now.as_ref().map(|c| c.uid.clone()).unwrap_or_default();
-    let elsewhere = free.iter().filter(|t| firm_today(t) && t.uid != shown && cx.offices.here.holds_back(&t.place)).map(|t| cx.say("task-place-firm", &[("title", t.title.clone()), ("place", done_where(cx, t))]));
-    view.place_note = elsewhere.chain(Some(view.place_note).filter(|n| !n.is_empty())).collect::<Vec<_>>().join(" ");
+    view.place_firm = free.iter().filter(|t| firm_today(t) && t.uid != shown && cx.offices.here.holds_back(&t.place)).map(|t| (t.uid.clone(), cx.say("task-place-firm", &[("title", t.title.clone()), ("place", done_where(cx, t))]))).collect();
+    view.place_note = view.place_said(|_| true);
     let started: Vec<&Task> = cx.tasks.iter().filter(|t| t.status == Status::InProcess && cx.filter.wants(t) && cx.planned(&t.uid).is_some_and(|p| p.open_steps == 0)).collect();
     view.started = started.iter().filter(|t| view.now.as_ref().is_none_or(|n| n.uid != t.uid)).map(|t| card(cx, t)).collect();
     if started.len() > 3 {
@@ -2894,6 +2908,7 @@ mod tests {
         let held = view(&[bag.clone(), letter, washing.clone()], Book::of(&me), &file, false, "en");
         assert_eq!(held.now.as_ref().map(|c| c.uid.as_str()), Some("letter"));
         assert!(held.place_note.starts_with("“Pack the bag” cannot wait. To be done there: Home."), "{}", held.place_note);
+        assert_eq!(held.place_said(|uid| uid != "bag"), held.place_held, "one kept from who reads is not named");
         file.say(Some(AWAY), stamp + 7200, stamp);
         let said = view(&both, Book::of(&me), &file, false, "fr");
         assert_eq!(said.place.map(|p| (p.line, p.how, p.place)), Some(("Aucun de vos lieux\u{202f}: vous l’avez dit à 14:00, jusqu’à 16:00.".to_string(), "said", AWAY.to_string())));
@@ -2903,6 +2918,7 @@ mod tests {
         let mut plain = crate::persons::Person::default();
         plain.places.insert("h".into(), crate::persons::Place { label: "home".into(), city: "Exempleville".into(), ..Default::default() });
         assert!(view(&[task("any", "Read")], Book::of(&plain), &File::default(), false, "en").place.is_none());
+        assert!(view(&[at("sweep", "Sweep", "home")], Book::of(&plain), &File::default(), false, "en").place.is_none(), "nothing to recognise it by");
     }
 
     /// An errand laid after a way worked out: when to leave, and that way; gone once that time is past.
