@@ -2023,8 +2023,8 @@ fn open_layers(raw: &[u8], keys: &Keys, unlock: &Unlock, inner: bool) -> Option<
         return Some(match decrypt(&payload, keys, unlock) {
             Ok(opened) => {
                 // Its sender, its date, its keys are those outside, which were checked; the subject
-                // inside is the true one when it was encrypted.
-                let virtual_message = crate::smime::as_it_reads(raw, root.raw_body_offset() as usize, &canonical(&opened.data), if opened.encrypted { &["subject"] } else { &[] });
+                // inside is the true one when it was encrypted, and so is the Bcc of a draft of yours.
+                let virtual_message = crate::smime::as_it_reads(raw, root.raw_body_offset() as usize, &canonical(&opened.data), if opened.encrypted { &["subject", "bcc"] } else { &[] });
                 let mut signatures = opened.signatures;
                 // Signed, then encrypted as a multipart/signed (RFC 3156 §6.1): checked too.
                 let mut encrypted = opened.encrypted;
