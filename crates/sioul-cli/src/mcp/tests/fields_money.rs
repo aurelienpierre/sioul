@@ -439,8 +439,15 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     // The template, on a configuration of the test's own.
     let path = home().root.join("config/sioul/config-template.toml");
     std::fs::write(&path, std::fs::read_to_string(&home().config).unwrap()).unwrap();
-    let template = |map: Value| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)), &["consents".to_string()].into());
-    template(json!({ "action": "add-kind", "name": "Session notes" })).unwrap();
+    let named = sioul_core::clients::template::InUse { folders: ["consents".to_string()].into(), records: [("call".to_string(), Default::default()), ("session-notes".to_string(), ["about".to_string()].into())].into() };
+    let free = Default::default();
+    let with = |map: Value, named| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)), named);
+    let template = |map: Value| with(map, &named);
+    for name in ["Call", "Session notes"] {
+        let why = template(json!({ "action": "add-kind", "name": name })).err().expect("refused");
+        assert!(why.contains("the person alone adds it") && sioul_core::config::Config::load(&path).unwrap().clients.kind.is_empty(), "{why}");
+    }
+    with(json!({ "action": "add-kind", "name": "Session notes" }), &free).unwrap();
     let kind = sioul_core::config::Config::load(&path).unwrap().clients.kind.into_iter().find(|(_, k)| k.name == "Session notes").map(|(id, _)| id).expect("the kind made");
     template(json!({ "action": "set-kind", "kind": kind, "appointments": true, "line": "{mood}" })).unwrap();
     template(json!({ "action": "add-field", "kind": kind, "name": "Mood", "type": "line" })).unwrap();
@@ -453,6 +460,8 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     assert!(sioul_core::config::Config::load(&path).unwrap().clients.folder.values().any(|f| f.name == "Letters"));
     let why = template(json!({ "action": "add-folder", "name": "Consents" })).err().expect("refused");
     assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.folder.contains_key("consents"), "{why}");
+    let why = template(json!({ "action": "add-field", "kind": kind, "name": "About", "type": "line" })).err().expect("refused");
+    assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.kind[&kind].field.contains_key("about"), "{why}");
     // A type that would make what is written say something else: refused, in words, here and by the setting itself.
     template(json!({ "action": "add-field", "kind": kind, "name": "Skin", "type": "choice" })).unwrap();
     let why = template(json!({ "action": "retype-field", "kind": kind, "field": "skin", "type": "line" })).err().expect("refused");

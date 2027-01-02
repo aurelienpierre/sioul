@@ -27,6 +27,8 @@ SafeDialog {
     property var row: null
     // The fields changed, by id: what each holds now.
     property var changed: ({})
+    // What each field held as it was last in sight, by id: one touched here keeps what it began from.
+    property var seen: ({})
     property string problem: ""
     property bool saving: false
     // Its own health mark as the form holds it, as it is kept, and the version read that taking it
@@ -48,6 +50,7 @@ SafeDialog {
 
     readonly property Asked rowAsk: Asked {
         sioul: dialog.sioul
+        fresh: true
         onArrived: text => {
             // Read once: an answer made again while it is written never takes what was typed. Once
             // more when the record was changed elsewhere, for what arrived (`takeArrived`).
@@ -72,6 +75,7 @@ SafeDialog {
             dialog.health = got.health === true
             dialog.healthKept = dialog.health
             dialog.read = got.read || ""
+            dialog.look(got)
             dialog.row = got
             Qt.callLater(dialog.focusFirst)
         }
@@ -84,15 +88,13 @@ SafeDialog {
         dialog.asked = asked
         dialog.row = null
         dialog.changed = {}
+        dialog.seen = {}
         dialog.problem = ""
         dialog.saving = false
         dialog.rereads = false
         dialog.open()
         dialog.rowAsk.kind = "client-row"
         dialog.rowAsk.args = JSON.stringify({ client: asked.client, kind: asked.kind, id: asked.id, start: asked.visit ? asked.visit.start : 0 })
-        // Read anew: what this device showed of it before may be old.
-        dialog.rowAsk.text = ""
-        dialog.rowAsk.textKey = ""
         dialog.rowAsk.again(true)
     }
     // The first field takes the keyboard, once the form is laid out.
@@ -104,13 +106,35 @@ SafeDialog {
     function touched(id) {
         return Object.prototype.hasOwnProperty.call(dialog.changed, id)
     }
+    // What is in sight of each field not touched here.
+    function look(got) {
+        const seen = Object.assign({}, dialog.seen)
+        got.fields.filter(f => !dialog.touched(f.id)).forEach(f => seen[f.id] = JSON.stringify(f.value))
+        dialog.seen = seen
+    }
+    // What was typed in field `f`, in words.
+    function typedWords(f) {
+        const value = dialog.changed[f.id]
+        if (f.type === "yes-no")
+            return value === true ? dialog.sioul.text("clients-yes") : value === false ? dialog.sioul.text("clients-no") : ""
+        if (f.type === "choice" || f.type === "choices")
+            return (f.choices || []).filter(c => Array.isArray(value) ? value.indexOf(c.id) >= 0 : value === c.id).map(c => c.name).join(", ")
+        return value === null || value === undefined ? "" : String(value)
+    }
     // The record as another device left it meanwhile: each thing not touched here shows it, what was
-    // typed stays. Marked, it is ticked again: taking the mark off is asked over what is in sight.
+    // typed stays, and under it what the record holds now when that is not what was in sight.
+    // Marked, it is ticked again: taking the mark off is asked over what is in sight. One that can
+    // only be read here now keeps what was typed in sight, to be copied.
     function takeArrived(got) {
+        const fixed = got.read_only === true
         const typed = f => {
             const value = dialog.changed[f.id]
-            return Object.assign({}, f, { value: f.type === "choice" ? (value ? [value] : []) : value, says: "" })
+            const now = fixed || JSON.stringify(f.value) !== dialog.seen[f.id]
+            return Object.assign({}, f, { value: f.type === "choice" ? (value ? [value] : []) : value, says: "", words: dialog.typedWords(f), now: now ? dialog.sioul.textWith("clients-field-now", "value", f.words || "–") : "" })
         }
+        dialog.look(got)
+        if (fixed)
+            dialog.problem = ""
         if (dayField.date === dialog.day)
             dayField.date = got.day
         if (timeField.text.trim() === dialog.time)
@@ -286,13 +310,21 @@ SafeDialog {
                         wrapMode: Text.Wrap
                         color: dialog.theme.muted
                     }
-                    Label {
+                    TextEdit {
+                        objectName: "clientFieldFixed"
                         visible: field.fixed
                         Layout.fillWidth: true
                         text: field.modelData.words !== "" ? field.modelData.words : "–"
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        readOnly: true
+                        selectByMouse: true
+                        font: dialog.font
                         color: dialog.theme.text
+                        selectionColor: dialog.theme.accent
+                        selectedTextColor: dialog.theme.accentText
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: field.modelData.name + ": " + text
                     }
                     TextField {
                         id: lineEdit
@@ -391,6 +423,15 @@ SafeDialog {
                                 }
                             }
                         }
+                    }
+                    Label {
+                        objectName: "clientFieldNow"
+                        visible: (field.modelData.now || "") !== ""
+                        Layout.fillWidth: true
+                        text: field.modelData.now || ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: dialog.theme.warm
                     }
                     Label {
                         objectName: "clientFieldSays"

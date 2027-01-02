@@ -1265,6 +1265,27 @@ pub fn folders_in_use(door: &dyn Door) -> Result<BTreeSet<String>, Error> {
     Ok(used)
 }
 
+/// What the clients' files name of the template: the folders
+/// (`folders_in_use`), the kinds of their records and the fields those fill.
+/// What does not open is passed over, its kind alone known by its folder.
+pub fn in_use(door: &dyn Door) -> Result<super::template::InUse, Error> {
+    let mut used = super::template::InUse { folders: folders_in_use(door)?, ..Default::default() };
+    for id in super::record::ids(door)? {
+        let db = format!("{}/db", client_folder(&id)?);
+        for folder in door.folders(&db)? {
+            let kind = name_of(&folder);
+            if folder_of(&folder) != db || !super::address::valid_id(kind) || door.list(&folder)?.is_empty() {
+                continue;
+            }
+            let fields = used.records.entry(kind.to_string()).or_default();
+            for row in rows_of_kind(door, &id, kind)?.items {
+                fields.extend(row.fields.into_iter().filter(|(_, v)| !blank(v)).map(|(field, _)| field));
+            }
+        }
+    }
+    Ok(used)
+}
+
 /// Whether a thing of client `id` moved from folder `from` to `to` takes a
 /// health mark of its own: what made it health stays behind.
 pub fn move_keeps_health(door: &dyn Door, id: &str, from: &str, to: &str, settings: &Settings) -> Result<bool, Error> {

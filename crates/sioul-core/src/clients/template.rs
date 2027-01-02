@@ -518,9 +518,24 @@ fn clean(name: &str) -> Result<String, String> {
     if name.is_empty() { Err("a name is needed".into()) } else { Ok(name) }
 }
 
-/// What to do of a folder whose id a client's file, or a folder there, names
-/// already while the template has none of it: made on another device, it may
-/// be marked health there.
+/// What the clients' files name of the template (`file::in_use`): what is
+/// added under an id they name already, which the template does not have, may
+/// be marked health on another device.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InUse {
+    pub folders: BTreeSet<String>,
+    /// The kinds of the records, each with the fields they fill.
+    pub records: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl InUse {
+    fn field(&self, kind: &str, field: &str) -> bool {
+        self.records.get(kind).is_some_and(|fields| fields.contains(field))
+    }
+}
+
+/// What to do of a folder, a kind or a field whose id the clients' files name
+/// already while the template has none of it (`InUse`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Named {
     /// Made, marked health.
@@ -532,7 +547,11 @@ pub enum Named {
 /// Why an agent's folder is refused (`Named::Refuse`).
 pub const FOLDER_NAMED: &str = "the clients' files already name a folder of this id, which this device's template does not have: it may be marked health on another device, so the person alone adds it, in Folders and records…. Nothing was changed.";
 
-/// Whether the clients' files (`used`, `file::folders_in_use`) or another
+/// The same, of a kind and of a field.
+pub const KIND_NAMED: &str = "the clients' records are already of a kind of this id, which this device's template does not have: it may be marked health on another device, so the person alone adds it, in Folders and records…. Nothing was changed.";
+pub const FIELD_NAMED: &str = "the clients' records already fill a field of this id, which this device's template does not have: it may be marked health on another device, so the person alone adds it, in Folders and records…. Nothing was changed.";
+
+/// Whether the clients' files (`used`, `InUse::folders`) or another
 /// folder name folder `id`, which the template does not have.
 fn named(folders: &dyn TableLike, used: &BTreeSet<String>, id: &str) -> bool {
     used.contains(id) || folders.iter().any(|(_, f)| f.as_table_like().and_then(|t| t.get("parent")).and_then(Item::as_str) == Some(id))
@@ -540,18 +559,18 @@ fn named(folders: &dyn TableLike, used: &BTreeSet<String>, id: &str) -> bool {
 
 /// A folder added to the tree (a top folder, or under one): it appears in every file, empty.
 pub fn add_folder(path: &Path, name: &str, parent: &str) -> Result<Evolved, String> {
-    add_folder_beside(path, name, parent, &BTreeSet::new(), Named::Mark)
+    add_folder_beside(path, name, parent, &InUse::default(), Named::Mark)
 }
 
-/// `add_folder`, the folders the clients' files name being `used`.
-pub fn add_folder_beside(path: &Path, name: &str, parent: &str, used: &BTreeSet<String>, then: Named) -> Result<Evolved, String> {
+/// `add_folder`, the clients' files naming what `used` says.
+pub fn add_folder_beside(path: &Path, name: &str, parent: &str, used: &InUse, then: Named) -> Result<Evolved, String> {
     let name = clean(name)?;
     edit(path, "folder", |folders, _| {
         if !parent.is_empty() && !folders.get(parent).and_then(Item::as_table_like).is_some_and(|t| t.get("parent").and_then(Item::as_str).unwrap_or("").is_empty()) {
             return Err("a folder goes under a top folder".into());
         }
         let id = id_from(&name, "folder", &|id| folders.contains_key(id));
-        let named = named(folders, used, &id);
+        let named = named(folders, &used.folders, &id);
         if named && then == Named::Refuse {
             return Err(FOLDER_NAMED.into());
         }
@@ -612,10 +631,22 @@ fn change_folder(path: &Path, id: &str, change: impl FnOnce(&mut dyn TableLike, 
 
 /// A kind of record added, with no field yet.
 pub fn add_kind(path: &Path, name: &str) -> Result<Evolved, String> {
+    add_kind_beside(path, name, &InUse::default(), Named::Mark)
+}
+
+/// `add_kind`, the clients' files naming what `used` says.
+pub fn add_kind_beside(path: &Path, name: &str, used: &InUse, then: Named) -> Result<Evolved, String> {
     let name = clean(name)?;
     edit(path, "kind", |kinds, version| {
         let id = id_from(&name, "kind", &|id| kinds.contains_key(id));
+        let named = used.records.contains_key(&id);
+        if named && then == Named::Refuse {
+            return Err(KIND_NAMED.into());
+        }
         let mut t = Table::new();
+        if named {
+            t.insert("health", toml_edit::value(true));
+        }
         t.insert("name", toml_edit::value(name.as_str()));
         t.insert("place", toml_edit::value(largest_place(kinds) + 1));
         t.insert("since", toml_edit::value(i64::from(version)));
@@ -737,12 +768,24 @@ fn place_moved(parts: &mut dyn TableLike, ids: &[(String, u32)], id: &str, up: b
 /// A field added to a kind: rows written before show it empty; **no
 /// default is written into them**.
 pub fn add_field(path: &Path, kind: &str, name: &str, field_type: &str) -> Result<Evolved, String> {
+    add_field_beside(path, kind, name, field_type, &InUse::default(), Named::Mark)
+}
+
+/// `add_field`, the clients' files naming what `used` says.
+pub fn add_field_beside(path: &Path, kind: &str, name: &str, field_type: &str, used: &InUse, then: Named) -> Result<Evolved, String> {
     let name = clean(name)?;
     let field_type = kind_of_known(field_type)?;
     change_kind(path, kind, |t, version| {
         let fields = sub(t, "field")?;
         let id = id_from(&name, "field", &|id| fields.contains_key(id));
+        let named = used.field(kind, &id);
+        if named && then == Named::Refuse {
+            return Err(FIELD_NAMED.into());
+        }
         let mut f = Table::new();
+        if named {
+            f.insert("health", toml_edit::value(true));
+        }
         f.insert("name", toml_edit::value(name.as_str()));
         f.insert("type", toml_edit::value(field_type.id()));
         f.insert("place", toml_edit::value(largest_place(fields) + 1));
@@ -1069,12 +1112,13 @@ pub fn starts(language: &str) -> Vec<StartInfo> {
 /// what the person has. Returns what it proposes (never set here) and the
 /// ids it wrote.
 pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo, Vec<String>), String> {
-    start_from_beside(path, trade, language, &BTreeSet::new()).map(|(info, written, _)| (info, written))
+    start_from_beside(path, trade, language, &InUse::default()).map(|(info, written, _)| (info, written))
 }
 
-/// `start_from`, the folders the clients' files name being `used`: one of
-/// them is made marked health (`Named::Mark`). Returns their names too.
-pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &BTreeSet<String>) -> Result<(StartInfo, Vec<String>, Vec<String>), String> {
+/// `start_from`, the clients' files naming what `used` says: a folder, a kind
+/// or a field they name is made marked health (`Named::Mark`). Returns their
+/// names too, a field's after its kind's.
+pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &InUse) -> Result<(StartInfo, Vec<String>, Vec<String>), String> {
     let table = starts_table();
     let start = table.get(trade).and_then(toml::Value::as_table).ok_or_else(|| format!("no such start: {trade}"))?.clone();
     let info = starts(language).into_iter().find(|s| s.id == trade).ok_or("no such start")?;
@@ -1096,7 +1140,7 @@ pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &BTreeS
                 t.insert("place", toml_edit::value(f.get("place").and_then(toml::Value::as_integer).unwrap_or(0) + largest_place(into)));
                 if f.get("health").and_then(toml::Value::as_bool) == Some(true) {
                     t.insert("health", toml_edit::value(true));
-                } else if named(into, used, id) {
+                } else if named(into, &used.folders, id) {
                     t.insert("health", toml_edit::value(true));
                     marked.push(words(f.get("name"), language));
                 }
@@ -1112,7 +1156,12 @@ pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &BTreeS
                     continue;
                 }
                 let mut t = Table::new();
-                t.insert("name", toml_edit::value(words(k.get("name"), language)));
+                let kind_name = words(k.get("name"), language);
+                if used.records.contains_key(id) && k.get("health").and_then(toml::Value::as_bool) != Some(true) {
+                    t.insert("health", toml_edit::value(true));
+                    marked.push(kind_name.clone());
+                }
+                t.insert("name", toml_edit::value(kind_name.as_str()));
                 t.insert("place", toml_edit::value(largest_place(into) + 1));
                 t.insert("since", toml_edit::value(i64::from(kinds_version)));
                 for flag in ["health", "appointments"] {
@@ -1129,6 +1178,10 @@ pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &BTreeS
                 let mut fields = Table::new();
                 for (fid, f) in k.get("field").and_then(toml::Value::as_table).into_iter().flatten() {
                     let mut ft = Table::new();
+                    if used.field(id, fid) && f.get("health").and_then(toml::Value::as_bool) != Some(true) {
+                        ft.insert("health", toml_edit::value(true));
+                        marked.push(format!("{kind_name} · {}", words(f.get("name"), language)));
+                    }
                     ft.insert("name", toml_edit::value(words(f.get("name"), language)));
                     ft.insert("type", toml_edit::value(f.get("type").and_then(toml::Value::as_str).unwrap_or("line")));
                     ft.insert("place", toml_edit::value(f.get("place").and_then(toml::Value::as_integer).unwrap_or(0)));

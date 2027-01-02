@@ -57,6 +57,7 @@ SafeDialog {
 
     readonly property Asked noteAsk: Asked {
         sioul: dialog.sioul
+        fresh: true
         onArrived: text => {
             if (!dialog.visible || dialog.note !== null)
                 return
@@ -97,8 +98,6 @@ SafeDialog {
         }
         dialog.noteAsk.kind = "client-note"
         dialog.noteAsk.args = JSON.stringify({ client: asked.client, id: asked.id })
-        dialog.noteAsk.text = ""
-        dialog.noteAsk.textKey = ""
         dialog.noteAsk.again(true)
     }
     function save() {

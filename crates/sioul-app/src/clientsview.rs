@@ -899,23 +899,24 @@ fn tie_visit(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 /// nothing over what is there. The protections it proposes go back with the answer: the
 /// person turns each on by its own control, the start none.
 fn start(asked: &Value) -> Made {
-    let (info, _, marked) = template::start_from_beside(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language(), &named_folders()?)?;
+    let (info, _, marked) = template::start_from_beside(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language(), &named_parts()?)?;
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-    let said = if marked.is_empty() { String::new() } else { say("clients-said-folder-health", &[("folder", marked.join(", "))]) };
+    let said = if marked.is_empty() { String::new() } else { say("clients-said-part-health", &[("part", marked.join(", "))]) };
     Ok((info.id, json!({ "proposes": info.proposes, "said": said })))
 }
 
-/// The folders the clients' files name: one this device's template has not is made marked health.
-fn named_folders() -> Result<BTreeSet<String>, String> {
-    file::folders_in_use(door()?.as_ref()).map_err(|e| words(&e))
+/// What the clients' files name of the template: a folder, a kind or a field this device's template
+/// has not is made marked health.
+fn named_parts() -> Result<template::InUse, String> {
+    file::in_use(door()?.as_ref()).map_err(|e| words(&e))
 }
 
 /// One evolution of the templates at `path`: `what` ("folder", "kind", "field", "choice", a
 /// choice named by `choice` in its field `id`), `does` ("add", "rename", "remove", "back", "move"
 /// with `up`, and a setting's name with what it becomes); a removal hides, it never takes what a
 /// file holds. None when it changed nothing (moved past an end of its list, pressed twice): no
-/// Undo is offered for it. `named`: the folders the clients' files name (`named_folders`).
-fn evolved(path: &std::path::Path, asked: &Value, named: &BTreeSet<String>) -> Result<Option<template::Evolved>, String> {
+/// Undo is offered for it. `named`: what the clients' files name (`named_parts`).
+fn evolved(path: &std::path::Path, asked: &Value, named: &template::InUse) -> Result<Option<template::Evolved>, String> {
     use template::{FieldChange, KindChange};
     let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
     let (choice, on, up) = (text(asked, "choice"), asked["on"].as_bool(), asked["up"].as_bool().unwrap_or(false));
@@ -925,7 +926,7 @@ fn evolved(path: &std::path::Path, asked: &Value, named: &BTreeSet<String>) -> R
         ("folder", "remove") => template::remove_folder(path, &id),
         ("folder", "health") => template::mark_folder(path, &id, on == Some(true)),
         ("folder", "back") => template::bring_back_folder(path, &id),
-        ("kind", "add") => template::add_kind(path, &name),
+        ("kind", "add") => template::add_kind_beside(path, &name, named, template::Named::Mark),
         ("kind", "rename") => template::rename_kind(path, &id, &name),
         ("kind", "remove") => template::archive_kind(path, &id),
         ("kind", "back") => template::bring_back_kind(path, &id),
@@ -933,7 +934,7 @@ fn evolved(path: &std::path::Path, asked: &Value, named: &BTreeSet<String>) -> R
         ("kind", "default") => template::set_kind(path, &id, &KindChange { default: on, ..KindChange::default() }),
         ("kind", "health") => template::set_kind(path, &id, &KindChange { health: on, ..KindChange::default() }),
         ("kind", "move") => return template::move_kind(path, &id, up),
-        ("field", "add") => template::add_field(path, &kind, &name, &text(asked, "type")),
+        ("field", "add") => template::add_field_beside(path, &kind, &name, &text(asked, "type"), named, template::Named::Mark),
         ("field", "rename") => template::rename_field(path, &kind, &id, &name),
         ("field", "remove") => template::remove_field(path, &kind, &id),
         ("field", "back") => template::bring_back_field(path, &kind, &id),
@@ -951,17 +952,27 @@ fn evolved(path: &std::path::Path, asked: &Value, named: &BTreeSet<String>) -> R
     .map(|done| Some(done).filter(|done| !done.keys.is_empty()))
 }
 
+/// The name of the folder, the kind or the field `made` by `asked`, when it is marked health.
+fn made_health(settings: &template::Settings, asked: &Value, made: &str) -> Option<String> {
+    match text(asked, "what").as_str() {
+        "folder" => settings.folder.get(made).filter(|f| f.health).map(|f| f.name.clone()),
+        "kind" => settings.kind.get(made).filter(|k| k.health).map(|k| k.name.clone()),
+        "field" => settings.kind.get(&text(asked, "in")).and_then(|k| k.field.get(made)).filter(|f| f.health).map(|f| f.name.clone()),
+        _ => None,
+    }
+}
+
 /// `evolved` on the person's own templates, said with « Annuler ».
 fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let path = sioul_core::config::default_path();
-    let adds_folder = asked["what"] == "folder" && asked["does"] == "add";
-    let named = if adds_folder { named_folders()? } else { BTreeSet::new() };
+    let adds = asked["does"] == "add" && asked["what"] != "choice";
+    let named = if adds { named_parts()? } else { template::InUse::default() };
     let Some(done) = evolved(&path, asked, &named)? else { return Ok((text(asked, "id"), Value::Null)) };
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     let made = done.id.clone();
     // Marked as it is made: its id is one the files name.
-    let marked = load_config().clients.folder.get(&made).filter(|f| adds_folder && f.health).map(|f| f.name.clone());
-    let line = marked.map_or_else(|| tr().text("clients-said-template", None), |name| say("clients-said-folder-health", &[("folder", name)]));
+    let marked = made_health(&load_config().clients, asked, &made).filter(|_| adds);
+    let line = marked.map_or_else(|| tr().text("clients-said-template", None), |name| say("clients-said-part-health", &[("part", name)]));
     crate::mail::offer_back(qt, shared, line, move |_, _| {
         let undone = template::undo(&path, &done);
         sioul_core::changes::said(sioul_core::changes::Kind::Clients);
@@ -1032,7 +1043,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(&path, "").unwrap();
-        let act = |asked: Value| evolved(&path, &asked, &BTreeSet::from(["letters".to_string()])).unwrap();
+        let act = |asked: Value| evolved(&path, &asked, &template::InUse { folders: BTreeSet::from(["letters".to_string()]), records: [("call".to_string(), BTreeSet::from(["about".to_string()]))].into() }).unwrap();
         let shown = || {
             let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
             templates_of(&template::Settings::of(&read["clients"]))
@@ -1070,7 +1081,7 @@ mod tests {
         assert_eq!(types(&fields[2]), (json!(["choice", "choices"]), json!(["choice", "choices"])), "a list stays one");
         assert_eq!(types(&fields[1]), (json!(["line", "text", "number", "amount", "day"]), json!(["line", "text"])));
         assert_eq!(types(&fields[0]), (json!(["line", "text", "number"]), json!(["line", "text", "number"])), "minutes are no amount");
-        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" }), &BTreeSet::new()).is_err());
+        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" }), &template::InUse::default()).is_err());
         assert_eq!((&now["kinds"][0]["line_chosen"], &now["kinds"][1]["line_chosen"]), (&json!(false), &json!(true)));
         // The health marks: a folder's, which the folders in it say they have by it, a kind's, a field's; each taken off as well.
         act(json!({ "what": "folder", "does": "add", "name": "Consents" }));
@@ -1088,6 +1099,15 @@ mod tests {
         assert_eq!(marked(&shown()), [false; 5]);
         act(json!({ "what": "folder", "does": "add", "name": "Letters" }));
         assert_eq!(shown()["folders"].as_array().unwrap().iter().find(|f| f["id"] == "letters").unwrap()["health"], true, "one the files name already");
+        // A kind and a field the records fill already, each said by its name.
+        let made = |asked: Value| {
+            let id = act(asked.clone()).expect("added").id;
+            let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            made_health(&template::Settings::of(&read["clients"]), &asked, &id)
+        };
+        assert_eq!(made(json!({ "what": "kind", "does": "add", "name": "Call" })).as_deref(), Some("Call"));
+        assert_eq!(made(json!({ "what": "field", "does": "add", "in": "call", "name": "About", "type": "line" })).as_deref(), Some("About"));
+        assert_eq!(made(json!({ "what": "field", "does": "add", "in": "call", "name": "Long", "type": "number" })), None);
         act(json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "choices" }));
         assert_eq!(shown()["kinds"][1]["fields"][2]["type"], "choices");
         // A type not offered is said as it is, and is no choice of another field.

@@ -56,6 +56,8 @@ Item {
         // The version a record has now, when a test changes it while its form is open; "" for any.
         property string rowNow: ""
         property bool noteHealth: false
+        property string noteText: "Agreed.\n"
+        property string today: "2026-12-30"
         // The settings of the clients, by key, and the ones written.
         property var settingsNow: ({})
         property var written: []
@@ -114,7 +116,7 @@ Item {
         }
         function row(asked) {
             const there = asked.id !== ""
-            return Object.assign({ client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: asked.id === "r-2" ? "2026-10-06" : there ? "2026-11-03" : "2026-12-30", time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: mock.rowFields || [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }, mock.rowMore)
+            return Object.assign({ client: asked.client, client_name: "Marie Exemple", id: asked.id, kind: "treatment", kind_name: "Treatment", day: asked.id === "r-2" ? "2026-10-06" : there ? "2026-11-03" : mock.today, time: asked.start > 0 ? "14:00" : "", day_words: "", health: false, read_only: asked.id === "r-new", fields: mock.rowFields || [{ id: "services", name: "Services", type: "line", unit: "", value: there ? "Peeling" : null, words: there ? "Peeling" : "", says: "", choices: [] }, { id: "price", name: "Price", type: "amount", unit: "€", value: null, words: "", says: "", choices: [] }, { id: "said", name: "What was said", type: "text", unit: "", value: null, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: there ? ["dry"] : null, words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "areas", name: "Areas", type: "choices", unit: "", value: null, words: "", says: "", choices: [{ id: "face", name: "Face" }, { id: "hands", name: "Hands" }] }, { id: "photo", name: "Photo", type: "yes-no", unit: "", value: null, words: "", says: "", choices: [] }, { id: "used", name: "Used", type: "supply", unit: "", value: null, words: "2 gloves", says: "", choices: [] }], ties: [] }, mock.rowMore)
         }
         function answerOf(kind, asked) {
             if (kind === "clients-view")
@@ -124,7 +126,7 @@ Item {
             if (kind === "client-row")
                 return mock.row(asked)
             if (kind === "client-note")
-                return { client: asked.client, id: asked.id, title: "First visit", text: "Agreed.\n", folder: mock.noteFolder, health: mock.noteHealth, generation: "7" }
+                return { client: asked.client, id: asked.id, title: "First visit", text: mock.noteText, folder: mock.noteFolder, health: mock.noteHealth, generation: "7" }
             if (kind === "clients-search")
                 return { words: asked.words, found: asked.words === "nothing" ? [] : asked.words === "agreed" ? [{ client: "c-1", name: "Marie Exemple", place: "A note", line: "Agreed.", opens: "note", kind: "", id: "n-1" }] : [{ client: "c-1", name: "Marie Exemple", place: "Treatment of 3 November", line: "Peeling", opens: "row", kind: "treatment", id: "r-1" }], damaged: 0, problem: "" }
             if (kind === "clients-count-form")
@@ -139,12 +141,26 @@ Item {
                 return JSON.parse(mock.settings("clients"))
             return {}
         }
+        // As asked.rs: the answer last made for the same question at once, then the new one, said
+        // when it changed, or whatever it is.
+        property var answers: ({})
+        function asked(kind, args, said) {
+            const key = kind + " " + args
+            const kept = mock.answers[key] || ""
+            Qt.callLater(() => {
+                const answer = JSON.stringify(mock.answerOf(kind, JSON.parse(args || "{}")))
+                if (!said && answer === mock.answers[key])
+                    return
+                mock.answers[key] = answer
+                mock.answered(key, answer)
+            })
+            return kept
+        }
         function ask(kind, args) {
-            Qt.callLater(() => mock.answered(kind + " " + args, JSON.stringify(mock.answerOf(kind, JSON.parse(args || "{}")))))
-            return ""
+            return mock.asked(kind, args, false)
         }
         function askSaid(kind, args) {
-            return mock.ask(kind, args)
+            return mock.asked(kind, args, true)
         }
         function clientAct(token, act, json) {
             mock.calls.push({ act: act, args: JSON.parse(json) })
@@ -244,6 +260,9 @@ Item {
             mock.fileMore = {}
             mock.rowNow = ""
             mock.noteHealth = false
+            mock.noteText = "Agreed.\n"
+            mock.today = "2026-12-30"
+            mock.answers = {}
             mock.settingsNow = {}
             mock.written = []
             mock.made = { folders: [{ id: "consents", name: "Consents", parent: "", removed: false }], kinds: mock.kinds(), starts: [{ id: "beauty", name: "Beauty care", about: "Treatments and consents" }], types: [{ id: "line", name: "A line" }, { id: "number", name: "A number" }, { id: "choice", name: "One choice" }, { id: "choices", name: "Several choices" }] }
@@ -1326,7 +1345,7 @@ Item {
         // A mark taken off a record changed elsewhere meanwhile: refused; what arrived shows where nothing was typed, what was
         // typed stays, and the mark is ticked again, to be taken off over what is now in sight.
         function test_a_record_changed_elsewhere_is_saved_by_a_second_save() {
-            const held = (services, said, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: "", says: "", choices: [] }, { id: "said", name: "Said", type: "text", unit: "", value: said, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "price", name: "Price", type: "line", unit: "", value: said, words: "", says: "", choices: [] }]
+            const held = (services, said, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: services, says: "", choices: [] }, { id: "said", name: "Said", type: "text", unit: "", value: said, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "price", name: "Price", type: "line", unit: "", value: said, words: "", says: "", choices: [] }]
             mock.rowMore = { health: true, read: "5" }
             mock.rowFields = held("Peeling", "Calm.", "dry")
             const page = made()
@@ -1348,11 +1367,61 @@ Item {
             compare([services.text, box.checked], ["Peeling, a page of it", true], "what was typed stays, the mark is back")
             compare([one(fields()[1], "clientFieldText").written(), one(fields()[2], "clientFieldChoice").currentText, one(fields()[3], "clientFieldLine").text], ["A diagnosis.", "Oily", "A diagnosis."], "what arrived shows")
             compare(one(overlay(), "clientRowDay").date, "2026-11-05")
+            compare(all(overlay(), "clientFieldNow").map(l => l.text), ["clients-field-now: Mask"], "what it holds now is said under what was typed there")
             tap(box)
             pressed("dialogMain")
             tryVerify(() => all(overlay(), "clientField").length === 0, 2000, "written")
             compare([mock.calls[1].args.health, mock.calls[1].args.generation, mock.calls[1].args.fields.services], [false, "6", "Peeling, a page of it"])
             compare([Object.keys(mock.calls[1].args.fields), mock.calls[1].args.day], [["services"], undefined], "nothing that arrived is sent back")
+        }
+        // What arrived can only be read here: what was typed stays in sight, to be copied.
+        function test_what_was_typed_stays_in_a_record_read_only_now() {
+            const held = (services, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: services, says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: skin, says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "said", name: "Said", type: "text", unit: "", value: "Calm.", words: "Calm.", says: "", choices: [] }]
+            mock.rowMore = { health: true, read: "5" }
+            mock.rowFields = held("Peeling", "dry")
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            tryVerify(() => all(overlay(), "clientField").length === 3, 3000)
+            const services = one(overlay(), "clientFieldLine")
+            services.text = "Peeling, a page of it"
+            services.textEdited()
+            const skin = one(overlay(), "clientFieldChoice")
+            skin.activated(2)
+            tap(one(overlay(), "healthBox"))
+            mock.rowMore = { health: true, read: "6", read_only: true }
+            mock.rowFields = held("Mask", "dry")
+            mock.rowNow = "6"
+            pressed("dialogMain")
+            tryVerify(() => all(overlay(), "clientFieldFixed").length === 3, 2000)
+            compare(all(overlay(), "clientFieldFixed").map(f => f.text), ["Peeling, a page of it", "Oily", "Calm."])
+            verify(all(overlay(), "clientFieldFixed").every(f => f.selectByMouse))
+            compare(all(overlay(), "clientFieldNow").map(l => l.text), ["clients-field-now: Mask", "clients-field-now: dry"])
+            verify(!one(overlay(), "dialogMain").enabled)
+            compare(all(overlay(), "dialogProblem").length, 0, "nothing says that Save writes it")
+        }
+        // Opened again, a record and a note show what they hold now, and a new record begins today,
+        // whatever this device last showed of them.
+        function test_a_form_opened_again_shows_what_is_kept_now() {
+            const held = services => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: "", says: "", choices: [] }]
+            const opened = (show, name, wanted, read) => {
+                show()
+                tryVerify(() => all(overlay(), name).length === 1, 3000)
+                wait(60)
+                compare(read(one(overlay(), name)), wanted)
+                pressed("dialogCancel")
+                tryVerify(() => all(overlay(), name).length === 0, 2000)
+            }
+            const page = made()
+            // Each round after the other forms: the answer last made for a question is not that of the last one asked.
+            for (const [services, day, text] of [["Peeling", "2026-12-30", "Agreed."], ["Mask", "2026-12-31", "Agreed.\n\nTwice."]]) {
+                mock.rowFields = held(services)
+                mock.today = day
+                mock.noteText = text + "\n"
+                opened(() => page.openRow("c-1", "treatment", "r-1", null), "clientFieldLine", services, f => f.text)
+                opened(() => page.openRow("c-1", "treatment", "", null), "clientRowDay", day, f => f.date)
+                opened(() => page.openNote("c-1", "n-1", ""), "clientNoteText", text, f => f.written().trim())
+                opened(() => page.openNote("c-1", "n-2", ""), "clientNoteText", text, f => f.written().trim())
+            }
         }
         // Refused for something else while the record moves: the version read stays the one in sight.
         function test_another_refusal_reads_no_newer_version() {

@@ -925,8 +925,8 @@ fn a_folder_the_files_already_name_is_marked() {
     note("letters");
     record::change(&door, &client, &record::Change { own_folders: vec![("x-rays".into(), Some(template::FolderDef { name: "X-rays".into(), parent: "scans".into(), ..Default::default() }))], ..Default::default() }).unwrap();
     note("x-rays");
-    let used = file::folders_in_use(&door).unwrap();
-    assert_eq!(used, [plain.as_str(), "letters", "scans"].map(str::to_string).into());
+    let used = file::in_use(&door).unwrap();
+    assert_eq!(used.folders, [plain.as_str(), "letters", "scans"].map(str::to_string).into());
     let path = config_file("folder-named-again");
     let before = std::fs::read_to_string(&path).unwrap_or_default();
     for name in ["Letters", "Scans"] {
@@ -940,6 +940,43 @@ fn a_folder_the_files_already_name_is_marked() {
     assert_eq!([now.folder["plans"].health, now.folder["letters"].health, now.folder[&plain].health], [false, true, true]);
     assert_eq!(said, [now.folder[&plain].name.clone()]);
     assert!(file::holds_health(&door, &client, &now).unwrap());
+}
+
+/// The same of a kind of record and of a field, added by hand or brought by a start: what the
+/// records fill stays health, what was added marked and said; for an agent, refused.
+#[test]
+fn a_kind_or_a_field_the_records_already_fill_is_marked() {
+    let door = Memory::new();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("skin", "eczema".into())]), &marked("field")).unwrap();
+    let used = file::in_use(&door).unwrap();
+    assert_eq!(used.records, [("visit".to_string(), ["skin".to_string()].into())].into());
+    let path = config_file("kind-named");
+    let before = std::fs::read_to_string(&path).unwrap_or_default();
+    let refuse = template::Named::Refuse;
+    assert_eq!(template::add_kind_beside(&path, "Visit", &used, refuse), Err(template::KIND_NAMED.to_string()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), before);
+    template::add_kind_beside(&path, "Order", &used, refuse).unwrap();
+    template::add_kind_beside(&path, "Visit", &used, template::Named::Mark).unwrap();
+    assert!(settings(&path).kind["visit"].health && !settings(&path).kind["order"].health);
+    // The kind's mark taken off by the person: the field's doubt is its own.
+    template::set_kind(&path, "visit", &template::KindChange { health: Some(false), ..Default::default() }).unwrap();
+    assert_eq!(template::add_field_beside(&path, "visit", "Skin", "line", &used, refuse), Err(template::FIELD_NAMED.to_string()));
+    template::add_field_beside(&path, "visit", "Time", "number", &used, refuse).unwrap();
+    template::add_field_beside(&path, "visit", "Skin", "line", &used, template::Named::Mark).unwrap();
+    let now = settings(&path);
+    assert!(now.kind["visit"].field["skin"].health && !now.kind["visit"].field["time"].health);
+    assert!(file::holds_health(&door, &client, &now).unwrap());
+    // A start: its kind, and its field no start marks, each said.
+    let path = config_file("kind-named-start");
+    template::start_from(&path, "beauty", "en").unwrap();
+    let (kind, field) = settings(&path).kind.into_iter().filter(|(_, k)| !k.health).find_map(|(id, k)| Some((id, k.field.into_iter().find(|(_, f)| !f.health)?.0))).expect("a field no start marks");
+    let used = template::InUse { records: [(kind.clone(), [field.clone()].into())].into(), ..Default::default() };
+    let path = config_file("kind-named-start-again");
+    let (_, _, said) = template::start_from_beside(&path, "beauty", "en", &used).unwrap();
+    let now = settings(&path).kind[&kind].clone();
+    assert!(now.health && now.field[&field].health);
+    assert_eq!(said, [now.name.clone(), format!("{} · {}", now.name, now.field[&field].name)]);
 }
 
 /// What this device's template does not have, or does not read, cannot be told free of a mark: the
