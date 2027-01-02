@@ -1108,7 +1108,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 }
 
 /// What a place is, as agents give it in `fields` (`location::Place`).
-const PLACE_SHAPE: &str = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
+const PLACE_SHAPE: &str = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places (any of them will do; on a task \"computer\" too, with a computer), or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
 
 /// The keys a place given as an object may hold: those of `location::Place`.
 const PLACE_KEYS: [&str; 3] = ["mine", "contact", "address"];

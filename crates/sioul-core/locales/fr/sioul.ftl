@@ -2137,6 +2137,7 @@ task-why-no-hours = Aucune heure n’est réglée pour ce type de tâche : le 
 task-why-day-closed = Pas de moment pour elle aujourd’hui : la journée est fermée.
 task-why-place-shut = Pas de moment pour elle aujourd’hui : son lieu n’est pas ouvert assez longtemps dans vos heures.
 task-why-sky = Pas de moment pour elle aujourd’hui : pas assez de jour ou de temps sec dans ses heures.
+task-why-elsewhere = Pas de moment pour elle aujourd’hui : pendant ses heures, vous êtes ailleurs.
 task-why-day-heavy = Pas de moment pour elle aujourd’hui : la journée est déjà assez chargée.
 task-why-too-short = Pas de moment pour elle aujourd’hui : ses heures n’ont pas de moment assez long.
 task-why-day-full = Pas de moment pour elle aujourd’hui : ses heures sont déjà prises.
@@ -8191,6 +8192,8 @@ agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre d
 agent-day-weather = Un agent IA a dit comment est aujourd’hui : { $weather }, à votre demande.
 agent-stopped-said = Un agent IA a laissé votre ligne « Où j’en suis » : « { $text } », à votre demande.
 agent-stopped-done = Un agent IA a retiré votre ligne « Où j’en suis », à votre demande.
+agent-place-said = Un agent a noté où vous êtes en ce moment.
+agent-place-unsaid = Un agent ne dit plus où vous êtes : Sioul suit ce que voient vos appareils.
 agent-day-changed = Un agent IA a changé les repas, les siestes ou la nuit du { $day }, à votre demande.
 # Le menu du temps libre dans la ligne d’état, et le retour.
 free-menu-keep = Garder ma fin habituelle ({ $time })
@@ -11032,6 +11035,8 @@ person-label-place-home = Domicile
 person-label-place-work = Travail
 person-label-place-school = École
 person-label-place-other = Autre
+# Une tâche qui se fait partout où l’un de vos ordinateurs se trouve.
+person-label-place-computer = Avec un ordinateur
 person-label-phone-mobile = Portable
 person-label-phone-home = Domicile
 person-label-phone-work = Travail
@@ -13268,6 +13273,7 @@ rules-type-invoice = Une facture
 rules-type-external-invoice = Une facture d’un autre service
 rules-type-site = Un site
 rules-type-clock = L’horloge
+rules-type-place = Un de vos lieux
 rules-type-none = Sioul
 rules-event-message-arrives = arrive
 rules-event-message-is-sent = est envoyé
@@ -13301,6 +13307,8 @@ rules-event-site-notifies = envoie une notification
 rules-event-clock-moment-begins = un moment de votre journée commence
 rules-event-clock-moment-ends = un moment de votre journée finit
 rules-event-clock-day-comes = un jour commence
+rules-event-place-you-arrive = vous y arrivez
+rules-event-place-you-leave = vous en partez
 rules-field-message-sender = son expéditeur
 rules-field-message-sender-domain = le domaine de son expéditeur
 rules-field-message-from = De
@@ -13652,6 +13660,7 @@ rules-close-all = Tout fermer
 rules-section-message = Courriels
 rules-section-task = Tâches
 rules-section-event = Rendez-vous
+rules-section-place = Vos lieux
 rules-section-note = Notes
 rules-section-contact = Contacts
 rules-section-movement = Mouvements d’argent
@@ -16070,6 +16079,14 @@ rules-field-text-hour = son heure
 rules-field-clock-moment = quel moment
 rules-field-clock-weekday = le jour de la semaine
 rules-field-clock-hour = l’heure où il commence
+rules-field-place-place = quel lieu
+rules-field-task-done-at = où elle peut se faire
+rule-if-task-done-at = { $test ->
+        [exists] qui demande un de vos lieux
+        [missing] qui se fait n’importe où
+        [is-not] qui ne se fait pas à cet endroit : { $value }
+       *[is] qui peut se faire à cet endroit : { $value }
+    }
 rules-field-bookmark-title = son titre
 rules-field-bookmark-folder = son dossier
 rules-field-bookmark-category = l’une de ses catégories

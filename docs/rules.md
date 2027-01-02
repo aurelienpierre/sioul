@@ -551,7 +551,19 @@ Tests: `items_tests::a_call_done_makes_a_task_to_confirm_it_in_writing`, `eachti
 
 Test: `engine_tests::a_page_that_left_by_mail_is_marked_sent_and_its_project_waits`.
 
-**Phase 37 (`PAID_AFTER`, 31 December 2026): a refused payment is followed until it goes through.** `declare::PHASE` is `declare::PAID_AFTER`, 37.
+**Phase 38 (`WHERE`, January 2027): where the person is.** `declare::PHASE` is `declare::WHERE`, 38 ([tasks.md](tasks.md#where-a-task-can-be-done)).
+
+- **A type of its own, `place`**: one object per place of the person's (`sioul:place/me/<id>`) and one for elsewhere (`sioul:place/away`), made from `where.toml` at each pass (`moments::of_places`), once one of their places has a network or a point. Two events, `you-arrive` and `you-leave`, read from what was said or seen, never from what is supposed. One condition, `place`, is or is not one of them.
+- **Once for each stay**: an act is named by the moment the stay began, the same on every device that shares the file. An arrival is told the same day only, never a day late. Leaving counts after ten minutes: a walk to the letterbox is no departure.
+- **A task's `done-at`**: the person's places it can be done at, and `computer` (`objects::mark_done_at`; is, is not, exists, missing).
+- **Off for everybody**: no preset uses either, and the Rules page offers them only once a place has a network or a point, or a rule already reads one (`wiring::places_offered` in the window).
+- **What is kept**: a rule that acts on a place leaves its line in the rules' record, as every act does, with the place's id and the moment. With no such rule nothing is kept.
+- **An agent's rule** never has such a trigger (it must hold to a project), and `preview_rule` refuses one while the person keeps where they are from agents.
+- **Older devices**: a Sioul of phase 37 or before keeps such rules and never runs them.
+
+Tests: `moments::tests::a_place_is_arrived_at_and_left_once`, `moments::tests::a_condition_reads_where_a_task_can_be_done`.
+
+**Phase 37 (`PAID_AFTER`, 31 December 2026): a refused payment is followed until it goes through.** `PAID_AFTER` is 37.
 
 - **One task per sender** (`task/make` · `one-per-sender`, on the preset F.8 `payment-refused-task`): while a task of this rule is open for who sent the message, the message is tied to it (`made`) and makes none. Act `task-joined`, with no Undo. The lines of these acts name the sender by a digest (`Act::sender`): of the domain of their organisation, or of their whole address at a domain millions share, never the address itself.
 - **A message's `refused-payment`** (« exists », « missing »): its sender, proven, has such a task, still open, made for a message that came before this one, and that no rule closed already; and this message states the amount that each notice of the task states, in the same currency (`Act::amount`, kept beside the sender). An amount that either does not say, or another one, may be another payment: the task stays open. Read as a message arrives only: a rule of the fetch, or on another object, that asks for it does not fit (`rules-problem-pair`).

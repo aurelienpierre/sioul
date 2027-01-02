@@ -120,9 +120,13 @@ pub const WHOLE: u32 = 60;
 pub const STEP_MINUTES: u32 = 5;
 
 /// A day's hours for tasks: minutes, by the kinds of hours open then
-/// (several where windows overlap: admin hours within working hours).
+/// (several where windows overlap: admin hours within working hours), each
+/// with where the person usually is then (`Settings::usual_on`: 0 unsaid).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Room(pub Vec<(Area, u32)>);
+pub struct Room(pub Vec<(Area, u32)>, pub Vec<u8>);
+
+/// The usual places a task cannot be done at (`Settings::barred`), a bit each by their number.
+pub type Bars = u64;
 
 impl Room {
     /// Minutes open to something of `kinds`.
@@ -130,22 +134,49 @@ impl Room {
         self.0.iter().filter(|(open, _)| open.meets(kinds)).map(|(_, minutes)| minutes).sum()
     }
 
+    /// Minutes open to something of `kinds`, where the person is not usually at a place of `bars`.
+    pub fn for_task(&self, kinds: Area, bars: Bars) -> u32 {
+        (0..self.0.len()).filter(|&k| self.takes(k, kinds, bars)).map(|k| self.0[k].1).sum()
+    }
+
+    /// Whether its minutes `k` are open to something of `kinds`, at no place of `bars`.
+    pub fn takes(&self, k: usize, kinds: Area, bars: Bars) -> bool {
+        self.0[k].0.meets(kinds) && bars >> self.1.get(k).copied().unwrap_or(0) & 1 == 0
+    }
+
     /// Every minute of it.
     pub fn total(&self) -> u32 {
         self.0.iter().map(|(_, minutes)| minutes).sum()
     }
 
-    /// The minutes of `stretches`, gathered by the kinds open in each.
-    pub fn of(stretches: &[(i64, i64, Area)]) -> Room {
-        let mut room: Vec<(Area, u32)> = Vec::new();
+    /// The minutes of `stretches`, gathered by the kinds open in each, and by where the person
+    /// usually is then (`usual`: `Settings::usual_on`, no two at once).
+    pub fn of(stretches: &[(i64, i64, Area)], usual: &[(i64, i64, u8)]) -> Room {
+        let mut room = Room::default();
+        let mut add = |open: Area, at: u8, seconds: i64| {
+            let minutes = u32::try_from(seconds / 60).unwrap_or(0);
+            match room.0.iter_mut().zip(&room.1).find(|((kinds, _), place)| *kinds == open && **place == at) {
+                Some(((_, found), _)) => *found += minutes,
+                None => {
+                    room.0.push((open, minutes));
+                    room.1.push(at);
+                }
+            }
+        };
         for &(from, to, open) in stretches {
-            let minutes = u32::try_from((to - from) / 60).unwrap_or(0);
-            match room.iter_mut().find(|(kinds, _)| *kinds == open) {
-                Some(found) => found.1 += minutes,
-                None => room.push((open, minutes)),
+            let mut unsaid = to - from;
+            for &(a, b, at) in usual {
+                let inside = b.min(to) - a.max(from);
+                if inside > 0 {
+                    add(open, at, inside);
+                    unsaid -= inside;
+                }
+            }
+            if unsaid > 0 || to == from {
+                add(open, 0, unsaid);
             }
         }
-        Room(room)
+        room
     }
 }
 
@@ -176,7 +207,7 @@ pub fn stretches(windows: &[AdminWindow], date: Date, zone: &TimeZone, anything:
 }
 
 /// `stretches` outside every `busy` span.
-pub fn less(stretches: &[(i64, i64, Area)], busy: &[(i64, i64)]) -> Vec<(i64, i64, Area)> {
+pub fn less<T: Copy>(stretches: &[(i64, i64, T)], busy: &[(i64, i64)]) -> Vec<(i64, i64, T)> {
     let mut out = Vec::new();
     for &(from, to, open) in stretches {
         let mut pieces = vec![(from, to)];
@@ -371,6 +402,15 @@ pub struct Settings {
     /// pause, and the blocks tasks are pinned to. Another day's cooking is
     /// laid before its meal as that day lays it (`laid_on`, R99-6).
     pub held: Vec<(i64, i64)>,
+    /// Where the person is and usually is (`with_stand`); its default knows nothing, and no task's
+    /// place changes anything.
+    pub stand: crate::whereabouts::Stand,
+    /// Where the person is as the plan is made.
+    pub at: crate::whereabouts::Where,
+    /// The places the hours name, by number, 1 the first (`usual_on`).
+    pub spots: Vec<String>,
+    /// Today's hours under way, where the person was seen or said: from, until, and the place's number.
+    pub now_at: Option<(i64, i64, u8)>,
 }
 
 impl Default for Settings {
@@ -394,7 +434,7 @@ impl Settings {
         // What « Ménage » is laid in follows these hours: any hours until they are set (`TaskAreas::of`).
         let areas = TaskAreas { household_hours: hours.household_hours, ..areas };
         // Any week will do: Monday 1 January 2024 to Sunday the 7th.
-        let week = std::array::from_fn(|d| Room::of(&stretches(&windows, Date::constant(2024, 1, 1 + d as i8), &TimeZone::UTC, anything)));
+        let week = std::array::from_fn(|d| Room::of(&stretches(&windows, Date::constant(2024, 1, 1 + d as i8), &TimeZone::UTC, anything), &[]));
         Settings {
             week,
             days: BTreeMap::new(),
@@ -439,12 +479,75 @@ impl Settings {
             held: Vec::new(),
             later_from: BTreeMap::new(),
             later_after: BTreeMap::new(),
+            stand: crate::whereabouts::Stand::default(),
+            at: crate::whereabouts::Where::default(),
+            spots: Vec::new(),
+            now_at: None,
         }
+    }
+
+    /// Where the person usually is in each of their hours (`AdminWindow::place`), and where they are
+    /// now (docs/tasks.md, "Where a task can be done"): a range that names a place takes no step that
+    /// cannot be done there; today, a place seen or said takes the usual one's until the range under
+    /// way ends. Before `with_events`.
+    pub fn with_stand(mut self, stand: crate::whereabouts::Stand, now: &Zoned) -> Settings {
+        self.at = stand.at(now);
+        let mut spots: Vec<String> = Vec::new();
+        let mut number = |place: &str| -> u8 {
+            let at = spots.iter().position(|s| s == place).unwrap_or_else(|| {
+                spots.push(place.to_string());
+                spots.len() - 1
+            });
+            u8::try_from(at + 1).ok().filter(|n| u32::from(*n) < Bars::BITS).unwrap_or(0)
+        };
+        for place in self.windows.iter().filter_map(AdminWindow::usual_place).filter_map(|p| stand.book.resolve_or_away(p)) {
+            number(place);
+        }
+        self.now_at = stand.hours.under_way(now).filter(|_| self.at.how.sure()).map(|until| (now.timestamp().as_second(), until, number(&self.at.place)));
+        self.spots = spots;
+        self.stand = stand;
+        self.week = self.usual_week();
+        self
+    }
+
+    /// Where the person usually is during `date`'s hours: from, until, the place's number, no two at
+    /// once (the first range that names one wins); what was seen or said now before it.
+    fn usual_on(&self, date: Date, zone: &TimeZone) -> Vec<(i64, i64, u8)> {
+        let mut out: Vec<(i64, i64, u8)> = Vec::new();
+        if self.spots.is_empty() {
+            return out;
+        }
+        out.extend(self.now_at);
+        for window in &self.windows {
+            let Some(place) = window.usual_place().and_then(|p| self.stand.book.resolve_or_away(p)) else { continue };
+            let Some(number) = self.spots.iter().position(|s| s == place).and_then(|k| u8::try_from(k + 1).ok()).filter(|n| u32::from(*n) < Bars::BITS) else { continue };
+            let spans: Vec<(i64, i64, u8)> = crate::window::spans_on(std::slice::from_ref(window), date, zone).iter().map(|(a, b)| (a.timestamp().as_second(), b.timestamp().as_second(), number)).collect();
+            out.extend(less(&spans, &out.iter().map(|&(a, b, _)| (a, b)).collect::<Vec<_>>()));
+        }
+        out
+    }
+
+    /// The usual places `task` cannot be done at: none for one that names no place of the person's,
+    /// nor for one that is not negotiable (`firm`), whose day holds wherever they are.
+    pub fn barred(&self, task: &Task, firm: bool) -> Bars {
+        if firm || task.place.mine.is_empty() {
+            return 0;
+        }
+        let unmet = |place: &String| crate::whereabouts::fit(&self.stand.book, &task.place, Some(place), None) == crate::whereabouts::Fit::Unmet;
+        self.spots.iter().enumerate().filter(|(k, place)| *k + 1 < Bars::BITS as usize && unmet(place)).fold(0, |bars, (k, _)| bars | 1 << (k + 1))
+    }
+
+    /// When on `date` the person is usually at a place of `bars`.
+    pub fn barred_on(&self, bars: Bars, date: Date, zone: &TimeZone) -> Vec<(i64, i64)> {
+        if bars == 0 {
+            return Vec::new();
+        }
+        self.usual_on(date, zone).into_iter().filter(|(_, _, at)| bars >> at & 1 == 1).map(|(a, b, _)| (a, b)).collect()
     }
 
     /// The same minutes each weekday, Monday first, open to every task, no pause: for tests and simple plans.
     pub fn flat(minutes: [u32; 7]) -> Settings {
-        let week = minutes.map(|m| if m == 0 { Room::default() } else { Room(vec![(Area::ALL, m)]) });
+        let week = minutes.map(|m| if m == 0 { Room::default() } else { Room(vec![(Area::ALL, m)], vec![0]) });
         Settings { week, pause: 0, ..Settings::default() }
     }
 
@@ -487,7 +590,7 @@ impl Settings {
             let date = Date::constant(2024, 1, 1 + d as i8);
             let mut held = self.needs.busy_on(date, &TimeZone::UTC, &none);
             held.extend(crate::for_you::spans_touching(&self.for_you, &BTreeMap::new(), date, &TimeZone::UTC));
-            Room::of(&less(&stretches(&self.windows, date, &TimeZone::UTC, self.anything), &held))
+            Room::of(&less(&stretches(&self.windows, date, &TimeZone::UTC, self.anything), &held), &self.usual_on(date, &TimeZone::UTC))
         })
     }
 
@@ -637,9 +740,9 @@ impl Settings {
             // The end of work moved by free time today: room for light steps only.
             let extra = self.extra_on(date, &zone, &usual);
             if !extra.is_empty() {
-                self.light_only = Room::of(&less(&extra, &taken)).total();
+                self.light_only = Room::of(&less(&extra, &taken), &[]).total();
             }
-            let room = Room::of(&less(&[usual, extra].concat(), &taken));
+            let room = Room::of(&less(&[usual, extra].concat(), &taken), &self.usual_on(date, &zone));
             self.days.insert(date, room);
         }
         self
@@ -986,10 +1089,10 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
-    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, BTreeMap::new()).with_chain(chain).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins);
+    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, BTreeMap::new()).with_chain(chain).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_stand(crate::whereabouts::Stand::read(mine.places.clone(), config, !mine.unseen), now);
     // Places compared: the words of the open tasks and of the events that point at none; and, once a
     // way is said, located from what Sioul holds already.
-    let words = tasks.iter().filter(|t| t.status.is_open() && t.place.is_empty()).map(|t| t.location.as_str());
+    let words = tasks.iter().filter(|t| t.status.is_open() && !t.place.says_where()).map(|t| t.location.as_str());
     let words = words.chain(events.iter().filter(|e| e.place.as_ref().is_none_or(crate::location::Place::is_empty)).map(|e| e.location.as_str()));
     let known = crate::itinerary::Known::of(mine.names.clone(), config.travel.unknown, words);
     let nowhere = crate::location::Place::default();
@@ -1053,6 +1156,8 @@ pub enum WhyNot {
     Waits,
     /// No hours are ever set for what it is for (on days its office opens).
     NoHours,
+    /// Its hours are spent elsewhere than where it can be done (`AdminWindow::place`).
+    Elsewhere,
     /// The day is closed: a day off, or "Work done".
     DayClosed,
     /// Its office or its place is closed today, or not open long enough in its hours.
@@ -1073,12 +1178,13 @@ pub enum WhyNot {
 }
 
 impl WhyNot {
-    /// Its word, as agents read it: "waits", "no-hours", "day-closed", "place-shut", "sky",
+    /// Its word, as agents read it: "waits", "no-hours", "elsewhere", "day-closed", "place-shut", "sky",
     /// "day-heavy", "too-short", "day-full", "kept-free", "trip".
     pub fn id(self) -> &'static str {
         match self {
             WhyNot::Waits => "waits",
             WhyNot::NoHours => "no-hours",
+            WhyNot::Elsewhere => "elsewhere",
             WhyNot::DayClosed => "day-closed",
             WhyNot::PlaceShut => "place-shut",
             WhyNot::Sky => "sky",
@@ -1304,13 +1410,13 @@ pub struct Cushion {
 /// never a slot. None for a date a tie wrote and whose time passed
 /// (`Task::tie_passed`): nothing presses it, or counts it. No day with hours for it
 /// in the week before says the day: nothing can be laid before its hour anyway.
-fn done_by(task: &Task, minutes: u32, kinds: Area, settings: &Settings, now: i64, zone: &TimeZone) -> Option<Date> {
+fn done_by(task: &Task, minutes: u32, kinds: Area, bars: Bars, settings: &Settings, now: i64, zone: &TimeZone) -> Option<Date> {
     let day = task.due_date()?;
     let Some(at) = task.due_at(zone) else { return Some(day) };
     if task.tie_passed(now, zone) {
         return None;
     }
-    let open = |on: Date| -> Vec<(i64, i64, Area)> { settings.hours_on(on, zone).into_iter().filter(|h| h.2.meets(kinds)).collect() };
+    let open = |on: Date| -> Vec<(i64, i64, Area)> { less(&settings.hours_on(on, zone).into_iter().filter(|h| h.2.meets(kinds)).collect::<Vec<_>>(), &settings.barred_on(bars, on, zone)) };
     let before: i64 = open(day).iter().map(|h| (h.1.min(at) - h.0).max(0)).sum();
     if before >= i64::from(minutes) * 60 {
         return Some(day);
@@ -1337,6 +1443,8 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
     let mut need = 0u32;
     // The hours these tasks can take.
     let mut kinds = Area::default();
+    // The places none of them can be done at.
+    let mut bars = Bars::MAX;
     while let Some(uid) = wanted.pop() {
         if !seen.insert(uid.clone()) {
             continue;
@@ -1347,6 +1455,7 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
         need = need.saturating_add(planned.laid.saturating_sub(held));
         if let Some(task) = tasks.iter().find(|t| t.uid == uid) {
             kinds = kinds.with(settings.usable(task));
+            bars &= settings.barred(task, plan.firm.contains_key(&uid));
         }
         wanted.extend(planned.waits_for.iter().cloned());
         wanted.extend(tasks.iter().filter(|t| t.parent() == Some(uid.as_str())).map(|t| t.uid.clone()));
@@ -1354,7 +1463,7 @@ pub fn cushion(tasks: &[Task], plan: &Plan, settings: &Settings, today: Date, da
     let mut room = 0u32;
     let mut day = today;
     while day <= date {
-        let usual = if settings.closed.contains(&day) { 0 } else { settings.room_on(day).for_kinds(kinds) };
+        let usual = if settings.closed.contains(&day) { 0 } else { settings.room_on(day).for_task(kinds, bars) };
         room = room.saturating_add(if day == today { usual * settings.today_percent / 100 } else { usual });
         let Ok(next) = day.tomorrow() else { break };
         day = next;
@@ -1548,6 +1657,9 @@ struct Rank {
     steady: (u8, usize),
     latest_start: i64,
     priority: u8,
+    /// What can be done where the person is, before what names no place, before what names others;
+    /// the same for all while it is not known where they are.
+    place: crate::whereabouts::Fit,
     unblocks: Reverse<usize>,
     left: u32,
     created: i64,
@@ -1830,12 +1942,14 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let topological = kahn(n, &order_edges, &open, |i| (tasks[i].created, tasks[i].title.clone(), i));
     // The hours each task can take, and a day's room of them on average.
     let usable: Vec<Area> = tasks.iter().map(|t| settings.usable(t)).collect();
-    let weekly: Vec<u32> = usable.iter().map(|&kinds| settings.week.iter().map(|r| r.for_kinds(kinds)).sum()).collect();
+    // The usual places it cannot be done at: hours spent there take none of it.
+    let bars: Vec<Bars> = (0..n).map(|i| settings.barred(tasks[i], edge[i].is_some())).collect();
+    let weekly: Vec<u32> = (0..n).map(|i| settings.week.iter().map(|r| r.for_task(usable[i], bars[i])).sum()).collect();
     let mut latest: Vec<Option<Date>> = vec![None; n];
     // The day a task must be done by, its hour counted (`Task::due_at`): an hour that leaves it
     // no room that morning makes it the day before's. A tie's date past presses nothing. Not
     // negotiable: its edge's day, laid then whatever its hours hold.
-    let due_by: Vec<Option<Date>> = (0..n).map(|i| edge[i].map(|e| e.date).or_else(|| done_by(tasks[i], laid[i], usable[i], settings, moment, &plan_zone))).collect();
+    let due_by: Vec<Option<Date>> = (0..n).map(|i| edge[i].map(|e| e.date).or_else(|| done_by(tasks[i], laid[i], usable[i], bars[i], settings, moment, &plan_zone))).collect();
     for &i in topological.iter().rev() {
         let mut finish = due_by[i];
         for &s in &order_edges[i] {
@@ -1891,6 +2005,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Today's order as first planned, in a steady plan: each kept task's place.
     let kept_at: BTreeMap<&str, usize> = settings.kept.iter().enumerate().map(|(k, uid)| (uid.as_str(), k)).collect();
     let must_start_today = |i: usize| latest[i].is_some_and(|d| d <= today);
+    // Where the person is, as the plan reads it: no device asked, so « with a computer » orders nothing.
+    let here = crate::whereabouts::Here { at: settings.at.clone(), book: settings.stand.book.clone(), computer: None };
     let rank = |i: usize| Rank {
         set_aside: ties[i].put_off,
         waiting: column(i) == Column::Waiting,
@@ -1908,6 +2024,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         latest_start: latest[i].map_or(i64::MAX, day_number),
         unblocks: Reverse(unblocks[i]),
         priority: if tasks[i].priority == 0 { 5 } else { tasks[i].priority },
+        place: here.fit(&tasks[i].place),
         left: left[i],
         created: tasks[i].created,
         title: tasks[i].title.to_lowercase(),
@@ -1983,7 +2100,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let aside_streams: BTreeSet<usize> = (0..n).filter(|&i| set_aside.contains(&tasks[i].uid)).map(|i| stream[i]).collect();
     let not_aside = |i: &&usize| !set_aside.contains(&tasks[**i].uid);
     // The next step: it keeps part of today (below), so that Now and the day agree.
-    let next: Option<usize> = ready.iter().filter(not_aside).find(|&&i| !aside_streams.contains(&stream[i])).or_else(|| ready.iter().find(not_aside)).copied();
+    // One held back by its place is none: Now offers it nowhere but there.
+    let not_away = |i: &&usize| !here.holds_back(&tasks[**i].place);
+    let next: Option<usize> = ready.iter().filter(not_aside).filter(not_away).find(|&&i| !aside_streams.contains(&stream[i])).or_else(|| ready.iter().filter(not_aside).find(not_away)).or_else(|| ready.iter().find(not_aside)).copied();
 
     // The plan's order, then the days: first days with room, after what each waits for.
     let best_open = best_of(&(0..n).filter(|&i| open[i]).collect::<Vec<_>>());
@@ -2009,6 +2128,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         if day == today {
             kept.push((i64::MIN, moment));
         }
+        kept.extend(settings.barred_on(bars[i], day, &plan_zone));
         let runs: Vec<(i64, i64, Area)> = less(&settings.hours_on(day, &plan_zone).into_iter().filter(|h| h.2.meets(usable[i])).collect::<Vec<_>>(), &kept);
         let open = settings.open_in(tasks[i], &followed[i], day, &plan_zone, &runs, waive_sky);
         let minutes = if whole { longest_run(&open) / 60 } else { open.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>() };
@@ -2189,7 +2309,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             // A cooking longer than its meal's getting-ready time: the rest takes that day's room.
             let mut owed = cooking_outside[i];
             let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
-            for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(usable[i])) {
+            for k in (0..room.0.len()).filter(|&k| room.takes(k, usable[i], bars[i])) {
                 let take = owed.min(room.0[k].1.saturating_sub(taken[k]));
                 taken[k] += take;
                 owed -= take;
@@ -2209,7 +2329,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let room = settings.room_on(day);
             let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
             let mut owed = minutes + settings.pause;
-            for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(usable[i])) {
+            for k in (0..room.0.len()).filter(|&k| room.takes(k, usable[i], bars[i])) {
                 let take = room.0[k].1.saturating_sub(taken[k]).min(owed);
                 taken[k] += take;
                 owed -= take;
@@ -2261,12 +2381,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let mut kept = settings.kept_on(today, &plan_zone, today);
                 kept.push((i64::MIN, moment));
                 kept.push((until, i64::MAX));
+                kept.extend(settings.barred_on(bars[i], today, &plan_zone));
                 let runs = less(&settings.hours_on(today, &plan_zone).into_iter().filter(|h| h.2.meets(kinds)).collect::<Vec<_>>(), &kept);
                 u32::try_from(runs.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0)
             };
             let left_before = |kinds: Area, taken: &[u32]| -> u32 {
                 let before = hours_before(kinds).saturating_sub(dated_used);
-                let free: u32 = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).map(|k| room.0[k].1.saturating_sub(taken[k])).sum();
+                let free: u32 = (0..room.0.len()).filter(|&k| room.takes(k, kinds, bars[i])).map(|k| room.0[k].1.saturating_sub(taken[k])).sum();
                 before.min(free)
             };
             // Its office's or its place's hours still bind it (places §5): laid while open, or kept
@@ -2283,7 +2404,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let kinds = if own || !fits { usable[i] } else { Area::ALL };
             // Past the budgets: the day's weather, its costs, its heavy count.
             let percent = settings.today_percent;
-            let free_today: u32 = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).map(|k| (room.0[k].1 * percent / 100).saturating_sub(taken[k])).sum();
+            let free_today: u32 = (0..room.0.len()).filter(|&k| room.takes(k, kinds, bars[i])).map(|k| (room.0[k].1 * percent / 100).saturating_sub(taken[k])).sum();
             let mut waived = free_today < minutes || (heavy[i] && heavy_used.get(&today).copied().unwrap_or(0) >= settings.heavy_today);
             if let Some(limit) = capacity.day_limit(today, percent as f32 / 100.0) {
                 let mut held = capacity.held.get(&today).copied().unwrap_or([0.0; 5]);
@@ -2293,7 +2414,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             }
             let mut owed = minutes + settings.pause;
             // The hours open to fewer kinds first, once « Ménage » has hours: those it shares stay for the chores.
-            let mut open_to_it: Vec<usize> = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).collect();
+            let mut open_to_it: Vec<usize> = (0..room.0.len()).filter(|&k| room.takes(k, kinds, bars[i])).collect();
             if settings.hours.household_hours {
                 open_to_it.sort_by_key(|&k| room.0[k].0.count());
             }
@@ -2315,9 +2436,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             out.dated_tight[i] = !fits;
             if !fits {
                 // Its hours before the hour it is asked by, nothing laid in them.
-                let all = room.0.iter().filter(|r| r.0.meets(usable[i])).map(|r| r.1).sum::<u32>().min(hours_before(usable[i]));
+                let all = room.for_task(usable[i], bars[i]).min(hours_before(usable[i]));
+                // Long enough, were the person where it is done.
+                let away = bars[i] != 0 && all < minutes && room.for_kinds(usable[i]) >= minutes;
                 out.why[i] = Some(if !place_holds {
                     WhyNot::PlaceShut
+                } else if away {
+                    WhyNot::Elsewhere
                 } else if all < minutes {
                     WhyNot::TooShort
                 } else {
@@ -2373,7 +2498,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let room = settings.room_on(today);
                 let taken = used.entry(today).or_insert_with(|| vec![0; room.0.len()]);
                 let mut owed = minutes_all + settings.pause;
-                for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(usable[i])) {
+                for k in (0..room.0.len()).filter(|&k| room.takes(k, usable[i], bars[i])) {
                     let take = room.0[k].1.saturating_sub(taken[k]).min(owed);
                     taken[k] += take;
                     owed -= take;
@@ -2389,10 +2514,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 continue;
             }
             // The most room a day it can go on has for it: its kinds' hours, on its office's days.
-            let biggest = (0..7).filter(|&d| !tasks[i].office_hours || office_days[i][d]).map(|d| settings.week[d].for_kinds(usable[i])).max().unwrap_or(0);
+            let biggest = (0..7).filter(|&d| !tasks[i].office_hours || office_days[i][d]).map(|d| settings.week[d].for_task(usable[i], bars[i])).max().unwrap_or(0);
             // No hours ever for what it is for (on days its office opens): it waits for none.
             if biggest == 0 {
-                out.why[i] = Some(WhyNot::NoHours);
+                let elsewhere = bars[i] != 0 && settings.week.iter().any(|room| room.for_kinds(usable[i]) > 0);
+                out.why[i] = Some(if elsewhere { WhyNot::Elsewhere } else { WhyNot::NoHours });
                 (out.start[i], out.finish[i]) = (out.start[i].or(Some(earliest)), Some(earliest));
                 continue;
             }
@@ -2507,7 +2633,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     let percent = if day == today { settings.today_percent } else { 100 };
                     let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
                     // The hours of its kinds, those open to fewer kinds first: overlaps stay for either.
-                    let mut kinds: Vec<usize> = (0..room.0.len()).filter(|&k| room.0[k].0.meets(usable[i])).collect();
+                    let mut kinds: Vec<usize> = (0..room.0.len()).filter(|&k| room.takes(k, usable[i], bars[i])).collect();
                     kinds.sort_by_key(|&k| room.0[k].0.count());
                     let free_in = |k: usize, taken: &[u32]| (room.0[k].1 * percent / 100).saturating_sub(taken[k]);
                     // Room for the step and the pause after it; the day's first step may fill its
@@ -2607,8 +2733,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     }
                     if day == today {
                         let all = kinds.iter().map(|&k| room.0[k].1 * percent / 100).sum::<u32>().saturating_sub(way);
+                        let away = bars[i] != 0 && all < need && room.for_kinds(usable[i]) * percent / 100 >= need;
                         out.why[i] = Some(if held_by_hours && part == 0 {
                             WhyNot::DayHeavy
+                        } else if away {
+                            WhyNot::Elsewhere
                         } else if all < need {
                             WhyNot::TooShort
                         } else if still_open >= need && (first || !alone) {
@@ -3532,7 +3661,7 @@ mod tests {
         let settings = Settings::default();
         let at = |text: &str| text.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap().timestamp().as_second();
         // Tuesday, its hours from 9:00.
-        let by = |due: &str, minutes: u32| done_by(&Task { due: due.into(), ..task("t", minutes) }, minutes, Area::ALL, &settings, at("2026-10-05T08:00"), &zone);
+        let by = |due: &str, minutes: u32| done_by(&Task { due: due.into(), ..task("t", minutes) }, minutes, Area::ALL, 0, &settings, at("2026-10-05T08:00"), &zone);
         assert_eq!(by("2026-10-06", 60), Some(day("2026-10-06")), "a day alone");
         assert_eq!(by("2026-10-06T09:30", 30), Some(day("2026-10-06")), "half an hour holds it");
         assert_eq!(by("2026-10-06T09:30", 60), Some(day("2026-10-05")), "an hour does not: the day before");
@@ -3543,8 +3672,8 @@ mod tests {
         assert_eq!(by("2026-10-11T10:00", 60), Some(day("2026-10-09")));
         // A tie's date, its time past: no date to press.
         let tied = Task { due: "2026-10-05T07:00".into(), due_written: "2026-10-05T07:00".into(), occurrence: "20261005T050000Z".into(), ..task("t", 30) };
-        assert_eq!(done_by(&tied, 30, Area::ALL, &settings, at("2026-10-05T08:00"), &zone), None);
-        assert_eq!(done_by(&tied, 30, Area::ALL, &settings, at("2026-10-05T06:00"), &zone), Some(day("2026-10-02")), "to come: the Friday before, a Monday at 7:00");
+        assert_eq!(done_by(&tied, 30, Area::ALL, 0, &settings, at("2026-10-05T08:00"), &zone), None);
+        assert_eq!(done_by(&tied, 30, Area::ALL, 0, &settings, at("2026-10-05T06:00"), &zone), Some(day("2026-10-02")), "to come: the Friday before, a Monday at 7:00");
     }
 
     /// The plan orders by the hour: the same day, the task whose hour leaves no room comes
@@ -3848,7 +3977,7 @@ mod tests {
 
 
     fn window(day: &str, start: &str, end: &str, kind: &str) -> AdminWindow {
-        AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()) }
+        AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()), place: None }
     }
 
     #[test]
@@ -3886,7 +4015,7 @@ mod tests {
 
     #[test]
     fn meals_and_naps_are_kept_free() {
-        let windows: Vec<AdminWindow> = ["monday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let windows: Vec<AdminWindow> = ["monday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
         let plain = Settings::of_hours(&windows, TaskAreas::usual());
         assert_eq!(plain.week[0].total(), 8 * 60);
         // Lunch kept from 12:10 (getting it ready) to 13:00, a nap from 14:00 to 14:35: 85 minutes fewer.
@@ -3907,7 +4036,7 @@ mod tests {
     /// event; on its days only.
     #[test]
     fn a_time_for_you_is_kept_free_of_tasks() {
-        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
         // From 15:30 to 17:30 on Mondays: half an hour after work, an hour and a half inside it.
         let list = vec![crate::for_you::ForYou { id: "m".into(), from: "15:30".into(), to: "17:30".into(), days: [true, false, false, false, false, false, false], ..crate::for_you::ForYou::default() }];
         let usual = Settings::of_hours(&windows, TaskAreas::usual()).with_for_you(&list, &BTreeMap::new());
@@ -3940,7 +4069,7 @@ mod tests {
     /// once; the rest of the day goes around it.
     #[test]
     fn a_meal_started_now_moves_the_rest_of_the_day() {
-        let windows: Vec<AdminWindow> = ["monday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let windows: Vec<AdminWindow> = ["monday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
         let needs = crate::needs::Needs { meals_on: true, ..crate::needs::Needs::default() };
         let now: Zoned = "2026-10-05T15:00[Europe/Paris]".parse().unwrap();
         let before = Settings::of_hours(&windows, TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_days(crate::needs::Days::default()).with_events(&now, &[]);
@@ -3959,7 +4088,7 @@ mod tests {
     /// that day's events; a meal the chain took out gives its time back.
     #[test]
     fn the_plan_follows_a_meal_moved_by_the_chain() {
-        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("18:00".into()), minutes: 0, kind: None }).collect();
+        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("18:00".into()), minutes: 0, kind: None, place: None }).collect();
         let needs = crate::needs::Needs { meals_on: true, naps_on: true, ..crate::needs::Needs::default() }.with_chain(crate::needs::ChainRules::shipped());
         let now: Zoned = "2026-10-05T13:40[Europe/Paris]".parse().unwrap();
         let stamp = |text: &str| format!("{text}[Europe/Paris]").parse::<Zoned>().unwrap().timestamp().as_second();
@@ -3982,7 +4111,7 @@ mod tests {
     #[test]
     fn a_day_s_own_meals_and_naps_in_the_plan() {
         // Work 9:00–17:00 on Tuesdays and Wednesdays; lunch kept 12:10–13:00, a nap 14:00–14:35.
-        let windows: Vec<AdminWindow> = ["tuesday", "wednesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let windows: Vec<AdminWindow> = ["tuesday", "wednesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
         let needs = crate::needs::Needs { meals_on: true, naps_on: true, ..crate::needs::Needs::default() };
         let now: Zoned = "2026-10-05T08:00[Europe/Paris]".parse().unwrap();
         let (tuesday, wednesday): (Date, Date) = ("2026-10-06".parse().unwrap(), "2026-10-07".parse().unwrap());
@@ -4442,7 +4571,7 @@ mod tests {
     /// they are set, a chore takes any hours, as before.
     #[test]
     fn a_chore_is_laid_in_the_hours_of_household_alone() {
-        let window = |day: &str, start: &str, end: &str, kind: Option<&str>| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(str::to_string) };
+        let window = |day: &str, start: &str, end: &str, kind: Option<&str>| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(str::to_string), place: None };
         let words = crate::words::Words::builtin();
         let chore = Task { categories: vec!["vaisselle".into()], ..Task::default() };
         let work = Task { area: "work".into(), ..Task::default() };

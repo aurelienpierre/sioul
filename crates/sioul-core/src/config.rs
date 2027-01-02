@@ -1251,6 +1251,10 @@ pub struct PlanningSettings {
     /// "A steady plan"). An older Sioul ignores the key.
     #[serde(default)]
     pub pace: Option<String>,
+    /// Where the person usually is outside their hours ("home", `me/<id>`; `[[window]] place` says
+    /// it within them): what Now supposes then, never more (`whereabouts::Hours`). None: unsaid.
+    #[serde(default)]
+    pub outside_place: Option<String>,
 }
 
 impl PlanningSettings {
@@ -2201,6 +2205,12 @@ pub struct McpSettings {
     /// of 23 December 2026, review 15 R15-7). Reading them needs nothing.
     #[serde(default)]
     pub share_availability: bool,
+    /// Where the person is now, and what recognises their places (their
+    /// networks, their points): given to agents unless set to false
+    /// (`agents::Access::whereabouts`). Closed, an agent's plan is the one
+    /// of somebody who was not seen, and it says nothing of where they are.
+    #[serde(default)]
+    pub whereabouts: Option<bool>,
 }
 
 impl McpSettings {
@@ -2214,7 +2224,7 @@ impl McpSettings {
 #[allow(clippy::derivable_impls)]
 impl Default for McpSettings {
     fn default() -> Self {
-        McpSettings { open_unsaid: false, earlier_said: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
+        McpSettings { open_unsaid: false, earlier_said: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false, whereabouts: None }
     }
 }
 
@@ -4038,6 +4048,30 @@ pub struct WindowValue {
     /// Older form of the end, read and not written.
     #[serde(default)]
     pub minutes: u32,
+    /// Where the person usually is then (`AdminWindow::place`): None, as the range had it (a
+    /// writer that knows nothing of it takes nothing away); "" takes it off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+}
+
+/// Where the person usually is during each of `windows`: what it says; where it says nothing
+/// (None), what the file had (`tables`) for the same range, or for the one it was before its start
+/// or its end moved (the day's ranges that are no longer there, as many as there are new ones).
+fn window_places<'a>(tables: impl Iterator<Item = &'a Table>, windows: &[WindowValue]) -> Vec<Option<String>> {
+    type Range = (String, String, String);
+    let text = |t: &Table, key: &str| t.get(key).and_then(Item::as_str).unwrap_or_default().trim().to_string();
+    let new: Vec<Range> = windows.iter().map(|w| (w.day.trim().to_lowercase(), w.start.trim().to_string(), w.end.trim().to_string())).collect();
+    let had: Vec<(Range, String)> = tables.map(|t| ((text(t, "day").to_lowercase(), text(t, "start"), text(t, "end")), text(t, "place"))).collect();
+    let moved = |day: &str| -> Option<Vec<(usize, &str)>> {
+        let gone: Vec<&str> = had.iter().filter(|(range, _)| range.0 == day && !new.contains(range)).map(|(_, place)| place.as_str()).collect();
+        let come: Vec<usize> = (0..new.len()).filter(|&i| new[i].0 == day && !had.iter().any(|(range, _)| *range == new[i])).collect();
+        (gone.len() == come.len()).then(|| come.into_iter().zip(gone).collect())
+    };
+    let kept = |i: usize| match had.iter().find(|(range, _)| *range == new[i]) {
+        Some((_, place)) => Some(place.clone()),
+        None => moved(&new[i].0)?.into_iter().find(|(at, _)| *at == i).map(|(_, place)| place.to_string()),
+    };
+    windows.iter().enumerate().map(|(i, w)| w.place.clone().or_else(|| kept(i)).map(|p| p.trim().to_string()).filter(|p| !p.is_empty())).collect()
 }
 
 impl SettingValue {
@@ -4258,7 +4292,8 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
             // written once. Up to Sioul 0.2.5 a day kept its first range alone here,
             // and a second range saved in the window was lost.
             let mut seen: Vec<(String, String, String, u32)> = Vec::new();
-            for w in windows {
+            let places = window_places(doc.get(table_key).and_then(Item::as_array_of_tables).into_iter().flat_map(ArrayOfTables::iter).filter(|t| kind.is_empty() || kind_of(t) == kind), windows);
+            for (w, place) in windows.iter().zip(places) {
                 let same = (w.day.trim().to_lowercase(), w.start.trim().to_string(), w.end.trim().to_string(), w.minutes);
                 if seen.contains(&same) {
                     continue;
@@ -4274,6 +4309,9 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
                 }
                 if kind == "admin" || kind == "leisure" {
                     table["kind"] = value(kind);
+                }
+                if let Some(place) = place {
+                    table["place"] = value(place);
                 }
                 tables.push(table);
             }
@@ -5742,7 +5780,7 @@ reach = \"write\"
         let older: Older = toml::from_str(&text).unwrap();
         assert_eq!((older.language.as_deref(), older.windows.len()), (Some("fr"), 0));
         set_value(&path, "language", &SettingValue::Text("en".into())).unwrap();
-        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0, place: None }])).unwrap();
         assert_eq!(Config::load(&path).unwrap().for_you.len(), 2, "kept");
         // The whole list taken out: no key left.
         set_value(&path, "for_you", &SettingValue::Ints(Vec::new())).unwrap();
@@ -5770,6 +5808,31 @@ reach = \"write\"
         assert_eq!((read.tasks.dry.rain_mm, read.tasks.dry.min_temperature, read.tasks.dry.gusts, read.tasks.dry.rain_chance), (Some(1), Some(-3), None, None));
     }
 
+    /// The usual place of a range of hours: kept when the hours are saved by what says nothing of it
+    /// (the hours' editor), moved with its range, written and taken out by what says it; what is
+    /// outside the hours beside it.
+    #[test]
+    fn a_range_keeps_its_usual_place() {
+        let dir = std::env::temp_dir().join(format!("sioul-range-place-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "case_store = \"~/Notes\"\n").unwrap();
+        let range = |day: &str, start: &str, place: Option<&str>| WindowValue { day: day.into(), start: start.into(), end: "17:00".into(), minutes: 0, place: place.map(Into::into) };
+        let places = || Config::load(&path).unwrap().working_hours().iter().map(|w| format!("{} {} {}", w.day, w.start, w.usual_place().unwrap_or("-"))).collect::<Vec<_>>();
+        let save = |windows: Vec<WindowValue>| set_value(&path, "window", &SettingValue::Windows(windows)).unwrap();
+        save(vec![range("monday", "09:00", Some("work")), range("tuesday", "09:00", Some("me/a"))]);
+        assert_eq!(places(), ["monday 09:00 work", "tuesday 09:00 me/a"]);
+        save(vec![range("monday", "09:00", None), range("tuesday", "10:00", None), range("friday", "09:00", None)]);
+        assert_eq!(places(), ["monday 09:00 work", "tuesday 10:00 me/a", "friday 09:00 -"], "kept, and moved with its range");
+        save(vec![range("monday", "09:00", Some("")), range("tuesday", "10:00", Some("home"))]);
+        assert_eq!(places(), ["monday 09:00 -", "tuesday 10:00 home"], "taken out, changed");
+        set_value(&path, "planning.outside_place", &SettingValue::Text("home".into())).unwrap();
+        assert_eq!(Config::load(&path).unwrap().planning.outside_place.as_deref(), Some("home"));
+        set_value(&path, "planning.outside_place", &SettingValue::Text(String::new())).unwrap();
+        assert_eq!(Config::load(&path).unwrap().planning.outside_place, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn settings_are_written_in_place() {
         let dir = std::env::temp_dir().join(format!("sioul-settings-{}", std::process::id()));
@@ -5779,21 +5842,21 @@ reach = \"write\"
         set_value(&path, "reading.spacing", &SettingValue::Float(1.6)).unwrap();
         set_value(&path, "some_days", &SettingValue::Ints(vec![30, 30, 30, 30, 30, 0, 0])).unwrap();
         set_value(&path, "account.a.shield", &SettingValue::Bool(true)).unwrap();
-        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "tuesday".into(), start: "10:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "tuesday".into(), start: "10:00".into(), end: "17:00".into(), minutes: 0, place: None }])).unwrap();
         // Hours for admin beside working hours: each kind kept when the other is saved.
-        set_value(&path, "window.admin", &SettingValue::Windows(vec![WindowValue { day: "tuesday".into(), start: "18:00".into(), end: "19:00".into(), minutes: 0 }])).unwrap();
+        set_value(&path, "window.admin", &SettingValue::Windows(vec![WindowValue { day: "tuesday".into(), start: "18:00".into(), end: "19:00".into(), minutes: 0, place: None }])).unwrap();
         let both = Config::load(&path).unwrap();
         assert_eq!(both.working_hours().len(), 1);
         assert_eq!(both.week_hours().iter().filter(|w| w.kind() == "admin").count(), 1);
-        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0, place: None }])).unwrap();
         let again = Config::load(&path).unwrap();
         assert_eq!(again.working_hours()[0].day, "monday");
         // A day of two ranges, a lunch between, keeps both; the same range given twice is written once.
-        let range = |start: &str, end: &str| WindowValue { day: "thursday".into(), start: start.into(), end: end.into(), minutes: 0 };
+        let range = |start: &str, end: &str| WindowValue { day: "thursday".into(), start: start.into(), end: end.into(), minutes: 0, place: None };
         set_value(&path, "window", &SettingValue::Windows(vec![range("09:00", "12:00"), range("14:00", "17:00"), range("14:00", "17:00")])).unwrap();
         let split = Config::load(&path).unwrap();
         assert_eq!(split.working_hours().iter().map(|w| (w.start.as_str(), w.end_text())).collect::<Vec<_>>(), vec![("09:00", "12:00".to_string()), ("14:00", "17:00".to_string())]);
-        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0 }])).unwrap();
+        set_value(&path, "window", &SettingValue::Windows(vec![WindowValue { day: "monday".into(), start: "09:00".into(), end: "17:00".into(), minutes: 0, place: None }])).unwrap();
         assert_eq!(again.week_hours().iter().filter(|w| w.kind() == "admin").map(|w| w.start.as_str()).collect::<Vec<_>>(), vec!["18:00"]);
         set_value(&path, "case_store", &SettingValue::Text("~/Notes".into())).unwrap();
         set_value(&path, "reading.size", &SettingValue::Int(18)).unwrap();

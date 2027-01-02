@@ -3203,6 +3203,8 @@ mod tests {
             state.join(sioul_core::overlaps::SET_ASIDE_FILE),
             // Your contacts' places, shared with the settings since 29 December 2026.
             state.join(sioul_core::places::FILE),
+            // Where the person is now, in the time part.
+            state.join(sioul_core::whereabouts::FILE),
             data.join("invoices").join("series").join("this-device.toml"),
             data.join("health-days.toml"),
         ];

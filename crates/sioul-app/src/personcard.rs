@@ -52,7 +52,7 @@ fn reach_shown(reach: &Reach) -> bool {
 
 /// Whether the card shows a place: one whose name or address says something.
 fn place_shown(place: &Place) -> bool {
-    [&place.name, &place.postcode, &place.city, &place.state, &place.country].iter().any(|p| !p.trim().is_empty()) || place.lines.iter().any(|l| !l.trim().is_empty())
+    [&place.name, &place.postcode, &place.city, &place.state, &place.country].iter().any(|p| !p.trim().is_empty()) || place.lines.iter().any(|l| !l.trim().is_empty()) || place.has_sign()
 }
 
 /// A list's entries in the card's order (`order`, then id).
@@ -196,8 +196,9 @@ fn places_written(sent: &Value, before: &BTreeMap<String, Place>) -> Result<BTre
                 city: part_written(&kept.city, &entry["city"]),
                 state: part_written(&kept.state, &entry["state"]),
                 country,
-                ..kept
-            };
+                ..kept.clone()
+            }
+            .moved_from(&kept);
             place_shown(&place).then_some((id, place))
         })
         .collect();

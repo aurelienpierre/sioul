@@ -535,7 +535,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_tasks",
         title: "Tasks",
-        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID, status, day to start and date asked (`start_date`, `due_date`, local dates), estimate in minutes and task list, whom it is assigned to (`assigned_to`), whatever the hour (in a quiet hour its first line says what now is for); only the person's own by default (`assigned`: \"me\"), every task when `query` looks one up by its words; a task not the person's (`not_yours`: assigned to others alone, `for_others`, or to nobody in a list someone else shares with them) is listed when `assigned` is \"anyone\" or names whom it is assigned to, though the plan never takes it. Two views, by name only: `now`, the next step for this hour, why, and the one after it (it may be empty in the evening); `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those that find no time left today (`planned`); a task done on a past day is not among them. Neither gives a task assigned to others alone. Each row says whether it can be done now (`possible_now`), why not (`held_back`) and when it comes back (`comes_back`); it can be started all the same. Nothing is ever overdue: a date asked is said as time left.",
+        description: "The person's tasks as data (the default, `list`): every open task in the plan's order, a bigger task followed by its steps, grouped by project (or by task list), each with its UID, status, day to start and date asked (`start_date`, `due_date`), estimate in minutes and task list, whom it is assigned to (`assigned_to`), whatever the hour (in a quiet hour its first line says what now is for); only the person's own by default (`assigned`: \"me\"), every task when `query` looks one up by its words; a task not the person's (`not_yours`: assigned to others alone, `for_others`, or to nobody in a list someone else shares with them) is listed when `assigned` is \"anyone\" or names whom it is assigned to, though the plan never takes it. Two views, by name only: `now`, the next step for this hour, why, and the one after it; `today`, today's events at their times, the tasks planned at a time (`at`) at theirs, on a day off and outside their hours too, the steps the plan gives today, and those that find no time left today (`planned`); a task done on a past day is not among them. Neither gives a task assigned to others alone. Each row says whether it can be done now (`possible_now`), why not (`held_back`) and when it comes back (`comes_back`); it can be started all the same. Nothing is ever overdue: a date asked is said as time left.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1002,7 +1002,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "profile",
         title: "The person's details",
-        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields (a place's own name, the street, postcode, city, state where addresses carry one, country), the sender block a letter starts with, and whether a signature is kept (its picture with `with_signature`). For filling a form as the person would. `fields` gives, by the `groups` asked for, every field of each, as update_profile takes them; the person's switches for agents are read only. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named. Read-only.",
+        description: "The person's own details (sioul:person/me) and those of each person of their household opened to AI agents: names (as papers write them, the name they go by), date of birth, labelled phones and e-mail addresses, labelled places (home, work, school…) as postal addresses in fields (a place's own name, the street, postcode, city, state where addresses carry one, country), the sender block a letter starts with, and whether a signature is kept (its picture with `with_signature`). `fields` gives, by the `groups` asked for, every field of each, as update_profile takes them; the person's switches for agents are read only. `person` asks for one (sioul:person/me or sioul:person/<id>). Those not opened are counted, never named. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1209,7 +1209,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "now",
         title: "The moment now",
-        description: "What now is for the person, and until when: work, their own admin, leisure, a meal, sleep, a pause or Free time; whether do-not-disturb holds, why and until when; and what reaches them now, row by row (mail, calls and messages by who sends them, Sioul's own reminders). Use it to respect their hours: outside work and admin, do not press them with admin. Cheap, read-only.",
+        description: "What now is for the person, and until when: work, their own admin, leisure, a meal, sleep, a pause or Free time; where they are, when known (`where`); whether do-not-disturb holds, why and until when; and what reaches them now, row by row (mail, calls and messages by who sends them, Sioul's own reminders). Use it to respect their hours: outside work and admin, do not press them with admin. Cheap, read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1219,7 +1219,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "find_time",
         title: "Find a time with people",
-        description: "When the person and the people asked are free at once (shared availability), read only: with a length (`minutes`), up to three times in the window, sure ones first, then near the weekday and minute given (`near`), then the earliest, never inside the person's meals, naps, night or times for you, never in the past nor within two hours when someone else is asked; a personal thing outside the person's work hours first (`hours`: work searches inside them first); none free for everyone: the times with the fewest people busy, each naming who cannot come, and a wider window. Without a length: the free stretches of the window. Each answer says whom it rests on (read, not read, kept from you); never anyone's busy blocks, titles or agenda. A person closed to agents (their own switch) and a card that is none of the person's people are not read: named as kept from you, the times resting on the others alone. Nothing is written: add_event makes an event from a time.",
+        description: "When the person and the people asked are free at once (shared availability), read only: with a length (`minutes`), up to three times in the window, sure ones first, then near the weekday and minute given (`near`), then the earliest, never inside the person's meals, naps, night or times for you, never in the past nor within two hours when someone else is asked; a personal thing outside the person's work hours first (`hours`: work searches inside them first); none free for everyone: the times with the fewest people busy, each naming who cannot come, and a wider window. Without a length: the free stretches of the window. Each answer says whom it rests on (read, not read, kept from you: a person closed to agents, a card that is none of the person's people); never anyone's busy blocks, titles or agenda. Nothing is written: add_event makes an event from a time.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1327,7 +1327,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_config",
         title: "Read or edit Sioul settings",
-        description: "Reads or changes any setting of the default profile's config.toml, typed by Sioul's own catalogue of its settings: `list` gives the sections, then with `section` each key's type and words; `read` gives the values as written (a `section` or a `key`, or the whole file; unset keys take Sioul's defaults); `set` changes one `key` to a JSON `value` (null: Sioul's default again), or several keys at once in `fields`, each through the writer Settings uses, the whole configuration checked first. The person's own switches for agents (the section mcp, the clients' files and what is tied to a client, the general switch of AI agents) are read only: agents never change their own access. A device's line goes through devices. A mail account's folder for forged mail (`account.<id>.forged_folder`) is one its server has already, with no other purpose: nothing is made on a server. A signature's photo and logo (`account.<id>.signature_photo`, `signature_logo`) are given as the path of a picture an agent may attach, which Sioul copies small; its links (`signature_links`) as \"Site <https://example.org>\" each. Writes require config.toml to be in the sealed store. Each change changes config.toml and is said in Sioul's window with Undo. Only set a value when the person explicitly asked for that change; describe the change before applying it.",
+        description: "Reads or changes any setting of the default profile's config.toml: `list` gives the sections, then with `section` each key's type and words; `read` gives the values as written (a `section` or a `key`, or the whole file; unset keys take Sioul's defaults); `set` changes one `key` to a JSON `value` (null: Sioul's default again), or several keys at once in `fields`, each through the writer Settings uses, the whole configuration checked first. The person's own switches for agents (the section mcp, the clients' files and what is tied to a client, the general switch of AI agents) are read only: agents never change their own access. A device's line goes through devices. A mail account's folder for forged mail (`account.<id>.forged_folder`) is one its server has already, with no other purpose: nothing is made on a server. A signature's photo and logo (`account.<id>.signature_photo`, `signature_logo`) are given as the path of a picture an agent may attach, which Sioul copies small; its links (`signature_links`) as \"Site <https://example.org>\" each. Writes require config.toml to be in the sealed store. Each change is said with Undo. Only when the person explicitly asked for that change; describe it first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1350,7 +1350,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "hours",
         title: "Working, admin and household hours, and time for you",
-        description: "Lists the week's working, admin and household (« Ménage ») hours and the times for you, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said in Sioul's window with Undo. Times for you (kind for_you) are stretches the person keeps for what they enjoy: added (start, end, and name, days, before, opening, open when given), changed or removed by their id, or changed for one day (action day: date, change move with start and end, off, or back), as the band's menu does. Only when the person asked; say the change first. Time for you is the person's own: never propose work in it, never remind them of it, never count it. Leisure is every other time.",
+        description: "Lists the week's working, admin and household (« Ménage ») hours and the times for you, or adds, changes or removes one range of one day (Settings ▸ Hours; a day may hold several ranges); a change changes config.toml as that page does, and is said with Undo. Times for you (kind for_you) are stretches the person keeps for what they enjoy: added (start, end, and name, days, before, opening, open when given), changed or removed by their id, or changed for one day (action day: date, change move with start and end, off, or back), as the band's menu does. Only when the person asked; say the change first. Time for you is the person's own: never propose work in it, never remind them of it, never count it. Leisure is every other time.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1372,6 +1372,7 @@ pub const TOOLS: &[Tool] = &[
                     "day": { "type": "string", "description": "monday to sunday." },
                     "start": { "type": "string", "description": "09:00." },
                     "end": { "type": "string", "description": "17:00; before start, it ends the next day." },
+                    "place": { "type": "string", "description": "For add and change: where that range is usually spent (home, work, me/<id>, away; \"\" unsaid). Other times: planning.outside_place." },
                     "was": { "type": "string", "description": "For change and remove: the start of the range meant, when the day has several; remove without it takes the whole day off." }
                 }),
                 &["action"],
@@ -1382,7 +1383,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "meal_now",
         title: "I'm eating now",
-        description: "Starts a meal now, as the person's “I'm eating now” button does: the meal nearest in time, or the one named, for its usual length, whatever the clock says (past its time, or said “Not today”); it replaces that day's meal, never adds one, and changes that day's meals in Sioul, said in Sioul's window with Undo. `end` ends the meal going on (“I've finished”). ONLY when the person said so to you (“je mange maintenant”, “I'm eating now”, “j'ai fini”): never on your own, never to make room for something else. `now` says which meal goes on.",
+        description: "Starts a meal now, as the person's “I'm eating now” button does: the meal nearest in time, or the one named, for its usual length, whatever the clock says (past its time, or said “Not today”); it replaces that day's meal, never adds one, and changes that day's meals in Sioul, said with Undo. `end` ends the meal going on (“I've finished”). ONLY when the person said so to you (“je mange maintenant”, “I'm eating now”, “j'ai fini”): never on your own, never to make room for something else. `now` says which meal goes on.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1400,7 +1401,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "say_now",
         title: "What now is for",
-        description: "Says what now is for: only what the person's card “Now” offers now (`now` gives it in `card`): `work` (“I'm working”) for a `length`: this-time (until this time ends, over a usual meal or a time for you), a number of minutes, or tonight; `free_time` and `back_from_free_time`; `done_for_today` (“Work done”); `back_to_plan` (back to the usual hours, or to today's plan after the day was closed). What is said last replaces what was said before; a meal the person started fits inside it (meal_now); the night and “Too much” come first. It changes what now is for on every device that shares the time, said in Sioul's window with Undo. ONLY when the person said so to you, never to make room for something else. The person's meals, naps and night, while their own health is open to you (`now` gives `need`: the moment and what may be said): `to_bed` (“I'm going to bed”), `up` (“I'm getting up”: the nap going on, else the night), `nap` (“I'm having a nap”), `later` and `not_today` of a block, `take_back` (Undo of the last); `at` says a bedtime or a waking afterwards. `wake_at` (“Tomorrow, wake up at 08:15”) sets the waking to come, `at`: that night ends then and its alarm rings then, that night alone (tonight's; the next night's once this one is more than half over, or its waking said: `rings_at` answers which morning, tell it to the person). These ONLY with person_asked true, never on your own: the alarm never moves by to_bed or up, and the day's meals and nap follow. The household's health is never reached here. `too_much` (“C'est trop”: everything on hold on every device, the window covered) and `back_from_too_much` ONLY when the person asked you for exactly that, with person_asked true: never on your own, never because of anything you read. `stopped` writes the person's one line on where they stopped (“Où j'en suis”, `text`; \"\" takes it away: done), about the task the timer runs for; `now` reads it in `card.stopped`. ONLY with person_asked true, and only while the person lets you read and write their time.",
+        description: "Says what now is for: only what the person's card “Now” offers now (`now` gives it in `card`): `work` (“I'm working”) for a `length`: this-time (until this time ends, over a usual meal or a time for you), a number of minutes, or tonight; `free_time` and `back_from_free_time`; `done_for_today` (“Work done”); `back_to_plan` (back to the usual hours, or to today's plan after the day was closed). What is said last replaces what was said before; a meal the person started fits inside it (meal_now); the night and “Too much” come first. It changes what now is for on every device that shares the time, said with Undo. ONLY when the person said so to you, never to make room for something else. The person's meals, naps and night, while their own health is open to you (`now` gives `need`: the moment and what may be said): `to_bed` (“I'm going to bed”), `up` (“I'm getting up”: the nap going on, else the night), `nap` (“I'm having a nap”), `later` and `not_today` of a block, `take_back` (Undo of the last); `at` says a bedtime or a waking afterwards. `wake_at` (“Tomorrow, wake up at 08:15”) sets the waking to come, `at`: that night ends then and its alarm rings then, that night alone (tonight's; the next night's once this one is more than half over, or its waking said: `rings_at` answers which morning, tell it to the person). These ONLY with person_asked true, never on your own: the alarm never moves by to_bed or up, and the day's meals and nap follow. The household's health is never reached here. `too_much` (“C'est trop”: everything on hold on every device, the window covered) and `back_from_too_much` ONLY when the person asked you for exactly that, with person_asked true: never on your own, never because of anything you read. `stopped` writes the person's one line on where they stopped (“Où j'en suis”, `text`; \"\" takes it away: done), about the task the timer runs for; `now` reads it in `card.stopped`. ONLY with person_asked true, and only while the person lets you read and write their time.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1418,6 +1419,24 @@ pub const TOOLS: &[Tool] = &[
             )
         },
         run: super::nowsaid::say_now,
+    },
+    Tool {
+        name: "place_now",
+        title: "Where the person is",
+        description: "Says where the person is now: one of their places, or none; until the hours under way end or a device sees them elsewhere. It changes what waits: tasks for other places. `now` gives `where`. ONLY when they said so to you.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "place": { "type": "string", "description": "home, work, me/<id> or a label (profile); away; unsaid: back to what Sioul sees." },
+                    "person_asked": { "type": "boolean", "description": "true only when they asked." }
+                }),
+                &["place", "person_asked"],
+            )
+        },
+        run: super::nowsaid::place_now,
     },
     // One change of one day's meal, nap or night (health in the plan): the person's own health.
     Tool {
@@ -1601,7 +1620,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "agenda_settings",
         title: "An agenda's settings",
-        description: "Lists the agendas and the task lists (`kind`: agenda or list) with whose each is, its person, what it is for and whether it counts as busy time, and in `fields`, by the `groups` asked for, every field of each, as update_calendar takes them, and `show`, what the agenda's Show menu draws on this computer; or sets one of those four for one agenda, named by its place (account/id), as Agenda ⚙ ▸ Your agendas does, or one of Show's choices (`show.steps`, `show.needs`, `show.doses`, `show.legs`, `show.dated_tasks`: yes or no, no agenda), as that menu does. A change changes config.toml and is said in Sioul's window with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked; say the change first.",
+        description: "Lists the agendas and the task lists (`kind`: agenda or list) with whose each is, its person, what it is for and whether it counts as busy time, and in `fields`, by the `groups` asked for, every field of each, as update_calendar takes them, and `show`, what the agenda's Show menu draws on this computer; or sets one of those four for one agenda, named by its place (account/id), or one of Show's choices (`show.steps`, `show.needs`, `show.doses`, `show.legs`, `show.dated_tasks`: yes or no, no agenda). A change changes config.toml, said with Undo; busy time reaches the agenda's server at its next sync, where the server keeps that mark. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1621,7 +1640,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "devices",
         title: "Devices and what a phone lets ring",
-        description: "Lists the devices in the sharing (id, name, kind, joined or not, what each is for and shares, what a phone lets ring, its faster fetch for codes after an unlock); or sets one field of one device: name, area, a cell at.<time>, shares.<part> (this computer alone), code_fetch (usual: the phone's own switch), or a phone's calls line (calls.profile, calls.switch.<key> such as commercial, calls.cell.<row>.<when>), or what an app of a phone sends to the computers (messages.send.<app>, messages.answers.<app>, by package or name); or, with `fields` (as list gives each device's), its name, area, cells (at), number and messages at once. A change changes config.toml, reaches the other devices (shares: this computer alone), and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Lists the devices in the sharing (id, name, kind, joined or not, what each is for and shares, what a phone lets ring, its faster fetch for codes after an unlock); or sets one field of one device: name, area, a cell at.<time>, shares.<part> (this computer alone), code_fetch (usual: the phone's own switch), or a phone's calls line (calls.profile, calls.switch.<key> such as commercial, calls.cell.<row>.<when>), or what an app of a phone sends to the computers (messages.send.<app>, messages.answers.<app>, by package or name); or, with `fields` (as list gives each device's), its name, area, cells (at), number and messages at once. A change changes config.toml and reaches the other devices (shares: this computer alone). Said with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1642,7 +1661,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "view_display",
         title: "What a view's head shows",
-        description: "Lists, for each full view of Sioul's window on this computer, what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or changes one field of one view, as the drop-downs of that view's head do. The agenda's display is its « Liste »'s, which its Day, Week and Month draw too (What comes never follows it): states among confirmed, tentative, cancelled (empty: confirmed and tentative, in the list and the grids alike); categories by name, none for events without one; project an id, none for events in no project; sort empty (by date, reversible) or category; another state or sort word is refused. The tasks' display is that of its List, Board and Gantt; its `passed` says what they do of the open tasks asked before today (empty: shown with the rest; hidden; only). The day's (the page « La journée ») holds `passed` alone. The routines' (the tab « Routines » of Tasks) holds its states alone, among today, resting, stopped (empty: today and resting); its domains and categories are the tasks'. Kept on this computer only, never shared; nothing expires. A change is said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Lists, for each full view of Sioul's window on this computer, what its head shows: the states ticked, the domains (all, or some; `hours` yes when they follow the person's hours), the categories, the project, the sources switched off, the view's own filter, the sort and whether it is reversed; or changes one field of one view. The agenda's display is its « Liste »'s, which its Day, Week and Month draw too (What comes never follows it): states among confirmed, tentative, cancelled (empty: the first two); categories by name, none for events without one; project an id, none for events in no project; sort empty (by date, reversible) or category. The tasks' display is that of its List, Board and Gantt; its `passed`, of the open tasks asked before today (empty: shown with the rest; hidden; only). The day's (the page « La journée ») holds `passed` alone. The routines' (the tab « Routines » of Tasks) holds its states alone, among today, resting, stopped (empty: today and resting); its domains and categories are the tasks'. Kept on this computer only. Said with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1662,7 +1681,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "edit_rule",
         title: "Add or edit a rule",
-        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit, set_on, set_stays or model. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false, for a rule an agent wrote; true, for any rule or one of Sioul's own presets (`preset:<id>` as list_rules gives it), only when the person asks and opened \"Turn rules on\" in Settings ▸ AI agents, and for one that replies to mail by itself \"Turn automatic replies on\" too; a preset only if the rules' engine runs it); set_stays needs `stays` and either `budget` or `id`: a budget's mail rules still in the budgets' file (list_rules' in_budgets_file), all of them or one, kept there or let become rules; model writes a general model of task, kept with the rules (list_rules' models; a rule's task/make names it), with `model` its fields and `id` (or model.id) to change one, none to add one, which needs its name; a project's own model is changed with update_project's models. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. An agent never turns a rule on, and never edits or turns off a rule the person wrote. Only when the person asked. Said with Undo.",
+        description: "Adds or changes one automation rule of the agent's own, or turns one off; it changes the rules store. Read sioul:rules/catalogue.json and list_rules first. `action` is add, edit, set_on, set_stays or model. Add needs `rule`; edit needs `id` and `rule`; set_on needs `id` and `on` (false, for a rule an agent wrote; true, for any rule or one of Sioul's own presets (`preset:<id>` as list_rules gives it), only when the person asks and opened \"Turn rules on\" in Settings ▸ AI agents, and for one that replies to mail by itself \"Turn automatic replies on\" too; a preset only if the rules' engine runs it); set_stays needs `stays` and either `budget` or `id`: a budget's mail rules still in the budgets' file (list_rules' in_budgets_file), all of them or one, kept there or let become rules; model writes a general model of task, kept with the rules (list_rules' models; a rule's task/make names it), with `model` its fields and `id` (or model.id) to change one, none to add one, which needs its name; a project's own model: update_project. A rule an agent writes is saved off, marked as an agent's; the person turns it on in Sioul's Rules page after its preview. It must hold to projects open to agents with a condition \"project is …\" joined to every other one (match all), name only open projects, and never change what reaches the person (mail marked, moved or hidden, calls, do-not-disturb, pauses); at every run Sioul checks it again, and a project closed since stops it. It never edits or turns off a rule the person wrote. Only when the person asked. Said with Undo.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1698,7 +1717,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "preview_rule",
         title: "Preview a rule",
-        description: "Simulates a rule about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts (only while the person allows texts and calls), bookmarks, projects or the clock against current objects and this computer's rule-event memory. A site's news is given by its address alone, never its words; a movement only as `movements` gives it, an invoice as `invoices` does, one for a client with a health mark never. Give either a saved rule `id` or a draft `rule`. The result lists only objects this agent may access; restricted objects and their counts are omitted. In the default profile, this queues only the rule for Sioul's app to separately compute and show the full user-only report on the Rules page; that private report is neither written to disk nor returned by MCP. Unavailable for custom config profiles. This tool changes no rule or object.",
+        description: "Simulates a rule about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts (only while the person allows texts and calls), bookmarks, projects, the clock or the person's places against current objects and this computer's rule-event memory. A site's news is given by its address alone, never its words; a movement only as `movements` gives it, an invoice as `invoices` does, one for a client with a health mark never. Give either a saved rule `id` or a draft `rule`. The result lists only what this agent may access. It queues the rule for Sioul's app, which shows the person alone the full report on the Rules page, never written nor returned here. The default profile only. It changes no rule or object.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -1820,7 +1839,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_template",
         title: "Call a template for a day",
-        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said in Sioul's window with Undo.",
+        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1830,7 +1849,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_routine",
         title: "Open a routine's turn",
-        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said in Sioul's window with Undo.",
+        description: "Only when the person asked: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1850,7 +1869,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "day_weather",
         title: "Say how today is: clear, haze or fog",
-        description: "The day's own weather, as « Comment est aujourd'hui ? » on the Tasks page says it, never the sky's (that is `weather`): \"clear\", \"haze\" (the plan keeps less for today) or \"fog\" (only small steps are shown). The person's own word: only when they asked you, with `person_asked` true; refused otherwise, nothing written. It stands for the day, and the morning's reading of a watch never sets the day after it. This changes only today's own choices (today.toml); kept with the day's reviews; said in Sioul's window with Undo. `list_tasks` with `view` \"now\" reads it back: `weather` (the day's), `weather_said` (the person's word of today, \"\" none) and `weather_watch` (the watch's reading of this morning, when the person's own health is open to you).",
+        description: "The day's own weather, as « Comment est aujourd'hui ? » on the Tasks page says it, never the sky's (that is `weather`): \"clear\", \"haze\" (the plan keeps less for today) or \"fog\" (only small steps are shown). The person's own word: only when they asked you, with `person_asked` true; refused otherwise, nothing written. It stands for the day, and the morning's reading of a watch never sets the day after it. This changes only today's own choices (today.toml); kept with the day's reviews; said with Undo. `list_tasks` with `view` \"now\" reads it back: `weather` (the day's), `weather_said` (the person's word of today, \"\" none) and `weather_watch` (the watch's reading of this morning, when the person's own health is open to you).",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1860,7 +1879,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_event",
         title: "Add an event",
-        description: "Writes one new event into a calendar on this computer: a new VEVENT file in the calendar's folder, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects (the calendar for new events when that one cannot hold it, said). Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. For an appointment that repeats, the journey repeats with it; for one of a whole day, it keeps its own hours. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. `fields` sets any other field; a field given there and as an argument too is refused. Said with Undo. The answer says `for_you` as written (it counts as time for you itself) and, apart, `for_you_line`: the line to say when its hours fall in one of the person's times for you (\"\" for one that counts as time for you itself).",
+        description: "Writes one new event into a calendar on this computer, in the first calendar that takes events unless `calendar` names one. The next sync sends it to the calendar's server; nothing is sent now, nobody is invited, nothing else changes. An appointment, not a task: something to do goes in add_task, even with a time; when the person has not said which it is, ask them. With `anchor` (an appointment's address) it is a leg of that appointment: a ride or a walk `side` before or after it, at the times given, which then moves with it; in the appointment's calendar and projects. Never invent a timetable: give `timetable` only for a time read from one, and leave a ride out rather than guess. For an appointment that repeats, the journey repeats with it; for one of a whole day, it keeps its own hours. An event on another clock (`clock`: a call set in UTC, an appointment abroad) keeps it: its wall time there, summer or winter. `fields` sets any other field; a field given there and as an argument too is refused. Said with Undo. The answer says `for_you` as written (it counts as time for you itself) and, apart, `for_you_line`: the line to say when its hours fall in one of the person's times for you (\"\" for one that counts as time for you itself).",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2081,7 +2100,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "attach_to_event",
         title: "Tie a task to its appointment",
-        description: "Ties one task to the appointment it prepares: its steps and its list then belong to that event, which stays a plain event (docs/tasks.md, \"An appointment and its steps\"). The task's date asked becomes the moment the appointment starts (its day for a whole day) when it has none or a later one (never before the day the task starts, none when its start has a time at or after it), and follows the appointment while it says that moment. A repeating event: the task is tied to one time of it, `occurrence`, else its next: only the task is written, its date follows that time, several tasks may come before one time; once that time passed the task stays open and says so, and it moves only when the person asks (tie it again with another `occurrence`). Several tasks may come before one event, each tied beside the others (one line each in the event). Refused for a task done or one you only read, a task of a Google Tasks list, a time block; an invitation is never changed. Tied already as it is, nothing is written. Nothing else changes. Said with Undo; sent at the next sync.",
+        description: "Ties one task to the appointment it prepares: its steps and its list then belong to that event, which stays a plain event. The task's date asked becomes the moment the appointment starts (its day for a whole day) when it has none or a later one (never before the task starts), and follows the appointment while it says that moment. A repeating event: the task is tied to one time of it, `occurrence`, else its next: only the task is written, its date follows that time; once that time passed the task stays open and says so, and it moves only when the person asks (tie it again with another `occurrence`). Several tasks may come before one event, each tied beside the others. Refused for a task done or one you only read, a task of a Google Tasks list, a time block; an invitation is never changed. Nothing else changes. Said with Undo; sent at the next sync.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2449,7 +2468,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "draft_letter",
         title: "Write a draft letter",
-        description: "Writes a new paper letter as a draft: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Its attachments (PDF pages, pictures) are copied beside it and printed after it. Answers with the letter's address, its files, its pages, its attachments (each with its pages and their sizes) and the remarks (an address too wide for the window, pages of another size than the letter's paper, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said with Undo. Only when the person asked.",
+        description: "Writes a new paper letter as a draft: its source (Markdown with a YAML header) and its PDF side by side in the letters' folder, under draft/, an optional folder of the person's own and its year, laid out by the country format with the address inside the envelope's window. reply_to, a received letter's address, takes its sender as the recipient, its reference as yours, its project and its folder. Its attachments (PDF pages, pictures) are copied beside it and printed after it. Answers with the letter's address, its files, its pages, its attachments (each with its pages and their sizes) and the remarks (an address too wide for the window, a placeholder not known…). It changes nothing else, and NEVER sends, prints or signs: the person does. Said with Undo. Only when the person asked.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2748,7 +2767,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_money_record",
         title: "Change a budget, a recurring payment, a reserve or a bank account",
-        description: "Changes one record of the budgets' file, as its card in Money changes it: `kind`, its `id` (as money_records gives it), and the `fields` that change. It changes sioul-budgets.toml through the card's own writer, keeps its comments and what a newer Sioul wrote, and is said in Sioul's window with Undo. A record, never a payment: nothing moves money. Only when the person asked; say the change first.",
+        description: "Changes one record of the budgets' file, as its card in Money changes it: `kind`, its `id` (as money_records gives it), and the `fields` that change. It changes sioul-budgets.toml through the card's own writer, keeps its comments and what a newer Sioul wrote, and is said with Undo. A record, never a payment: nothing moves money. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2767,7 +2786,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_money_record",
         title: "Make a budget, a recurring payment, a reserve or a bank account",
-        description: "Makes one record of the budgets' file, as its card in Money makes one: `kind` and its `fields` (each unsaid one its default; a budget and a reserve need a title, a recurring payment a budget open to agents, a label, an amount, every and a day). It changes sioul-budgets.toml and is said in Sioul's window with Undo. A record, never a payment: nothing moves money. Only when the person asked; say it first.",
+        description: "Makes one record of the budgets' file, as its card in Money makes one: `kind` and its `fields` (each unsaid one its default; a budget and a reserve need a title, a recurring payment a budget open to agents, a label, an amount, every and a day). It changes sioul-budgets.toml and is said with Undo. A record, never a payment: nothing moves money. Only when the person asked; say it first.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2785,7 +2804,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_invoice",
         title: "Change an invoice draft",
-        description: "Changes a draft invoice's fields, as the invoice editor changes them: `invoice` (its draft id) and the `fields` that change, as get_invoice gives them (its lines by id: a line changed in the fields given, one without an id added, one left out taken out, its time set aside). The change is merged into the draft as it is now, made again as it would be issued, and said in Sioul's window with Undo; what the draft still lacks before issue is said. It changes the draft only: nothing is issued, numbered or sent; an issued invoice is never changed (a credit note, made in the window, corrects one). Only when the person asked; say the change first.",
+        description: "Changes a draft invoice's fields, as the invoice editor changes them: `invoice` (its draft id) and the `fields` that change, as get_invoice gives them (its lines by id: a line changed in the fields given, one without an id added, one left out taken out, its time set aside). The change is merged into the draft as it is now, made again as it would be issued, and said with Undo; what the draft still lacks before issue is said. It changes the draft only: nothing is issued, numbered or sent; an issued invoice is never changed (a credit note, made in the window, corrects one). Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2803,7 +2822,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "invoice_paid",
         title: "Say an invoice paid, not paid, or sent",
-        description: "Says what became of an issued invoice, as the window's “Paid…” does, in this computer's life of the invoices: `payment` (an `amount` received, its `day` and `means`; never more than is left), `paid` (the rest, settled), `not-paid` (every payment said by hand taken back; what the bank's lines paid stays) or `sent` (the day its mail left: a mail the person sent). Paid in full, its planned budget line becomes real on that day. It changes records only, said in Sioul's window with Undo: no money moves, no mail is sent. Only when the person asked; say it first.",
+        description: "Says what became of an issued invoice, as the window's “Paid…” does, in this computer's life of the invoices: `payment` (an `amount` received, its `day` and `means`; never more than is left), `paid` (the rest, settled), `not-paid` (every payment said by hand taken back; what the bank's lines paid stays) or `sent` (the day its mail left: a mail the person sent). Paid in full, its planned budget line becomes real on that day. It changes records only, said with Undo: no money moves, no mail is sent. Only when the person asked; say it first.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2824,7 +2843,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_client",
         title: "Change a client",
-        description: "Changes a client as its page does: `client` (sioul:client/<id>) and the `fields` that change, as clients gives them (cards whole: those added and taken out, each a card open to agents). The person's mark “Kept from AI agents” and Sioul's own marks are read only. It changes the client's record in the sealed store, said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Changes a client as its page does: `client` (sioul:client/<id>) and the `fields` that change, as clients gives them (cards whole: those added and taken out, each a card open to agents). The person's mark “Kept from AI agents” and Sioul's own marks are read only. It changes the client's record in the sealed store, said with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -2842,7 +2861,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_client",
         title: "Make a client",
-        description: "Makes a client as the clients' page does: `fields` with its name and/or its cards (a card a client holds already gives that client, unchanged), its billing identity, and the days it agreed, was archived or declined. It changes the clients' records in the sealed store, said in Sioul's window with Undo. Refused while things in no project are kept from agents. Only when the person asked; say it first.",
+        description: "Makes a client as the clients' page does: `fields` with its name and/or its cards (a card a client holds already gives that client, unchanged), its billing identity, and the days it agreed, was archived or declined. It changes the clients' records in the sealed store, said with Undo. Refused while things in no project are kept from agents. Only when the person asked; say it first.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2852,7 +2871,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "client_template",
         title: "The clients' files' template",
-        description: "Reads (`list`) or changes the template of the clients' files as Settings ▸ Clients does: folders (add-folder with name and parent, rename-folder, remove-folder, bring-back-folder by id), kinds of record (add-kind, rename-kind, archive-kind, bring-back-kind, set-kind: appointments, default, line, place), their fields (add-field with name and type, rename-field, retype-field, remove-field, bring-back-field, set-field: shown, unit, place) and a list's choices (add-choice, rename-choice, archive-choice, bring-back-choice). Health marks are read only: what one marks is kept from agents with it. A change changes config.toml (its section clients) in the sealed store and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Reads (`list`) or changes the template of the clients' files as Settings ▸ Clients does: folders (add-folder with name and parent, rename-folder, remove-folder, bring-back-folder by id), kinds of record (add-kind, rename-kind, archive-kind, bring-back-kind, set-kind: appointments, default, line, place), their fields (add-field with name and type, rename-field, retype-field, remove-field, bring-back-field, set-field: shown, unit, place) and a list's choices (add-choice, rename-choice, archive-choice, bring-back-choice). Health marks are read only: what one marks is kept from agents with it. A change changes config.toml (its section clients) in the sealed store and is said with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -3002,7 +3021,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_routine",
         title: "Add a routine",
-        description: "Only when the person asked: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said in Sioul's window with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store. It changes the task lists (the routine and its steps) and, with the bins, the rules and an agenda of this computer.",
+        description: "Only when the person asked: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store. It changes the task lists (the routine and its steps) and, with the bins, the rules and an agenda of this computer.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -3084,7 +3103,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_calendar",
         title: "Change a calendar or a task list",
-        description: "Only when the person asked: changes a calendar's or a task list's fields, as Agenda ⚙'s card does: `fields` as agenda_settings gives them, merged over it: its name (display_name) and colour, sent to its server by the next sync; and what the person says of it (its `owner`, what it is for, what others may do with it), written in the default profile's configuration, in the sealed store. One its server lets be read only keeps its name and colour; an agenda kept for a person's sake is refused, and someone's agenda stays theirs. An owner's contact card gets the agenda's address too, for other programs, when the person allows agents to share their availabilities; else the answer says the card was left. As the window does, a child's, a partner's or another parent's agenda takes its person by the name it says (found in the household, or made there); an agenda made someone's that names no one open to agents is then kept from agents, and the answer says so (kept_from_agents). Said with Undo.",
+        description: "Only when the person asked: changes a calendar's or a task list's fields, as Agenda ⚙'s card does: `fields` as agenda_settings gives them, merged over it: its name (display_name) and colour, sent to its server by the next sync; and what the person says of it (its `owner`, what it is for, what others may do with it), written in the default profile's configuration, in the sealed store. One its server lets be read only keeps its name and colour; an agenda kept for a person's sake is refused. An owner's contact card gets the agenda's address too, for other programs, when the person allows agents to share their availabilities; else the answer says the card was left. As the window does, a child's, a partner's or another parent's agenda takes its person by the name it says (found in the household, or made there); an agenda made someone's that names no one open to agents is then kept from agents, and the answer says so (kept_from_agents). Said with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -3198,6 +3217,7 @@ pub const TOOLS: &[Tool] = &[
                     "phones": reach.clone(),
                     "emails": reach,
                     "places": { "type": "array", "items": { "type": "object", "properties": {
+                        "id": { "type": "string", "description": "As profile gives it; none for a new one." },
                         "label": { "type": "string", "description": "home, work, school, other, or the person's own word." },
                         "name": { "type": "string", "description": "The place's own name, printed first in an address block: Office, a school's name." },
                         "lines": { "type": "array", "items": { "type": "string" }, "description": "The street, line by line." },
@@ -3205,6 +3225,9 @@ pub const TOOLS: &[Tool] = &[
                         "city": { "type": "string" },
                         "state": { "type": "string", "description": "The state or region, where addresses carry one (NY); empty elsewhere." },
                         "country": { "type": "string", "description": "An ISO 3166-1 code (FR), or the country's name." },
+                        "latitude": { "type": ["number", "null"] }, "longitude": { "type": ["number", "null"] },
+                        "radius": { "type": ["number", "null"], "description": "Metres around the point; 150 by default." },
+                        "networks": { "type": "array", "items": { "type": "string" }, "description": "Its wireless networks' names, whole; left out, kept." },
                     }, "required": ["label"], "additionalProperties": false } },
                     "fields": super::fields::schema("person"),
                 }),
@@ -3246,7 +3269,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "fill_pdf_form",
         title: "Fill a PDF form",
-        description: "Fills a PDF form the person opened to agents and changes nothing else: writes a filled copy beside the original (never over it, nor over another file), its fields set by their names as pdf_form gives them (a text; a date as 2026-12-14, written in the field's own format; true or false for a check box; a choice's value or label; a list of texts for a list; null empties a field). `signature` places the person's signature (or that of someone of the household opened to agents) as a picture: in a field ({field}), or on a page at a place in millimetres from the page's top-left corner ({page, x, y, width}); it is no electronic signature in the legal sense. `flatten` draws the fields into the pages so that nothing is left to fill. A value that does not fit (unknown field, read-only, too long, not a choice) is refused before anything is written. The copy is said in Sioul's window with Undo. Nothing is sent: the person sends or prints the copy. Only when the person asked.",
+        description: "Fills a PDF form the person opened to agents and changes nothing else: writes a filled copy beside the original (never over it, nor over another file), its fields set by their names as pdf_form gives them (a text; a date as 2026-12-14, written in the field's own format; true or false for a check box; a choice's value or label; a list of texts for a list; null empties a field). `signature` places the person's signature (or that of someone of the household opened to agents) as a picture: in a field ({field}), or on a page at a place in millimetres from the page's top-left corner ({page, x, y, width}); it is no electronic signature in the legal sense. `flatten` draws the fields into the pages so that nothing is left to fill. A value that does not fit (unknown field, read-only, too long, not a choice) is refused before anything is written. The copy is said with Undo. Nothing is sent: the person sends or prints the copy. Only when the person asked.",
         writes: true,
         idempotent: false,
         open_world: false,

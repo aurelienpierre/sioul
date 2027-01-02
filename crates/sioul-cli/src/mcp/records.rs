@@ -702,6 +702,10 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     // The card « Maintenant »: what it offers now, as `say_now` may say it (docs/pauses.md).
     let card = super::nowsaid::card(s, &overrides, &blocks, &mode, &now);
     lines.extend(super::nowsaid::card_lines(&card));
+    let at = super::nowsaid::where_of(s, &now);
+    if let Some(line) = super::nowsaid::where_line(&at) {
+        lines.push(line);
+    }
     lines.push("What reaches the person now:".into());
     for group in ["Mail", "Calls", "Messages from other apps", "Sioul's own"] {
         if let Some(rows) = by_group.get(group) {
@@ -730,6 +734,8 @@ pub fn now(s: &Session, _args: &Args) -> Result<Answer, String> {
     });
     // Every state the card can set, read here (the standing rule of 12 December 2026).
     data["card"] = card;
+    // Where the person is, never a position: null while it is kept from agents, or with no place declared.
+    data["where"] = at;
     Ok(Answer { text: rows(&lines), data })
 }
 

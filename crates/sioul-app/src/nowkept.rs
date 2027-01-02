@@ -357,7 +357,7 @@ mod tests {
         use sioul_core::window::AdminWindow;
         use sioul_core::quiet::{Blocks, mode as mode_at};
         use sioul_core::vacations::DaysOff;
-        let window = |day: &str, start: &str, end: &str, kind: &str| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()) };
+        let window = |day: &str, start: &str, end: &str, kind: &str| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()), place: None };
         // 2 October 2026 is a Friday: admin 09:00–11:00, work 11:00–17:00.
         let hours = vec![window("friday", "09:00", "11:00", "admin"), window("friday", "11:00", "17:00", "work")];
         let at = |text: &str| -> jiff::Zoned { text.parse().unwrap() };

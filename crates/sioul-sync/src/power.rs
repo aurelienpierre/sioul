@@ -253,6 +253,20 @@ pub fn watch_on(session: Option<String>, system: Option<String>) {
     ask(&SHARED, &BELL, Instant::now());
 }
 
+/// What the reading thread hands each reading to, with the session and a way to ask the system the
+/// name of the wireless network (`network::name_on`), asked only if called.
+type EachReading = fn(Session, &mut dyn FnMut() -> Option<String>);
+
+/// Who is handed each reading (`each_reading`).
+static EACH: std::sync::OnceLock<EachReading> = std::sync::OnceLock::new();
+
+/// Has `each` called after every reading, on the reading thread, never under its lock: where the
+/// person is, by this computer's network. The name is asked only when `each` asks it, and is not
+/// kept here. Said once in a process; nothing where nothing is read (a phone).
+pub fn each_reading(each: EachReading) {
+    let _ = EACH.set(each);
+}
+
 /// The reading thread, started once, its `imp::Reader` made on it by
 /// `reader`: a reading, kept and rung; `EVERY` on, the next, once someone
 /// asked within `ASKED_FOR` (`wanted`), else at the next ask. Nothing
@@ -270,6 +284,9 @@ fn start(reader: impl FnOnce() -> imp::Reader + Send + 'static) {
                 shared.reading = Some(reading);
                 BELL.notify_all();
                 drop(shared);
+                if let Some(each) = EACH.get() {
+                    each(reading.session, &mut || reader.network());
+                }
                 std::thread::sleep(EVERY);
                 let Ok(shared) = SHARED.lock() else { return };
                 if BELL.wait_while(shared, |shared| !wanted(shared.asked, Instant::now())).is_err() {
@@ -457,6 +474,11 @@ mod imp {
             power.idle = idle_of(session.locked, session.since_input);
             (session, power)
         }
+
+        /// The wireless network's name, asked now of NetworkManager; None without one.
+        pub(super) fn network(&mut self) -> Option<String> {
+            held(&mut self.system, self.system_at.as_deref()).and_then(|system| crate::network::name_on(system, ASK))
+        }
     }
 
     /// The connection kept in `slot` to the bus at `address`: what came on it
@@ -609,6 +631,11 @@ mod imp {
             let power = Power { idle: idle_of(session.locked, session.since_input), ..supply() };
             (session, power)
         }
+
+        /// Not read here.
+        pub(super) fn network(&mut self) -> Option<String> {
+            None
+        }
     }
 
     /// The AC line and the battery saver (`GetSystemPowerStatus`).
@@ -723,6 +750,11 @@ mod imp {
             let power = Power { on_mains: on_mains(), power_saver, idle: idle_of(session.locked, session.since_input), metered: None, battery_tenths: None };
             (session, power)
         }
+
+        /// Not read here.
+        pub(super) fn network(&mut self) -> Option<String> {
+            None
+        }
     }
 
     /// The time since the session's last input, and whether its screen is
@@ -802,6 +834,11 @@ mod imp {
 
         pub(super) fn read(&mut self) -> (super::Session, super::Power) {
             Default::default()
+        }
+
+        /// Not read here.
+        pub(super) fn network(&mut self) -> Option<String> {
+            None
         }
     }
 }

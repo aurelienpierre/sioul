@@ -826,7 +826,7 @@ impl Situation {
         }
         let no_movement = mode.free() && !config.free_time.movement(&config.planning);
         let quiet_tasks = QuietTasks { time: mode.time, week: mode.week, areas: TaskAreas::of_config(config, projects), no_movement, here: mode.here };
-        Situation { mode, offices: crate::taskview::Offices { open, next, now: Some(now.clone()), cards: cards.clone(), usual: office, holidays, sky: crate::conditions::Sky::default() }, closed, office_days, quiet_tasks }
+        Situation { mode, offices: crate::taskview::Offices { open, next, now: Some(now.clone()), cards: cards.clone(), usual: office, holidays, sky: crate::conditions::Sky::default(), here: crate::whereabouts::Here::default() }, closed, office_days, quiet_tasks }
     }
 
     /// The same moment on this device, by what the person said each device
@@ -882,7 +882,7 @@ mod tests {
     }
 
     fn week() -> Vec<AdminWindow> {
-        ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect()
+        ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect()
     }
 
     fn none() -> Blocks {
@@ -943,7 +943,7 @@ mod tests {
         assert_eq!(end_of_next_workday(&week(), &crate::vacations::DaysOff::default(), &friday_noon).datetime().to_string(), "2026-10-02T17:00:00", "today's, not over yet");
         // Two spans a day: the day is over at the last one's end.
         let mut split = week();
-        split.push(AdminWindow { day: "monday".into(), start: "19:00".into(), end: Some("20:00".into()), minutes: 0, kind: None });
+        split.push(AdminWindow { day: "monday".into(), start: "19:00".into(), end: Some("20:00".into()), minutes: 0, kind: None, place: None });
         assert_eq!(end_of_next_workday(&split, &crate::vacations::DaysOff::default(), &saturday).datetime().to_string(), "2026-10-05T20:00:00");
         // Holidays the next week: the Monday after; no working hours: midnight.
         let off = vec![crate::config::TimeOff { id: String::new(), from: "2026-10-05".parse().unwrap(), until: "2026-10-09".parse().unwrap(), label: "Holidays".into(), kind: String::new() }];
@@ -960,7 +960,7 @@ mod tests {
     fn work_and_admin_at_once() {
         let none = Overrides::default();
         let mut hours = week();
-        hours.push(AdminWindow { day: "friday".into(), start: "16:00".into(), end: Some("18:00".into()), minutes: 0, kind: Some("admin".into()) });
+        hours.push(AdminWindow { day: "friday".into(), start: "16:00".into(), end: Some("18:00".into()), minutes: 0, kind: Some("admin".into()), place: None });
         // Friday 2 October at 16:30: both are open; until 17:00, when work's close.
         let m = mode(&hours, &crate::vacations::DaysOff::default(), &none, &self::none(), &at("2026-10-02T16:30[Europe/Paris]"));
         assert_eq!((m.time, m.quiet), (Time::Several(Area::MIXED), false));
@@ -1350,7 +1350,7 @@ mod tests {
     fn hours_for_admin() {
         let none = Overrides::default();
         let mut hours = week();
-        hours.push(AdminWindow { day: "friday".into(), start: "18:00".into(), end: Some("19:00".into()), minutes: 0, kind: Some("admin".into()) });
+        hours.push(AdminWindow { day: "friday".into(), start: "18:00".into(), end: Some("19:00".into()), minutes: 0, kind: Some("admin".into()), place: None });
         let m = mode(&hours, &crate::vacations::DaysOff::default(), &none, &self::none(), &at("2026-10-02T18:30[Europe/Paris]"));
         assert_eq!((m.time, m.reason.clone(), m.quiet), (Time::Admin, Reason::AdminTime, true));
         assert_eq!(m.until.unwrap().datetime().to_string(), "2026-10-02T19:00:00");

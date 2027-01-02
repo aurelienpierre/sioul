@@ -323,13 +323,71 @@ pub struct Place {
     pub latitude: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub longitude: Option<f64>,
+    /// How far around its point it is still this place, in metres; unsaid: `whereabouts::RADIUS`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f64>,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub order: u32,
+    /// The names of its wireless networks, by which a device sees it is there (`whereabouts`).
+    /// Written as a table, a name a key, so that two devices that each add one keep both.
+    #[serde(default, with = "network_names", skip_serializing_if = "Vec::is_empty")]
+    pub networks: Vec<String>,
     #[serde(flatten)]
     pub other: toml::Table,
 }
 
+/// The longest name of a network kept, in bytes (IEEE 802.11: 32).
+pub const NETWORK_NAME: usize = 32;
+
+/// A place's networks as the file holds them: `{ "a name" = true }`; a list written by hand reads too.
+mod network_names {
+    use serde::{Deserialize, Deserializer, Serializer, ser::SerializeMap};
+
+    pub fn serialize<S: Serializer>(names: &[String], to: S) -> Result<S::Ok, S::Error> {
+        let mut map = to.serialize_map(Some(names.len()))?;
+        for name in names {
+            map.serialize_entry(name, &true)?;
+        }
+        map.end()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+        Ok(match toml::Value::deserialize(from)? {
+            toml::Value::Table(names) => names.into_iter().filter(|(_, v)| v.as_bool() != Some(false)).map(|(name, _)| name).collect(),
+            toml::Value::Array(list) => super::networks_tidy(list.iter().filter_map(|v| v.as_str().map(str::to_string))),
+            _ => Vec::new(),
+        })
+    }
+}
+
+/// Networks' names as a place keeps them: each once, in order, none empty, longer than a
+/// network's name can be, or with a control character. Spaces stay: a name may hold them.
+pub fn networks_tidy(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let kept: BTreeSet<String> = names.into_iter().filter(|n| !n.trim().is_empty() && n.len() <= NETWORK_NAME && !n.chars().any(char::is_control)).collect();
+    kept.into_iter().collect()
+}
+
 impl Place {
+    /// Whether a device can recognise it: a network's name, or a point.
+    pub fn has_sign(&self) -> bool {
+        !self.networks.is_empty() || (self.latitude.is_some() && self.longitude.is_some())
+    }
+
+    /// Whether nothing makes it a place: no name, no address, nothing to recognise it by. A
+    /// workshop known by its network alone is a place (`is_empty` says only that it has no address).
+    pub fn says_nothing(&self) -> bool {
+        self.is_empty() && !self.has_sign()
+    }
+
+    /// The same place after its form was saved over `before`: another address is another point,
+    /// so the point goes with the old one. Its networks stay: a box moves with its owner.
+    pub fn moved_from(mut self, before: &Place) -> Place {
+        if self.address() != before.address() && (self.latitude, self.longitude) == (before.latitude, before.longitude) {
+            (self.latitude, self.longitude) = (None, None);
+        }
+        self
+    }
+
     /// Its address as an invoice holds one, without the place's name (an
     /// invoice prints its seller's own): the state, when said, after the city.
     pub fn address(&self) -> crate::invoice::Address {
@@ -353,6 +411,7 @@ impl Place {
         self.text(&self.country, "en").lines().collect::<Vec<_>>().join(", ")
     }
 
+    /// Whether it has neither an address nor a name: nothing to write on a letter (`says_nothing`: nothing at all).
     pub fn is_empty(&self) -> bool {
         self.address().is_empty() && self.name.trim().is_empty()
     }
@@ -442,7 +501,21 @@ impl Person {
         out
     }
 
-    /// Their places in the form's order.
+    /// Their places in the form's order, by id, those known by a network or a point alone with them.
+    pub fn places_by_id(&self) -> Vec<(&String, &Place)> {
+        in_order(&self.places, |p| p.order).into_iter().filter(|(_, p)| !p.says_nothing()).collect()
+    }
+
+    /// The place a task's token names (`location::Place::mine`): "home" and "work" the first of
+    /// that label, `me/<id>` by its id; None for a place that is not there.
+    pub fn place_of(&self, token: &str) -> Option<(&String, &Place)> {
+        match crate::location::id_of(token) {
+            Some(id) => self.places.get_key_value(id).filter(|(_, p)| !p.says_nothing()),
+            None => self.places_by_id().into_iter().find(|(_, p)| label_key(&p.label) == token),
+        }
+    }
+
+    /// Their places with an address or a name, in the form's order: what letters, papers and events write.
     pub fn places_in_order(&self) -> Vec<&Place> {
         in_order(&self.places, |p| p.order).into_iter().map(|(_, p)| p).filter(|p| !p.is_empty()).collect()
     }
@@ -3092,6 +3165,44 @@ mod tests {
         assert!(store.sender("p-nobody", "home").is_none() && Persons::default().sender("me", "home").is_none(), "nobody known: the letter's own words");
         let fr = crate::letter::format::get("fr").unwrap();
         assert_eq!(work.lines_in(&fr, "fr"), vec!["Studio Exemple", "2 avenue Démo", "69002 LYON"]);
+    }
+
+    /// A place's signs: its networks, its point, its radius, read back as written; a place known by
+    /// its network alone is kept; a network's name with a dot, a space or an accent; an older Sioul,
+    /// which knows no network, writes it all back; a list written by hand reads; a new address takes
+    /// the point with it and leaves the networks.
+    #[test]
+    fn a_place_s_signs_are_kept() {
+        let dir = scratch("signs");
+        let path = dir.join(FILE);
+        let signed = Place { label: "Atelier".into(), networks: networks_tidy(["Démo 2".into(), "demo.net".into(), "demo.net".into(), "".into(), "x".repeat(33)]), radius: Some(80.0), latitude: Some(10.5), longitude: Some(20.25), ..Place::default() };
+        assert_eq!(signed.networks, ["Démo 2", "demo.net"]);
+        let bare = Place { networks: vec!["Demo".into()], ..Place::default() };
+        assert!(bare.is_empty() && !bare.says_nothing() && Place::default().says_nothing());
+        let mut store = Persons::default();
+        store.me.places = [("a".to_string(), signed.clone()), ("b".to_string(), bare.clone())].into();
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        let read = Persons::read(&path).unwrap();
+        assert_eq!((&read.me.places["a"], &read.me.places["b"]), (&signed, &bare), "{written}");
+        assert_eq!(read.me.places_by_id().len(), 2);
+        // A Sioul that knows no network keeps what it does not know, as its places always did.
+        #[derive(Serialize, Deserialize)]
+        struct OlderPlace {
+            #[serde(default, skip_serializing_if = "String::is_empty")]
+            label: String,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        let mut whole: toml::Table = toml::from_str(&written).unwrap();
+        let older: OlderPlace = whole["me"]["places"]["a"].clone().try_into().unwrap();
+        whole["me"].as_table_mut().unwrap()["places"].as_table_mut().unwrap().insert("a".into(), toml::Value::try_from(OlderPlace { label: "Studio".into(), ..older }).unwrap());
+        std::fs::write(&path, toml::to_string(&whole).unwrap()).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().me.places["a"], Place { label: "Studio".into(), ..signed.clone() });
+        std::fs::write(&path, "format = 3\n\n[me.places.a]\nnetworks = [\"B\", \"A\"]\n\n[me.places.b]\nlabel = \"home\"\nnetworks = 3\n").unwrap();
+        let by_hand = Persons::read(&path).unwrap();
+        assert_eq!((by_hand.me.places["a"].networks.clone(), by_hand.me.places["b"].networks.len()), (vec!["A".to_string(), "B".to_string()], 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// `[me]`, never among your people; a format 2 file reads with nothing

@@ -31,7 +31,7 @@ fn needs() -> Needs {
 /// A session whose configuration has work from 9:00 to 17:00 on weekdays.
 fn session() -> crate::Session {
     let mut config = sioul_core::config::Config::default();
-    config.windows = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| sioul_core::window::AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+    config.windows = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| sioul_core::window::AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
     crate::Session { config, config_path: home().config.clone(), tr: sioul_core::i18n::Translator::new("en") }
 }
 

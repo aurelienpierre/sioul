@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn each_reader_knows_a_holiday_through_the_one_function() {
         use crate::window::AdminWindow;
-        let week: Vec<AdminWindow> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect();
+        let week: Vec<AdminWindow> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect();
         let public = crate::subscribed::HolidayDays { id: "fr".into(), name: "Jours fériés".into(), holidays: Holidays::Public, days_off: true, periods: vec![(day("2030-12-25"), day("2030-12-25"), "Noël".into())], as_of: Some(1) };
         let off = DaysOff::with_holidays(&[], std::slice::from_ref(&public));
         let at = |text: &str| text.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()).unwrap();

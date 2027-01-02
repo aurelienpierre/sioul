@@ -4464,6 +4464,32 @@ mod tests {
         assert_eq!((read.daylight, read.dry, read.dry_after), (false, false, 0), "the time after goes without « sec »");
     }
 
+    /// Where a task can be done: several of the person's places and « with a computer », read back in
+    /// order; names alone, never a point. A change that says nothing of it keeps it; a template's turn
+    /// and a turn done keep it. « With a computer » is no place concept, so that a Sioul that does not
+    /// know it reads another program's concept, which every version writes back as it was.
+    #[test]
+    fn where_a_task_can_be_done_stays_through_changes_and_turns() {
+        use crate::location::{COMPUTER_CONCEPT, PLACE_CONCEPT, Place};
+        let (zone, now) = (paris(), now());
+        let needs = Place { mine: vec!["home".into(), "me/ab1".into(), "computer".into()], ..Place::default() };
+        let edit = TaskEdit { title: "Sauvegarder les photos".into(), place: Some(needs.clone()), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
+        let text = new_task(&edit, "t-needs", &zone, &now).unwrap();
+        let task = task_of_text(&text, &zone).unwrap();
+        assert_eq!(task.place, needs, "{text}");
+        let unfolded = lines::unfold(&text).join("\n");
+        assert!(unfolded.contains(COMPUTER_CONCEPT) && !COMPUTER_CONCEPT.starts_with(PLACE_CONCEPT), "{unfolded}");
+        assert!(!unfolded.contains("GEO") && !unfolded.contains("LOCATION"), "{unfolded}");
+        let renamed = apply(&text, &TaskEdit { place: None, title: "Autre".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&renamed, &zone).unwrap().place, needs);
+        let called = call_template(&text, now.date(), &zone, &now).unwrap();
+        assert_eq!(task_of_text(&called, &zone).unwrap().place, needs, "{called}");
+        // One of its places taken out, the others stay.
+        let fewer = Place { mine: vec!["me/ab1".into(), "computer".into()], ..Place::default() };
+        let changed = apply(&text, &TaskEdit { place: Some(fewer.clone()), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&changed, &zone).unwrap().place, fewer);
+    }
+
     /// Places step 1 (places design §2.2, §10 row 1): a card's address is
     /// written beside the words (`LOCATION;ALTREP;X-SIOUL-ADR`) and read back;
     /// a form that leaves the place out keeps it; new words with the same

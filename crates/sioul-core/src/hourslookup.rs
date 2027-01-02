@@ -421,7 +421,7 @@ fn directory_hours(record: &serde_json::Value) -> (Vec<crate::window::AdminWindo
         let mut day = from;
         loop {
             for (start, end) in &ranges {
-                windows.push(crate::window::AdminWindow { day: crate::window::NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None });
+                windows.push(crate::window::AdminWindow { day: crate::window::NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None, place: None });
             }
             if day == to {
                 break;

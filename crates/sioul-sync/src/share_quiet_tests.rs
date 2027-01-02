@@ -2258,6 +2258,106 @@ fn your_own_ways_wait_for_a_device_that_reads_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Where the person is now (`WHERE`), gated as your own ways: each device's own until both say
+/// they read it; then what one sees and what the other was told are on both, one arrival for both,
+/// a word given back goes from both, and the place of before is in no file.
+#[test]
+fn where_the_person_is_waits_for_a_device_that_reads_it() {
+    use sioul_core::whereabouts::{AWAY, File};
+    let base = scratch("where-gate");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.reads.insert(WHERE_READS.to_string(), WHERE_SHARED);
+    });
+    entry(&phone, &folder, &key, |e| e.start(now / 1000));
+    let held = |c: &Computer| File::load(&c.path(WHERE));
+    let change = |c: &Computer, change: &dyn Fn(&mut File)| {
+        File::change_in(&c.path(WHERE), change).unwrap();
+    };
+    let at = NOW / 1000;
+    change(&desk, &|f| f.see("desk", Some("me/h"), at));
+    change(&phone, &|f| f.see("phone", Some("me/h"), at + 30));
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    assert_eq!((held(&desk).seen.len(), held(&phone).seen.len()), (1, 1), "each its own: {}", phone.read(WHERE));
+    entry(&phone, &folder, &key, |e| {
+        e.reads.insert(WHERE_READS.to_string(), WHERE_SHARED);
+    });
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(held(c).seen.keys().map(String::as_str).collect::<Vec<_>>(), ["desk", "phone"], "{}: {}", c.id, c.read(WHERE));
+    }
+    assert_eq!(held(&desk).stay, held(&phone).stay, "one arrival");
+    change(&phone, &|f| f.say(Some(AWAY), at + 9_000, at + 600));
+    rounds(&mut now);
+    assert_eq!(held(&desk).said.map(|s| (s.place, s.since, s.until)), Some((AWAY.to_string(), at + 600, at + 9_000)));
+    change(&desk, &|f| f.say(None, 0, at + 700));
+    change(&desk, &|f| f.see("desk", Some("me/w"), at + 700));
+    change(&phone, &|f| f.see("phone", Some("me/w"), at + 700));
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert!(held(c).said.is_none() && !c.read(WHERE).contains("me/h") && !c.read(WHERE).contains(AWAY), "{}: {}", c.id, c.read(WHERE));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Two devices that each learn a network of one place while apart keep both, and a later change of
+/// its address keeps them (`persons.toml`: a name of a network is an entry of its own).
+#[test]
+fn a_place_keeps_the_networks_of_both_devices() {
+    use sioul_core::persons::{self, Place};
+    let base = scratch("place-networks");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    let change = |c: &Computer, change: &dyn Fn(&mut Place)| {
+        persons::change(&c.path(PERSONS), |store| change(store.me.places.entry("a".into()).or_default())).unwrap();
+    };
+    change(&desk, &|p| (p.label, p.radius) = ("Atelier".into(), Some(80.0)));
+    change(&desk, &|p| p.networks = vec!["Demo.One".into()]);
+    rounds(&mut now);
+    change(&desk, &|p| p.networks.push("Demo Two".into()));
+    change(&phone, &|p| p.networks.push("Démo 3".into()));
+    change(&phone, &|p| p.city = "Exempleville".into());
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let place = persons::Persons::read(&c.path(PERSONS)).unwrap().me.places["a"].clone();
+        assert_eq!((place.networks, place.city.as_str(), place.radius), (vec!["Demo Two".to_string(), "Demo.One".into(), "Démo 3".into()], "Exempleville", Some(80.0)), "{}: {}", c.id, c.read(PERSONS));
+    }
+    change(&phone, &|p| p.networks.retain(|n| n != "Demo.One"));
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        assert_eq!(persons::Persons::read(&c.path(PERSONS)).unwrap().me.places["a"].networks, ["Demo Two", "Démo 3"], "{}", c.id);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// The gestures of the day (`GESTURES`), gated as your own ways: each
 /// device's own until both say they read the store; then both devices have
 /// both, one changed on each device both stay, and one taken out leaves

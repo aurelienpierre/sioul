@@ -140,6 +140,9 @@ pub(crate) fn used_before(loaded: &sioul_core::links::Loaded, typed: &str) -> Ve
 /// A place's label as shown: "Home", "School", or the person's own word as typed.
 pub(crate) fn label_said(label: &str, kind: &str) -> String {
     let id = sioul_core::persons::label_key(label);
+    if kind == "place" && id == sioul_core::location::COMPUTER {
+        return tr().text("person-label-place-computer", None);
+    }
     let known: &[&str] = match kind {
         "phone" => &sioul_core::persons::PHONE_LABELS,
         "email" => &sioul_core::persons::EMAIL_LABELS,

@@ -244,14 +244,14 @@ struct Desk {
 /// events of the coming four weeks and the blocks tasks are pinned to;
 /// today's from now, scaled by the weather.
 pub(crate) fn settings(s: &Session, weather: Weather, situation: &sioul_core::quiet::Situation, projects: &[sioul_core::projects::Project], tasks: &[Task]) -> Settings {
-    settings_read(s, weather, situation, projects, tasks).0
+    settings_read(s, weather, situation, projects, tasks, true).0
 }
 
 /// `settings`, with the one read of the calendars they were made from and
 /// its bounds: from today's midnight to the plan's reach
 /// (`plan::HORIZON_DAYS`), so that an agent's days read again only what
 /// lies outside it (review of 1880bce, L16).
-pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_core::quiet::Situation, projects: &[sioul_core::projects::Project], tasks: &[Task]) -> (Settings, (i64, i64), Vec<sioul_core::agenda::Occurrence>) {
+pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_core::quiet::Situation, projects: &[sioul_core::projects::Project], tasks: &[Task], seen: bool) -> (Settings, (i64, i64), Vec<sioul_core::agenda::Occurrence>) {
     let now = sioul_core::zone::now();
     let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let reach = (midnight, midnight + sioul_core::plan::HORIZON_DAYS * 86_400);
@@ -283,7 +283,7 @@ pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_cor
         appointments: None,
         // The forecast the window keeps: « Par temps sec » laid as the window lays it.
         forecast: sioul_core::weather::read_kept(&sioul_core::weather::cache_in(&sioul_core::config::state_dir())),
-        mine: sioul_core::itinerary::Mine::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), &s.tr),
+        mine: sioul_core::itinerary::Mine { unseen: !seen, ..sioul_core::itinerary::Mine::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me(), &s.tr) },
         located: sioul_core::places::Places::load_here(),
         ways: sioul_core::ways::Ways::load_here(),
     });
@@ -321,7 +321,7 @@ impl Desk {
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);
-        Desk { loaded, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, today, spent, stopped, sessions, settings, outings }
+        Desk { loaded, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), here: settings.stand.here(&now), ..situation.offices }, plan, today, spent, stopped, sessions, settings, outings }
     }
 
     fn context<'a>(&'a self, s: &'a Session) -> Context<'a> {

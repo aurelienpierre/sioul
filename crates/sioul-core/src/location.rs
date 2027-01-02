@@ -20,6 +20,8 @@
 //!   shared task, two assignees and a shipped template all work), or
 //!   `…/needs/place/me/<id>` for a place of the person's own label. Several
 //!   are alternatives: the task can be done at any of them.
+//! - **With a computer** on a task: the concept line `…/sioul/needs/device/computer`, one more
+//!   alternative among the person's places (`COMPUTER`): wherever one of the person's computers is.
 //! - **A meeting with others**: its `LOCATION` is its guests'; the pointer
 //!   goes into the person's own store (`meeting_lines`) as an
 //!   `X-SIOUL-PLACE` line, never to the guests (`organizer::for_guests`).
@@ -33,6 +35,12 @@ use serde::{Deserialize, Serialize};
 /// The concept a task's own place is written under (RFC 9253, as
 /// `tasks::concept_line` writes it): `home`, `work`, or `me/<id>` after it.
 pub const PLACE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/place/";
+
+/// The concept of a task that can be done wherever the person has a computer (`COMPUTER`).
+pub const COMPUTER_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/device/computer";
+
+/// The token of « with a computer » among a task's places (`Place::mine`).
+pub const COMPUTER: &str = "computer";
 
 /// The parameter of `LOCATION` that names the card's address by its label.
 pub const ADR: &str = "X-SIOUL-ADR";
@@ -86,8 +94,8 @@ const BY_ID: &str = "me/";
 pub struct Place {
     /// The person's own places, each "home", "work" (the home or the work
     /// of whoever does it) or `me/<id>` (one place of the person's, by its
-    /// id in « Vos coordonnées »). Several on a task are alternatives; an
-    /// event has one, written as its pointer.
+    /// id in « Vos coordonnées »), or "computer" (`COMPUTER`, a task's alone).
+    /// Several on a task are alternatives; an event has one, written as its pointer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mine: Vec<String>,
     /// The card whose address it is: `sioul:contact/<UID>` or
@@ -106,11 +114,11 @@ pub const LABELS: [&str; 2] = ["home", "work"];
 
 /// Whether a token names one of the person's own places, as Sioul reads
 /// them: "home", "work", or `me/<id>` (review 19, R19-7: another label
-/// named nothing anyone resolves).
+/// named nothing anyone resolves); or "computer", beside them on a task.
 pub fn is_mine(token: &str) -> bool {
     match token.strip_prefix(BY_ID) {
         Some(id) => !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
-        None => LABELS.contains(&token),
+        None => token == COMPUTER || LABELS.contains(&token),
     }
 }
 
@@ -127,6 +135,17 @@ pub fn id_of(token: &str) -> Option<&str> {
 impl Place {
     pub fn is_empty(&self) -> bool {
         self.mine.is_empty() && self.contact.trim().is_empty()
+    }
+
+    /// Whether it says where it is: one of the person's places or a card's address. « With a
+    /// computer » alone says no place.
+    pub fn says_where(&self) -> bool {
+        self.at_mine() || !self.contact.trim().is_empty()
+    }
+
+    /// Whether it names one of the person's own places (`COMPUTER` is none).
+    pub fn at_mine(&self) -> bool {
+        self.mine.iter().any(|token| token != COMPUTER)
     }
 
     /// Trimmed, each place of the person's once and only those that read,
@@ -252,13 +271,17 @@ pub fn others_tidy(others: &[OtherPlace], own: &Place) -> Vec<OtherPlace> {
 
 /// A task's concept lines for its own places (`PLACE_CONCEPT`), in order.
 pub fn concept_lines(place: &Place) -> Vec<String> {
-    place.tidy().mine.iter().map(|token| crate::tasks::concept_line(&format!("{PLACE_CONCEPT}{token}"))).collect()
+    let concept = |token: &String| if token == COMPUTER { COMPUTER_CONCEPT.to_string() } else { format!("{PLACE_CONCEPT}{token}") };
+    place.tidy().mine.iter().map(|token| crate::tasks::concept_line(&concept(token))).collect()
 }
 
-/// The place of the person's a concept names ("home", `me/<id>`); None
+/// The place of the person's a concept names ("home", `me/<id>`), or "computer"; None
 /// for another concept.
 pub fn mine_of_concept(value: &str) -> Option<String> {
-    value.trim().strip_prefix(PLACE_CONCEPT).filter(|t| is_mine(t)).map(str::to_string)
+    if value.trim() == COMPUTER_CONCEPT {
+        return Some(COMPUTER.to_string());
+    }
+    value.trim().strip_prefix(PLACE_CONCEPT).filter(|t| is_mine(t) && *t != COMPUTER).map(str::to_string)
 }
 
 /// The pointer a `LOCATION` line (or a meeting's `X-SIOUL-PLACE` line,
@@ -432,8 +455,8 @@ pub fn shown(text: &str, place: &Place, contacts: &[crate::contacts::Contact], m
     let Some(me) = me else { return words };
     for token in &place.mine {
         let found = match id_of(token) {
-            Some(id) => me.places.get(id).filter(|p| !p.is_empty()),
-            None => me.place(token),
+            Some(id) => me.places.get(id).filter(|p| !p.says_nothing()),
+            None => me.place(token).or_else(|| me.place_of(token).map(|(_, p)| p)),
         };
         if let Some(found) = found {
             let label = if found.label.trim().is_empty() { token.clone() } else { found.label.trim().to_string() };

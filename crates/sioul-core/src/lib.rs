@@ -535,6 +535,7 @@ pub mod viewdisplay;
 pub mod voicemail;
 pub mod ways;
 pub mod weather;
+pub mod whereabouts;
 pub mod wind;
 pub mod window;
 // The wiring: "when this happens, do that" (docs/rules.md).

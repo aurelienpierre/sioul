@@ -183,7 +183,11 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK, LETTER_STATE, LETTER_DAY];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD, PREPARES, PLANNED, PAY, PAY_BANK, LETTER_STATE, LETTER_DAY, DONE_AT];
+
+/// A task's field (phase 38): the places of the person it can be done at, each by its id, its
+/// label, and the word it is written by ("home", "computer"); none when anywhere will do.
+pub const DONE_AT: &str = "done-at";
 
 /// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
 /// as a short digest, "" for none; an event's, the person's own for it when
@@ -555,6 +559,10 @@ pub fn tasks_here() -> Vec<Item> {
         mark_dry(&mut items, &tasks, &sky, &zone);
     }
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
+    // Where each can be done: the places read only when a task names one.
+    if tasks.iter().any(|t| !t.place.mine.is_empty()) {
+        mark_done_at(&mut items, &tasks, &crate::whereabouts::Book::of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me));
+    }
     // Each task's timer's last start within the week the engine reads (phase 24).
     mark_timer(&mut items, &crate::timelog::timer_starts_in(&crate::timelog::folder(), crate::zone::now().timestamp().as_second() - super::engine::NEWEST));
     // What is under way, and the meals begun of the cookings tied to them (phase 25): Health's files read
@@ -583,6 +591,18 @@ pub fn tasks_here() -> Vec<Item> {
         mark_waiting(&mut items, &tasks, estimate, &crate::timelog::sessions(), crate::zone::now().date(), &zone);
     }
     items
+}
+
+/// Where each task can be done (`DONE_AT`), its places named from `book`.
+pub fn mark_done_at(items: &mut [Item], tasks: &[Task], book: &crate::whereabouts::Book) {
+    let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
+        let names: BTreeSet<String> = task.place.mine.iter().flat_map(|token| book.names(token)).collect();
+        if !names.is_empty() {
+            item.fields.insert(DONE_AT, names.into_iter().collect());
+        }
+    }
 }
 
 /// What waits of each routine whose undone turns add up (`WAITING`, minutes,
@@ -1690,7 +1710,8 @@ impl Memory {
                 "movement" => day(m, "day", 0),
                 "invoice" => day(m, "due", 0),
                 // The clock: the moment's end, the next day's start (`moments`).
-                "clock" => m.memo.get("until").and_then(|u| u.parse::<i64>().ok()),
+                // A place left: the ten minutes after which it counts (`moments::of_places`).
+                "clock" | "place" => m.memo.get("until").and_then(|u| u.parse::<i64>().ok()),
                 _ => None,
             })
             .filter(|at| *at > now)
@@ -1731,6 +1752,12 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     // A day's meals changed since (« Je mange » by an agent, or brought by the sharing from the phone): a
     // cooking tied to that meal hears it at once (`task/meal-starts`, phase 25).
     if time(&crate::needs::Days::default_path()) >= last {
+        return true;
+    }
+    // You came somewhere since, or what left it counts now (phase 38): the file is also written again every
+    // few minutes with nothing new, which is worth no pass.
+    let place = crate::whereabouts::File::default_path();
+    if time(&place) >= last && crate::whereabouts::File::load(&place).stay.is_some_and(|stay| stay.since >= last) {
         return true;
     }
     // One pass, each file's time from its calendar's listing (perf, 16 December 2026: a

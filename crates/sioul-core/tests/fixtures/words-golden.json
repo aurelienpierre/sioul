@@ -2463,6 +2463,12 @@
    "sounds",
    "sons"
   ],
+  "capture.place_words.computer": [
+   "computer",
+   "laptop",
+   "ordinateur",
+   "ordi"
+  ],
   "capture.place_words.home": [
    "maison",
    "domicile",

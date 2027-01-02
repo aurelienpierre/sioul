@@ -115,7 +115,7 @@ fn week_key(kind: &str) -> &'static str {
 /// A kind's week as Settings ▸ Hours shows it: each range of each day, with its end.
 pub(super) fn week(config: &Config, kind: &str) -> Vec<WindowValue> {
     let list = if kind == "household" { &config.household_windows } else { &config.windows };
-    list.iter().filter(|w| kind == "household" || w.kind() == kind).map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect()
+    list.iter().filter(|w| kind == "household" || w.kind() == kind).map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0, place: w.place.clone() }).collect()
 }
 
 /// A day's place in the week; a day that does not read comes last.
@@ -125,7 +125,7 @@ fn day_order(day: &str) -> usize {
 
 /// A week as the agent reads it.
 fn week_json(week: &[WindowValue]) -> Value {
-    json!(week.iter().map(|w| json!({ "day": w.day, "start": w.start, "end": w.end })).collect::<Vec<_>>())
+    json!(week.iter().map(|w| json!({ "day": w.day, "start": w.start, "end": w.end, "place": w.place.as_deref().unwrap_or_default() })).collect::<Vec<_>>())
 }
 
 /// A kind's week after one change of `day`'s hours, as Settings ▸ Hours
@@ -136,7 +136,7 @@ fn week_json(week: &[WindowValue]) -> Value {
 /// ranges by their start. Refused in a sentence, nothing written, when the
 /// change does not fit the week: the same range added twice, a range
 /// changed or taken out that is not there, a day of several ranges changed
-/// without saying which.
+/// without saying which. A range changed keeps its usual place.
 pub(super) fn hours_after(week: &[WindowValue], action: &str, kind: &str, day: &str, was: Option<&str>, hours: Option<(String, String)>) -> Result<Vec<WindowValue>, String> {
     let words = match kind {
         "admin" => "admin hours",
@@ -173,10 +173,11 @@ pub(super) fn hours_after(week: &[WindowValue], action: &str, kind: &str, day: &
                 if of_day.iter().any(|at| sioul_core::window::clock_time(&after[*at].start).as_deref() == Some(start.as_str()) && sioul_core::window::clock_time(&after[*at].end).as_deref() == Some(end.as_str())) {
                     return Err(format!("{day} already has these {words}; nothing was changed."));
                 }
-                after.push(WindowValue { day: day.to_string(), start, end, minutes: 0 });
+                after.push(WindowValue { day: day.to_string(), start, end, minutes: 0, place: None });
             } else {
                 let at = meant()?;
-                after[at] = WindowValue { day: day.to_string(), start, end, minutes: 0 };
+                let place = after[at].place.clone();
+                after[at] = WindowValue { day: day.to_string(), start, end, minutes: 0, place };
             }
         }
     }
@@ -191,6 +192,21 @@ pub(super) fn write_week(path: &Path, kind: &str, week: &[WindowValue], line: St
     change_and_say(path, || sioul_core::settings::change(path, week_key(kind), None, &SettingValue::Windows(week.to_vec())), |_| line)
 }
 
+/// A usual place as an agent names it: one of the person's own ("home", "work", `me/<id>`, a label),
+/// `away` for none of them; "" for unsaid.
+pub(super) fn usual_place(asked: &str) -> Result<String, String> {
+    let asked = asked.trim();
+    if asked.is_empty() {
+        return Ok(String::new());
+    }
+    let book = sioul_core::whereabouts::Book::of(&sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me());
+    if book.resolve_or_away(asked).is_some() {
+        return Ok(asked.to_string());
+    }
+    let labelled = book.places().iter().find(|p| p.label.to_lowercase() == asked.to_lowercase()).map(|p| p.id.clone());
+    labelled.ok_or_else(|| format!("“{}” is none of the person's places (profile gives them; away: none of them). Nothing was changed.", one_line(asked)))
+}
+
 /// The week's working and admin hours (`[[window]]`), read, or changed one
 /// range of one day at a time, as Settings ▸ Hours shows and writes them.
 pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
@@ -203,7 +219,7 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
         let mut data = serde_json::Map::new();
         for kind in KINDS {
             let rows = week(&s.config, kind);
-            let said: Vec<String> = rows.iter().map(|w| format!("{} {}–{}", w.day, w.start, w.end)).collect();
+            let said: Vec<String> = rows.iter().map(|w| format!("{} {}–{}{}", w.day, w.start, w.end, w.place.as_deref().filter(|p| !p.trim().is_empty()).map(|p| format!(" at {p}")).unwrap_or_default())).collect();
             let title = match kind {
                 "admin" => "Admin hours (the person's own admin)",
                 "household" => "Household hours (« Ménage »: chores are laid in them alone once set; none, they come at any hour)",
@@ -218,6 +234,8 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
         lines.push(said);
         data.insert("for_you".to_string(), list);
         data.insert("for_you_busy".to_string(), Value::Array(s.config.agenda.availabilities.iter().map(|a| json!({ "availability": a.id, "name": a.name, "counts": a.counts_for_you() })).collect()));
+        // Where each range is usually spent, and every other time (docs/tasks.md, "Where a task can be done").
+        data.insert("outside_place".to_string(), json!(s.config.planning.outside_place.clone().unwrap_or_default()));
         lines.push("Leisure is every other time. An end before its start ends the next day.".to_string());
         lines.push(FOR_YOU_RULE.to_string());
         return Ok(Answer { text: lines.join("\n"), data: Value::Object(data) });
@@ -251,7 +269,16 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         Some((start, end))
     };
-    let after = hours_after(&week(&s.config, &kind), &action, &kind, day, was.as_deref(), hours.clone())?;
+    let mut after = hours_after(&week(&s.config, &kind), &action, &kind, day, was.as_deref(), hours.clone())?;
+    // Where the range is usually spent, "" taking it out; not given, as it was.
+    if args.has("place") {
+        let asked = args.text("place")?.unwrap_or_default();
+        let place = usual_place(&asked)?;
+        let (start, end) = hours.as_ref().ok_or("“place” is for add and change: where that range is usually spent. Nothing was changed.")?;
+        for range in after.iter_mut().filter(|w| sioul_core::window::day_name(&w.day) == Some(day) && &w.start == start && &w.end == end) {
+            range.place = Some(place.clone());
+        }
+    }
     let path = writable_config(s)?;
     let day_words = s.tr.text(&format!("weekday-{}", day_order(day) + 1), None);
     let line = match &hours {

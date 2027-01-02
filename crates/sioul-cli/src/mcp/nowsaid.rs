@@ -106,6 +106,74 @@ fn stopped_of(s: &Session, now: &Zoned) -> Value {
     json!({ "text": super::items::masked_notes(s, &line.text), "at": instant(line.at, now), "task": task })
 }
 
+/// Where the person stands, as an agent may read it: their places, the hours, and where they were
+/// seen or said to be. None while they keep it from agents, or have declared no place.
+fn stand_of(s: &Session) -> Option<sioul_core::whereabouts::Stand> {
+    if !sioul_core::agents::Access::of(&s.config).whereabouts {
+        return None;
+    }
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let book = sioul_core::whereabouts::Book::of(&persons.me());
+    (!book.is_empty()).then(|| sioul_core::whereabouts::Stand::read(book, &s.config, true))
+}
+
+/// Where the person is now: the place's id (`me/<id>`, `away`, "" unknown) and its label, how it
+/// is known, since and until when; never a position, a network's name, nor where they were before.
+pub(super) fn where_of(s: &Session, now: &Zoned) -> Value {
+    let Some(stand) = stand_of(s) else { return Value::Null };
+    let at = stand.at(now);
+    let when = |seconds: i64| (seconds > 0).then(|| instant(seconds, now));
+    json!({ "place": at.place, "label": stand.book.label(&at.place), "how": at.how.id(), "since": when(at.since), "until": when(at.until) })
+}
+
+/// `where_of`, as a line; none when it is not known.
+pub(super) fn where_line(at: &Value) -> Option<String> {
+    let text = |key: &str| at[key].as_str().unwrap_or_default();
+    let place = match text("place") {
+        "" => return None,
+        sioul_core::whereabouts::AWAY => "at none of their places",
+        _ => text("label"),
+    };
+    Some(format!("Where the person is: {} ({}{}).", one_line(place), text("how"), if text("how") == "supposed" { " from their hours: not known" } else { "" }))
+}
+
+/// `place_now`: the person says where they are, or gives it back to Sioul. Said in the window by a
+/// line that names no place, with no Undo: the lines said are kept a month, and where the person was
+/// is never kept. Said again, or given back, it is undone.
+pub(super) fn place_now(s: &Session, args: &Args) -> Result<Answer, String> {
+    use sioul_core::whereabouts::File;
+    if !sioul_core::agents::Access::of(&s.config).whereabouts {
+        return Err(super::access::WHEREABOUTS_CLOSED.into());
+    }
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("Where the person is is theirs to say: only when they asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    let asked = args.needed("place")?;
+    let stand = stand_of(s).ok_or("The person has declared no place of theirs (profile). Nothing was changed.")?;
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let asked = asked.trim();
+    let place = if asked == "unsaid" {
+        None
+    } else {
+        let labelled = || stand.book.places().iter().find(|p| p.label.to_lowercase() == asked.to_lowercase()).map(|p| p.id.as_str());
+        let found = stand.book.resolve_or_away(asked).or_else(labelled);
+        Some(found.ok_or_else(|| format!("“{}” is none of the person's places: profile gives them; away for none of them, unsaid to give it back to Sioul. Nothing was changed.", one_line(asked)))?.to_string())
+    };
+    let until = stand.hours.until(&now);
+    let changed = File::change_in(&File::default_path(), |file| {
+        if place.is_some() || file.said.is_some() {
+            file.say(place.as_deref(), until, stamp);
+        }
+    })?;
+    if changed {
+        super::items::say_in_window(s.tr.text(if place.is_some() { "agent-place-said" } else { "agent-place-unsaid" }, None), Vec::new());
+    }
+    let at = where_of(s, &now);
+    let line = where_line(&at).unwrap_or_else(|| "Where the person is is not known now.".into());
+    Ok(Answer { text: line, data: json!({ "changed": changed, "where": at }) })
+}
+
 /// « Où j'en suis »: the one line on where the person stopped, written as the
 /// window's field writes it (`Stopped::keep`, about the task the timer runs
 /// for), `text` "" taking it away (done); only when the person asked and

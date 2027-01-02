@@ -147,13 +147,17 @@ pub struct Mine {
     /// Home's address on one line: found among the addresses located before; its postal code says
     /// the département that a town's name in words is looked for in.
     pub address: String,
+    /// The places tasks name, and by which devices recognise them (`whereabouts`).
+    pub places: crate::whereabouts::Book,
+    /// Where they are now is not read: the plan made for an agent they keep it from.
+    pub unseen: bool,
 }
 
 impl Mine {
     pub fn of(me: &crate::persons::Person, tr: &crate::i18n::Translator) -> Mine {
-        let home = me.places_in_order().into_iter().find(|p| p.label == "home");
+        let home = me.places_by_id().into_iter().map(|(_, p)| p).find(|p| p.label == "home");
         let point = home.as_ref().and_then(|p| Point::at(p.latitude?, p.longitude?, false));
-        Mine { names: own_names(me, tr), home: point, address: home.map(|p| p.address().text(&p.country, "en").lines().collect::<Vec<_>>().join(", ")).unwrap_or_default() }
+        Mine { names: own_names(me, tr), home: point, address: home.map(|p| p.address().text(&p.country, "en").lines().collect::<Vec<_>>().join(", ")).unwrap_or_default(), places: crate::whereabouts::Book::of(me), unseen: false }
     }
 }
 
@@ -264,7 +268,7 @@ pub fn own_names(me: &crate::persons::Person, tr: &crate::i18n::Translator) -> B
         keep(label);
         keep(&tr.text(&format!("person-label-place-{label}"), None));
     }
-    for place in me.places_in_order() {
+    for (_, place) in me.places_by_id() {
         keep(&place.label);
         if crate::persons::PLACE_LABELS.contains(&place.label.as_str()) {
             keep(&tr.text(&format!("person-label-place-{}", place.label), None));
@@ -575,7 +579,7 @@ pub fn point_key(place: &Place, words: &str, known: &Known) -> Option<String> {
 /// Where a pointer and words say something is; None when they say nothing.
 pub fn key_of(place: &Place, words: &str, known: &Known) -> Option<Spot> {
     let key = crate::communes::key(words);
-    if !place.mine.is_empty() || (!key.is_empty() && known.own.contains(&key)) {
+    if place.at_mine() || (!key.is_empty() && known.own.contains(&key)) {
         return Some(Spot::Base);
     }
     if !place.contact.trim().is_empty() {

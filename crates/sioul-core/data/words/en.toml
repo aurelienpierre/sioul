@@ -502,6 +502,7 @@ make = ["make", "build", "fix", "repair", "cook", "clean"]
 [capture.place_words]
 home = ["home"]
 work = ["work", "office"]
+computer = ["computer", "laptop"]
 
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]

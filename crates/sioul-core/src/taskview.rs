@@ -391,6 +391,9 @@ pub struct Offices {
     /// The sky of « De jour » and « Par temps sec » (the plan's `Settings::sky`): Now holds back
     /// a step whose conditions fail now and says until when they hold (conditions §3).
     pub sky: crate::conditions::Sky,
+    /// Where the person is, and this device's kind: a step that names other places waits
+    /// (`whereabouts::Here::holds_back`). The default holds nothing back.
+    pub here: crate::whereabouts::Here,
 }
 
 impl Offices {
@@ -791,6 +794,7 @@ fn why_key(why: crate::plan::WhyNot) -> &'static str {
         WhyNot::DayClosed => "task-why-day-closed",
         WhyNot::PlaceShut => "task-why-place-shut",
         WhyNot::Sky => "task-why-sky",
+        WhyNot::Elsewhere => "task-why-elsewhere",
         WhyNot::DayHeavy => "task-why-day-heavy",
         WhyNot::TooShort => "task-why-too-short",
         WhyNot::DayFull => "task-why-day-full",
@@ -2627,7 +2631,7 @@ mod tests {
         let out = Task { uid: "out".into(), kind: "out".into(), ..call.clone() };
         // Monday 23 November 2026, 10:00.
         let now: jiff::Zoned = "2026-11-23T10:00[Europe/Paris]".parse().unwrap();
-        let offices = Offices { open: true, next: String::new(), now: Some(now.clone()), cards: crate::opening::Cards::of(&[hall]), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() };
+        let offices = Offices { open: true, next: String::new(), now: Some(now.clone()), cards: crate::opening::Cards::of(&[hall]), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default(), here: crate::whereabouts::Here::default() };
         assert!(!offices.open_for(&call), "it answers the phone from 14:00");
         assert_eq!(offices.opening_for(&call).map(|z| z.hour()), Some(14));
         assert!(offices.open_for(&out), "its counter is open");
@@ -2666,7 +2670,7 @@ mod tests {
         let filter = Filter::default();
         let at = |when: &str| {
             let now: jiff::Zoned = when.parse().unwrap();
-            Offices { open: true, next: String::new(), now: Some(now), cards: crate::opening::Cards::of(std::slice::from_ref(&bakery)), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() }
+            Offices { open: true, next: String::new(), now: Some(now), cards: crate::opening::Cards::of(std::slice::from_ref(&bakery)), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default(), here: crate::whereabouts::Here::default() }
         };
         let plan = plan(&tasks, "2026-11-23".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let now_at = |when: &str| {
@@ -2703,7 +2707,7 @@ mod tests {
             let settings = Settings { places: Some(crate::itinerary::Known { leg: 20, ..Default::default() }), ..Settings::default() };
             let mut plan = plan(tasks, today, &settings, &BTreeMap::new(), &BTreeSet::new());
             plan.errand_hours = Some((today, hour.map(|h| ("shop".to_string(), at(h).timestamp().as_second())).into_iter().collect()));
-            let offices = Offices { open: true, next: String::new(), now: Some(at(when)), cards: Default::default(), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() };
+            let offices = Offices { open: true, next: String::new(), now: Some(at(when)), cards: Default::default(), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default(), here: crate::whereabouts::Here::default() };
             let cx = Context { filter: &filter, offices, tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
             now(&cx, Weather::Clear, &BTreeSet::new()).now.map(|card| card.uid).unwrap_or_default()
         };

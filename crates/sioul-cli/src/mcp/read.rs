@@ -721,7 +721,7 @@ impl Desk {
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let blocks = sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you);
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &blocks, &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));
-        let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks);
+        let (mut settings, reach, read) = crate::tasks::settings_read(s, today.weather_now(), &situation, &loaded.projects, &loaded.tasks, sioul_core::agents::Access::of(&s.config).whereabouts);
         // As the window plans: what your record says of a day (docs/capacity.md), a block counted as its task.
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(sioul_core::agenda::occurrences(from, to), &loaded.tasks);
         settings.capacity = sioul_core::capacity::gather(&loaded.tasks, &sessions, &sioul_core::background::stretches_of(&loaded.tasks, now.timestamp().as_second()), &settings, &s.config.planning, &own, &now).planning;
@@ -736,7 +736,7 @@ impl Desk {
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
         let outings = sioul_core::pairs::outings(&seen);
-        Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings, overrides, blocks }
+        Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), here: settings.stand.here(&now), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings, overrides, blocks }
     }
 
     /// The week's hours for the two weeks to come (`quiet::frames`): when a task they hold back comes
@@ -2154,8 +2154,12 @@ pub fn preview_rule(s: &Session, args: &Args) -> Result<Answer, String> {
     } else {
         return Err("Give exactly one of “id” (a saved rule) or “rule” (a draft).".into());
     };
+    // What a rule on a place would do now says where the person is.
+    if rule.when.kind == "place" && !consent.whereabouts {
+        return Err(access::WHEREABOUTS_CLOSED.into());
+    }
     if !sioul_core::wiring::items::kept_kinds().contains(&rule.when.kind.as_str()) {
-        return Err("preview_rule supports rules about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts, bookmarks, projects and the clock only.".into());
+        return Err("preview_rule supports rules about tasks, events, notes, contacts, money movements, supplies, papers, letters, contracts, invoices, sites' news, texts, bookmarks, projects, the clock and the person's places only.".into());
     }
     if rule.problem().is_some() || !rule.unknown.is_empty() {
         return Err("That rule is not available for preview in this Sioul.".into());

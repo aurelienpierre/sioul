@@ -332,6 +332,65 @@ pub fn clock_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     vec![Happening { event: "moment-begins", at, object: moment_object(&item.address, "moment-begins", &at.to_string()) }]
 }
 
+// ---------------------------------------------------------------- where you are
+
+/// The person's places as rules read them (phase 38), elsewhere too: one object each
+/// (`sioul:place/me/<id>`, `sioul:place/away`), with the stay under way on the one where they are
+/// (`since`, one moment for every device). Left less than ten minutes ago, they are still there
+/// (a walk to the letterbox); `until` is then the moment the leaving counts. None while no place
+/// has a sign a device recognises and nothing was said.
+pub fn of_places(book: &crate::whereabouts::Book, file: &crate::whereabouts::File, now: i64) -> Vec<Item> {
+    use crate::whereabouts::{AWAY, FRESH};
+    if file.stay.is_none() && !book.places().iter().any(|p| !p.networks.is_empty() || p.point.is_some()) {
+        return Vec::new();
+    }
+    let stay = file.stay.as_ref().filter(|s| s.left == 0 || now - s.left < FRESH);
+    let each = |id: &str, title: &str| {
+        let mut item = Item { kind: "place", address: format!("sioul:place/{id}"), title: title.to_string(), ..Item::default() };
+        item.fields.insert("place", book.names(id));
+        if let Some(stay) = stay.filter(|s| book.resolve_or_away(&s.place) == Some(id)) {
+            item.memo.insert("since", stay.since.to_string());
+            if stay.left > 0 {
+                item.memo.insert("until", (stay.left + FRESH).to_string());
+            }
+        }
+        item
+    };
+    let mut out: Vec<Item> = book.places().iter().map(|p| each(&p.id, &p.label)).collect();
+    out.push(each(AWAY, AWAY));
+    out
+}
+
+/// The person's places as this device reads them now.
+pub fn places_here() -> Vec<Item> {
+    let book = crate::whereabouts::Book::of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me);
+    if book.is_empty() {
+        return Vec::new();
+    }
+    of_places(&book, &crate::whereabouts::File::load(&crate::whereabouts::File::default_path()), crate::zone::now().timestamp().as_second())
+}
+
+/// A place: you arrive there, you leave it. Each is named by when the stay began, the same on
+/// every device, so that a rule acts once. An arrival of another day is past: never told late. Two
+/// devices that saw the same arrival minutes apart saw one (`FRESH`).
+pub fn place_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
+    let since = |memo: &BTreeMap<&'static str, String>| memo.get("since").and_then(|s| s.parse::<i64>().ok());
+    let now = since(&item.memo);
+    let was = before.and_then(|b| b.memo.get("since")).and_then(|s| s.parse::<i64>().ok());
+    if now.zip(was).is_some_and(|(now, was)| (now - was).abs() < crate::whereabouts::FRESH) || (before.is_none() && item.created == 0) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if let Some(was) = was {
+        out.push(Happening { event: "you-leave", at: moment.now, object: moment_object(&item.address, "you-leave", &was.to_string()) });
+    }
+    let today = |at: i64| jiff::Timestamp::from_second(at).is_ok_and(|t| t.to_zoned(moment.zone.clone()).date() == moment.today);
+    if let Some(now) = now.filter(|at| today(*at)) {
+        out.push(Happening { event: "you-arrive", at: now, object: moment_object(&item.address, "you-arrive", &now.to_string()) });
+    }
+    out
+}
+
 // ---------------------------------------------------------------- bookmarks
 
 /// A bookmark as a rule reads it: its title, its folder, its categories,

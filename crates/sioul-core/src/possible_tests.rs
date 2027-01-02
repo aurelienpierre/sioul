@@ -56,7 +56,7 @@ fn of(categories: &str, t: Task) -> Task {
 }
 
 fn windows(kind: Option<&str>, start: &str, end: &str) -> Vec<AdminWindow> {
-    ["monday", "tuesday", "wednesday", "thursday", "friday"].into_iter().map(|day| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(Into::into) }).collect()
+    ["monday", "tuesday", "wednesday", "thursday", "friday"].into_iter().map(|day| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(Into::into), place: None }).collect()
 }
 
 /// Offices usually open from ten to noon.
@@ -445,4 +445,38 @@ fn thousands_of_tasks_are_asked_at_once() {
     let held = tasks.iter().filter(|t| possible(t, &made.items[&t.uid], &moment).is_some_and(|p| p.held == Some(Held::Waits))).count();
     println!("5000 tasks asked in {:?}", started.elapsed());
     assert_eq!(held, 2_500);
+}
+
+/// Where the person is, said or seen, holds back what is done elsewhere, not negotiable too, and
+/// says no moment for it; supposed or unknown, it holds nothing; it never frees what the hours hold.
+#[test]
+fn a_task_waits_for_its_place_only_when_it_is_known() {
+    use crate::whereabouts::{AWAY, Book, File, Hours, Stand};
+    let mut me = crate::persons::Person::default();
+    for (id, label) in [("h", "home"), ("w", "work")] {
+        me.places.insert(id.into(), crate::persons::Place { label: label.into(), networks: vec![format!("Demo {id}")], ..Default::default() });
+    }
+    let needs = |uid: &str, mine: &str| Task { place: crate::location::Place { mine: vec![mine.into()], ..Default::default() }, ..task(uid) };
+    let firm = Task { due: "2026-10-01".into(), non_negotiable: true, ..needs("firm", "home") };
+    let tasks = [needs("home", "home"), of("joy", needs("joy", "work")), firm, task("any")];
+    let outside: crate::config::Config = toml::from_str("case_store = \"~/Notes\"\n[planning]\noutside_place = \"work\"\n").unwrap();
+    let held_at = |file: &File, hours: Hours| {
+        let stand = Stand { book: Book::of(&me), file: file.clone(), hours, device: "desk".into(), computer: true };
+        let offices = Offices { here: stand.here(&now()), ..offices(&now()) };
+        let (made, quiet) = (planned(&tasks, &settings(&now()), &[]), quiet(Time::Work));
+        ["home", "joy", "firm", "any"].map(|uid| possible(tasks.iter().find(|t| t.uid == uid).unwrap(), &made.items[uid], &Moment { today: now().date(), quiet: Some(&quiet), offices: &offices, frames: &[] }).unwrap())
+    };
+    let mut file = File::default();
+    let unknown = held_at(&file, Hours::default());
+    assert!(unknown[1].held.is_some(), "leisure, during work");
+    assert_eq!(held_at(&file, Hours::of(&outside)), unknown, "supposed: nothing more");
+    file.see("desk", Some("me/w"), now().timestamp().as_second());
+    let at_work = held_at(&file, Hours::default());
+    assert_eq!((at_work[0], at_work[2]), (held(Held::Elsewhere, None), held(Held::Elsewhere, None)));
+    assert_eq!((at_work[1], at_work[3]), (unknown[1], unknown[3]), "its place is here: its hours hold it all the same");
+    file.say(Some("me/h"), now().timestamp().as_second() + 3600, now().timestamp().as_second());
+    let at_home = held_at(&file, Hours::default());
+    assert_eq!((at_home[0], at_home[2], at_home[1].held), (unknown[0], unknown[2], Some(Held::Elsewhere)));
+    file.say(Some(AWAY), now().timestamp().as_second() + 3600, now().timestamp().as_second());
+    assert!(held_at(&file, Hours::default())[..3].iter().all(|p| p.held == Some(Held::Elsewhere)));
 }

@@ -66,7 +66,7 @@ fn access(s: &Session, args: &Args) -> Result<Answer, String> {
         text.push(format!("Projects open: {}. Closed: {}.", some(open.iter().filter_map(|p| p["name"].as_str()).map(one_line).collect::<Vec<_>>().join(", ")), projects["closed"]));
     }
     text.push("The person changes this in Settings ▸ AI agents, alone.".into());
-    Ok(Answer { text: text.join("\n"), data: json!({ "types": types, "protections": protections, "outside_projects": outside, "projects": projects }) })
+    Ok(Answer { text: text.join("\n"), data: json!({ "types": types, "protections": protections, "whereabouts": access.whereabouts, "outside_projects": outside, "projects": projects }) })
 }
 
 /// Whether one tool may run now, with its action, as the server asks it before each call.

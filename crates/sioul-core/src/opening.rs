@@ -722,7 +722,7 @@ pub fn parse(text: &str) -> Parsed {
     out.holidays_off = holidays_closed || !holidays_open;
     for (day, ranges) in week.iter().enumerate() {
         for (start, end) in ranges {
-            out.windows.push(AdminWindow { day: window::NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None });
+            out.windows.push(AdminWindow { day: window::NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None, place: None });
         }
     }
     out
@@ -1066,7 +1066,7 @@ pub fn hours_for(task: &crate::tasks::Task, cards: &Cards, usual: &[AdminWindow]
 
 /// Every day, all day: what a place whose hours are unknown holds back (nothing).
 fn whole_week() -> Vec<AdminWindow> {
-    ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].into_iter().map(|day| AdminWindow { day: day.into(), start: "00:00".into(), end: Some("23:59".into()), minutes: 0, kind: None }).collect()
+    ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].into_iter().map(|day| AdminWindow { day: day.into(), start: "00:00".into(), end: Some("23:59".into()), minutes: 0, kind: None, place: None }).collect()
 }
 
 /// The kinds of task that need their office open when it has hours: a call, going out.
@@ -1440,7 +1440,7 @@ mod tests {
     #[test]
     fn a_task_follows_its_place_s_card() {
         let at = |kind: &str, place: &str, uids: &[&str], own: &str| Task { place: crate::location::Place { contact: place.into(), ..crate::location::Place::default() }, ..involving(kind, uids, own) };
-        let usual = vec![AdminWindow { day: "monday".into(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }];
+        let usual = vec![AdminWindow { day: "monday".into(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }];
         let whose = |t: &Task| match hours_for(t, &cards(), &usual).whose {
             Whose::Card { uid, .. } => uid,
             other => format!("{other:?}"),

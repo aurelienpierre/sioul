@@ -76,6 +76,10 @@ pub const OWN_HEALTH_CLOSED: &str = "The person's own health is kept from agents
 /// said to be their own act (review S7 of 13 December 2026).
 pub const OWN_HEALTH_UNREAD: &str = "The person's own health is kept from agents: Sioul could not read their list of people on this computer (it was lost or cannot be read), so it keeps their health closed until the list comes back from their other devices, or until they set “Your own health” in Settings ▸ AI agents, which then starts a new list. The person did not close it themselves. Sioul neither reads nor writes it for an agent; ask the person if it matters.";
 
+/// What a tool says of where the person is, and of what recognises their places, while the
+/// person keeps both from agents (`[mcp] whereabouts`).
+pub const WHEREABOUTS_CLOSED: &str = "Where the person is, and the networks and points of their places, are kept from agents: the person closed them. Nothing was read or written; do not look for it another way.";
+
 /// Why the person's own health is kept from agents, as a tool says it:
 /// closed in Settings ▸ AI agents (or unsaid on a new profile), or kept
 /// closed because their list of people does not read here (`Persons::lost`).

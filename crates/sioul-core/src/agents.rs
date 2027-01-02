@@ -490,6 +490,9 @@ pub struct Access {
     pub ring: bool,
     /// An availability's shares and mirrors may be changed.
     pub share_availability: bool,
+    /// Where the person is now, and what recognises their places (`[mcp]
+    /// whereabouts`): open unless closed.
+    pub whereabouts: bool,
 }
 
 impl Access {
@@ -516,6 +519,7 @@ impl Access {
             unsubscribe: mcp.unsubscribe,
             ring: mcp.ring,
             share_availability: mcp.share_availability,
+            whereabouts: general.unwrap_or(true) && mcp.whereabouts.unwrap_or(true),
         }
     }
 

@@ -387,3 +387,79 @@ fn a_project_s_state_change_is_told_once() {
     assert!(pass(&engine(&dir, "phone", vec![tell], &noon(), true), &[shop("closed")], "project", &mut phone).notices.is_empty(), "once, on any device");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A place: what its rule names it by; an arrival told once, named alike on two devices; a walk of
+/// less than ten minutes is no leaving; gone longer, it is left, once; an arrival of another day, or
+/// seen at this device's first look, is never told; nothing at all without a sign nor a word said.
+#[test]
+fn a_place_is_arrived_at_and_left_once() {
+    use crate::persons::{Person, Place as Mine};
+    use crate::whereabouts::{AWAY, Book, File};
+    let dir = scratch("place");
+    let mut me = Person::default();
+    me.places.insert("h".into(), Mine { label: "home".into(), networks: vec!["Demo".into()], ..Mine::default() });
+    me.places.insert("a".into(), Mine { label: "Atelier".into(), ..Mine::default() });
+    let book = Book::of(&me);
+    let arrives = rule("r", "place", "you-arrive", vec![condition("place", "is", &["home"])], ("none", "tell"), vec![("level", text("now"))]);
+    let leaves = rule("l", "place", "you-leave", vec![condition("place", "is-not", &["atelier"])], ("none", "tell"), vec![("level", text("now"))]);
+    let day = "2026-11-23T";
+    let time = |t: &str| at(&format!("{day}{t}"));
+    let look = |memory: &mut Memory, file: &File, device: &str, t: &str| {
+        let engine = engine(&dir, device, vec![arrives.clone(), leaves.clone()], &at_zoned(&format!("{day}{t}")), true);
+        pass(&engine, &super::of_places(&book, file, time(t)), "place", memory).done.iter().map(|d| d.act.object.clone()).collect::<Vec<_>>()
+    };
+    let (mut desk, mut phone) = (Memory::load(&dir.join("desk.json")), Memory::load(&dir.join("phone.json")));
+    let mut file = File::default();
+    assert!(!super::of_places(&book, &file, 0).is_empty() && super::of_places(&Book::of(&Person { places: [("h".to_string(), Mine { label: "home".into(), city: "Exempleville".into(), ..Mine::default() })].into(), ..Person::default() }), &file, 0).is_empty(), "an address alone: nothing to hear");
+    file.see("desk", Some("me/a"), time("08:00"));
+    assert!(look(&mut desk, &file, "desk", "08:00").is_empty() && look(&mut phone, &file, "phone", "08:00").is_empty(), "the first look tells nothing");
+    file.see("desk", Some("me/h"), time("09:00"));
+    let told = look(&mut desk, &file, "desk", "09:01");
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].starts_with("sioul:place/me/h"), "{told:?}");
+    file.see("phone", Some("me/h"), time("09:03"));
+    assert!(look(&mut phone, &file, "phone", "09:03").is_empty(), "told already, by the other device");
+    file.see("desk", None, time("10:00"));
+    file.see("phone", None, time("10:01"));
+    assert!(look(&mut desk, &file, "desk", "10:05").is_empty(), "a short walk");
+    file.see("desk", Some("me/h"), time("10:08"));
+    assert!(look(&mut desk, &file, "desk", "10:08").is_empty(), "back from it");
+    file.see("desk", None, time("11:00"));
+    assert_eq!(look(&mut desk, &file, "desk", "11:20").len(), 1, "left");
+    assert!(look(&mut desk, &file, "desk", "11:30").is_empty());
+    file.say(Some(AWAY), time("12:00"), time("11:40"));
+    assert!(look(&mut desk, &file, "desk", "11:40").is_empty(), "elsewhere is not home");
+    // Another day's arrival, heard by a device off until now.
+    let engine = engine(&dir, "desk", vec![arrives.clone()], &at_zoned("2026-11-25T09:00"), true);
+    file.say(Some("me/h"), at("2026-11-24T20:00"), at("2026-11-24T18:00"));
+    assert!(pass(&engine, &super::of_places(&book, &file, at("2026-11-25T09:00")), "place", &mut desk).done.is_empty(), "yesterday's");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Where a task can be done, as a condition reads it: by the place's label, its id, or « home ».
+#[test]
+fn a_condition_reads_where_a_task_can_be_done() {
+    use crate::persons::{Person, Place as Mine};
+    use crate::tasks::Task;
+    let mut me = Person::default();
+    me.places.insert("h".into(), Mine { label: "home".into(), city: "Exempleville".into(), ..Mine::default() });
+    me.places.insert("a".into(), Mine { label: "Atelier".into(), networks: vec!["Demo".into()], ..Mine::default() });
+    let book = crate::whereabouts::Book::of(&me);
+    let task = |uid: &str, mine: &[&str]| Task { uid: uid.into(), place: crate::location::Place { mine: mine.iter().map(|m| (*m).to_string()).collect(), ..Default::default() }, ..Task::default() };
+    let tasks = [task("here", &["home"]), task("there", &["me/a", "computer"]), task("any", &[])];
+    let mut items: Vec<Item> = tasks.iter().map(crate::wiring::objects::of_task).collect();
+    let before: Vec<String> = items.iter().map(Item::digest).collect();
+    crate::wiring::objects::mark_done_at(&mut items, &tasks, &book);
+    assert_eq!(items.iter().map(Item::digest).collect::<Vec<_>>(), before, "read by a newer Sioul, no task changed");
+    let yes = |test: &str, value: &[&str]| {
+        let when = When { kind: "task".into(), event: "changes".into(), conditions: vec![condition("done-at", test, value)], ..When::default() };
+        items.iter().map(|i| holds(&when, i)).collect::<Vec<_>>()
+    };
+    assert_eq!(yes("is", &["home"]), [true, false, false]);
+    assert_eq!(yes("is", &["me/h"]), [true, false, false]);
+    assert_eq!(yes("is", &["atelier"]), [false, true, false]);
+    assert_eq!(yes("is", &["computer"]), [false, true, false]);
+    assert_eq!(yes("is-not", &["home"]), [false, true, true]);
+    assert_eq!(yes("exists", &[]), [true, true, false]);
+    assert_eq!(yes("missing", &[]), [false, false, true]);
+}

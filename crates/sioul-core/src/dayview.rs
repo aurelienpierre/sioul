@@ -1018,12 +1018,15 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
         // The hours open to it, one run where they follow each other.
         let kinds = settings.usable(task);
+        // Those spent where it cannot be done are none of its own (`Settings::barred`).
+        let away = settings.barred_on(settings.barred(task, plan.firm.contains_key(&task.uid)), date, &zone);
         // Dated today (tasks-availability rule 2): when the hours of its own kinds left before its
         // hour cannot hold it, any of your hours before it (never outside them).
         let kinds = if planned.dated_today && is_today {
             let until = hour_of(task, planned).unwrap_or(next_midnight);
             // What its kinds' hours still hold before it: less the appointments, meals and steps laid.
             let own: Vec<(i64, i64, Area)> = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.0.max(start_at), h.1.min(until), h.2)).filter(|h| h.1 > h.0).collect();
+            let own = crate::plan::less(&own, &away);
             let left: i64 = crate::plan::less(&own, busy).iter().map(|h| h.1 - h.0).sum();
             if left < i64::from(step.minutes) * 60 { Area::ALL } else { kinds }
         } else {
@@ -1039,6 +1042,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         if beyond && !planned.errand.is_empty() && !settings.areas.of(task).work {
             runs = vec![(midnight, next_midnight, Area::ALL)];
         }
+        runs = crate::plan::less(&runs, &away);
         // A call to an office only while it is open: its own hours, else its office's card's, else
         // offices' usual ones; closed on a public holiday. « De jour » and « Par temps sec » where
         // they hold, unless its date asked came with no good hour before it (`Planned::sky_waived`):
@@ -1738,7 +1742,7 @@ mod tests {
     }
 
     fn window(day: &str, start: &str, end: &str, kind: &str) -> AdminWindow {
-        AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()) }
+        AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()), place: None }
     }
 
     /// Done by an hour: laid before it, ahead of what the plan puts first; with no room before

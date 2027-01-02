@@ -330,7 +330,7 @@ const PERSON_FORM: &[FormRule] = &[
     ("of", ReadWrite, "", "For a child's other parent alone: their children, by id."),
     ("phones", ReadWrite, "", "Each entry under its id: {label, value, order}; a key that is no id gets one of its own; null takes an entry out."),
     ("emails", ReadWrite, "", "As phones."),
-    ("places", ReadWrite, "", "As phones: {label, name, lines, postcode, city, state, country, order}, the country an ISO 3166-1 code."),
+    ("places", ReadWrite, "", "As phones: {label, name, lines, postcode, city, state, country, order}, the country an ISO 3166-1 code; its signs, {latitude, longitude, radius, networks}, while where the person is reaches agents."),
     ("signature", ReadWrite, "", "A PNG in base64 (or a data URL), made transparent and cropped as the window makes it, as update_profile's own `signature`; \"\" or null takes it out; what is no picture is refused."),
     ("handed", ReadOnly, "Sioul's mark of the hand-over notice said on a child's page (16, then 18): set once the window has said it.", ""),
     ("other", ReadOnly, "What a later version of Sioul writes in the person's table: kept as it is, written by that version.", ""),
