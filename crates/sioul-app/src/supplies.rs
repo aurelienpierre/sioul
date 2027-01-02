@@ -564,7 +564,7 @@ fn item_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::W
 /// A medicine's box, as its card shows it: `item_row` with the box's own
 /// words (`healthsupplies::box_words`) and its serial.
 fn box_row(lot: &supplies::Lot, unit: &str, world: Option<&sioul_core::links::World>) -> ItemRow {
-    ItemRow { line: healthsupplies::box_words(lot, unit, tr()), serial: lot.item.serial.clone(), ..item_row(lot, unit, world) }
+    ItemRow { line: healthsupplies::box_words(lot, unit, sioul_core::zone::now().date(), tr()), serial: lot.item.serial.clone(), ..item_row(lot, unit, world) }
 }
 
 /// The supplies' own fields, in their order.

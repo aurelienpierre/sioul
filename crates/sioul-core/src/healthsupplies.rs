@@ -18,6 +18,7 @@
 //!   Said not taken, the line goes to 0: its units come back.
 //! - **Doses left** and the day the stock ends are worked out when shown
 //!   (`left`), never stored.
+//! - **A box past its date** goes back to a pharmacy: `medicine_returns`.
 //! - **The errands** follow the stock (`errands`): at any time and in bulk
 //!   for a medicine bought without prescription, within the prescription's
 //!   validity for the others.
@@ -1329,10 +1330,11 @@ pub fn card_left(left: &Left, unit: &str, tr: &crate::i18n::Translator) -> CardL
     }
 }
 
-/// One box's row: « 12 sur 30 · périme le 31 mars 2028 · lot AB12 »; a box
+/// One box's row: « 12 sur 30 · périme le 31 mars 2028 · lot AB12 », « périmée
+/// depuis le… » once that day is past (`today`); a box
 /// that does not say its size, its units alone. The serial is not in it: it
 /// shows only in the row's details.
-pub fn box_words(lot: &Lot, unit: &str, tr: &crate::i18n::Translator) -> String {
+pub fn box_words(lot: &Lot, unit: &str, today: Date, tr: &crate::i18n::Translator) -> String {
     let mut parts = Vec::new();
     match lot.item.full {
         Some(full) => {
@@ -1346,7 +1348,7 @@ pub fn box_words(lot: &Lot, unit: &str, tr: &crate::i18n::Translator) -> String 
     if let Ok(day) = lot.item.expiry.parse::<Date>() {
         let mut args = crate::i18n::args();
         args.set("day", tr.day(day));
-        parts.push(tr.text("supplies-box-expires", Some(&args)));
+        parts.push(tr.text(if day < today { "supplies-box-expired" } else { "supplies-box-expires" }, Some(&args)));
     }
     if !lot.item.batch.is_empty() {
         let mut args = crate::i18n::args();
@@ -1386,7 +1388,7 @@ pub fn shown(health: &Health, supply: &Supply, latest: &BTreeMap<String, Move>, 
     let lots = supplies::lots(supply, &supplies::lines_of(latest, &supply.id), false);
     let left = left(health, supply, &lots, now);
     let today = now.date().to_string();
-    let boxes = lots.iter().map(|lot| BoxShown { id: lot.item.id.clone(), words: box_words(lot, &supply.unit, tr), quantity: lot.quantity, full: lot.item.full, serial: lot.item.serial.clone(), expired: !lot.item.expiry.is_empty() && lot.item.expiry < today }).collect();
+    let boxes = lots.iter().map(|lot| BoxShown { id: lot.item.id.clone(), words: box_words(lot, &supply.unit, now.date(), tr), quantity: lot.quantity, full: lot.item.full, serial: lot.item.serial.clone(), expired: !lot.item.expiry.is_empty() && lot.item.expiry < today }).collect();
     Shown { supply: supply.id.clone(), stock: stock_words(&left, &supply.unit, tr), words: left_words(&left, &supply.unit, tr), left, boxes }
 }
 
@@ -1402,6 +1404,11 @@ pub const REFILL_BY_STOCK: &str = "pharmacy-by-stock";
 /// K.4: the same stock, the prescription ended or ending first, makes the
 /// renewal of K.1, one task for both (`days`: 7).
 pub const RENEWAL_BY_STOCK: &str = "prescription-renewal-by-stock";
+/// K.5: a box past its date that still holds something goes on the task
+/// « Take expired medicines back to a pharmacy » (`medicine_returns`).
+pub const EXPIRED_RETURNED: &str = "expired-medicines-returned";
+/// K.6: that task done, the boxes it took back are counted at zero.
+pub const RETURNED_COUNTED: &str = "returned-medicines-counted";
 /// K.7: a dose takes its units out of its medicine's stock (`counts`:
 /// "due", when it falls due, or "taken", once it is marked).
 pub const STOCK_FOLLOWS_DOSES: &str = "medicine-stock-follows-doses";
@@ -1411,7 +1418,7 @@ pub const REFILL_FREE: &str = "pharmacy-without-prescription";
 
 /// The health presets, in their order on the Rules page: each run by this
 /// module, its switch and its numbers its own (`[presets.<id>]`).
-pub const PRESETS: [&str; 6] = [RENEWAL, REFILL_BY_RHYTHM, REFILL_BY_STOCK, RENEWAL_BY_STOCK, STOCK_FOLLOWS_DOSES, REFILL_FREE];
+pub const PRESETS: [&str; 8] = [RENEWAL, REFILL_BY_RHYTHM, REFILL_BY_STOCK, RENEWAL_BY_STOCK, EXPIRED_RETURNED, RETURNED_COUNTED, STOCK_FOLLOWS_DOSES, REFILL_FREE];
 
 /// The health presets as the settings say them: each number of days, none
 /// for a preset turned off; `counts`, none when the stock does not follow the doses.
@@ -1423,12 +1430,16 @@ pub struct Presets {
     pub renewal_by_stock: Option<i64>,
     pub refill_free: Option<i64>,
     pub counts: Option<Counts>,
+    /// Expired boxes make the task to take them back…
+    pub expired_returned: bool,
+    /// …and that task done counts them at zero.
+    pub returned_counted: bool,
 }
 
 impl Presets {
     /// As Sioul ships them: all on, 14, 2, 7, 7 and 7 days, a dose counted when it falls due.
     pub fn shipped() -> Presets {
-        Presets { renewal: Some(14), refill_by_rhythm: Some(2), refill_by_stock: Some(7), renewal_by_stock: Some(7), refill_free: Some(7), counts: Some(Counts::Due) }
+        Presets { renewal: Some(14), refill_by_rhythm: Some(2), refill_by_stock: Some(7), renewal_by_stock: Some(7), refill_free: Some(7), counts: Some(Counts::Due), expired_returned: true, returned_counted: true }
     }
 
     /// As `config` says them (`[presets.<id>] on`, on unless said;
@@ -1449,6 +1460,8 @@ impl Presets {
             renewal_by_stock: days(RENEWAL_BY_STOCK, shipped.renewal_by_stock),
             refill_free: days(REFILL_FREE, shipped.refill_free),
             counts: preset_on(config, STOCK_FOLLOWS_DOSES).then(|| Counts::of(preset_settings(config, STOCK_FOLLOWS_DOSES).params.get("counts").map_or("", String::as_str))),
+            expired_returned: preset_on(config, EXPIRED_RETURNED),
+            returned_counted: preset_on(config, RETURNED_COUNTED),
         }
     }
 }
@@ -1485,7 +1498,8 @@ pub fn stocks(health: &Health, list: &List, latest: &BTreeMap<String, Move>, now
         .filter(|s| !s.medicine.is_empty() && !s.archived)
         .map(|supply| {
             let lines = supplies::lines_of(latest, &supply.id);
-            let counted = lines.iter().filter(|m| matches!(m.kind, Kind::Count | Kind::Received)).map(|m| m.when()).max();
+            // An expired box taken back (`Move::holds`) is no count of the stock: it makes no second errand.
+            let counted = lines.iter().filter(|m| matches!(m.kind, Kind::Count | Kind::Received) && m.holds.is_none()).map(|m| m.when()).max();
             let left = left(health, supply, &supplies::lots(supply, &lines, false), now);
             let medicine = health.medicines.iter().find(|m| m.id == supply.medicine);
             let going = medicine.is_some_and(|m| !m.paused && m.until.is_none_or(|until| until >= today));

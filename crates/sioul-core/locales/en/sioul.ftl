@@ -4526,6 +4526,12 @@ health-row-other-schedule = { $when }; its own form changes when it is taken.
 health-taken = Taken
 health-errand-refill = Pharmacy: { $title }
 health-errand-renew = Doctor: renew the prescription for { $title }
+health-return-title = Take expired medicines back to a pharmacy
+health-return-note = The cardboard box and the leaflet go with the paper to recycle; only the medicines go back to the pharmacy.
+health-return-counted = { $boxes ->
+    [one] 1 expired box taken back: counted at zero.
+   *[other] { $boxes } expired boxes taken back: counted at zero.
+}
 health-category = health
 health-unreadable = Your medicines could not be read here: their doses are not shown.
 health-card-unread = Your medicines could not be read here: check before taking one.
@@ -12498,6 +12504,7 @@ supplies-doses-about-only = { $doses ->
 supplies-lowers-at-marks = goes down at each take marked
 supplies-box-of = { $left } of { $full }
 supplies-box-expires = expires on { $day }
+supplies-box-expired = expired on { $day }
 supplies-arrived-title = How many came in?
 supplies-card-planned = Planned
 supplies-card-planned-none = No open task plans to use it.
@@ -14162,6 +14169,8 @@ rule-preset-prescription-renewal = When a prescription ends within 14 days and o
 rule-preset-pharmacy-by-rhythm = When a prescription's medicines run out within 2 days, by how many days the pharmacy gives at a time, a task is made: « Pharmacy: … ». Not while each of its medicines has a counted stock.
 rule-preset-pharmacy-by-stock = When the stock of a medicine with a prescription ends within 7 days and the prescription is still valid then, a task is made: « Pharmacy: … ». Once for each count or arrival.
 rule-preset-prescription-renewal-by-stock = When the stock of a medicine with a prescription ends within 7 days and the prescription has ended, or ends first, the task to renew the prescription is made: one task with the renewal by date.
+rule-preset-expired-medicines-returned = When a medicine’s box that still holds something passes its expiry date, it gets a line on one task: « Take expired medicines back to a pharmacy ». Once for each box.
+rule-preset-returned-medicines-counted = When the task to take expired medicines back is done, each box it lists is counted at zero. With some lines ticked, only the boxes ticked are.
 rule-preset-medicine-stock-follows-doses = When a dose falls due, what it uses leaves its medicine's stock; said not taken, it comes back. It can count a dose only once it is marked taken instead.
 rule-preset-pharmacy-without-prescription = When the stock of a medicine bought without a prescription ends within 7 days, plus the days you keep ahead, a task is made: « Pharmacy: … », with its usual order in its note.
 rule-preset-letter-task-done = When the task made for a letter is done, the letter is dealt with: it leaves the Porch and stays on the Letters page, among the letters filed.

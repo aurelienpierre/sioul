@@ -385,6 +385,8 @@ sioul-core/src/supplies.rs	write_whole	1	crate::files::write_whole(file, &tempor
 sioul-core/src/supplies.rs	record	1	write_whole(&file, &doc.to_string())
 # sioul-core/src/supplies.rs: what this device last saw of a medicine's plan, in its own file of movements of the health list (docs/supplies.md, "When the plan last changed"): no item.
 sioul-core/src/supplies.rs	note_plan	1	write_whole(&file, &doc.to_string())
+# sioul-core/src/supplies.rs: the expired boxes put on the task that takes them back, in this device's own file of movements of the health list (docs/supplies.md, "Expired boxes"): no item.
+sioul-core/src/supplies.rs	note_listed	1	write_whole(&file, &doc.to_string())
 # sioul-core/src/supplies.rs: whether every other device runs a phase of the rules, as the sharing's job found it (state, this device's own; supplies' gate and phase 12's): no item.
 sioul-core/src/supplies.rs	say_engine_only_in	1	crate::files::write(path, format!("{word}\n"))
 
