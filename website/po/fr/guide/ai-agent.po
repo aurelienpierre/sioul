@@ -657,8 +657,8 @@ msgstr "**un brouillon de facture**, quand vous en demandez un : à partir du 
 
 #. item
 #: docs/guide/ai-agent.md:209
-msgid "**a client and the template of the clients' files**, when you ask: a client's name, cards, billing identity and days, as its page changes them; the folders, kinds of record, fields and choices of the template, as Settings ▸ Clients changes them. A client's mark that keeps it from AI agents and the template's health marks stay yours."
-msgstr "**un client et le modèle des dossiers des clients**, quand vous le demandez : le nom d’un client, ses fiches de contact, son identité de facturation et ses dates, comme sa page les change ; les dossiers, les types de fiche, les champs et les choix du modèle, comme Paramètres ▸ Clients les change. La marque qui garde un client des agents d’IA et les marques de santé du modèle restent les vôtres."
+msgid "**a client and the template of the clients' files**, when you ask: a client's name, cards, billing identity and days, as its page changes them; the folders, kinds of record, fields and choices of the template, as Settings ▸ Clients changes them. A file of this computer too, copied into a client's file, only while you let agents into your clients' files. A client's mark that keeps it from AI agents and the template's health marks stay yours."
+msgstr "**un client et le modèle des dossiers des clients**, quand vous le demandez : le nom d’un client, ses fiches de contact, son identité de facturation et ses dates, comme sa page les change ; les dossiers, les types de fiche, les champs et les choix du modèle, comme Paramètres ▸ Clients les change. Un fichier de cet ordinateur aussi, copié dans le dossier d’un client, seulement tant que vous ouvrez les dossiers des clients aux agents. La marque qui garde un client des agents d’IA et les marques de santé du modèle restent les vôtres."
 
 #. item
 #: docs/guide/ai-agent.md:210

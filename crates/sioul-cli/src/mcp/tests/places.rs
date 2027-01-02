@@ -14,11 +14,11 @@ use sioul_core::whereabouts::File;
 
 const ME: &str = "sioul:person/me";
 
-/// A server whose person keeps where they are from agents.
-fn closed() -> Server {
+/// A server whose person opened where they are to agents: closed until then.
+fn open() -> Server {
     let home = home();
-    let path = home.root.join("config/sioul/whereabouts-closed.toml");
-    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.whereabouts", "false");
+    let path = home.root.join("config/sioul/whereabouts-open.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "mcp.whereabouts", "true");
     Server::new(&path, "en")
 }
 
@@ -56,7 +56,7 @@ fn a_place_s_signs_are_read_and_written() {
     let _ = home();
     let _persons = persons_lock();
     let _back = Back::keep();
-    let mut server = server();
+    let mut server = open();
     let places = two_places(&mut server);
     assert_eq!((places[0]["networks"].clone(), places[0]["radius"].as_f64(), places[0]["latitude"].as_f64()), (json!(["Example-Attic", "Example-Home"]), Some(200.0), Some(10.0)), "{places}");
     assert_eq!(places[1]["networks"], json!(["Example-Office"]), "{places}");
@@ -97,7 +97,7 @@ fn the_person_says_where_they_are_through_an_agent() {
     let _ = home();
     let _persons = persons_lock();
     let _back = Back::keep();
-    let mut server = server();
+    let mut server = open();
     let places = two_places(&mut server);
     let home_id = format!("me/{}", places[0]["id"].as_str().unwrap());
     let refused = call(&mut server, "place_now", json!({ "place": "home", "person_asked": false }));
@@ -123,9 +123,14 @@ fn the_person_says_where_they_are_through_an_agent() {
     assert_eq!(away["structuredContent"]["where"]["place"], "away", "{away}");
     let back = call(&mut server, "place_now", json!({ "place": "unsaid", "person_asked": true }));
     assert_ne!(back["structuredContent"]["where"]["how"], "said", "{back}");
+    // The agents' log says that it was called, never with which place.
+    let month = jiff::Zoned::now().strftime("%Y-%m").to_string();
+    let log = std::fs::read_to_string(home().root.join(format!("state/sioul/mcp/{month}.jsonl"))).unwrap();
+    let calls: Vec<&str> = log.lines().filter(|l| l.contains("\"tool\":\"place_now\"")).collect();
+    assert!(calls.len() >= 5 && calls.iter().all(|l| !l.contains("home") && !l.contains("moon") && !l.contains("away")), "{calls:?}");
 }
 
-/// The switch off: nothing says where the person is, nor what recognises their places; an agent
+/// The switch unsaid: nothing says where the person is, nor what recognises their places; an agent
 /// that changes an address neither reads nor loses them.
 #[test]
 fn the_switch_keeps_where_the_person_is_from_agents() {
@@ -133,12 +138,12 @@ fn the_switch_keeps_where_the_person_is_from_agents() {
     let _ = home();
     let _persons = persons_lock();
     let _back = Back::keep();
-    let mut open = server();
+    let mut open = open();
     two_places(&mut open);
     let said = call(&mut open, "place_now", json!({ "place": "home", "person_asked": true }));
     assert_eq!(said["isError"], false, "{said}");
     let was = Persons::load(&Persons::default_path()).me().places;
-    let mut server = closed();
+    let mut server = server();
     let now = call(&mut server, "now", json!({}));
     assert!(now["structuredContent"]["where"].is_null() && !text(&now).contains("Where the person is"), "{now}");
     let profile = call(&mut server, "profile", json!({ "person": ME }));
@@ -152,7 +157,7 @@ fn the_switch_keeps_where_the_person_is_from_agents() {
         ("update_profile", json!({ "person": ME, "fields": { "places": { "new": { "label": "x", "latitude": 1.0, "longitude": 1.0 } } } })),
     ] {
         let refused = call(&mut server, tool, arguments.clone());
-        assert!(refused["isError"] == true && text(&refused).contains("kept from agents: the person closed them"), "{tool} {arguments}: {refused}");
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents until the person opens them"), "{tool} {arguments}: {refused}");
     }
     // What a rule on a place would do now says where they are (asked of the default profile alone).
     let session = |whereabouts: bool| {
@@ -189,7 +194,7 @@ fn hours_and_tasks_name_a_place() {
     let _ = home();
     let _persons = persons_lock();
     let _back = Back::keep();
-    let mut server = server();
+    let mut server = open();
     two_places(&mut server);
     assert_eq!((usual_place("home").as_deref(), usual_place("away").as_deref(), usual_place(" ").as_deref()), (Ok("home"), Ok("away"), Ok("")));
     assert!(usual_place("me/zz").unwrap_err().contains("none of the person's places"));

@@ -22,17 +22,38 @@ QtObject {
     property string holdProblem: ""
     property string startProblem: ""
     property string first: "downloads"
+    // Whether clients' files are kept on this device.
+    property bool clientStore: true
     property real room: 1e12
     property int holds: 0
+
+    // Whom a download can be filed with (`ask("clients-choices")`), and whether they came.
+    property bool clientsRead: true
+    property var choices: ({
+            clients: [
+                { id: "c-2", name: "Zoé Exemple", line: "Today · 14:00", folders: [{ id: "f-1", name: "Contracts" }, { id: "f-2", name: "Contracts ▸ R&D" }] },
+                { id: "c-1", name: "Marie Exemple", line: "", folders: [] }
+            ],
+            unread: "",
+            problem: ""
+        })
+    signal answered(string key, string answer)
+    function ask(kind, args) {
+        mock.asks = mock.asks.concat([kind])
+        return kind === "clients-choices" && mock.clientsRead ? JSON.stringify(mock.choices) : ""
+    }
+    property var asks: []
 
     signal downloadFiled(string hold, string place, string id)
     signal downloadRefused(string hold, string problem)
 
+    // Real words, for a test of widths; the keys otherwise.
+    property var words: ({})
     function text(key) {
-        return key
+        return mock.words[key] || key
     }
     function textWith(key, name, value) {
-        return key + " " + value
+        return mock.words[key] ? mock.words[key].replace("{ $" + name + " }", value) : key + " " + value
     }
     function isProgram(name) {
         return /\.(exe|sh)$/.test(String(name))
@@ -64,7 +85,7 @@ QtObject {
         const program = /\.exe$/.test(name) || file.mime === "application/x-msdownload"
         const scan = /\.(pdf|png|jpg)$/.test(name)
         const note = /\.(pdf|png|md|ods)$/.test(name)
-        const place = (id, enabled) => ({ id: id, label: "download-place-" + id, detail: enabled ? "about " + id : "not " + id, enabled: enabled })
+        const place = (id, enabled) => ({ id: id, label: mock.text("download-place-" + id), detail: enabled ? "about " + id : "not " + id, enabled: enabled })
         return JSON.stringify({
             name: name,
             host: "files.example.org",
@@ -72,7 +93,7 @@ QtObject {
             waits: "download-waits",
             program: program,
             caution: program ? "download-program files.example.org" : "",
-            places: [place("downloads", true), place("folder", true), place("notes", note && !program), place("papers", !program), place("letters", scan && !program)],
+            places: [place("downloads", true), place("folder", true), place("notes", note && !program), place("papers", !program), place("letters", scan && !program), place("client", mock.clientStore)],
             first: mock.first,
             folder: "/stand-in/Shared"
         })
@@ -87,7 +108,7 @@ QtObject {
                 return JSON.stringify({ name: "", folder: "", problem: "download-folder-own" })
             return JSON.stringify({ name: mock.clean(path.slice(path.lastIndexOf("/") + 1), ""), folder: folder, problem: mock.startProblem })
         }
-        return JSON.stringify({ name: mock.clean(started.name, ""), folder: "", problem: mock.startProblem })
+        return JSON.stringify({ name: mock.clean(started.name, ""), folder: started.place === "client" ? started.folder : "", problem: started.place === "client" && !started.client ? "download-client-unset" : mock.startProblem })
     }
     function downloadRoom(hold) {
         return mock.room

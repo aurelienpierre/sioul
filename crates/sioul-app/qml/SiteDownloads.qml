@@ -14,7 +14,8 @@
 // offered while neither shows waits, the status line saying so. Save says
 // where (`downloadStart`); once the file came whole, Rust checks and places
 // it (`downloadDone`), and a place that refuses it gives its question back
-// (`downloadRefused`). Cancel cancels the request and deletes what came.
+// (`downloadRefused`). One put in a client's file stays held for the seconds
+// of « Annuler », which gives its question back too. Cancel cancels the request and deletes what came.
 // Failed or cut, nothing is kept, said (`downloadFailed`). Bounds: three
 // files of one site wait at most, more are refused; a file waiting
 // unanswered past 1 GiB, or when less than 200 MiB would stay free, is let
@@ -43,8 +44,10 @@ Item {
     // Whether a question may show over the Sites page now: the page in view, the window shown.
     property bool shown: true
     // Every file offered and not over yet, in the order offered: {download,
-    // site, popup, key, said, hold, held, answer, whole, over, problem}.
+    // site, popup, key, said, hold, held, answer, whole, over, problem, kept}.
     property var entries: []
+    // Those put in a client's file, while « Annuler » can still give their question back.
+    property var undoable: []
     // The one asked now; null when none.
     property var asking: null
     // The card, made the first time a file is offered (for the window's pictures too).
@@ -115,7 +118,7 @@ Item {
             downloads.sioul.status = held.problem
             return
         }
-        const entry = { download: download, site: site || null, popup: popup || null, key: key, said: said, hold: held.hold, held: held.held, answer: null, whole: false, over: false, problem: "", placing: false, offer: null, onState: null }
+        const entry = { download: download, site: site || null, popup: popup || null, key: key, said: said, hold: held.hold, held: held.held, answer: null, whole: false, over: false, problem: "", placing: false, offer: null, kept: null, onState: null }
         // Into Sioul's own folder for it, under its plain name: never where the site would say.
         download.downloadDirectory = held.hold
         download.downloadFileName = held.held
@@ -187,12 +190,14 @@ Item {
                 downloads.window.requestActivate()
             }
         }
-        card.ask(entry.offer, entry.problem, downloads.mayRefuseSite(entry))
+        card.ask(entry.offer, entry.problem, downloads.mayRefuseSite(entry), entry.kept)
         entry.problem = ""
     }
 
-    // The card closed without an answer: its file still waits.
+    // The card closed without an answer: its file still waits, with what was chosen for it.
     function letCardGo() {
+        if (downloads.asking !== null && downloads.card)
+            downloads.asking.kept = downloads.card.chosen()
         downloads.asking = null
         downloads.closeSaveAs()
         if (downloads.card)
@@ -245,13 +250,15 @@ Item {
 
     // Where it goes, said: kept with the file; placed now if it came whole, else once it does.
     function start(entry, place, name, chosen) {
-        const answer = JSON.parse(downloads.sioul.downloadStart(JSON.stringify(Object.assign({}, entry.said, { place: place, name: name, chosen: chosen, coming: !entry.whole }))))
+        entry.kept = downloads.card ? downloads.card.chosen() : null
+        const whose = place === "client" && entry.kept !== null ? { client: entry.kept.client, folder: entry.kept.clientFolder } : {}
+        const answer = JSON.parse(downloads.sioul.downloadStart(JSON.stringify(Object.assign({}, entry.said, { place: place, name: name, chosen: chosen, coming: !entry.whole }, whose))))
         if (answer.problem !== "") {
             if (downloads.card)
                 downloads.card.say(answer.problem)
             return
         }
-        entry.answer = { place: place, name: answer.name, folder: answer.folder }
+        entry.answer = { place: place, name: answer.name, folder: answer.folder, client: whose.client || "" }
         downloads.asking = null
         if (downloads.card)
             downloads.card.done()
@@ -263,7 +270,7 @@ Item {
     // Rust checks and places it (off the window's thread); `onDownloadFiled` or `onDownloadRefused` follows.
     function place(entry) {
         entry.placing = true
-        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, mime: entry.said.mime, site: entry.said.site }))
+        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, client: entry.answer.client, mime: entry.said.mime, site: entry.said.site }))
     }
 
     // A file as its request is now: come whole, placed once answered; failed or cut, nothing kept.
@@ -350,6 +357,9 @@ Item {
     function closeAll() {
         for (const entry of downloads.entries.slice())
             downloads.letGo(entry, "")
+        for (const entry of downloads.undoable)
+            downloads.sioul.downloadDrop(JSON.stringify({ hold: entry.hold }))
+        downloads.undoable = []
     }
 
     function byHold(hold) {
@@ -379,6 +389,9 @@ Item {
             const entry = downloads.byHold(hold)
             if (entry !== null)
                 downloads.finish(entry)
+            downloads.undoable = downloads.undoable.filter(e => e.hold !== hold)
+            if (place === "client" && entry !== null)
+                downloads.undoable = downloads.undoable.concat([entry])
             if (place === "papers" && id !== "")
                 downloads.correctPaper(id)
             else if (place === "letters" && id !== "" && downloads.shown && downloads.nothingOpen() && downloads.window !== null)
@@ -386,7 +399,15 @@ Item {
         }
 
         // The place refused it: still held, its question asked again, saying why.
+        // « Annuler » took it out of a client's file: asked again too, whose not said any more.
         function onDownloadRefused(hold, problem) {
+            const undone = downloads.undoable.find(e => e.hold === hold) || null
+            if (undone !== null) {
+                undone.over = false
+                undone.kept = null
+                downloads.undoable = downloads.undoable.filter(e => e !== undone)
+                downloads.entries = downloads.entries.concat([undone])
+            }
             const entry = downloads.byHold(hold)
             if (entry === null)
                 return

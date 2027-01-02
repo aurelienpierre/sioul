@@ -87,6 +87,10 @@ Item {
                 compare(radio.Accessible.description, (["notes", "papers", "letters"].indexOf(id) >= 0 ? "not " : "about ") + id)
             }
             verify(!named("downloadPlace:notes").enabled && !named("downloadPlace:papers").enabled && !named("downloadPlace:letters").enabled, "a program goes to no place in Sioul")
+            const client = named("downloadPlace:client")
+            compare([client.Accessible.name, client.Accessible.description, client.enabled], ["download-place-client", "about client", true])
+            mouseClick(client)
+            compare([named("downloadClient").Accessible.name, named("downloadClient").Accessible.role], ["download-client-pick", Accessible.Button])
             compare(named("downloadSave").text, "ui-save")
             compare(named("downloadCancel").text, "ui-cancel")
             compare(walk(downloads.card, i => i !== downloads.card && i.visible && i.Accessible.role === Accessible.Heading, []).map(h => h.text), ["download-what", "download-where"], "headed sections")

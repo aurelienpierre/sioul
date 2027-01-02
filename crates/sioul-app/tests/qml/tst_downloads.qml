@@ -7,7 +7,7 @@
 // request is accepted at once into the
 // folder Rust holds for it, and nothing is placed before Save; the card
 // shows the name in a field, where it comes from, where it waits, a
-// program's caution, the five places with the one chosen last first, each
+// program's caution, the six places with the one chosen last first, each
 // control named; the places follow the name typed; Save places the file
 // once it came whole, under the name Rust answered; a place that refuses it
 // asks again; "A folder I choose…" asks the system's "Save as" window, whose
@@ -133,6 +133,8 @@ Item {
             mock.holdProblem = ""
             mock.startProblem = ""
             mock.first = "downloads"
+            mock.clientStore = true
+            mock.clientsRead = true
             mock.room = 1e12
             fakeWindow.letters = []
             popupWindow.visible = false
@@ -230,7 +232,10 @@ Item {
             keyClick(Qt.Key_Down)
             verify(named("downloadPlace:folder").checked && named("downloadPlace:folder").activeFocus, "down: the next place")
             keyClick(Qt.Key_Down)
+            verify(named("downloadPlace:client").checked, "a client's file takes any file, as their page does")
+            keyClick(Qt.Key_Down)
             verify(named("downloadPlace:downloads").checked, "the places a program cannot go are passed over, around the end")
+            keyClick(Qt.Key_Up)
             keyClick(Qt.Key_Up)
             verify(named("downloadPlace:folder").checked, "up: the one before")
             mouseClick(named("downloadPlace:downloads"))
@@ -247,6 +252,193 @@ Item {
             tryVerify(() => !downloads.card.opened)
             compare(mock.called("cancelled").length, 1, "Enter on Cancel cancels")
             compare(mock.called("start").length, 0)
+        }
+
+        // The picker's controls: over the card, in the same window.
+        function over(name) {
+            return walk(downloads.Overlay.overlay, i => i.objectName === name && i.visible, [])
+        }
+        // The place chosen, its two controls laid out and in view.
+        function toAClient() {
+            mouseClick(named("downloadPlace:client"))
+            tryVerify(() => named("downloadClient") !== undefined && inView(named("downloadClient")), 2000, "whose is asked in view")
+            waitForRendering(downloads.card.contentItem, 2000)
+        }
+        function inView(item) {
+            const list = downloads.card.contentItem
+            const y = item.mapToItem(list, 0, 0).y
+            return item.height > 0 && y >= 0 && y + item.height <= list.height + 1
+        }
+        function pick(name) {
+            tryVerify(() => over("clientPickQuery").length === 1, 2000, "the picker asks whose")
+            const query = over("clientPickQuery")[0]
+            tryVerify(() => query.activeFocus)
+            typed(name)
+            tryCompare(over("clientPick"), "length", 1)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => over("clientPickQuery").length === 0)
+        }
+
+        // A client's file: whose is asked before anything is filed, never guessed; then the folder
+        // when there are any; then the file goes there, whole, once.
+        function test_a_client_s_file_is_asked_whose() {
+            const file = offered("statement.pdf")
+            file.state = 2
+            verify(named("downloadClient") === undefined, "asked only once the place is chosen")
+            toAClient()
+            compare(named("downloadClient").text, "download-client-pick", "nobody chosen for you")
+            verify(named("downloadClientFolder") === undefined, "no folder before a client")
+            mouseClick(named("downloadSave"))
+            tryVerify(() => over("clientPick").length === 2, 2000, "Save without a client asks whose")
+            compare(mock.called("start").length, 0, "nothing filed")
+            compare(over("clientPick").map(c => c.modelData.id), ["c-2", "c-1"], "in Rust's order: today's first")
+            compare(over("clientPick")[0].Accessible.name, "Zoé Exemple, Today · 14:00")
+            // Escape closes the picker alone: the card stays, its file too.
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => over("clientPickQuery").length === 0)
+            verify(downloads.card.opened && mock.called("drop").length === 0)
+            mouseClick(named("downloadClient"))
+            pick("zoe")
+            compare(named("downloadClient").Accessible.name, "download-client-picked Zoé Exemple")
+            compare(named("downloadClientFolder").Accessible.name, "clients-folder")
+            compare(named("downloadClientFolder").model, ["clients-no-folder", "Contracts", "Contracts ▸ R&D"])
+            compare(named("downloadClientFolder").currentIndex, 0)
+            tryCompare(named("downloadPlace:client"), "activeFocus", true)
+            named("downloadClientFolder").forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down)
+            compare(downloads.card.clientFolder, "f-2")
+            mouseClick(named("downloadSave"))
+            const started = mock.called("start")[0]
+            compare([started.place, started.client, started.folder, started.name], ["client", "c-2", "f-2", "statement.pdf"])
+            const done = mock.called("done")
+            compare(done.length, 1)
+            compare([done[0].place, done[0].client, done[0].folder, done[0].hold, done[0].name], ["client", "c-2", "f-2", "/stand-in/cache/downloads/" + mock.holds, "statement.pdf"])
+            verify(!downloads.card.opened)
+        }
+
+        // Another client chosen: the folder of the one before is not theirs.
+        function test_another_client_has_their_own_folders() {
+            offered("statement.pdf")
+            toAClient()
+            mouseClick(named("downloadClient"))
+            pick("zoe")
+            named("downloadClientFolder").forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            compare(downloads.card.clientFolder, "f-1")
+            mouseClick(named("downloadClient"))
+            pick("marie")
+            verify(named("downloadClientFolder") === undefined, "a file without folders asks for none")
+            mouseClick(named("downloadSave"))
+            compare([mock.called("start")[0].client, mock.called("start")[0].folder], ["c-1", ""])
+        }
+
+        // « Annuler », in its seconds: the question comes back with the same file, nobody chosen;
+        // its seconds past, or at quit, nothing comes back.
+        function test_undo_gives_a_client_s_file_its_question_back() {
+            const file = offered("statement.pdf")
+            file.state = 2
+            toAClient()
+            mouseClick(named("downloadClient"))
+            pick("marie")
+            mouseClick(named("downloadSave"))
+            const hold = "/stand-in/cache/downloads/" + mock.holds
+            mock.downloadFiled(hold, "client", "a-1")
+            compare(downloads.entries.length, 0)
+            compare(fakeWindow.letters.length, 0)
+            mock.downloadRefused(hold, "")
+            tryVerify(() => downloads.card.opened)
+            compare([downloads.card.client, downloads.card.problem, downloads.entries.length, downloads.undoable.length], ["", "", 1, 0])
+            mouseClick(named("downloadPlace:notes"))
+            mouseClick(named("downloadSave"))
+            const done = mock.called("done")
+            compare([done.length, done[1].place, done[1].client, done[1].hold], [2, "notes", "", hold], "the same file, elsewhere")
+            mock.downloadFiled(hold, "notes", "")
+            mock.downloadRefused(hold, "")
+            verify(!downloads.card.opened, "over: nothing to ask")
+            // Its seconds past: the window hears that it is over.
+            const second = offered("two.pdf")
+            second.state = 2
+            toAClient()
+            mouseClick(named("downloadClient"))
+            pick("marie")
+            mouseClick(named("downloadSave"))
+            const later = "/stand-in/cache/downloads/" + mock.holds
+            mock.downloadFiled(later, "client", "a-2")
+            compare(downloads.undoable.length, 1)
+            mock.downloadFiled(later, "", "")
+            compare(downloads.undoable.length, 0)
+            // At quit, the copy held for « Annuler » goes too.
+            mock.downloadFiled(later, "", "")
+            downloads.undoable = [{ hold: later }]
+            downloads.closeAll()
+            compare(mock.called("drop").map(d => d.hold), [later])
+        }
+
+        // A client's file that refuses it, or the page out of view: whose and where stay chosen.
+        function test_what_was_chosen_stays_when_it_is_asked_again() {
+            const file = offered("statement.pdf")
+            file.state = 2
+            toAClient()
+            mouseClick(named("downloadClient"))
+            pick("zoe")
+            named("downloadClientFolder").forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            mouseClick(named("downloadClient"))
+            tryVerify(() => over("clientPickQuery").length === 1)
+            downloads.shown = false
+            tryVerify(() => !downloads.card.opened)
+            tryVerify(() => over("clientPickQuery").length === 0, 2000, "the picker goes with its card")
+            compare(mock.called("drop").length, 0)
+            downloads.shown = true
+            tryVerify(() => downloads.card.opened)
+            compare([downloads.card.place, downloads.card.client, downloads.card.clientName, downloads.card.clientFolder], ["client", "c-2", "Zoé Exemple", "f-1"])
+            mouseClick(named("downloadSave"))
+            mock.downloadRefused("/stand-in/cache/downloads/" + mock.holds, "clients-error-not-open")
+            tryVerify(() => downloads.card.opened)
+            compare([downloads.card.client, downloads.card.clientFolder, downloads.card.problem], ["c-2", "f-1", "clients-error-not-open"])
+            // Another file starts with nobody.
+            downloads.card.cancel()
+            mock.first = "client"
+            offered("two.pdf")
+            compare([downloads.card.place, downloads.card.client], ["client", ""])
+        }
+
+        // A low window, as a pop-up's: whose, then the folder, each scrolled into view by itself.
+        function test_whose_and_where_show_in_a_low_window() {
+            root.Window.window.height = 420
+            offered("statement.pdf")
+            named("downloadPlace:downloads").forceActiveFocus()
+            keyClick(Qt.Key_Up)
+            tryVerify(() => named("downloadClient") !== undefined && inView(named("downloadClient")), 2000, "whose")
+            keyClick(Qt.Key_Return)
+            pick("zoe")
+            tryVerify(() => named("downloadClientFolder") !== undefined && inView(named("downloadClientFolder")), 2000, "the folder")
+            downloads.card.cancel()
+            root.Window.window.height = 860
+        }
+
+        // No client's file here: said on its line; clients still read, or none: said in the picker.
+        function test_the_picker_says_what_it_lacks() {
+            mock.clientStore = false
+            offered("statement.pdf")
+            verify(!named("downloadPlace:client").enabled)
+            downloads.card.cancel()
+            mock.clientStore = true
+            mock.clientsRead = false
+            downloads.card.clientsAsk.text = ""
+            downloads.card.choices = { clients: [], unread: "", problem: "" }
+            offered("statement.pdf")
+            toAClient()
+            mouseClick(named("downloadClient"))
+            tryVerify(() => over("clientPickSays").length === 1)
+            compare(over("clientPickSays")[0].text, "download-client-reading")
+            compare(over("clientPickNone").length, 0, "not « no client » before they are read")
+            mock.answered("clients-choices ", JSON.stringify({ clients: [], unread: "", problem: "" }))
+            tryVerify(() => over("clientPickNone").length === 1)
+            compare(over("clientPickNone")[0].text, "clients-none")
+            mock.answered("clients-choices ", JSON.stringify(mock.choices))
+            tryVerify(() => over("clientPick").length === 2, 2000, "they come while the picker is open")
         }
 
         // The places follow the name typed: a scan's type opens Letters; a program's shuts Sioul's places.

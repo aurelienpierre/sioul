@@ -229,7 +229,7 @@ fn a_new_profile_keeps_everything_until_opened() {
     assert!(tasks.contains("kept from agents") && tasks.contains("Settings ▸ AI agents"), "{tasks}");
     // What it may do, by the rows' own names, and why a tool is refused; no project named.
     let may = call(&mut new, "access", json!({}))["structuredContent"].clone();
-    assert!(may["types"].as_array().unwrap().iter().all(|t| t["reach"] == "off") && may["projects"].is_null() && may["outside_projects"] == false, "{may}");
+    assert!(may["types"].as_array().unwrap().iter().all(|t| t["reach"] == "off") && may["projects"].is_null() && may["outside_projects"] == false && may["whereabouts"] == false, "{may}");
     assert_eq!(may["types"][0]["name"], "Mail and drafts", "{may}");
     let why = call(&mut new, "access", json!({ "tool": "list_tasks" }))["structuredContent"].clone();
     assert!(why["may_run"] == false && why["why"].as_str().is_some_and(|w| tasks.contains(w)), "the refusal's own words: {why}");

@@ -6,7 +6,10 @@
 //! clients and gives each whole in `fields`; `update_client` and
 //! `add_client` write a client as its page does (`clients::record::make`,
 //! `change`, its billing identity where it lives: `change_billing`), in the
-//! sealed store, through its door; `client_template` changes the folders,
+//! sealed store, through its door; `update_client` puts a file of this
+//! computer in a client's file too, as their page attaches one, only while the
+//! person lets agents into clients' files (`protect::files_open_to_agents`);
+//! `client_template` changes the folders,
 //! kinds, fields and choices of the clients' files as Settings ▸ Clients does
 //! (`clients::template`). Each said in the window with Undo.
 //!
@@ -26,7 +29,7 @@ use sioul_core::clients::door::Door;
 use sioul_core::agenda::EventRef;
 use sioul_core::clients::record::{self, Billing, Client};
 use sioul_core::clients::ties::{Index, Sources};
-use sioul_core::clients::{self as profiles, ProfileChange, extension, template};
+use sioul_core::clients::{self as profiles, ProfileChange, extension, file, protect, template, view};
 use sioul_core::consent::Consent;
 use sioul_core::fields::{self as table, Access};
 use sioul_core::links::{self, Loaded};
@@ -196,11 +199,15 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
     let consent = access::of(s, &loaded);
     let asked = args.needed("client")?;
     let id = asked.strip_prefix("sioul:client/").unwrap_or(&asked).to_string();
-    let given = fields::given(args)?.ok_or("“fields” is needed: the fields to change, as clients gives them.")?;
+    let given = fields::given(args)?;
     let client = record::find(door, &id).map_err(|e| e.to_string())?.filter(Client::listed).ok_or_else(|| format!("No client “{}” here: clients gives them.", one_line(&asked)))?;
     if !shows(&consent, &client) {
         return Err(access::kept("This client"));
     }
+    if args.has("file") {
+        return put_in_file(s, door, args, &client, &loaded, &consent);
+    }
+    let given = given.ok_or("“fields” is needed, the fields to change, as clients gives them; or “file”, a file to put in their file.")?;
     let file = profiles_file(s);
     let profiles = file.as_deref().and_then(|f| f.parent()).and_then(|r| profiles::Clients::read_file(r).ok()).unwrap_or_default();
     let came = |client: &Client| Visits::of(door, std::slice::from_ref(client), &loaded, &consent).last(client);
@@ -256,6 +263,31 @@ pub(super) fn update_client_in(s: &Session, door: &dyn Door, args: &Args) -> Res
         say_in_window(line.clone(), files);
     }
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": now.uri(), "changed": true, "fields": client_record(door, &now, &profiles, came(&now), mask::of(s)) }) })
+}
+
+/// A file of this computer copied into a client's file, in the folder named, as their page
+/// attaches one: only while the person lets agents into clients' files; the file checked as a
+/// paper's is (`filing::source_file`), its source left where it is. Said with Undo, which takes it out.
+fn put_in_file(s: &Session, door: &dyn Door, args: &Args, client: &Client, loaded: &Loaded, consent: &Consent) -> Result<Answer, String> {
+    if args.has("fields") {
+        return Err("“fields” and “file” are two changes: one call for each.".into());
+    }
+    let settings = &s.config.clients;
+    if !protect::files_open_to_agents(&settings.protect, client) {
+        return Err("This client's file is closed to agents: the person alone opens clients' files to them. Nothing was read or written.".into());
+    }
+    let source = super::filing::source_file(s, args, consent, false)?.ok_or("“file” is needed: the whole path of one file.")?;
+    let folder = match args.text("folder")? {
+        None => String::new(),
+        Some(named) => view::folder_names(client, settings).into_iter().find(|f| f.id == named || f.name == named).ok_or_else(|| format!("No folder “{}” in their file: client_template lists them.", one_line(&named)))?.id,
+    };
+    let name = sioul_core::downloads::clean_name(&source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let bytes = crate::files::read(&source).map_err(|e| e.to_string())?;
+    let made = file::attach(door, &client.id, &name, &folder, "", sioul_core::compose::mime_of(&name), &bytes, settings).map_err(|e| e.to_string())?;
+    let after = file::part_text(door, &file::attachment_paths(&client.id, &made.id).1).map_err(|e| e.to_string())?;
+    let line = s.say("agent-client-filed", &[("name", one_line(&client.shown_name(&loaded.contacts)))]);
+    say_in_window(line.clone(), vec![FileChange { path: record::undo_attachment_path(&client.id, &made.id), before: None, after }]);
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "client": client.uri(), "changed": true, "file": made.name, "folder": made.folder }) })
 }
 
 /// One client made from `fields`, as the clients' page makes one: a name,

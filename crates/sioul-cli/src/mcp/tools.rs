@@ -2843,17 +2843,19 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_client",
         title: "Change a client",
-        description: "Changes a client as its page does: `client` (sioul:client/<id>) and the `fields` that change, as clients gives them (cards whole: those added and taken out, each a card open to agents). The person's mark “Kept from AI agents” and Sioul's own marks are read only. It changes the client's record in the sealed store, said with Undo. Only when the person asked; say the change first.",
+        description: "Changes a client as its page does: the `fields` that change, as clients gives them (cards whole, each open to agents; “Kept from AI agents” and Sioul's own marks read only), or a `file` copied into their file, only while the person opens clients' files to agents. It changes that alone, said with Undo. Only when the person asked; say the change first.",
         writes: true,
-        idempotent: true,
+        idempotent: false,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "client": { "type": "string", "description": "The client's address (sioul:client/<id>) or id." },
-                    "fields": super::fields::schema("client")
+                    "client": { "type": "string", "description": "Its address (sioul:client/<id>) or id." },
+                    "fields": super::fields::schema("client"),
+                    "file": { "type": "string", "description": "A whole path." },
+                    "folder": { "type": "string", "description": "Of their file." }
                 }),
-                &["client", "fields"],
+                &["client"],
             )
         },
         run: clients::update_client,
