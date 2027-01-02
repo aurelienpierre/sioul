@@ -334,6 +334,16 @@ fn what_is_important_takes_no_date_of_several() {
     assert!(made.items.values().all(|p| !p.tight), "{:?}", made.days);
 }
 
+/// One far date that just fits never sends what is important behind every dated task.
+#[test]
+fn a_far_date_leaves_what_is_important_first() {
+    let settings = Settings { week: Settings::flat([60, 60, 60, 60, 60, 0, 0]).week, ..settings() };
+    let mut tasks: Vec<Task> = (0..30).map(|k| dated(task(&format!("t{k:02}"), 60), "2026-11-13")).collect();
+    tasks.push(said(task("important", 15), 1));
+    let plan = made_with(&tasks, &settings);
+    assert_eq!(plan.next.as_deref(), Some("important"), "{:?}", plan.ready.first());
+}
+
 /// On plans drawn at random with few hours and with words: hardly a date is lost by what is important
 /// alone (two of 800 plans, by how runs of steps and chores are packed, all near already).
 #[test]

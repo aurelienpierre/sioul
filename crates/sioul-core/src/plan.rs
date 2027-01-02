@@ -1660,6 +1660,9 @@ fn loops(n: usize, edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
 const UNSAID: u8 = 5;
 /// A latest start this many days ahead, or nearer, comes before what is important.
 pub const SOON_DAYS: i64 = 2;
+/// A date that what is important would take is looked for among the latest starts this many days
+/// ahead: a further one has time, the plan being made again each day.
+const SAVED_DAYS: i64 = 21;
 
 /// How the plan ranks two tasks: smaller comes first.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -1713,12 +1716,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let made = plan_by(tasks, today, settings, spent, set_aside, Words::default());
     // What is important loses no date of another (docs/tasks.md, "Important, normal, can wait"): a
     // task late by the words alone, all that must start by its own latest start goes first. The
-    // nearest such date first; what it gives back may keep the others.
+    // nearest such date first; what it gives back may keep the others. Three weeks ahead at most
+    // (`SAVED_DAYS`), or one far date that just fits would send what is important behind them all.
     if !made.items.values().any(|p| p.importance == Importance::Important) {
         return made;
     }
-    let soon_by = add_days(today, SOON_DAYS);
-    let late = |plan: &Plan| -> BTreeMap<String, Date> { plan.items.iter().filter(|(_, p)| p.tight && p.importance != Importance::CanWait).filter_map(|(uid, p)| Some((uid.clone(), p.presses_from.filter(|&from| from > soon_by)?))).collect() };
+    let (soon_by, saved_by) = (add_days(today, SOON_DAYS), add_days(today, SAVED_DAYS));
+    let late = |plan: &Plan| -> BTreeMap<String, Date> { plan.items.iter().filter(|(_, p)| p.tight && p.importance != Importance::CanWait).filter_map(|(uid, p)| Some((uid.clone(), p.presses_from.filter(|&from| from > soon_by && from <= saved_by)?))).collect() };
     let mut lost = late(&made);
     if lost.is_empty() {
         return made;

@@ -2058,8 +2058,8 @@ msgstr "Une tâche n’a besoin ni de date ni d’heure pour venir à son tour�
 
 #. item
 #: docs/guide/tasks.md:587
-msgid "**Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise. Now says \"It is important.\""
-msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou la manquerait sinon. Maintenant dit « Elle est importante. »"
+msgid "**Important** comes before the others, except what must start within two days to keep its date, or would miss it otherwise (Sioul looks three weeks ahead). Now says \"It is important.\""
+msgstr "**Importante** : elle vient avant les autres, sauf ce qui doit commencer dans les deux jours pour tenir sa date, ou la manquerait sinon (Sioul regarde trois semaines en avant). Maintenant dit « Elle est importante. »"
 
 #. item
 #: docs/guide/tasks.md:588
