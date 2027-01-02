@@ -42,6 +42,12 @@ ColumnLayout {
     property var added: ({})
     onModelChanged: view.added = ({})
     property bool offeredOpen: false
+    // Words typed in the head's search: what they find in the offer is never left folded.
+    property bool searched: false
+    onSearchedChanged: {
+        if (view.searched)
+            view.offeredOpen = true
+    }
     property bool stoppedOpen: false
     readonly property var today: view.model.today || []
     readonly property var resting: view.model.resting || []
@@ -261,26 +267,32 @@ ColumnLayout {
                 spacing: 0
 
                 Label {
-                    // Its group, before its first row.
+                    // Its group, a heading before its first row.
+                    objectName: "routineGroup"
+                    Layout.fillWidth: true
                     visible: offeredRow.index === 0 || view.offered[offeredRow.index - 1].group !== offeredRow.modelData.group
                     text: offeredRow.modelData.group
                     textFormat: Text.PlainText
-                    color: view.theme.muted
-                    topPadding: 6
+                    color: view.theme.text
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                    topPadding: 12
+                    bottomPadding: 4
+                    Accessible.role: Accessible.Heading
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.title
                     textFormat: Text.PlainText
                     color: view.theme.text
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.said
                     textFormat: Text.PlainText
                     color: view.theme.muted
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
             }
             Label {
@@ -290,6 +302,8 @@ ColumnLayout {
             }
             Button {
                 objectName: "routineAdd"
+                // Beside its routine, never beside the heading above it.
+                Layout.alignment: Qt.AlignBottom
                 visible: view.added[offeredRow.modelData.id] !== true
                 text: view.sioul.text("routine-tab-add")
                 // One with a form opens it: the form says when it is taken (the bins' days first).

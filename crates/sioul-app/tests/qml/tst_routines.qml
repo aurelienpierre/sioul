@@ -116,6 +116,37 @@ Item {
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
         }
 
+        // The groups are headings, each once, in the list's order, whole on a phone's width.
+        function test_the_groups_are_headings() {
+            const row = (id, title, group) => ({ id: id, title: title, group: group, said: "20 ou 40 min · tous les 14 jours depuis la dernière fois" })
+            const offered = [row("laundry", "Lessive à la machine", "Linge"), row("hand-laundry", "Lessive à la main", "Linge"), row("daily-clean", "Passer l’aspirateur ou le balai", "Ménage de tous les jours"), row("wash-floors", "Laver le sol", "Grand ménage, de temps en temps"), row("clean-bathroom", "Nettoyer la salle de bain (lavabo, miroir)", "Grand ménage, de temps en temps"), row("water-plants", "Arroser les plantes", "Maison")]
+            const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: offered, today_said: "" } })
+            waitForRendering(view)
+            const headings = all(view, i => i.objectName === "routineGroup" && i.visible)
+            compare(headings.map(h => h.text), ["Linge", "Ménage de tous les jours", "Grand ménage, de temps en temps", "Maison"])
+            for (const heading of headings) {
+                verify(heading.font.bold, heading.text + " reads as a heading")
+                compare(heading.lineCount, 1, heading.text + " on one line")
+                verify(heading.contentWidth <= heading.width && heading.mapToItem(view, heading.width, 0).x <= 412.5, heading.text + " fits")
+            }
+        }
+
+        // Something taken, the offer is folded: a search unfolds it, and its heading folds it again.
+        function test_a_search_unfolds_the_offer() {
+            const view = createTemporaryObject(made, root, { model: root.two })
+            waitForRendering(view)
+            verify(find(view, "routineOffered_laundry") === null, "folded")
+            view.searched = true
+            waitForRendering(view)
+            verify(find(view, "routineOffered_laundry") !== null, "what the words find is in sight")
+            find(view, "routinesOffered").clicked()
+            waitForRendering(view)
+            verify(find(view, "routineOffered_laundry") === null, "folded by hand")
+            const late = createTemporaryObject(made, root, { model: root.two, searched: true })
+            waitForRendering(late)
+            verify(find(late, "routineOffered_laundry") !== null, "the tab made with words typed already")
+        }
+
         // The bins go through « Collectes »: their « Ajouter » asks the form, never takes them alone.
         function test_the_bins_open_their_form() {
             mock.calls = []
