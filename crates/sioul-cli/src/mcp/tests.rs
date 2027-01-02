@@ -9074,6 +9074,23 @@ fn a_run_is_planned_through_mcp() {
     for wrong in [json!({ "task": uid, "done_by": day(-1) }), json!({ "task": uid, "note": "x", "day": day(1) }), json!({ "task": uid, "note": "x", "unplan": true })] {
         assert_eq!(call(&mut server, "call_template", wrong.clone())["isError"], true, "{wrong}");
     }
+    // « Pas aujourd'hui », its evening to come: put off, its limit and its note kept; named as the lists do.
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "done_by": day(1) }));
+    let off = call(&mut server, "put_off", json!({ "task": "Zz planned wash · T-shirts", "until": "tomorrow" }));
+    assert_eq!((off["isError"].clone(), off["structuredContent"]["aside"].clone()), (json!(false), json!(true)), "{off}");
+    assert!(!text(&off).contains("late"), "{off}");
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "done_by": day(0) }));
+    assert!(text(&call(&mut server, "put_off", json!({ "task": uid, "until": "tomorrow" }))).contains("late"), "on its own evening it says so");
+    let kept = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(kept["structuredContent"]["fields"]["run"]["by"], json!(day(0)), "{kept}");
+    let _ = call(&mut server, "put_off", json!({ "task": uid, "until": "now" }));
+    assert!(text(&call(&mut server, "list_tasks", json!({ "query": "zz t-shirts" }))).contains("Zz planned wash"), "found by what it is for");
+    // A secret in the note is hidden wherever the run is named.
+    let secret = call(&mut server, "call_template", json!({ "task": uid, "note": "Your password is hunter2xyz" }));
+    let told = [secret, call(&mut server, "call_template", json!({ "task": uid, "done_by": null })), call(&mut server, "list_tasks", json!({ "query": "Zz planned wash" })), call(&mut server, "put_off", json!({ "task": "hunter2xyz", "until": "later" }))];
+    assert!(told[..3].iter().all(|t| t["isError"] == false && !t.to_string().contains("hunter2xyz")), "{told:?}");
+    assert_eq!(told[3]["isError"], true, "never found by it");
+    let _ = call(&mut server, "call_template", json!({ "task": uid, "note": "T-shirts" }));
     let back = call(&mut server, "call_routine", json!({ "task": uid, "unplan": true }));
     assert_eq!(back["structuredContent"]["changed"], true, "{back}");
     let got = call(&mut server, "get_task", json!({ "task": uid }));
@@ -9109,6 +9126,10 @@ fn a_routine_s_first_day_is_said_through_mcp() {
     assert_ne!(first_of(&mut server, "clean-shower"), said, "the next one counts it");
     let chosen = call(&mut server, "add_routine", json!({ "preset": "clean-shower", "first": today }));
     assert_eq!(chosen["structuredContent"]["first"], today, "{chosen}");
+    for (one, by_hand) in [(&added, false), (&chosen, true)] {
+        let got = call(&mut server, "get_task", json!({ "task": one["structuredContent"]["uid"] }));
+        assert_eq!(got["structuredContent"]["fields"]["first_chosen"], by_hand, "{got}");
+    }
     for wrong in [json!({ "preset": "clean-toilet", "first": "2020-01-01" }), json!({ "preset": "clean-oven", "first": today })] {
         assert_eq!(call(&mut server, "add_routine", wrong.clone())["isError"], true, "{wrong}");
     }

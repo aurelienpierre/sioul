@@ -5,8 +5,8 @@
 // what it is for and the evening by which all of it is done, both optional,
 // and one button. No hour is asked: Sioul says when to begin, counted back
 // through the steps and their waits, and what becomes of the usual run
-// (`runPreview`, no file read). For a routine, for one offered, which is added
-// with it, and for a run planned already, which is changed or taken back.
+// (`runPreview`, no file read). For a routine, and for a run planned already,
+// which is changed or taken back.
 
 pragma ComponentBehavior: Bound
 
@@ -20,21 +20,19 @@ SafeDialog {
     objectName: "planRun"
     required property var sioul
     required property var theme
-    // The routine's UID, or the offered one's id.
+    // The routine's UID.
     property string uid: ""
     property string named: ""
-    property bool offered: false
     // A run is planned already: it is changed.
     property bool planned: false
     // "none", "today", "tomorrow" or "day".
     property string limit: "none"
     // The day of « Un jour ».
     property string day: ""
-    // The offered one is added with its run: its row says « ajoutée ».
-    signal taken(string id)
 
-    readonly property string today: form.dayAfter(0)
-    readonly property string by: form.limit === "today" ? form.today : form.limit === "tomorrow" ? form.dayAfter(1) : form.limit === "day" ? form.day : ""
+    // Read again each time it opens and is confirmed: the form is kept from one day to the next.
+    property string today: ""
+    readonly property string by: form.limit === "today" ? form.today : form.limit === "tomorrow" ? form.nextDay(form.today) : form.limit === "day" ? form.day : ""
     // A whole day, today or later; or no limit.
     readonly property bool ready: form.limit !== "day" || (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(form.day) && dayField.settled() && form.day >= form.today)
     readonly property var said: form.visible && form.ready && typeof form.sioul.runPreview === "function" ? JSON.parse(form.sioul.runPreview(form.uid, form.by) || "{}") : ({})
@@ -46,31 +44,31 @@ SafeDialog {
         return new Date(now + shift + n * 86400000).toISOString().slice(0, 10)
     }
 
+    function nextDay(day) {
+        return day === "" ? "" : new Date(new Date(day + "T12:00:00Z").getTime() + 86400000).toISOString().slice(0, 10)
+    }
+
     // `run`: {note, by} of the run planned already, null for none.
-    function show(uid, title, run, offered) {
+    function show(uid, title, run) {
+        form.today = form.dayAfter(0)
         form.uid = uid
         form.named = title
-        form.offered = offered === true
         form.planned = run !== null && run !== undefined
         noteField.text = form.planned ? run.note || "" : ""
         const by = form.planned ? run.by || "" : ""
         form.day = by
-        form.limit = by === "" ? "none" : by === form.dayAfter(0) ? "today" : by === form.dayAfter(1) ? "tomorrow" : "day"
+        form.limit = by === "" ? "none" : by === form.today ? "today" : by === form.nextDay(form.today) ? "tomorrow" : "day"
         form.open()
         if (!form.theme.touch)
             noteField.forceActiveFocus()
     }
 
     function confirm() {
+        form.today = form.dayAfter(0)
         if (!form.ready)
             return
         const run = { note: noteField.text.trim(), by: form.by || null }
-        if (form.offered) {
-            form.sioul.takeRoutine(form.uid, JSON.stringify({ run: run }))
-            form.taken(form.uid)
-        } else {
-            form.sioul.setTaskTurn(form.uid, "plan", JSON.stringify(run))
-        }
+        form.sioul.setTaskTurn(form.uid, "plan", JSON.stringify(run))
         form.close()
     }
 
@@ -122,9 +120,7 @@ SafeDialog {
                 Layout.fillWidth: true
                 Layout.minimumHeight: form.theme.touch ? 48 : 0
                 maximumLength: 120
-                placeholderText: form.sioul.text("run-note-hint")
                 Accessible.name: form.sioul.text("run-note")
-                Accessible.description: form.sioul.text("run-note-hint")
                 onAccepted: form.confirm()
             }
             Label {

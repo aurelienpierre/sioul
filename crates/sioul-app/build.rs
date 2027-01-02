@@ -380,6 +380,7 @@ fn main() {
         "qml/BinsForm.qml",
         "qml/RoutinePanel.qml",
         "qml/PlanRun.qml",
+        "qml/FirstRun.qml",
         "qml/RoutinePlayer.qml",
         "qml/ContractsSection.qml",
         "qml/PasswordField.qml",

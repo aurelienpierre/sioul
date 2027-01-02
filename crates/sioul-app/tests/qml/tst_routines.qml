@@ -4,10 +4,10 @@
 // The tab « Routines » (RoutinesView.qml, chores-routines R5): with no routine,
 // the routines Sioul offers are open and are the whole page; « Ajouter » takes
 // one and its row reads « ajoutée »; a tick on today's turn is « Fait » for
-// today; a routine at rest is called for today by its arrows; ▶ plays a row
-// that has steps; the stopped unfold by the head's « Arrêtées »; on a phone of
-// 412 points nothing passes the right edge. « Prévoir… » (PlanRun.qml), the
-// first day an offer says, « Étaler ». Run by tools/qml-test.sh.
+// today; ▶ plays a row that has steps; the stopped unfold by the head's
+// « Arrêtées »; on a phone of 412 points nothing passes the right edge.
+// « Prévoir… » (PlanRun.qml), the first day an offer says and « Autre jour… »
+// (FirstRun.qml), « Étaler ». Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -39,8 +39,13 @@ Item {
         function textWith(id, name, value) {
             return id + ":" + value
         }
-        function takeRoutine(id, asked) {
-            mock.calls = mock.calls.concat([asked ? { what: "take", id: id, asked: JSON.parse(asked) } : { what: "take", id: id }])
+        // A day is this many days later for the forms.
+        property int later: 0
+        function zoneOffset(at) {
+            return mock.later * 86400000
+        }
+        function takeRoutine(id) {
+            mock.calls = mock.calls.concat([{ what: "take", id: id }])
         }
         property var flags: ({})
         function viewFlag(name) {
@@ -62,7 +67,7 @@ Item {
             return ""
         }
         function setTaskTurn(uid, what, value) {
-            mock.calls = mock.calls.concat([value ? { what: "turn", uid: uid, turn: what, value: JSON.parse(value) } : { what: "turn", uid: uid, turn: what }])
+            mock.calls = mock.calls.concat([value ? { what: "turn", uid: uid, turn: what, value: what === "plan" ? JSON.parse(value) : value } : { what: "turn", uid: uid, turn: what }])
         }
     }
 
@@ -84,6 +89,15 @@ Item {
         id: planning
 
         PlanRun {
+            sioul: mock
+            theme: phone
+        }
+    }
+
+    Component {
+        id: choosing
+
+        FirstRun {
             sioul: mock
             theme: phone
         }
@@ -126,7 +140,7 @@ Item {
                 verify(item.mapToItem(view, item.width, 0).x <= 412.5, item.objectName + " passes the right edge")
         }
 
-        function test_a_tick_is_done_for_today_and_the_arrows_call_one_at_rest() {
+        function test_a_tick_is_done_for_today() {
             mock.calls = []
             const view = createTemporaryObject(made, root, { model: root.two })
             waitForRendering(view)
@@ -134,8 +148,6 @@ Item {
             verify(find(view, "routineOffered_laundry") === null, "something taken: the offer folded")
             find(find(view, "routineToday_d"), "routineDone").clicked()
             compare(mock.calls[0], { what: "status", uid: "d", status: "completed" })
-            find(find(view, "routineResting_w"), "routineToday").clicked()
-            compare(mock.calls[1], { what: "turn", uid: "w", turn: "call" })
             find(view, "routinesOffered").clicked()
             waitForRendering(view)
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
@@ -228,55 +240,85 @@ Item {
             verify(all(view, i => i.visible && i.text === "Piano").length > 0, "« Arrêtées » ticked: unfolded")
         }
 
-        // « Prévoir… » on each row, words on it, a finger's height on a touch screen, at 360 and 412 points.
+        // At rest, « Prévoir… » and ▶ alone; today, no button but ▶: the grey line under the name plans
+        // the run, by a tap or the keyboard, whole; an offer has « Ajouter » alone.
         function test_each_row_plans_a_run_data() {
-            return [{ tag: "360", width: 360 }, { tag: "412", width: 412 }]
+            return [{ tag: "360", width: 360, scale: 1 }, { tag: "412", width: 412, scale: 1 }, { tag: "360, twice", width: 360, scale: 2 }, { tag: "1200", width: 1200, scale: 1 }, { tag: "1200, twice", width: 1200, scale: 2 }]
         }
         function test_each_row_plans_a_run(data) {
-            phone.touch = true
+            phone.touch = data.width < 600
+            phone.compact = data.width < 600
             const run = { note: "T-shirts", by: "2027-01-03" }
-            const today = Object.assign({}, root.two.today[0], { title: "Faire la vaisselle · T-shirts", word: "Tout fini pour demain soir, à commencer avant demain 16:20", run: run })
+            const limit = "Tout fini pour demain soir, à commencer avant demain 16:20"
+            const today = Object.assign({}, root.two.today[0], { title: "Faire la vaisselle · T-shirts", word: limit, run: run })
             const view = createTemporaryObject(made, root, { width: data.width, model: Object.assign({}, root.two, { any: true, today: [today] }) })
             view.offeredOpen = true
             const asked = []
-            view.planAsked.connect((uid, title, run, offered) => asked.push([uid, title, run, offered]))
+            view.planAsked.connect((uid, title, run) => asked.push([uid, title, run]))
             waitForRendering(view)
-            for (const row of ["routineToday_d", "routineResting_w", "routineOffered_laundry"]) {
-                const buttons = all(find(view, row), i => i.objectName === "routinePlan" && i.visible)
-                compare(buttons.length, 1, row)
-                compare(buttons[0].text, "run-plan")
-                verify(buttons[0].height >= 48 && buttons[0].width >= 48, row + ": " + buttons[0].width + " × " + buttons[0].height)
-                buttons[0].clicked()
-            }
-            compare(asked, [["d", today.title, run, false], ["w", "Lessive", null, false], ["laundry", "Lessive", null, true]])
+            const buttons = row => all(find(view, row), i => i.visible && i.width > 0 && typeof i.clicked === "function" && typeof i.display === "number" && ["", "routineSaid", "routineDone"].indexOf(i.objectName) < 0).map(i => i.objectName)
+            compare(buttons("routineToday_d"), [])
+            compare(buttons("routineResting_w"), ["routinePlay", "routinePlan"])
+            compare(buttons("routineOffered_laundry"), ["routineAdd"])
+            const line = find(find(view, "routineToday_d"), "routineSaid")
+            line.contentItem.font.pixelSize = Math.round(line.contentItem.font.pixelSize * data.scale)
+            waitForRendering(view)
+            verify(line.contentItem.text.endsWith(limit) && !line.contentItem.truncated && line.contentItem.contentWidth <= line.contentItem.width + 0.5, "when to begin is never cut")
+            verify(line.contentItem.contentHeight <= line.contentItem.height + 0.5)
+            verify(line.Accessible.name.endsWith("run-plan-title:" + today.title) && line.Accessible.name.startsWith("environ 30 min · " + limit))
+            if (phone.touch)
+                verify(line.height >= 48)
+            line.clicked()
+            line.forceActiveFocus()
+            verify(line.activeFocus && (line.focusPolicy & Qt.TabFocus))
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Space)
+            const plan = all(find(view, "routineResting_w"), i => i.objectName === "routinePlan" && i.visible)[0]
+            compare(plan.text, "run-plan")
+            if (phone.touch)
+                verify(plan.height >= 48 && plan.width >= 48)
+            plan.clicked()
+            compare(asked, [["d", today.title, run], ["d", today.title, run], ["d", today.title, run], ["w", "Lessive", null]])
             for (const item of all(view, i => i.visible && i.width > 0 && i.objectName !== ""))
                 verify(item.mapToItem(view, item.width, 0).x <= data.width + 0.5, item.objectName + " passes the right edge")
             phone.touch = false
+            phone.compact = true
         }
 
-        // The offer says its first day before it is taken; a day chosen goes with « Ajouter ».
-        function test_the_first_day_is_said_and_chosen() {
-            mock.calls = []
+        // The offer says its first day in its grey line; another one is chosen once it is added.
+        function test_the_first_day_is_said() {
             const offered = [Object.assign({ first: "2027-01-23", first_said: "première fois le 23 janvier" }, root.offered[0]), Object.assign({ first: "", first_said: "" }, root.offered[1])]
             const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: offered, today_said: "" } })
             waitForRendering(view)
-            const row = find(view, "routineOffered_laundry")
-            const first = find(row, "routineFirst")
-            verify(first.visible && first.text.startsWith("première fois le 23 janvier"))
-            verify(first.Accessible.name.startsWith("première fois le 23 janvier, "))
-            verify(!find(find(view, "routineOffered_dishes"), "routineFirst").visible, "none when wanted")
-            first.clicked()
-            const field = find(row, "routineFirstDay")
-            verify(field.visible && field.monthOpen, "one tap opens the days")
-            field.monthPopup.close()
-            field.date = "2020-01-01"
+            compare(find(find(view, "routineOffered_laundry"), "routineOfferSaid").text, "25 min · chaque semaine · première fois le 23 janvier")
+            compare(find(find(view, "routineOffered_dishes"), "routineOfferSaid").text, root.offered[1].said, "none when wanted")
+        }
+
+        // « Autre jour… »: a day of today or later, read again at each opening.
+        function test_the_first_day_is_chosen_once_added() {
+            mock.calls = []
+            const form = createTemporaryObject(choosing, root, {})
+            const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+            form.show("u", "Lessive", day(3))
+            tryCompare(form, "opened", true)
+            const field = find(form.contentItem, "firstRunDay")
+            const main = find(form.footer, "dialogMain")
+            compare([form.title, field.date, main.enabled], ["routine-first-title:Lessive", day(3), true])
+            for (const wrong of [day(-1), ""]) {
+                field.date = wrong
+                field.edited()
+                verify(!main.enabled, wrong)
+            }
+            field.date = day(0)
             field.edited()
-            compare(Object.keys(view.chosen).length, 0, "never a day past")
-            field.date = view.todayIso
-            field.edited()
-            verify(first.text.startsWith("routine-tab-first-today"), first.text)
-            find(row, "routineAdd").clicked()
-            compare(mock.calls, [{ what: "take", id: "laundry", asked: { day: view.todayIso } }])
+            mock.later = 1
+            main.clicked()
+            compare(mock.calls.length, 0, "midnight passed: today is a day past")
+            mock.later = 0
+            form.show("u", "Lessive", day(5))
+            main.clicked()
+            compare(mock.calls, [{ what: "turn", uid: "u", turn: "first", value: day(5) }])
+            tryCompare(form, "visible", false)
         }
 
         // « Étaler »: one line, its button, and « Ne plus proposer », which holds.
@@ -305,7 +347,7 @@ Item {
         function test_the_panel_plans_a_run() {
             mock.calls = []
             const form = createTemporaryObject(planning, root, {})
-            form.show("w", "Lessive", null, false)
+            form.show("w", "Lessive", null)
             tryCompare(form, "opened", true)
             const inside = name => find(form.contentItem, name) || find(form.footer, name)
             compare(inside("planRunPlace").text, "place:w")
@@ -317,7 +359,7 @@ Item {
             compare(mock.calls, [{ what: "turn", uid: "w", turn: "plan", value: { note: "T-shirts", by: form.dayAfter(1) } }])
             tryCompare(form, "visible", false)
             // Planned already.
-            form.show("w", "Lessive", { note: "Draps", by: form.dayAfter(5) }, false)
+            form.show("w", "Lessive", { note: "Draps", by: form.dayAfter(5) })
             tryCompare(form, "opened", true)
             compare(inside("planRunNote").text, "Draps")
             verify(inside("planRunBy_day").checked && inside("planRunDay").visible)
@@ -327,14 +369,20 @@ Item {
             inside("planRunOff").clicked()
             compare(mock.calls[1], { what: "turn", uid: "w", turn: "unplan" })
             tryCompare(form, "visible", false)
-            // Offered: added with its run.
-            let taken = ""
-            form.taken.connect(id => taken = id)
-            form.show("laundry", "Lessive", null, true)
-            tryCompare(form, "opened", true)
+            // Kept to the next day: « Ce soir » is that day's.
+            const was = form.dayAfter(0)
+            form.show("w", "Lessive", null)
+            inside("planRunBy_today").clicked()
+            form.close()
+            mock.later = 1
+            form.show("w", "Lessive", null)
+            inside("planRunBy_today").clicked()
+            verify(form.dayAfter(0) > was)
+            compare(inside("planRunLimit").text, "limit:" + form.dayAfter(0))
+            mock.later = 2
             inside("dialogMain").clicked()
-            compare(mock.calls[2], { what: "take", id: "laundry", asked: { run: { note: "", by: null } } })
-            compare(taken, "laundry")
+            compare(mock.calls[2].value.by, form.dayAfter(0), "midnight passed while it was open")
+            mock.later = 0
         }
 
         function test_the_panel_fits_a_phone_data() {
@@ -344,7 +392,7 @@ Item {
             root.width = data.width
             phone.touch = true
             const form = createTemporaryObject(planning, root, {})
-            form.show("w", "Un nom de routine plutôt long pour un téléphone", { note: "T-shirts", by: form.dayAfter(1) }, false)
+            form.show("w", "Un nom de routine plutôt long pour un téléphone", { note: "T-shirts", by: form.dayAfter(1) })
             tryCompare(form, "opened", true)
             waitForRendering(form.contentItem)
             for (const item of all(form.contentItem, i => i.visible && i.width > 0 && i.objectName !== "").concat(all(form.footer, i => i.visible && i.width > 0 && i.objectName !== "")))

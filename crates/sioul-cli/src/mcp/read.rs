@@ -710,6 +710,10 @@ impl Desk {
         // The plan is the person's, closed projects' tasks in it, but nothing of them is given.
         let consent = access::of(s, &loaded);
         access::redact(&mut loaded, &consent);
+        // What a run is for, as an agent reads it wherever a task is named (`Task::named`).
+        for task in loaded.tasks.iter_mut().filter(|t| !t.run_note.is_empty()) {
+            task.run_note = super::items::masked_notes(s, &task.run_note);
+        }
         let now = sioul_core::zone::now();
         let today = Today::load(&Today::default_path(), now.date());
         let sessions = timelog::sessions();
@@ -947,7 +951,8 @@ fn hours_line(s: &Session, desk: &Desk) -> Option<String> {
     Some(format!("Now: {kind}.{line} These tasks wait for their own hours."))
 }
 
-/// A task by UID, else by the start of its title, else by a word of it; one only.
+/// A task by UID, else by the start of its title, else by a word of it, else by its name as
+/// the lists say it, with what its run is for (`Task::named`); one only.
 pub(super) fn find_task<'a>(s: &Session, tasks: &'a [Task], wanted: &str) -> Result<&'a Task, String> {
     let wanted = wanted.trim();
     if let Some(task) = tasks.iter().find(|t| t.uid == wanted || links::task_uri(&t.uid) == wanted) {
@@ -956,6 +961,9 @@ pub(super) fn find_task<'a>(s: &Session, tasks: &'a [Task], wanted: &str) -> Res
     let lower = wanted.to_lowercase();
     let starting: Vec<&Task> = tasks.iter().filter(|t| t.title.to_lowercase().starts_with(&lower)).collect();
     let found: Vec<&Task> = if starting.is_empty() { tasks.iter().filter(|t| t.title.to_lowercase().contains(&lower)).collect() } else { starting };
+    let named = |with: &dyn Fn(&str) -> bool| -> Vec<&Task> { tasks.iter().filter(|t| !t.run_note.is_empty() && with(&t.named().to_lowercase())).collect() };
+    let found = if found.is_empty() { named(&|name| name.starts_with(&lower)) } else { found };
+    let found = if found.is_empty() { named(&|name| name.contains(&lower)) } else { found };
     match found.as_slice() {
         [one] => Ok(one),
         [] => Err(s.say("task-not-found", &[("what", one_line(wanted))])),
@@ -1410,7 +1418,7 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         let fold = |t: &str| sioul_core::text::fold(t).into_iter().collect::<String>();
         let words: Vec<String> = query.split_whitespace().map(fold).collect();
         let found = |t: &Task| {
-            let all = fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" ")));
+            let all = fold(&taskview::searched(t));
             words.iter().all(|w| all.contains(w.as_str()))
         };
         read = desk.loaded.tasks.iter().map(|t| if found(t) { super::items::as_read(s, t) } else { t.clone() }).collect();

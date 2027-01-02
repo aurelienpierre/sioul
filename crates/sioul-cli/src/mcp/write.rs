@@ -1114,8 +1114,9 @@ fn plan_run(s: &Session, args: &Args, desk: &Desk, task: &tasks::Task, now: &jif
         return Err("“done_by” is a day already past. Nothing was changed.".into());
     }
     let said = runs::preview(task, &desk.loaded.tasks, by, &desk.settings, &s.tr, now);
-    let text = runs::plan(&current, &runs::Asked { note, by }, zone, now)?;
-    let run = tasks::task_of_text(&text, zone).and_then(|t| t.run);
+    let text = runs::plan(&current, &runs::Asked { note, by }, zone, now).map_err(|e| runs::refusal(&s.tr, e))?;
+    // Its note as an agent reads any, the person's own kept from before too.
+    let run = tasks::task_of_text(&text, zone).and_then(|t| t.run).map(|run| runs::Run { note: super::items::masked_notes(s, &run.note), ..run });
     vdir::write_item(Path::new(&task.key), &text)?;
     let line = agent(s.say("run-planned-said", &[("title", title)]));
     super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
@@ -1203,14 +1204,15 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
         }
     }
     today.save(&path)?;
-    let said = s.tr.text(
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, now.date()) } else { None };
+    let said = late.unwrap_or_else(|| s.tr.text(
         match until.as_str() {
             "tomorrow" => "task-set-aside",
             "now" => "task-offered-again",
             _ => "task-set-later",
         },
         None,
-    );
+    ));
     let put_back = today.until.get(&task.uid).map(|u| json!({ "after": u.after, "from": if u.from > 0 { read::instant(u.from) } else { String::new() } }));
     Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid), "put_back": put_back }) })
 }

@@ -759,6 +759,9 @@ pub struct CardView {
     /// Minutes were spent on its open turn (`turns::worked_on_turn`: the turn's alone for a
     /// routine, none for one at rest), never read from words shown (review 23 R23-11).
     pub worked: bool,
+    /// Its run is planned with a limit (`runs::limited`): « Pas aujourd'hui » puts it off, whatever its routine does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub limited: bool,
     /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
     pub open_steps: usize,
 }
@@ -860,6 +863,8 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
     let parent = if parent_uid.is_empty() { String::new() } else { cx.say("task-part-of", &[("title", cx.title(&parent_uid))]) };
     let spent = cx.spent.get(&task.uid).copied().unwrap_or(0);
     let tight = match (planned.tight, task.due_date(), planned.finish) {
+        // A run planned says its limit (`due_text`).
+        _ if crate::runs::limited(task) => String::new(),
         // Its date behind already: said plainly, never as a pace that would pass it (nothing is « late »).
         (true, Some(due), Some(_)) if due < cx.today => cx.say("task-date-passed", &[("date", cx.tr.day_month(due))]),
         (true, Some(due), Some(_)) => cx.say("task-tight", &[("date", cx.tr.day_month(due))]),
@@ -918,6 +923,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         undone: if task.comes_back() { task.tight.word() } else { "" },
         // A bigger task's with its steps': a timer runs on the step being done.
         worked: if steps_total > 0 { crate::turns::worked_now(task, cx.tasks, cx.spent) } else { crate::turns::worked_on_turn(task, spent) } > 0,
+        limited: crate::runs::limited(task),
         open_steps: planned.open_steps,
         done_on,
         folded: false,
@@ -1525,7 +1531,7 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
     let folded = if query.trim().is_empty() { folded } else { Fold::Open };
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
+    let matches = |t: &Task| words.iter().all(|w| fold(&searched(t)).contains(w.as_str()));
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     // What an appointment over set aside, with the done ones, however old: the way back that
     // needs no card, the appointment deleted since (review of 4d7bab4, later 8).
@@ -1640,12 +1646,14 @@ pub fn list(cx: &Context, by: &str, done: bool, query: &str, folded: Fold) -> Li
 fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
     // Those an appointment set aside are the list's by project alone, unless « Given up » is ticked.
     let listed = flat(cx, done, query).into_iter().filter(|t| t.status != Status::Cancelled || cx.filter.states.contains(&Status::Cancelled));
-    let (mut dated, undated): (Vec<&Task>, Vec<&Task>) = listed.partition(|t| t.due_date().is_some());
+    let (mut dated, undated): (Vec<&Task>, Vec<&Task>) = listed.partition(|t| t.asked_by().is_some());
+    // A run planned, by its limit.
+    let asked = |t: &Task| t.run.as_ref().and_then(|run| run.by).map_or_else(|| t.due.clone(), |by| by.to_string());
     // "2026-11-12" before "2026-11-12T09:00": a whole day, then its hours; open before done.
-    dated.sort_by(|a, b| (!a.status.is_open(), a.due_date(), a.due.len(), &a.due, &a.title).cmp(&(!b.status.is_open(), b.due_date(), b.due.len(), &b.due, &b.title)));
+    dated.sort_by(|a, b| (!a.status.is_open(), a.asked_by(), asked(a).len(), asked(a), &a.title).cmp(&(!b.status.is_open(), b.asked_by(), asked(b).len(), asked(b), &b.title)));
     // Each its own row: a step says its bigger task in its line ("Part of: …"), never by its place.
     let row = |t: &Task| CardView { depth: 0, ..card(cx, t) };
-    let passed = |t: &Task| t.due_date().is_some_and(|d| d < cx.today);
+    let passed = |t: &Task| t.asked_by().is_some_and(|d| d < cx.today);
     let (open, done): (Vec<&Task>, Vec<&Task>) = dated.into_iter().partition(|t| t.status.is_open());
     let mut before: Vec<CardView> = open.iter().filter(|t| passed(t)).map(|t| row(t)).collect();
     let mut coming: Vec<CardView> = open.iter().filter(|t| !passed(t)).map(|t| row(t)).collect();
@@ -1679,7 +1687,7 @@ fn by_deadline(cx: &Context, done: bool, query: &str) -> ListView {
 fn flat<'c>(cx: &'c Context, done: bool, query: &str) -> Vec<&'c Task> {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
     let words: Vec<String> = query.split_whitespace().map(fold).collect();
-    let matches = |t: &Task| words.iter().all(|w| fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" "))).contains(w.as_str()));
+    let matches = |t: &Task| words.iter().all(|w| fold(&searched(t)).contains(w.as_str()));
     let fortnight = cx.today.checked_sub(Span::new().days(14)).unwrap_or(cx.today).to_zoned(crate::zone::current()).map_or(0, |z| z.timestamp().as_second());
     let everything = !words.is_empty() || cx.filter.from.is_some() || cx.filter.to.is_some();
     cx.tasks.iter().filter(|t| matches(t) && cx.filter.wants(t) && cx.filter.state_wanted(t, done, everything, fortnight)).collect()
@@ -1698,11 +1706,16 @@ fn by_moment(cx: &Context, by: &str, done: bool, query: &str) -> ListView {
     ListView { groups: if rows.is_empty() { Vec::new() } else { vec![GroupView { id: by.to_string(), title: String::new(), rows }] } }
 }
 
-/// Whether the words asked find a task (its title, notes and categories), for
+/// What a search reads of a task: its title, what its run is for, its notes and its categories.
+pub fn searched(task: &Task) -> String {
+    format!("{} {} {} {}", task.title, task.run_note, task.notes, task.categories.join(" "))
+}
+
+/// Whether the words asked find a task (`searched`), for
 /// the views that show no list of their own (the board, the Gantt).
 pub fn holds_words(task: &Task, query: &str) -> bool {
     let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
-    let held = fold(&format!("{} {} {}", task.title, task.notes, task.categories.join(" ")));
+    let held = fold(&searched(task));
     query.split_whitespace().all(|w| held.contains(fold(w).as_str()))
 }
 

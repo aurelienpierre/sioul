@@ -1325,7 +1325,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
     let open = |t: &&Task| matches!(t.status, Status::NeedsAction | Status::InProcess) && !t.not_yours;
     for task in tasks.iter().filter(open) {
         // A date asked, a few working days before.
+        // (None while its run is planned for an evening: that is the limit, and a limit never rings.)
         if settings.asked_days > 0
+            && !crate::runs::limited(task)
             && let Some((day, end)) = asked_date(&task.due, &zone)
             && let Some(due) = working_days_before(&hours, &days_off, day, settings.asked_days, &zone)
             && task.created <= due.timestamp().as_second()
@@ -1373,7 +1375,9 @@ pub fn all(config: &Config, tr: &Translator, now: &Zoned, events: &[Occurrence],
             (Some(day), None) => tr.day(day),
             _ => String::new(),
         };
-        if let (Some(anchor), Some(until)) = (anchor, until) {
+        if let (Some(anchor), Some(until)) = (anchor, until)
+            && !crate::runs::limited(task)
+        {
             for own in &task.also_remind {
                 let Some(due) = own.moment(anchor, None, &zone).filter(|due| *due < until) else { continue };
                 out.push(Reminder {

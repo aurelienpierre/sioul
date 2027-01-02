@@ -483,7 +483,7 @@ pub struct Row {
     /// What ▶ plays (`played`): its open steps, then its checklist's open
     /// items; None when it has neither.
     pub play: Option<Routine>,
-    /// Its open turn as planned (« Prévoir… », `runs::Run`), for the panel to change; None for none.
+    /// Its turn as planned (« Prévoir… », `runs::Run`), for the panel to change; None for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run: Option<crate::runs::Asked>,
 }
@@ -689,6 +689,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         ("", _) => tr.text("routine-tab-when-wanted", None),
         (unit, every) => say(&format!("routine-tab-every-{unit}"), &[("every", every.to_string())]),
     };
+    let planned = |t: &crate::tasks::Task| t.run.as_ref().map(|r| crate::runs::Asked { note: r.note.clone(), by: r.by });
     let last = |t: &crate::tasks::Task| t.turn.and_then(|turn| jiff::Timestamp::from_second(turn.at).ok()).map(|at| say("routine-tab-last", &[("day", tr.day_short(at.to_zoned(zone.clone()).date()))]));
     // What an offer is found by: its name, its group's (« ménage ») and its steps'.
     let presets = shipped();
@@ -731,7 +732,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
                 None => (usual, length(usual)),
             };
             total += minutes;
-            out.today.push(Row { uid: t.uid.clone(), title: t.named(), length: said, minutes, word: rhythm(t), steps: has_steps(t), play: played(t, tasks), run: t.run.as_ref().map(|r| crate::runs::Asked { note: r.note.clone(), by: r.by }) });
+            out.today.push(Row { uid: t.uid.clone(), title: t.named(), length: said, minutes, word: rhythm(t), steps: has_steps(t), play: played(t, tasks), run: planned(t) });
         } else {
             let word = if t.resting() {
                 last(t).map_or_else(|| tr.text("routine-tab-when-wanted", None), |l| format!("{} · {l}", tr.text("routine-tab-when-wanted", None)))
@@ -742,7 +743,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
                     None => rhythm(t),
                 }
             };
-            out.resting.push(Row { uid: t.uid.clone(), title: t.title.clone(), word, steps: has_steps(t), play: played(t, tasks), ..Row::default() });
+            out.resting.push(Row { uid: t.uid.clone(), title: t.named(), word, steps: has_steps(t), play: played(t, tasks), run: planned(t), ..Row::default() });
         }
     }
     let sum = length(total);

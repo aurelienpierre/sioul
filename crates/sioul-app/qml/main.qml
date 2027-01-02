@@ -2217,7 +2217,8 @@ SioulWindow {
     // meal, a nap or the night, "Every day" beside it ({line, date, key}); null without.
     property var undoMore: null
     property var everyDay: null
-    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo.
+    // A rule saved that the Rules page's search hides ({line, show}): "Show it" beside Undo;
+    // a routine just added ({line, words, icon, show}): « Autre jour… ».
     property var undoShow: null
 
     // A meal or a nap had already ("Had it"): watched on the agenda's timeline, as a move is.

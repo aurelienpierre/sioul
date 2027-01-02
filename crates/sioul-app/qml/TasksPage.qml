@@ -1379,6 +1379,7 @@ Item {
                                                             routine: nowMenu.task !== null && nowMenu.task.routine === true
                                                             worked: nowMenu.task !== null && nowMenu.task.worked === true
                                                             tight: nowMenu.task !== null ? nowMenu.task.undone || "" : ""
+                                                            limited: nowMenu.task !== null && nowMenu.task.limited === true
                                                             onNotNow: page.sioul.notNow(nowMenu.task.uid)
                                                             // « Après… »: the moment chosen (tasks-availability §6.4).
                                                             canAfter: true
@@ -1669,10 +1670,7 @@ Item {
                                 }
                                 onOpened: uid => page.open(uid)
                                 onNewAsked: page.startRoutine()
-                                onPlanAsked: (uid, title, run, offered) => {
-                                    planRun.view = this
-                                    planRun.now().show(uid, title, run, offered)
-                                }
+                                onPlanAsked: (uid, title, run) => planRun.now().show(uid, title, run)
                                 onFormAsked: which => {
                                     if (which === "collections")
                                         binsForm.now().show()
@@ -2114,15 +2112,32 @@ Item {
     Later {
         id: planRun
 
-        // The tab, whose row reads « ajoutée » once an offered routine is taken with its run.
-        property var view: null
-
         sourceComponent: Component {
             PlanRun {
                 sioul: page.sioul
                 theme: page.theme
-                onTaken: id => planRun.view.markAdded(id)
             }
+        }
+    }
+
+    // « Autre jour… », beside Undo once an offered routine is added: the day of its first run.
+    Later {
+        id: firstRun
+
+        sourceComponent: Component {
+            FirstRun {
+                sioul: page.sioul
+                theme: page.theme
+            }
+        }
+    }
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onRoutineTaken(uid, title, day, line) {
+            if (page.window)
+                page.window.undoShow = { line: line, words: page.sioul.text("routine-first-other"), icon: "view-calendar-day", show: () => firstRun.now().show(uid, title, day) }
         }
     }
 

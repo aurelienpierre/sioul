@@ -343,8 +343,13 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>, first: Option<jiff::ci
         return Err("This routine is done when wanted: it has no first day (“first”); call_template opens its turn. Nothing was written.".into());
     }
     let south = sioul_core::tasks::south_of(&s.config);
+    let chosen = first;
     let first = first.or_else(|| first_days(s, &loaded.tasks, &now)(&preset));
-    let files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, first.unwrap_or(today), &zone, &now)?;
+    let mut files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, first.unwrap_or(today), &zone, &now)?;
+    // A day given is the person's choice: « Étaler » never moves it.
+    if let (Some(day), Some(root)) = (chosen, files.first_mut()) {
+        root.1 = sioul_core::runs::first_chosen(&root.1, day, &zone, &now).map_err(|e| sioul_core::runs::refusal(&s.tr, e))?;
+    }
     let mut written: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
     for (_, text) in &files {
         let path = super::write::free_item(sioul_core::tasks::new_path(&list), || sioul_core::tasks::new_path(&list));

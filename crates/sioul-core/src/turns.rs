@@ -117,7 +117,7 @@ pub fn firsts<'a>(tasks: &'a [Task], waiter: &Task) -> Vec<&'a Task> {
 /// fait sauter ce qui l'attendait »). A task that has another turn of
 /// `first` before its own day waits for that one, and is not reached.
 pub fn skipped_with<'a>(tasks: &'a [Task], before: &Task, after: &Task, today: Date) -> Vec<&'a Task> {
-    waiters(tasks, after).into_iter().filter(|w| w.comes_back() && w.status.is_open() && waits_for_turn(w, before, today) && !waits_for_turn(w, after, today)).collect()
+    waiters(tasks, after).into_iter().filter(|w| w.comes_back() && w.status.is_open() && !crate::runs::limited(w) && waits_for_turn(w, before, today) && !waits_for_turn(w, after, today)).collect()
 }
 
 /// The tasks whose open turn `waiter` waited for before its own turn was
@@ -187,9 +187,10 @@ pub enum NotToday {
 
 /// `NotToday` for `task` on `today`.
 pub fn not_today(task: &Task, today: Date) -> NotToday {
+    // A run planned with a limit waits, whatever its routine does.
     // A turn that adds up is never skipped: it waits, and grows (chores-routines §4.5). A routine
     // « quand je veux » at rest has no turn to put off.
-    if !task.comes_back() || !task.status.is_open() || task.tight == crate::tasks::Tight::Adds || task.resting() {
+    if crate::runs::limited(task) || !task.comes_back() || !task.status.is_open() || task.tight == crate::tasks::Tight::Adds || task.resting() {
         return NotToday::Aside;
     }
     if task.tight == crate::tasks::Tight::Skips {
@@ -393,7 +394,7 @@ pub fn worked_on_turn(task: &Task, spent: u32) -> u32 {
 /// itself, never from words shown: a turn nobody worked on is never written
 /// as done (review 23 R23-11).
 pub fn enough_ends_done(task: &Task, worked: u32) -> bool {
-    task.comes_back() && task.status.is_open() && !task.resting() && task.tight == crate::tasks::Tight::Skips && worked > 0
+    task.comes_back() && task.status.is_open() && !task.resting() && !crate::runs::limited(task) && task.tight == crate::tasks::Tight::Skips && worked > 0
 }
 
 /// One turn that ended, as the record keeps it. Since chores-routines R3 it

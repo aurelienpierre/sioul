@@ -2440,7 +2440,7 @@ CardFrame {
         enabled: !panel.busy
         implicitHeight: panel.theme.touch ? 48 : implicitContentHeight + topPadding + bottomPadding
         text: panel.sioul.text("run-plan")
-        onClicked: planRun.now().show(panel.uid, panel.edit.title, panel.detail.run || null, false)
+        onClicked: planRun.now().show(panel.uid, panel.edit.title, panel.detail.run || null)
     }
     // How long things like it take you, against the first guess: on request only.
     BareButton {
@@ -4404,6 +4404,7 @@ CardFrame {
                 routine: panel.comesBack
                 worked: panel.detail !== null && (panel.detail.worked || 0) > 0
                 tight: panel.edit ? panel.edit.tight || "" : ""
+                limited: Boolean(panel.detail && panel.detail.run && panel.detail.run.by)
                 onNotNow: panel.notNow()
                 onNotToday: panel.notToday()
                 onDoAt: doAt.now().ask()

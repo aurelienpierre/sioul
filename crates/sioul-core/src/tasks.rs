@@ -935,6 +935,8 @@ pub struct Task {
     pub run_note: String,
     /// Its last turn, once one ended (`TURN_ENDED`).
     pub turn: Option<Turn>,
+    /// The day of its first run is the person's own choice (`runs::FIRST_CHOSEN`).
+    pub first_chosen: bool,
     /// The offered routine it was taken from, by its id (`PRESET`); "" for none.
     pub preset: String,
     /// What a tight day does to its turn (`TIGHT`).
@@ -1596,6 +1598,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             }
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
             BROUGHT => task.brought_from = Date::strptime("%Y%m%d", value.trim()).ok(),
+            crate::runs::FIRST_CHOSEN => task.first_chosen = true,
             crate::runs::RUN => task.run = crate::runs::Run::of_line(line),
             TURN_ENDED => task.turn = turn_of(line),
             PRESET => task.preset = value.trim().to_string(),
@@ -3093,8 +3096,21 @@ pub fn apply(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned) -> Resul
 }
 
 /// `apply`, its lines of what the task used (`supplies::USED`) replaced by
-/// `used` in the same change when given: the stamps written once.
+/// `used` in the same change when given: the stamps written once. Its day
+/// changed, its run planned is of the new one (`runs::Run::day`), and the first
+/// run of an offered routine is on a day chosen (`runs::FIRST_CHOSEN`).
 fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: Option<Vec<String>>) -> Result<String, String> {
+    let written = applied(text, edit, zone, now, used)?;
+    let Some(before) = task_of_text(text, zone).filter(|t| t.run.is_some() || (!t.preset.is_empty() && t.turn.is_none() && !t.first_chosen && !t.template())) else { return Ok(written) };
+    let edited = Task { start: edit.start.clone(), due: edit.due.clone(), ..Task::default() };
+    let Some(day) = turn_day(&edited).filter(|day| turn_day(&before) != Some(*day)) else { return Ok(written) };
+    let run = before.run.map(|run| crate::runs::Run { day: Some(day), ..run }.line());
+    let chosen = (!before.preset.is_empty() && before.turn.is_none()).then(|| format!("{}:TRUE", crate::runs::FIRST_CHOSEN));
+    replace_lines(&written, |l| matches!(lines::name(l).as_str(), crate::runs::RUN | crate::runs::FIRST_CHOSEN), run.into_iter().chain(chosen).collect(), now)
+}
+
+/// `apply_with`, the edit's own lines alone.
+fn applied(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: Option<Vec<String>>) -> Result<String, String> {
     let before = task_of_text(text, zone).ok_or("no task")?;
     // A supply line the edit names no owner for keeps the one its file says (F6): the window
     // and agents send lines back without it, and a line never moves to another person's stock.
@@ -3287,16 +3303,17 @@ pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>
     // A turn brought to a day that passed and left undone goes back to the day it was for (R24-14);
     // a line whose day is past already is stale (an older Sioul kept it into a later turn, or the
     // turn was moved by hand): ignored, never a jump back into the past (review 25 R25-14).
-    if let (Some(back), Some(current)) = (task.brought_from, turn_day(&task))
+    // « Quand je veux » called for a later day and planned for this one (`runs::plan`): likewise.
+    let brought_from = if task.template() { task.run.as_ref().and_then(|run| run.from) } else { task.brought_from };
+    if let (Some(back), Some(current)) = (brought_from, turn_day(&task))
         && back >= today
         && current < today
         && task.status.is_open()
-        && !task.template()
     {
         let midnight = today.yesterday().map_err(|e| e.to_string())?.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
         let back_text = moved_to(text, back, zone, &midnight)?;
         // What the person said this run is for goes with the turn to its day.
-        let note: Vec<String> = task.run.iter().filter(|run| !run.note.is_empty()).map(|run| crate::runs::Run { from: None, takes: false, ..run.clone() }.line()).collect();
+        let note: Vec<String> = task.run.iter().filter(|run| !run.note.is_empty()).map(|run| crate::runs::Run { from: None, takes: false, day: Some(back), opened: false, ..run.clone() }.line()).collect();
         return replace_lines(&back_text, |l| matches!(lines::name(l).as_str(), BROUGHT | crate::runs::RUN), note, &midnight).map(Some);
     }
     if task.tight != Tight::Skips || !task.comes_back() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
@@ -3335,8 +3352,10 @@ pub fn moved_to(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Result<S
     edit.at = String::new();
     let moved = apply_with(text, &edit, zone, now, None)?;
     let source = lines::unfold(text);
-    let series: Vec<String> = master_range(&source).map(|r| own_lines(&source, &r).into_iter().map(|i| source[i].clone()).filter(|l| lines::name(l) == SERIES_DAY).collect()).unwrap_or_default();
-    replace_lines(&moved, |l| lines::name(l) == SERIES_DAY, series, now)
+    // Nor is its first run's day one chosen by it.
+    let kept = |l: &str| matches!(lines::name(l).as_str(), SERIES_DAY | crate::runs::FIRST_CHOSEN);
+    let as_it_was: Vec<String> = master_range(&source).map(|r| own_lines(&source, &r).into_iter().map(|i| source[i].clone()).filter(|l| kept(l)).collect()).unwrap_or_default();
+    replace_lines(&moved, kept, as_it_was, now)
 }
 
 /// A template called for a day at rest again, its turn neither done nor
@@ -3370,7 +3389,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
         .and_then(|range| own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "RRULE"))
         .map(|i| lines::value(&source[i]).to_string())
         .unwrap_or_default();
-    let next = next_turn(task, &rule, now.date());
+    let next = next_turn(task, &rule, now.date(), how);
     // A rule that ends (UNTIL, as another application may write it) before the next turn: its last.
     let until = rule.to_ascii_uppercase().split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
     if until.is_some_and(|until| day_of(&next.start).or_else(|| day_of(&next.due)).is_some_and(|day| day > until)) {
@@ -3393,7 +3412,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
     // person's Sioul taking its own from them, never the lines the task plans later.
     added.extend(turn_used_lines(task, &turn));
     // What the person said waits of the turn that ended goes with it (chores-routines §4.6).
-    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT | BROUGHT | crate::runs::RUN | crate::supplies::TURN_USED), added, now).map(Some)
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT | BROUGHT | crate::runs::RUN | crate::runs::FIRST_CHOSEN | crate::supplies::TURN_USED), added, now).map(Some)
 }
 
 /// A template's turn ended (TODO 15z): it rests again, its dates taken away,
@@ -3479,7 +3498,7 @@ pub fn turn_today(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, St
     // The day it was for, so that an extra turn left undone goes back to it at the day's end (R24-14).
     // A stale line (its day past) is never carried on (review 25 R25-14).
     let was_for = task.brought_from.filter(|d| *d >= today).unwrap_or(current);
-    let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT, vec![format!("{BROUGHT}:{}", was_for.strftime("%Y%m%d"))], now)?;
+    let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT || (lines::name(l) == crate::runs::FIRST_CHOSEN && !task.first_chosen), vec![format!("{BROUGHT}:{}", was_for.strftime("%Y%m%d"))], now)?;
     // Fixed dates: the series' own day, so that this turn done goes back to the rhythm's next date.
     // Written again whatever it was: `apply` above takes the line out with the start moved, so a
     // series day already at or before today was lost, and the turn done counted the rhythm from
@@ -3689,8 +3708,13 @@ struct NextTurn {
 /// the day the series was made for, `every` units at a time, clamped to the
 /// month: never from the turn before, which made the 31st drift to the 28th
 /// for good. By a delay (TODO 15y) the next turn is the day it ended plus the
-/// delay. One without dates waits one turn from today.
-fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
+/// delay. One without dates waits one turn from today. A turn skipped (`how`)
+/// takes no other's place: the usual one it was brought from comes.
+fn next_turn(task: &Task, rule: &str, today: Date, how: TurnEnd) -> NextTurn {
+    // A turn that skips, begun and done the day after its own (`runs::stays_open`): counted from its
+    // day, so that today's own turn still comes.
+    let overnight = how == TurnEnd::Done && task.tight == Tight::Skips && task.run.is_none() && task.brought_from.is_none_or(|d| d < today);
+    let today = turn_day(task).filter(|day| overnight && day.tomorrow().is_ok_and(|next| next == today)).unwrap_or(today);
     let every = i64::from(interval_of(rule).max(task.every).max(1));
     // A delay that follows the season: the one of the day it ended (the amendment of 23 December).
     let every = if task.rhythm == Rhythm::SinceDone && task.every_winter > 0 { i64::from(seasonal_every(u32::try_from(every).unwrap_or(1), task.every_winter, today, task.south)) } else { every };
@@ -3710,7 +3734,8 @@ fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
     };
     // A run planned for today: the usual one of its day comes next when it stays there, and is
     // passed over when this one took its place (`runs::Run`).
-    let usual = task.run.as_ref().and_then(|run| Some((run.from?, run.takes)));
+    // One done later than it was planned for may have come near the usual one.
+    let usual = task.run.as_ref().and_then(|run| run.from.map(|day| (day, how == TurnEnd::Done && (run.takes || crate::runs::takes_place(task, today, day)))));
     let stays = usual.filter(|(day, takes)| !takes && *day > current.max(today)).map(|(day, _)| day);
     let taken = usual.filter(|(_, takes)| *takes).map(|(day, _)| day);
     let (next, series) = match task.rhythm {

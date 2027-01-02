@@ -878,6 +878,7 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         return Ok(());
     }
     let all = sioul_core::today::with_open_steps(&desk.loaded.tasks, &uid);
+    let late = if until == "tomorrow" { sioul_core::runs::aside_said(&s.tr, task, sioul_core::zone::now().date()) } else { None };
     let mut today = desk.today;
     for each in all {
         match until {
@@ -887,6 +888,9 @@ fn put_off(s: &Session, wanted: &str, until: &str) -> Result<(), String> {
         }
     }
     said_moved(s, today.save(&Today::default_path())?);
+    if let Some(late) = late {
+        println!("{late}");
+    }
     Ok(())
 }
 

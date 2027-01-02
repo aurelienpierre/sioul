@@ -214,6 +214,7 @@ The rules, held by the tests of `fields/groups.rs`: each field is in one group o
 | `brought_from` | read only | Written when « Faire aujourd'hui » or « Refaire » brings a turn to today (X-SIOUL-BROUGHT): left undone, the turn goes back to that day. | each_turn |
 | `run` | read only | A routine's open turn as the person planned it (« Prévoir… », X-SIOUL-RUN): `note`, `by`, `from`, `takes`, `at`. Written by `call_template` with `note` or `done_by`; gone with the turn. | each_turn |
 | `run_note` | read only | What the run it is part of is for: its own, or its routine's for a step; never written in a step's file. | each_turn |
+| `first_chosen` | read only | The day of an offered routine's first run was chosen by the person: « Étaler » never moves it (X-SIOUL-FIRST-CHOSEN). | recurrence |
 | `preset` | read only | Written once, when the routine is taken (add_routine with preset). | recurrence |
 | `amount_on` | read and written | What waits of a routine's open turn as the person said it, with its day (X-SIOUL-AMOUNT). | each_turn |
 | `amount` | read only | Computed from its rhythm, its usual length and the minutes worked on its turn, its steps' with them. | each_turn |

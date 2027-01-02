@@ -1611,13 +1611,11 @@ pub mod qobject {
 
         /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5): its
         /// task and its steps written off the window's thread, said with Undo.
-        /// `asked` (JSON {day, run: {note, by}}, `work::Taking`): its first day
-        /// chosen, or its first run planned at once; "" for neither.
         #[qinvokable]
-        fn take_routine(self: Pin<&mut Sioul>, id: &QString, asked: &QString);
+        fn take_routine(self: Pin<&mut Sioul>, id: &QString);
 
-        /// What « Prévoir… » would do of a routine, or of one offered, done by
-        /// the evening of `by` ("" no limit): JSON, `runs::Preview`. Reads no file.
+        /// What « Prévoir… » would do of a routine, done by the evening of `by`
+        /// ("" no limit): JSON, `runs::Preview`. Reads no file.
         #[qinvokable]
         fn run_preview(self: &Sioul, uid: &QString, by: &QString) -> QString;
 
@@ -4546,6 +4544,11 @@ pub mod qobject {
         /// the status line offers "How was it?", quietly.
         #[qsignal]
         fn task_done(self: Pin<&mut Sioul>, uid: QString);
+
+        /// The first run of a routine just taken from the offer, or moved, is on `day`, as
+        /// Undo's line `line` says: « Autre jour… » shows beside it while it does.
+        #[qsignal]
+        fn routine_taken(self: Pin<&mut Sioul>, uid: QString, title: QString, day: QString, line: QString);
 
         /// The minutes « Fait » says of a task just done (tasks-availability §4.5): measured
         /// by the timer today, else about its estimate (`measured` false); 0 with none.
@@ -10892,8 +10895,8 @@ impl qobject::Sioul {
         QString::from(&work::templates_offered(&self.shared(), &typed.to_string()))
     }
 
-    fn take_routine(self: Pin<&mut Self>, id: &QString, asked: &QString) {
-        work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string(), &asked.to_string());
+    fn take_routine(self: Pin<&mut Self>, id: &QString) {
+        work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string());
     }
 
     fn run_preview(&self, uid: &QString, by: &QString) -> QString {

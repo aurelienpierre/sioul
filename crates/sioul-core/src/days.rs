@@ -874,11 +874,11 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
 pub fn from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>, aside: &std::collections::BTreeSet<String>, out_of_plan: &std::collections::BTreeSet<String>) -> Vec<OfDay> {
     let today = day.to_string();
     // Listed with the day already: starting today, or a step laid.
-    let wanted = |t: &crate::tasks::Task| !t.resting() && !t.not_yours && !t.elsewhere && !out_of_plan.contains(&t.list_id) && !aside.contains(&t.uid) && t.due_date().is_some_and(|due| due < day) && t.start.get(..10).is_none_or(|start| start < today.as_str());
+    let wanted = |t: &crate::tasks::Task| !t.resting() && !t.not_yours && !t.elsewhere && !out_of_plan.contains(&t.list_id) && !aside.contains(&t.uid) && t.asked_by().is_some_and(|due| due < day) && t.start.get(..10).is_none_or(|start| start < today.as_str());
     let mut out: Vec<OfDay> = unlaid_where(laid, tasks, wanted)
         .iter()
         .filter_map(|uid| tasks.iter().find(|t| &t.uid == uid))
-        .map(|task| OfDay { uid: task.uid.clone(), minutes: task.estimate, put_back: later.contains(&task.uid), uncounted: true, asked_before: task.due_date(), ..OfDay::default() })
+        .map(|task| OfDay { uid: task.uid.clone(), minutes: task.estimate, put_back: later.contains(&task.uid), uncounted: true, asked_before: task.asked_by(), ..OfDay::default() })
         .collect();
     out.sort_by_key(|of| of.asked_before);
     out
@@ -891,7 +891,7 @@ pub fn placed_from_before(day: jiff::civil::Date, laid: Option<&crate::dayview::
 
 /// A task of the day as a row of the page.
 fn placed_task(task: &crate::tasks::Task, of: &OfDay) -> Placed {
-    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
+    Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.named(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable, asked: of.asked_before.map(|d| d.to_string()).unwrap_or_default(), asked_said: String::new() }
 }
 
 /// The time budget to an hour of today (tasks-availability §4.6, T8): the

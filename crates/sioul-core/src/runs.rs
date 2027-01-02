@@ -19,13 +19,18 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The open turn as the person planned it:
-/// `X-SIOUL-RUN;X-SIOUL-AT=20270102T131500Z;X-SIOUL-BY=20270103;X-SIOUL-FROM=20270109;X-SIOUL-TAKES=TRUE:T-shirts`.
-/// An older Sioul keeps the line, past the turn's end too: a turn ended since
-/// `X-SIOUL-AT` makes it stale, and it is read as none (`live`).
+/// `X-SIOUL-RUN;X-SIOUL-AT=20270102T131500Z;X-SIOUL-DAY=20270102;X-SIOUL-BY=20270103;X-SIOUL-FROM=20270109;X-SIOUL-TAKES=TRUE:T-shirts`.
+/// An older Sioul and other programs keep the line past the turn it is of: a
+/// turn ended since `X-SIOUL-AT`, or a turn of a later day than `X-SIOUL-DAY`,
+/// makes it stale, and it is read as none (`live`).
 pub const RUN: &str = "X-SIOUL-RUN";
 
 /// The longest note kept, in characters.
 pub const NOTE_MOST: usize = 120;
+
+/// The line that says the person chose the day of an offered chore's first run
+/// (`Task::first_chosen`): « Étaler » never moves it.
+pub const FIRST_CHOSEN: &str = "X-SIOUL-FIRST-CHOSEN";
 
 /// When an evening ends where no night is set (`evening_end`): 22:00.
 pub const EVENING: i8 = 22;
@@ -37,27 +42,33 @@ pub struct Run {
     /// The day by whose evening its last step is done; None: no limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<Date>,
-    /// The day the turn was for before it was planned for today.
+    /// The day the turn was for before it was brought to today.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<Date>,
     /// It takes the place of the run of `from`; else that run stays at its day.
     pub takes: bool,
     /// When it was planned, Unix seconds.
     pub at: i64,
+    /// The day its turn is on: another one there, written by what does not know the line, makes it stale.
+    #[serde(skip)]
+    pub day: Option<Date>,
+    /// Planning brought or called this turn; else it was open already, and stays so once the plan is taken back.
+    #[serde(skip)]
+    pub opened: bool,
 }
 
 impl Run {
     pub fn line(&self) -> String {
         let at = jiff::Timestamp::from_second(self.at).map(|t| t.strftime("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default();
         let day = |name: &str, day: Option<Date>| day.map(|d| format!(";X-SIOUL-{name}={}", d.strftime("%Y%m%d"))).unwrap_or_default();
-        format!("{RUN};X-SIOUL-AT={at}{}{}{}:{}", day("BY", self.by), day("FROM", self.from), if self.takes { ";X-SIOUL-TAKES=TRUE" } else { "" }, crate::lines::escape(&self.note))
+        format!("{RUN};X-SIOUL-AT={at}{}{}{}{}{}:{}", day("DAY", self.day), day("BY", self.by), day("FROM", self.from), if self.takes { ";X-SIOUL-TAKES=TRUE" } else { "" }, if self.opened { ";X-SIOUL-OPENED=TRUE" } else { "" }, crate::lines::escape(&self.note))
     }
 
     pub fn of_line(line: &str) -> Option<Run> {
         let day = |name: &str| crate::lines::param(line, name).and_then(|v| Date::strptime("%Y%m%d", v.trim()).ok());
         let at = crate::lines::param(line, "X-SIOUL-AT").and_then(|v| jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", v.trim()).ok()).and_then(|t| t.to_zoned(TimeZone::UTC).ok())?.timestamp().as_second();
-        let takes = crate::lines::param(line, "X-SIOUL-TAKES").is_some_and(|v| v.trim().eq_ignore_ascii_case("TRUE"));
-        Some(Run { note: note_of(&crate::lines::unescape(crate::lines::value(line))), by: day("X-SIOUL-BY"), from: day("X-SIOUL-FROM"), takes, at })
+        let said = |name: &str| crate::lines::param(line, name).is_some_and(|v| v.trim().eq_ignore_ascii_case("TRUE"));
+        Some(Run { note: note_of(&crate::lines::unescape(crate::lines::value(line))), by: day("X-SIOUL-BY"), from: day("X-SIOUL-FROM"), takes: said("X-SIOUL-TAKES"), at, day: day("X-SIOUL-DAY"), opened: said("X-SIOUL-OPENED") })
     }
 }
 
@@ -68,9 +79,29 @@ pub fn note_of(text: &str) -> String {
 
 /// The run `task` reads from its line: of its open turn alone, never of a
 /// turn that ended since (a line an older Sioul left), nor of a chore at
-/// rest, stopped, or that no longer comes back.
+/// rest, stopped, or that no longer comes back. Nor once its dates went on
+/// without a trace (0.7.1 at midnight for one that skips, another program's
+/// tick): its turn is of a later day, past the limit, or, without one, not
+/// the day it was brought from, where 0.7.1 sends it back.
 pub fn live(task: &Task, run: Option<Run>) -> Option<Run> {
-    run.filter(|r| task.comes_back() && task.status.is_open() && !task.resting() && task.turn.is_none_or(|t| t.at <= r.at))
+    let gone_on = |r: &Run| {
+        let later = r.day.zip(turn_day(task)).filter(|(was, is)| was < is);
+        later.is_some_and(|(_, is)| r.by.map_or(r.from != Some(is), |by| by < is))
+    };
+    run.filter(|r| task.comes_back() && task.status.is_open() && !task.resting() && task.turn.is_none_or(|t| t.at <= r.at) && !gone_on(r))
+}
+
+/// Whether the open turn of `task` is planned with a limit: it stays until it
+/// is done, never skipped nor ended by « Pas aujourd'hui » (`turns::not_today`).
+pub fn limited(task: &Task) -> bool {
+    task.run.as_ref().is_some_and(|run| run.by.is_some())
+}
+
+/// What « Pas aujourd'hui » answers of a run whose evening is today or
+/// before: aside until tomorrow as any task, and late. None for any other task.
+pub fn aside_said(tr: &Translator, task: &Task, today: Date) -> Option<String> {
+    let by = task.run.as_ref().and_then(|run| run.by).filter(|by| *by <= today)?;
+    Some(said(tr, "run-aside-late", &[("when", evening_words(tr, by, today))]))
 }
 
 /// Each task's note of the run it is part of: its own, else its nearest
@@ -136,12 +167,20 @@ pub fn takes_place(task: &Task, day: Date, usual: Date) -> bool {
 }
 
 /// The day of the usual run a run planned now stands beside: the open turn's
-/// when it is still to come, else the one it was brought from.
+/// when it is still to come, else the one it was brought from. Of a chore
+/// « quand je veux », the later day it was called for.
 fn usual_of(task: &Task, today: Date) -> Option<Date> {
-    if task.template() {
-        return None;
-    }
-    turn_day(task).filter(|d| *d > today).or(task.run.as_ref().and_then(|run| run.from)).or(task.brought_from.filter(|d| *d >= today))
+    turn_day(task).filter(|d| *d > today).or(task.run.as_ref().and_then(|run| run.from)).or(task.brought_from.filter(|d| *d >= today && !task.template()))
+}
+
+/// Why `plan` or `first_chosen` refuse, by the words' names in the language packs.
+pub const CLOSED: &str = "run-refused-closed";
+pub const PAST: &str = "run-refused-past";
+pub const NOT_FIRST: &str = "routine-first-refused";
+
+/// A refusal of theirs in words; any other problem as it is.
+pub fn refusal(tr: &Translator, problem: String) -> String {
+    if [CLOSED, PAST, NOT_FIRST].contains(&problem.as_str()) { tr.text(&problem, None) } else { problem }
 }
 
 /// A run of the chore in `text` planned: its turn opened for today when it is
@@ -150,47 +189,51 @@ fn usual_of(task: &Task, today: Date) -> Option<Date> {
 /// the turn stays one. Left without a limit, a run brought to today and not
 /// begun goes back at the day's end as any brought there (`tasks::BROUGHT`);
 /// with one it stays until it is done. Refused: what does not come back, is
-/// stopped or done for good, or a day already past.
+/// stopped or done for good, or a day already past (`refusal`).
 pub fn plan(text: &str, asked: &Asked, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = crate::tasks::task_of_text(text, zone).ok_or("no task")?;
     if !task.comes_back() || !task.status.is_open() {
-        return Err("only a chore that is not stopped has a run to plan".into());
+        return Err(CLOSED.into());
     }
     let today = now.date();
     let before = task.run.clone().unwrap_or_default();
     if asked.by.is_some_and(|by| by < today && before.by != Some(by)) {
-        return Err("the day is past".into());
+        return Err(PAST.into());
     }
-    let opened = crate::tasks::turn_today(text, zone, now)?;
+    // « Quand je veux » called for a later day: brought to today too.
+    let later = turn_day(&task).is_some_and(|d| d > today);
+    let text_today = if task.template() && later { crate::tasks::moved_to(text, today, zone, now)? } else { crate::tasks::turn_today(text, zone, now)? };
     let from = usual_of(&task, today);
     let takes = from.is_some_and(|usual| takes_place(&task, asked.by.unwrap_or(today).max(today), usual));
-    let run = Run { note: note_of(&asked.note), by: asked.by, from, takes, at: now.timestamp().as_second() };
+    let on = crate::tasks::task_of_text(&text_today, zone).as_ref().and_then(turn_day);
+    // Another device's clock may be ahead: never planned before the last turn ended.
+    let at = now.timestamp().as_second().max(task.turn.map_or(0, |t| t.at));
+    let run = Run { note: note_of(&asked.note), by: asked.by, from, takes, at, day: on, opened: before.opened || later || task.resting() };
     let mut added = Vec::new();
-    if !run.note.is_empty() || run.by.is_some() || run.from.is_some() {
+    if !run.note.is_empty() || run.by.is_some() || run.from.is_some() || run.opened {
         added.push(run.line());
     }
     // An older Sioul sends back at midnight what `BROUGHT` names: never a run with a limit.
-    if let Some(day) = from.filter(|d| run.by.is_none() && *d >= today) {
+    if let Some(day) = from.filter(|d| run.by.is_none() && *d >= today && !task.template()) {
         added.push(format!("{}:{}", crate::tasks::BROUGHT, day.strftime("%Y%m%d")));
     }
-    crate::tasks::replace_lines(&opened, |l| matches!(crate::lines::name(l).as_str(), RUN | crate::tasks::BROUGHT), added, now)
+    crate::tasks::replace_lines(&text_today, |l| matches!(crate::lines::name(l).as_str(), RUN | crate::tasks::BROUGHT), added, now)
 }
 
 /// A planned run taken back: its note and its limit gone. Not begun, the turn
-/// goes back to the day it was for, and a chore « quand je veux » to rest;
-/// begun, it stays open.
+/// planning opened goes back to the day it was for, and a chore « quand je
+/// veux » to rest. Begun, or open before it was planned, it stays open.
 pub fn unplan(text: &str, begun: bool, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let task = crate::tasks::task_of_text(text, zone).ok_or("no task")?;
     let Some(run) = task.run.clone() else { return Ok(text.to_string()) };
     let bare = crate::tasks::replace_lines(text, |l| matches!(crate::lines::name(l).as_str(), RUN | crate::tasks::BROUGHT), Vec::new(), now)?;
-    if begun {
-        return Ok(bare);
-    }
-    if task.template() {
-        return crate::tasks::uncalled(&bare, zone, now);
-    }
-    match run.from.filter(|d| *d > now.date()) {
+    let usual = run.from.filter(|d| *d > now.date());
+    match usual {
+        _ if begun => Ok(bare),
+        // Brought to today by the person before: left undone, it goes back at the day's end, as it did.
+        Some(day) if !run.opened => crate::tasks::replace_lines(&bare, |_| false, vec![format!("{}:{}", crate::tasks::BROUGHT, day.strftime("%Y%m%d"))], now),
         Some(day) => crate::tasks::moved_to(&bare, day, zone, now),
+        None if run.opened && task.template() => crate::tasks::uncalled(&bare, zone, now),
         None => Ok(bare),
     }
 }
@@ -217,22 +260,36 @@ pub fn begun(task: &Task, tasks: &[Task], sessions: &[crate::timelog::Session], 
         || crate::turns::sessions_of(task, tasks, sessions, zone).iter().any(|s| s.minutes > 0)
 }
 
-/// Whether the turn of `task`, its day over, stays open at the day's end: one
-/// brought to that day, called for it or planned, and begun since.
-pub fn stays_open(task: &Task, tasks: &[Task], sessions: &[crate::timelog::Session], running: Option<&str>, zone: &TimeZone) -> bool {
-    (task.brought_from.is_some() || task.template() || task.run.is_some()) && begun(task, tasks, sessions, running, zone)
+/// Whether the turn of `task`, its day over, may stay open on `today`, if
+/// begun: one brought to its day, called for it or planned; a rhythm's own
+/// that skips, through the day after its own, then it goes.
+pub fn may_stay(task: &Task, today: Date) -> bool {
+    task.brought_from.is_some() || task.template() || task.run.is_some() || turn_day(task).is_some_and(|d| today.yesterday().is_ok_and(|eve| d >= eve))
+}
+
+/// Whether the turn of `task`, its day over, stays open on `today`: begun, and
+/// one that may (`may_stay`) or that is timed now.
+pub fn stays_open(task: &Task, tasks: &[Task], sessions: &[crate::timelog::Session], running: Option<&str>, zone: &TimeZone, today: Date) -> bool {
+    let timed = || running.is_some_and(|uid| crate::turns::family(tasks, &task.uid).contains(uid));
+    begun(task, tasks, sessions, running, zone) && (may_stay(task, today) || timed())
 }
 
 // ---------------------------------------------------------------- by when, from when
 
 /// The end of the evening of `day` (Unix seconds): as the night kept free
 /// then begins (`plan::Settings::laid_on`), else `EVENING`; never past
-/// midnight.
+/// midnight, where one that begins after it ends the evening.
 pub fn evening_end(day: Date, settings: &crate::plan::Settings, today: Date, zone: &TimeZone) -> i64 {
     let at = |h: i8, m: i8| day.at(h, m, 0, 0).to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
     let (afternoon, last) = (at(17, 0), at(23, 59));
     let nights = settings.laid_on(day, zone, today, &[]).into_iter().filter(|k| k.kind == "sleep").map(|k| k.start);
-    nights.filter(|start| *start >= afternoon).min().unwrap_or_else(|| at(EVENING, 0)).min(last)
+    if let Some(start) = nights.filter(|start| *start >= afternoon).min() {
+        return start.min(last);
+    }
+    // Set after midnight, or put later than it: the next day's list holds it.
+    let small_hours = last + 5 * 3600;
+    let after_midnight = day.tomorrow().is_ok_and(|next| settings.laid_on(next, zone, today, &[]).iter().any(|k| k.kind == "sleep" && k.start >= afternoon && k.start < small_hours));
+    if after_midnight { last } else { at(EVENING, 0) }
 }
 
 /// The nights kept free over `days` from today: no step is counted in them.
@@ -409,7 +466,7 @@ pub struct Preview {
     /// The day of the usual run it stands beside or takes the place of.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usual: Option<Date>,
-    /// The day of the run after it.
+    /// The day of the run after it; None when it follows the day this one is done, too far to say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<Date>,
     /// When to begin and the earliest end, as local time; "" when unknown.
@@ -440,13 +497,16 @@ pub fn preview(task: &Task, tasks: &[Task], by: Option<Date>, settings: &crate::
     };
     out.takes = takes_place(task, day, usual);
     out.usual = Some(usual);
-    out.next = if !out.takes { Some(usual) } else if task.rhythm == Rhythm::SinceDone { advance(task, day, 1) } else {
+    // Done before a limit further off, the next one comes sooner: not said then.
+    let sure = (day - today).get_days() <= 1 || (task.rhythm == Rhythm::Fixed && day <= usual);
+    out.next = if !out.takes { Some(usual) } else if !sure { None } else if task.rhythm == Rhythm::SinceDone { advance(task, day, 1) } else {
         let anchor = task.series_day.filter(|d| *d <= usual).unwrap_or(usual);
         (1..=100_000).map_while(|k| advance(task, anchor, k)).find(|d| *d > usual.max(day))
     };
-    out.place = match out.next.filter(|_| out.takes) {
+    out.place = match out.next {
+        _ if !out.takes => said(tr, "run-place-stays", &[("day", tr.day(usual))]),
         Some(next) => said(tr, "run-place-takes", &[("day", tr.day(usual)), ("next", tr.day(next))]),
-        None => said(tr, "run-place-stays", &[("day", tr.day(usual))]),
+        None => said(tr, "run-place-takes-only", &[("day", tr.day(usual))]),
     };
     out
 }
@@ -519,15 +579,19 @@ pub fn first_day(preset: &crate::routines::Shipped, load: &Load, south: bool, to
     Some(first_within(every, load, today, fits))
 }
 
-/// An offered chore as the tasks it would become, its steps after it: what a
-/// run of it is counted from before it is added. Nothing is written.
-pub fn as_taken(preset: &crate::routines::Shipped, tr: &Translator, now: &Zoned) -> Vec<Task> {
-    let mut n = 0;
-    let mut uid = || {
-        n += 1;
-        format!("{}-{n}", preset.id)
-    };
-    crate::routines::take(preset, tr, &mut uid, false, now.date(), now.time_zone(), now).unwrap_or_default().iter().filter_map(|(_, text)| crate::tasks::task_of_text(text, now.time_zone())).collect()
+/// The first run of the chore in `text` on the `day` the person chose
+/// (« Autre jour… »): moved there as `first_moved`, and marked so that
+/// « Étaler » leaves it. Refused: a day past, a chore done once already, and
+/// one « quand je veux ».
+pub fn first_chosen(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let task = crate::tasks::task_of_text(text, zone).ok_or("no task")?;
+    if day < now.date() {
+        return Err(PAST.into());
+    }
+    if task.turn.is_some() || task.repeat.is_empty() || !task.status.is_open() {
+        return Err(NOT_FIRST.into());
+    }
+    crate::tasks::replace_lines(&first_moved(text, day, zone, now)?, |l| crate::lines::name(l) == FIRST_CHOSEN, vec![format!("{FIRST_CHOSEN}:TRUE")], now)
 }
 
 /// The first run of the chore in `text` moved to `day`: its rhythm counts
@@ -551,7 +615,8 @@ pub const CROWD: usize = 3;
 
 /// The chores that may be spread, by the day their first run is due: those
 /// taken from the offer and never done. Left out: one begun, brought to its
-/// day, planned, with a date asked, of each day, or made by hand on a day chosen.
+/// day, planned, with a date asked, of each day, made by hand, or whose day the
+/// person chose (`Task::first_chosen`).
 fn never_done<'a>(tasks: &'a [Task], sessions: &[crate::timelog::Session], running: Option<&str>, today: Date, zone: &TimeZone) -> BTreeMap<Date, Vec<&'a Task>> {
     let moves = |t: &&Task| {
         !t.preset.is_empty()
@@ -562,6 +627,7 @@ fn never_done<'a>(tasks: &'a [Task], sessions: &[crate::timelog::Session], runni
             && t.turn.is_none()
             && t.due.is_empty()
             && t.run.is_none()
+            && !t.first_chosen
             && t.brought_from.is_none()
             && !(t.read_only || t.not_yours || t.elsewhere)
             && rhythm_days(t, today).is_some_and(|d| d > 1)
@@ -663,9 +729,9 @@ mod tests {
 
     #[test]
     fn a_run_reads_back_as_it_was_written() {
-        let run = Run { note: "T-shirts, draps; et\\le reste".into(), by: Some(day("2027-01-03")), from: Some(day("2027-01-09")), takes: true, at: 1_798_895_700 };
+        let run = Run { note: "T-shirts, draps; et\\le reste".into(), by: Some(day("2027-01-03")), from: Some(day("2027-01-09")), takes: true, at: 1_798_895_700, day: Some(day("2027-01-02")), opened: true };
         let line = run.line();
-        assert!(line.starts_with("X-SIOUL-RUN;X-SIOUL-AT=20270102T131500Z;X-SIOUL-BY=20270103;X-SIOUL-FROM=20270109;X-SIOUL-TAKES=TRUE:"), "{line}");
+        assert!(line.starts_with("X-SIOUL-RUN;X-SIOUL-AT=20270102T131500Z;X-SIOUL-DAY=20270102;X-SIOUL-BY=20270103;X-SIOUL-FROM=20270109;X-SIOUL-TAKES=TRUE;X-SIOUL-OPENED=TRUE:"), "{line}");
         assert_eq!(Run::of_line(&line), Some(run));
         assert_eq!(Run::of_line("X-SIOUL-RUN:T-shirts"), None, "without its instant nothing says which turn it is of");
         assert_eq!(note_of("  two\n lines  "), "two lines");
@@ -795,7 +861,7 @@ mod tests {
         assert_eq!(said.limit, "Tout fini pour ce soir, à commencer avant 13:45");
         let late = preview(&tasks[0], &tasks, Some(day("2027-01-02")), &settings, &tr, &at("2027-01-02T15:00"));
         assert!(late.late && late.start_by.is_empty());
-        assert_eq!(late.limit, "Tout fini pour ce soir\u{202f}: trop court. Commencé maintenant, fini vers 23:15 au plus tôt.");
+        assert_eq!(late.limit, "Tout fini pour ce soir\u{202f}: il manque du temps. Commencé maintenant, fini vers 23:15 au plus tôt.");
         // Its steps done are past; the wait after the last one counts from when it was done.
         let mut texts = wash(Rhythm::WhenWanted, "", 0, "");
         texts[1] = done(&texts[1], "2027-01-02T12:00");
@@ -826,18 +892,18 @@ mod tests {
         let mut texts = wash(Rhythm::Fixed, "weekly", 2, "2027-01-11");
         texts[0] = turn_today(&texts[0], &paris(), &now).unwrap();
         let tasks = all(&texts);
-        assert!(!stays_open(&tasks[0], &tasks, &[], None, &paris()), "not begun");
+        assert!(!stays_open(&tasks[0], &tasks, &[], None, &paris(), tomorrow), "not begun");
         assert_eq!(turn_day(&of(&lapsed(&texts[0], &paris(), tomorrow).unwrap().unwrap())), Some(day("2027-01-11")));
-        assert!(stays_open(&tasks[0], &tasks, &[], Some("hang"), &paris()), "a step timed now");
+        assert!(stays_open(&tasks[0], &tasks, &[], Some("hang"), &paris(), tomorrow), "a step timed now");
         let noted = crate::timelog::Session { task: "machine".into(), start: now.timestamp().as_second(), minutes: 10, ..Default::default() };
-        assert!(stays_open(&tasks[0], &tasks, &[noted], None, &paris()), "time noted");
+        assert!(stays_open(&tasks[0], &tasks, &[noted], None, &paris(), tomorrow), "time noted");
         texts[1] = done(&texts[1], "2027-01-02T20:30");
         let tasks = all(&texts);
-        assert!(stays_open(&tasks[0], &tasks, &[], None, &paris()), "a step ticked");
+        assert!(stays_open(&tasks[0], &tasks, &[], None, &paris(), tomorrow), "a step ticked");
         // A step ticked in the turn before says nothing of this one.
         let mut ended = tasks.clone();
         ended[0].turn = Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: now_of("2027-01-02T21:00"), day: None });
-        assert!(!stays_open(&ended[0], &ended, &[], None, &paris()));
+        assert!(!stays_open(&ended[0], &ended, &[], None, &paris(), tomorrow));
         // Planned with a limit: it stays until its evening, and after.
         let text = plan(&wash(Rhythm::Fixed, "weekly", 2, "2027-01-11")[0], &asked("", "2027-01-03"), &paris(), &now).unwrap();
         assert_eq!(lapsed(&text, &paris(), tomorrow).unwrap(), None);
@@ -850,6 +916,202 @@ mod tests {
         let back = of(&lapsed(&noted, &paris(), tomorrow).unwrap().unwrap());
         assert_eq!((turn_day(&back), back.named().as_str(), back.brought_from), (Some(day("2027-01-11")), "c · Draps", None));
         assert_eq!(turn_day(&of(&done(&lapsed(&noted, &paris(), tomorrow).unwrap().unwrap(), "2027-01-11T10:00"))), Some(day("2027-01-25")), "the rhythm kept");
+    }
+
+    fn skipping(uid: &str, repeat: &str, start: &str, notes: &str, rhythm: Rhythm) -> String {
+        let edit = TaskEdit { title: uid.into(), start: start.into(), repeat: repeat.into(), every: u32::from(!repeat.is_empty()), rhythm, tight: Tight::Skips, notes: notes.into(), estimate: 10, ..TaskEdit::default() };
+        new_task(&edit, uid, &paris(), &at("2026-12-01T09:00")).unwrap()
+    }
+
+    /// « Pas aujourd'hui » never skips a run planned with a limit, nor ends it; on its own evening it says so.
+    #[test]
+    fn not_today_puts_a_limited_run_off() {
+        use crate::turns::{NotToday, enough_ends_done, not_today};
+        let (now, today, tr) = (at("2027-01-02T10:00"), day("2027-01-02"), Translator::new("fr"));
+        for chore in [skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), chore("c", "daily", 1, "2027-01-02", Rhythm::Fixed), skipping("c", "", "", "", Rhythm::WhenWanted)] {
+            let planned = of(&plan(&chore, &asked("T-shirts", "2027-01-03"), &paris(), &now).unwrap());
+            assert_eq!(not_today(&planned, today), NotToday::Aside);
+            assert!(!enough_ends_done(&planned, 30), "minutes noted do not end it");
+            assert_eq!(aside_said(&tr, &planned, today), None, "its evening is to come");
+            assert_eq!(aside_said(&tr, &planned, day("2027-01-03")).as_deref(), Some("Mise de côté jusqu’à demain. Voulue pour ce soir\u{202f}: elle reste à faire, en retard."));
+            assert!(aside_said(&tr, &planned, day("2027-01-04")).unwrap().contains("hier soir"));
+            let bare = of(&plan(&chore, &asked("T-shirts", ""), &paris(), &now).unwrap());
+            assert_eq!(not_today(&bare, today), NotToday::SkipTurn, "no limit: as its routine does");
+        }
+    }
+
+    /// A run skipped takes no other's place: the usual one comes at its day.
+    #[test]
+    fn a_run_skipped_leaves_the_usual_one() {
+        let now = at("2027-01-02T10:00");
+        for rhythm in [Rhythm::Fixed, Rhythm::SinceDone] {
+            let planned = plan(&chore("c", "weekly", 1, "2027-01-05", rhythm), &asked("", "2027-01-03"), &paris(), &now).unwrap();
+            assert!(of(&planned).run.unwrap().takes);
+            let skipped = of(&skip_turn(&planned, &paris(), &now).unwrap());
+            assert_eq!((turn_day(&skipped), skipped.run), (Some(day("2027-01-05")), None), "{rhythm:?}");
+        }
+    }
+
+    /// 0.7.1 at midnight sends one that skips to its next turn and leaves no trace: the line is then of a turn gone by.
+    #[test]
+    fn a_turn_gone_on_without_a_trace_drops_its_run() {
+        let now = at("2027-01-02T10:00");
+        // The dates moved by what does not know the line: put back as it was.
+        let rolled = |text: &str, to: &str| {
+            let line = crate::lines::unfold(text).into_iter().find(|l| l.starts_with("X-SIOUL-RUN")).unwrap();
+            let moved = crate::tasks::moved_to(text, day(to), &paris(), &now).unwrap();
+            crate::tasks::replace_lines(&moved, |l| crate::lines::name(l) == RUN, vec![line], &now).unwrap()
+        };
+        let planned = plan(&skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), &asked("T-shirts", "2027-01-03"), &paris(), &now).unwrap();
+        assert!(of(&rolled(&planned, "2027-01-03")).run.is_some(), "its evening still to come");
+        let gone = rolled(&planned, "2027-01-04");
+        assert_eq!((of(&gone).run, of(&gone).named()), (None, "c".into()));
+        assert_eq!(turn_day(&of(&lapsed(&gone, &paris(), day("2027-01-05")).unwrap().unwrap())), Some(day("2027-01-05")), "it lapses again");
+        let noted = plan(&skipping("c", "daily", "2027-01-02", "", Rhythm::Fixed), &asked("T-shirts", ""), &paris(), &now).unwrap();
+        assert_eq!(of(&rolled(&noted, "2027-01-03")).run, None);
+        // Brought, then sent back to its day: the note goes with it.
+        let brought = plan(&chore("c", "weekly", 1, "2027-01-08", Rhythm::Fixed), &asked("T-shirts", ""), &paris(), &now).unwrap();
+        assert_eq!(of(&rolled(&brought, "2027-01-08")).named(), "c · T-shirts");
+        // Moved by hand here, past its limit too: the run is of the new day.
+        let by_hand = crate::tasks::apply(&planned, &TaskEdit { start: "2027-01-06".into(), ..TaskEdit::of(&of(&planned)) }, &paris(), &now).unwrap();
+        assert_eq!(of(&by_hand).named(), "c · T-shirts");
+    }
+
+    /// « Quand je veux » called for a later day comes to today, and goes back there; one open before
+    /// it was planned stays open once the plan is taken back.
+    #[test]
+    fn taking_a_plan_back_closes_only_what_it_opened() {
+        let now = at("2027-01-02T10:00");
+        let wanted = chore("c", "", 0, "", Rhythm::WhenWanted);
+        let call = |on: &str| crate::tasks::call_template(&wanted, day(on), &paris(), &now).unwrap();
+        let back = |text: &str| of(&unplan(text, false, &paris(), &now).unwrap());
+        let later = plan(&call("2027-01-10"), &asked("T-shirts", "2027-01-03"), &paris(), &now).unwrap();
+        assert_eq!(turn_day(&of(&later)), Some(day("2027-01-02")));
+        assert_eq!(turn_day(&back(&later)), Some(day("2027-01-10")));
+        let noted = plan(&call("2027-01-10"), &asked("T-shirts", ""), &paris(), &now).unwrap();
+        assert_eq!(turn_day(&of(&lapsed(&noted, &paris(), day("2027-01-03")).unwrap().unwrap())), Some(day("2027-01-10")), "left undone: its day again");
+        let open = plan(&call("2027-01-02"), &asked("T-shirts", ""), &paris(), &now).unwrap();
+        assert_eq!((turn_day(&back(&open)), back(&open).run), (Some(day("2027-01-02")), None), "called before");
+        let twice = plan(&plan(&wanted, &asked("T-shirts", ""), &paris(), &now).unwrap(), &asked("Draps", ""), &paris(), &now).unwrap();
+        assert!(back(&twice).resting(), "called by the plan, changed since");
+        // A rhythm's turn brought to today by hand, then planned.
+        let brought = plan(&turn_today(&chore("c", "weekly", 1, "2027-01-08", Rhythm::Fixed), &paris(), &now).unwrap(), &asked("", "2027-01-03"), &paris(), &now).unwrap();
+        assert_eq!((turn_day(&back(&brought)), back(&brought).brought_from), (Some(day("2027-01-02")), Some(day("2027-01-08"))));
+    }
+
+    /// A rhythm's own turn that skips, begun: it stays through the day after its own, and done then,
+    /// that day's own turn still comes.
+    #[test]
+    fn a_turn_that_skips_begun_on_its_day_lives_through_the_next() {
+        let begun_one = skipping("c", "daily", "2027-01-02", "- [x] floor\n- [ ] bin", Rhythm::Fixed);
+        let stays = |text: &str, running: Option<&str>, on: &str| stays_open(&of(text), &[of(text)], &[], running, &paris(), day(on));
+        assert!(stays(&begun_one, None, "2027-01-03"));
+        assert!(!stays(&begun_one, None, "2027-01-04"), "left: it goes");
+        assert!(stays(&begun_one, Some("c"), "2027-01-04"), "timed now");
+        assert!(!stays(&skipping("c", "daily", "2027-01-02", "- [ ] floor", Rhythm::Fixed), None, "2027-01-03"), "not begun");
+        for rhythm in [Rhythm::Fixed, Rhythm::SinceDone] {
+            let one = skipping("c", "daily", "2027-01-02", "", rhythm);
+            assert_eq!(turn_day(&of(&done(&one, "2027-01-03T00:20"))), Some(day("2027-01-03")), "{rhythm:?}");
+            assert_eq!(turn_day(&of(&done(&one, "2027-01-02T20:00"))), Some(day("2027-01-03")));
+            assert_eq!(turn_day(&of(&skip_turn(&one, &paris(), &at("2027-01-03T10:00")).unwrap())), Some(day("2027-01-04")), "« Pas aujourd'hui » is not today");
+        }
+    }
+
+    /// Done late, near the usual one, it takes its place after all; the next one is said only when it is sure.
+    #[test]
+    fn a_run_done_late_takes_the_usual_one_s_place() {
+        let now = at("2027-01-02T10:00");
+        let planned = plan(&chore("c", "weekly", 1, "2027-01-09", Rhythm::Fixed), &asked("", "2027-01-05"), &paris(), &now).unwrap();
+        assert!(!of(&planned).run.unwrap().takes);
+        assert_eq!(turn_day(&of(&done(&planned, "2027-01-05T10:00"))), Some(day("2027-01-09")));
+        assert_eq!(turn_day(&of(&done(&planned, "2027-01-08T10:00"))), Some(day("2027-01-16")));
+        let said = |rhythm, by: &str| {
+            let text = chore("c", "weekly", 1, "2027-01-05", rhythm);
+            preview(&of(&text), &[of(&text)], by.parse().ok(), &Settings::default(), &Translator::new("fr"), &now)
+        };
+        let far = said(Rhythm::Fixed, "2027-01-20");
+        assert_eq!((far.takes, far.next, far.place.as_str()), (true, None, "Remplace celle du mardi 5 janvier."));
+        assert_eq!(said(Rhythm::SinceDone, "2027-01-04").next, None, "counted from the day it is done");
+        assert_eq!(said(Rhythm::Fixed, "2027-01-04").place, "Remplace celle du mardi 5 janvier. Ensuite\u{202f}: mardi 12 janvier.");
+    }
+
+    #[test]
+    fn a_clock_ahead_elsewhere_hides_no_run() {
+        let ended = done(&chore("c", "weekly", 1, "2027-01-02", Rhythm::Fixed), "2027-01-02T10:05");
+        assert!(of(&plan(&ended, &asked("T-shirts", "2027-01-03"), &paris(), &at("2027-01-02T10:00")).unwrap()).run.is_some());
+    }
+
+    #[test]
+    fn a_night_after_midnight_ends_the_evening_there() {
+        let today = day("2027-01-02");
+        let ends = |bed: &str| {
+            let needs = crate::needs::Needs { sleep_on: true, sleep: crate::needs::Sleep { bed: bed.into(), wake: "09:30".into(), wind_down: 60, ..Default::default() }, ..Default::default() };
+            [today, day("2027-01-03")].map(|on| evening_end(on, &Settings { needs: needs.clone(), ..Settings::default() }, today, &paris()) - now_of(&format!("{on}T00:00")))
+        };
+        assert_eq!(ends("01:30"), [(24 * 60 - 1) * 60; 2]);
+        assert_eq!(ends("23:30"), [22 * 3600 + 1800; 2]);
+    }
+
+    /// A date asked on the chore itself rings nothing while its run has a limit; the list by date follows the limit.
+    #[test]
+    fn a_limit_silences_the_date_asked() {
+        let now = at("2027-01-02T08:00");
+        let edit = TaskEdit { title: "c".into(), due: "2027-01-09".into(), repeat: "weekly".into(), every: 1, also_remind: crate::ownremind::Own::read("PT0M", None, None).map(|own| vec![own]), ..TaskEdit::default() };
+        let text = new_task(&edit, "c", &paris(), &at("2026-12-01T09:00")).unwrap();
+        let told = |text: &str| crate::reminders::all(&crate::config::Config::default(), &Translator::new("en"), &now, &[], &[of(text)], None, &[], &[], None, |_| true).len();
+        let brought = turn_today(&text, &paris(), &now).unwrap();
+        assert!(told(&brought) > 0, "the chore alone is told");
+        assert_eq!(told(&plan(&text, &asked("", "2027-01-03"), &paris(), &now).unwrap()), 0);
+    }
+
+    /// The person's choice of a first day is marked, whichever way it is made, and nothing else marks it.
+    #[test]
+    fn a_first_day_chosen_is_marked() {
+        let now = at("2027-01-02T10:00");
+        let taken = crate::routines::take(&offered("wash-floors"), &Translator::new("en"), &mut || "f".into(), false, day("2027-01-05"), &paris(), &now).unwrap().remove(0).1;
+        assert!(!of(&taken).first_chosen);
+        let chosen = first_chosen(&taken, day("2027-01-09"), &paris(), &now).unwrap();
+        assert_eq!((turn_day(&of(&chosen)), of(&chosen).first_chosen), (Some(day("2027-01-09")), true));
+        let by_hand = crate::tasks::apply(&taken, &TaskEdit { start: "2027-01-08".into(), ..TaskEdit::of(&of(&taken)) }, &paris(), &now).unwrap();
+        assert!(of(&by_hand).first_chosen);
+        for moved in [first_moved(&taken, day("2027-01-07"), &paris(), &now).unwrap(), turn_today(&taken, &paris(), &now).unwrap(), crate::tasks::apply(&taken, &TaskEdit { title: "other".into(), ..TaskEdit::of(&of(&taken)) }, &paris(), &now).unwrap()] {
+            assert!(!of(&moved).first_chosen);
+        }
+        assert!(of(&first_moved(&chosen, day("2027-01-07"), &paris(), &now).unwrap()).first_chosen);
+        assert!(!of(&done(&chosen, "2027-01-09T10:00")).first_chosen, "once done, it says nothing");
+        assert_eq!(first_chosen(&taken, day("2027-01-01"), &paris(), &now), Err(PAST.into()));
+        assert_eq!(first_chosen(&done(&chosen, "2027-01-09T10:00"), day("2027-01-20"), &paris(), &now), Err(NOT_FIRST.into()));
+    }
+
+    /// At rest with a note kept, the tab says it and gives it to the panel; a search finds it.
+    #[test]
+    fn a_note_kept_at_rest_is_shown_and_found() {
+        let (now, today) = (at("2027-01-02T10:00"), day("2027-01-03"));
+        let planned = plan(&chore("c", "weekly", 1, "2027-01-08", Rhythm::Fixed), &asked("Draps", ""), &paris(), &now).unwrap();
+        let task = of(&lapsed(&planned, &paris(), today).unwrap().unwrap());
+        assert!(crate::taskview::holds_words(&task, "c drap"));
+        let view = crate::routines::view(&[task], &[], &Translator::new("fr"), today, 30, &paris(), &Default::default(), &crate::areas::TaskAreas::usual());
+        assert_eq!((view.resting[0].title.as_str(), view.resting[0].run.clone()), ("c · Draps", Some(asked("Draps", ""))));
+    }
+
+    /// Its evening is today: laid first, the day's budget giving way, as for a date asked today.
+    #[test]
+    fn a_run_for_this_evening_is_laid_today() {
+        let monday = day("2026-10-05");
+        let mut settings = Settings::flat([480; 7]);
+        settings.capacity.limit = Some([4.0; 5]);
+        settings.capacity.held.insert(monday, [10.0; 5]);
+        (settings.today_percent, settings.heavy_today) = (30, 0);
+        let bare = |uid: &str, repeat: &str| Task { uid: uid.into(), title: uid.into(), estimate: 30, repeat: repeat.into(), every: u32::from(!repeat.is_empty()), start: if repeat.is_empty() { String::new() } else { "2026-10-05".into() }, demands: crate::demands::Demands { cognitive: Some(2), ..Default::default() }, ..Task::default() };
+        let run = Some(Run { by: Some(monday), ..Run::default() });
+        let tasks = [Task { run: run.clone(), ..bare("wash", "weekly") }, Task { run, ..bare("iron", "weekly") }, Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "iron".into(), ..Default::default() }], ..bare("board", "") }, bare("free", "weekly")];
+        let made = crate::plan::plan(&tasks, monday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        let evening = evening_end(monday, &settings, monday, &crate::zone::current());
+        for uid in ["wash", "board"] {
+            let item = &made.items[uid];
+            assert_eq!((item.start, item.dated_today, item.dated_by), (Some(monday), true, Some(evening)), "{uid}: {item:?}");
+        }
+        assert!(!made.items["free"].dated_today, "its routine decides");
     }
 
     /// The plan of the day and « what can be done now » keep to the limit; past it, it is late.
@@ -983,7 +1245,7 @@ mod tests {
         assert_eq!(days.len(), 2);
         assert!(crowd_of(&tasks[..2]).is_empty(), "two are no crowd");
         // Each of these leaves two.
-        let touched: [(&str, fn(&mut Task)); 8] = [
+        let touched: [(&str, fn(&mut Task)); 9] = [
             ("done once", |t| t.turn = Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 1, day: None })),
             ("begun", |t| t.status = Status::InProcess),
             ("brought", |t| t.brought_from = Some("2027-01-05".parse().unwrap())),
@@ -992,6 +1254,7 @@ mod tests {
             ("by hand", |t| t.preset = String::new()),
             ("each day", |t| t.repeat = "daily".into()),
             ("read only", |t| t.read_only = true),
+            ("a day chosen", |t| t.first_chosen = true),
         ];
         for (what, touch) in touched {
             let mut tasks = tasks.clone();

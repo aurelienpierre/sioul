@@ -52,6 +52,8 @@ SioulMenu {
     property bool routine: false
     property bool worked: false
     property string tight: ""
+    // Its run is planned with a limit: never skipped nor ended here, it comes back tomorrow (`turns::not_today`).
+    property bool limited: false
 
     // « Après… » offered (tasks-availability §6.4): where the place can ask the moment (Now).
     property bool canAfter: false
@@ -113,8 +115,9 @@ SioulMenu {
         objectName: "taskNotToday"
         visible: !putOff.firm
         height: visible ? implicitHeight : 0
-        word: putOff.sioul.text(putOff.routine && putOff.worked ? "task-enough-today" : "task-not-today")
-        means: putOff.routine ? putOff.sioul.text((putOff.worked ? "task-enough-" : "task-not-today-") + (putOff.tight === "skips" || putOff.tight === "adds" ? putOff.tight : "waits"))
+        word: putOff.sioul.text(putOff.routine && putOff.worked && !putOff.limited ? "task-enough-today" : "task-not-today")
+        means: putOff.limited ? putOff.sioul.text("task-not-today-said")
+                              : putOff.routine ? putOff.sioul.text((putOff.worked ? "task-enough-" : "task-not-today-") + (putOff.tight === "skips" || putOff.tight === "adds" ? putOff.tight : "waits"))
                               : putOff.repeats && putOff.skippable ? putOff.sioul.text("task-skip-turn-said") : putOff.sioul.text("task-not-today-said")
         onTriggered: putOff.notToday()
     }
