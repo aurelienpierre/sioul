@@ -377,9 +377,9 @@ pub fn appended(notes: &str, text: &str, mark: Mark, detail: &[String]) -> Strin
 
 /// `given`, notes written over `before`: an item of the same words keeps the tick it has in
 /// `before` when `given` has it to do (a tick is never lost: `ticked` takes it away); every other
-/// byte as given. Items of the same words are matched in their own group first, in order, then
-/// anywhere; a group that holds them with the same marks in another order is as given, and so is
-/// one that lost some of them, when their marks differ: nothing says which stayed. An item of
+/// byte as given. Items of the same words are matched in their own group, in order; in another one
+/// when they are the only ones. As given where nothing says which is which: a group given with all
+/// its marks, whatever their order and what is added, or one that lost some when they differ. An item of
 /// `before` on a line of `hidden` is matched by none.
 pub fn with_ticks(before: &str, given: &str, hidden: &[bool]) -> String {
     let old: Vec<Item> = items(before).into_iter().filter(|i| !hidden.get(i.line).copied().unwrap_or(false)).collect();
@@ -397,12 +397,10 @@ pub fn with_ticks(before: &str, given: &str, hidden: &[bool]) -> String {
         }
         let was: Vec<usize> = (0..old.len()).filter(|&i| old_places[i] == new_places[at]).collect();
         let now: Vec<usize> = (at..new.len()).filter(|&i| new_places[i] == new_places[at]).collect();
-        let sorted = |mut marks: Vec<Mark>| {
-            marks.sort();
-            marks
-        };
-        let as_given = sorted(was.iter().map(|&i| old[i].mark).collect()) == sorted(now.iter().map(|&i| new[i].mark).collect())
-            || (now.len() < was.len() && was.iter().any(|&i| old[i].mark != old[was[0]].mark));
+        // As given when it holds every mark there was, whatever their order, or when it lost some of them and they differ.
+        let mut left: Vec<Mark> = now.iter().map(|&i| new[i].mark).collect();
+        let held = was.iter().all(|&i| left.iter().position(|m| *m == old[i].mark).map(|at| left.swap_remove(at)).is_some());
+        let as_given = held || (now.len() < was.len() && was.iter().any(|&i| old[i].mark != old[was[0]].mark));
         for (&i, &j) in was.iter().zip(&now) {
             taken[i] = true;
             marks[j] = Some(if as_given { new[j].mark } else { old[i].mark });
@@ -412,13 +410,14 @@ pub fn with_ticks(before: &str, given: &str, hidden: &[bool]) -> String {
         if marks[at].is_some() {
             continue;
         }
-        let was: Vec<usize> = (0..old.len()).filter(|&i| !taken[i] && words(&old[i]) == words(&new[at])).collect();
-        let now = (at..new.len()).filter(|&i| marks[i].is_none() && words(&new[i]) == words(&new[at])).count();
-        let Some(&first) = was.first() else { continue };
-        let unsure = now < was.len() && was.iter().any(|&i| old[i].mark != old[first].mark);
-        let from = was.iter().copied().find(|&i| unsure && old[i].mark == new[at].mark).unwrap_or(first);
-        taken[from] = true;
-        marks[at] = Some(if unsure { new[at].mark } else { old[from].mark });
+        // Moved to another list, or its list named otherwise: its tick goes with it, when it is the only one of its words.
+        let same: Vec<usize> = (0..old.len()).filter(|&i| words(&old[i]) == words(&new[at])).collect();
+        if let [one] = same.as_slice()
+            && !taken[*one]
+            && new.iter().filter(|i| words(i) == words(&new[at])).count() == 1
+        {
+            marks[at] = Some(old[*one].mark);
+        }
     }
     let mut out = given.to_string();
     for (item, mark) in new.iter().zip(marks) {
@@ -1128,6 +1127,15 @@ mod tests {
             assert_eq!(with_ticks(&format!("{outbound}{back}"), &back, &[]), back);
         }
         assert_eq!(with_ticks("Bring:\n- [x] A\n\nBring:\n- [ ] A", "Bring:\n- [ ] A", &[]), "Bring:\n- [ ] A");
+        // A list added with words another one holds: its own is to do, whatever the other's tick.
+        let old = "Bring:\n- [x] Passport";
+        let both = format!("Bring:\n- [ ] Passport\n\nThen\n\n{old}");
+        assert_eq!(with_ticks(old, &both, &[]), both);
+        let weeks = "## W1\n- [x] Bins\n\n## W2\n- [ ] Bins";
+        let next = "## W2\n- [ ] Bins\n\n## W3\n- [ ] Bins";
+        assert_eq!(with_ticks(weeks, next, &[]), next);
+        // Alone of its words, under another name: its tick goes with it.
+        assert_eq!(with_ticks(old, "Take:\n- [ ] Passport", &[]), "Take:\n- [x] Passport");
         // A hidden line: matched by none, never said gone.
         assert_eq!(with_ticks("- [x] A", "- [ ] A", &[true]), "- [ ] A");
         assert_eq!(gone("- [x] A\n- [ ] B", "", &[true, false]), ["B"]);

@@ -5370,6 +5370,12 @@ fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
     let found = |server: &mut Server, query: &str| call(server, "list_tasks", json!({ "query": query }))["structuredContent"].to_string().contains(&uid);
     assert!(found(&mut server, "third floor") && !found(&mut server, "7319") && !found(&mut server, "731"));
 
+    assert!(!found(&mut server, "hidden"), "the mask's own words find nothing");
+    // The whole record given back as read, beside notes given by name.
+    let shown = read(&mut server, &uid);
+    let both = call(&mut server, "update_task", json!({ "task": uid, "notes": format!("{shown}\nBring a torch."), "fields": { "notes": shown } }));
+    assert!(both["isError"] == false && notes_now(&uid).ends_with("Bring a torch."), "{both}");
+
     // Nothing said, nothing erased: by `fields`, null or beside notes given as read.
     let before = notes_now(&uid);
     let shown = read(&mut server, &uid);
@@ -5392,8 +5398,14 @@ fn hidden_parts_of_notes_stay_hidden_and_where_they_are() {
     let task = sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == uid).unwrap();
     let turn = |ticked: &[&str]| sioul_core::turns::Ended { task: uid.clone(), ticked: ticked.iter().map(|t| t.to_string()).collect(), ..Default::default() };
     let session = session();
-    let turns = super::items::turns_read(&session, &task, vec![turn(&["7319", "Milk"]), turn(&["8842", "Bread"])]);
-    assert_eq!(turns.iter().flat_map(|t| t.ticked.clone()).collect::<Vec<_>>(), [mask::CODE, "Milk", mask::CODE, "Bread"]);
+    let turns = super::items::turns_read(&session, &task, vec![turn(&["7319", "Milk"]), turn(&["8842", "Bread", "Your password is hunter2xyz", "K7Q 2M9"])]);
+    assert_eq!(turns.iter().flat_map(|t| t.ticked.clone()).collect::<Vec<_>>(), [mask::CODE, "Milk", mask::CODE, "Bread", mask::CODE, mask::CODE]);
+    // The same by get_task, whichever way the turns are asked.
+    sioul_core::turns::record(&sioul_core::turns::Ended { at: 1_790_000_000, day: "2026-09-21".into(), how: "done".into(), ..turn(&["Your password is hunter2xyz", "7319", "Milk"]) }).unwrap();
+    for asked in [json!({ "task": uid, "turns_before": 1_800_000_000 }), json!({ "task": uid, "groups": ["each_turn"] })] {
+        let got = call(&mut server, "get_task", asked).to_string();
+        assert!(got.contains("\"ticked\"") && !got.contains("hunter2xyz") && !got.contains("7319"), "{got}");
+    }
     assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
 }
 

@@ -296,18 +296,18 @@ fn named_as_read(s: &Session, args: &Args, names: &[&str], record: &serde_json::
 }
 
 pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
-    let moved = notes_from_fields(args)?;
-    let args = &Args::of(&moved);
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let found = find_event(&consent, &args.needed("event")?)?;
     may_change(&consent, &links::event_uri(&found.uid))?;
+    let notes = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.notes).unwrap_or_default();
+    let moved = notes_from_fields(s, args, &notes)?;
+    let args = &Args::of(&moved);
     // What the agent reads of it (`get_event`'s `fields`): a field given back as it reads changes nothing.
     let given = super::fields::given(args)?;
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
-    let notes = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.notes).unwrap_or_default();
     let named = named_as_read(s, args, &["title", "location", "notes"], &record, &notes)?;
     let lists = lists_said(s, args, &notes);
     let args = &Args::of(&named);
@@ -1079,6 +1079,20 @@ fn like_codes(text: &str) -> std::collections::BTreeSet<String> {
             found.insert(bare);
         }
     }
+    // Capitals and figures printed apart (« K7Q 2M9 »).
+    let mut joined = String::new();
+    for word in text.split(|c: char| c.is_whitespace() || matches!(c, '-' | '.')).filter(|w| !w.is_empty()).chain(std::iter::once("a")) {
+        let bare = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if !bare.is_empty() && bare.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
+            joined.push_str(bare);
+            continue;
+        }
+        let figures = joined.chars().filter(char::is_ascii_digit).count();
+        if figures >= 2 && joined.len() - figures >= 2 {
+            found.insert(std::mem::take(&mut joined));
+        }
+        joined.clear();
+    }
     found
 }
 
@@ -1096,7 +1110,7 @@ pub(super) fn turns_read(s: &Session, task: &Task, mut turns: Vec<sioul_core::tu
     let (real, read) = (words(&task.notes), words(&read_as(s, &task.notes)));
     for item in turns.iter_mut().flat_map(|t| t.ticked.iter_mut()) {
         let folded = sioul_core::words::folded(item);
-        let hidden = !read.contains(&folded) && (real.contains(&folded) || (mask::of(s).codes && !like_codes(item).is_empty()));
+        let hidden = !read.contains(&folded) && (real.contains(&folded) || (mask::of(s).codes && !like_codes(item).is_empty()) || hides(s, item));
         if hidden {
             *item = mask::CODE.to_string();
         }
@@ -1112,7 +1126,7 @@ const HIDDEN_ALIKE: &str = "These notes hold several parts that Sioul hides from
 
 /// Said when what hides a part of the notes would no longer, or would hide what was added: the same
 /// for any number, or a refusal would tell the right one from the others.
-const HIDDEN_AROUND: &str = "These notes hold what Sioul hides from agents. The words that say what it is stay beside it, and an agent adds no link there, no number of four figures or more, and no word of capitals and figures: leave those out, or say them to the person, to be written in Sioul's window. Nothing was written.";
+const HIDDEN_AROUND: &str = "These notes hold what Sioul hides from agents. The words that say what it is stay beside it, and an agent adds no link there, no number of four figures or more (figures with only spaces, dots or hyphens between them, as in a date or 14:30-15:30, are one number), and no word of capitals and figures: leave those out, or say them to the person, to be written in Sioul's window. Nothing was written.";
 
 /// The notes an agent gives, each line it read masked taken back to the person's own. Those lines
 /// are all there, as read and in their order: never one erased, moved to other words (two codes
@@ -1187,13 +1201,18 @@ fn lists_said(s: &Session, args: &Args, before: &str) -> Vec<String> {
 }
 
 /// The arguments with `notes` of `fields` as the named one: the same text, by one way; null is none.
-fn notes_from_fields(args: &Args) -> Result<serde_json::Map<String, Value>, String> {
+/// Given back there as read beside notes given by name, it says nothing.
+fn notes_from_fields(s: &Session, args: &Args, real: &str) -> Result<serde_json::Map<String, Value>, String> {
     let mut out = args.joined(serde_json::Map::new());
     let Some(Value::Object(fields)) = out.get_mut("fields") else { return Ok(out) };
     if !fields.get("notes").is_some_and(|notes| notes.is_string() || notes.is_null()) {
         return Ok(out);
     }
     if args.has("notes") {
+        if fields.get("notes").and_then(Value::as_str).is_some_and(|notes| notes == real || notes == read_as(s, real)) {
+            fields.remove("notes");
+            return Ok(out);
+        }
         return Err("“notes” is given twice, in “fields” and as “notes”: give it once.".into());
     }
     let notes = fields.remove("notes").filter(Value::is_string).unwrap_or_else(|| json!(""));
@@ -1547,6 +1566,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let (record, _) = super::fields::task_record(s, &desk.loaded, &desk.consent, &task);
     // Its notes as an agent reads any text: a code or a password in them masked.
     let (assigned_to, unnamed) = assignees_shown(&desk.loaded, &desk.consent, &task.assigned_to);
+    let whole = task.clone();
     let task = Task { notes: masked_notes(s, &task.notes), assigned_to, ..task };
     let mut data = task_json(&task);
     // Those kept from agents, counted and never named.
@@ -1579,7 +1599,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // instant (review 23: every turn readable, not only the last twenty).
     if let Some(before) = args.raw("turns_before").and_then(Value::as_i64) {
         let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid && t.at < before).collect();
-        record.insert("turns".into(), json!(turns_read(s, &task, all[all.len().saturating_sub(20)..].to_vec())));
+        record.insert("turns".into(), json!(turns_read(s, &whole, all[all.len().saturating_sub(20)..].to_vec())));
     }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
@@ -1941,11 +1961,11 @@ pub(super) fn unpin(s: &Session, task: &Task) -> Result<Vec<FileChange>, String>
 }
 
 pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
-    let moved = notes_from_fields(args)?;
-    let args = &Args::of(&moved);
     let desk = Desk::read(s);
     let task = find_open_task(s, &desk, &args.needed("task")?)?;
     may_change(&desk.consent, &links::task_uri(&task.uid))?;
+    let moved = notes_from_fields(s, args, &task.notes)?;
+    let args = &Args::of(&moved);
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
     let named = named_as_read(s, args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0, &task.notes)?;
     let lists = lists_said(s, args, &task.notes);

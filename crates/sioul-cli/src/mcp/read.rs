@@ -1406,7 +1406,14 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
     let context = if query.trim().is_empty() {
         context
     } else {
-        read = desk.loaded.tasks.iter().map(|t| super::items::as_read(s, t)).collect();
+        // Those the words as they are find, alone: to hide them in every task would be slow.
+        let fold = |t: &str| sioul_core::text::fold(t).into_iter().collect::<String>();
+        let words: Vec<String> = query.split_whitespace().map(fold).collect();
+        let found = |t: &Task| {
+            let all = fold(&format!("{} {} {}", t.title, t.notes, t.categories.join(" ")));
+            words.iter().all(|w| all.contains(w.as_str()))
+        };
+        read = desk.loaded.tasks.iter().map(|t| if found(t) { super::items::as_read(s, t) } else { t.clone() }).collect();
         taskview::Context { tasks: &read, ..context }
     };
     let mut view = taskview::list(&context, by, done, query, taskview::Fold::Open);
