@@ -49,7 +49,7 @@ jobs:
           # The last night whose tests all passed, whatever the libraries' job said.
           last=
           while read -r run sha; do
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name | test("^(Windows|macOS) ")) | .conclusion] | length > 0 and all(. == "success")')
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name | test("^(Windows|macOS) ")) | .conclusion] | length > 0 and all(. == "success")') || passed=
             if [ "$passed" = true ]; then last=$sha; break; fi
           done < <(gh run list -R "$GITHUB_REPOSITORY" --workflow night.yml --status completed --limit 20 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
           echo "last green night: ${last:-none}; main: $GITHUB_SHA"

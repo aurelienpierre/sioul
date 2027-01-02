@@ -17,7 +17,7 @@ yanked = "warn"
 # says when one no longer serves (advisory-not-detected): take it out then.
 ignore = [
     { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 (timing of a private key's use) comes from sequoia-openpgp alone, for decryption on this computer, with no answer a sender could time; Sioul's own code uses 0.10. Ends when sequoia-openpgp moves to rsa 0.10." },
-    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 (timing) comes from sequoia-openpgp's elliptic curves alone, used on this computer. Ends when sequoia-openpgp moves to crypto-bigint 0.7." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 (timing) comes from sequoia-openpgp's elliptic curves alone, used on this computer, with no answer a sender could time; Sioul's own code uses 0.7. Ends when sequoia-openpgp moves to crypto-bigint 0.7." },
     { id = "RUSTSEC-2026-0724", reason = "zbus 4 (a message can cut the connection): Linux's session bus alone, so a program of the same person. Ends with zbus 5, which keyring 3 and secret-service 4 do not take." },
     { id = "RUSTSEC-2026-0740", reason = "zbus 4 (a message can use up memory or cut the connection): as above. Ends with zbus 5." },
     { id = "RUSTSEC-2026-0741", reason = "zvariant 4 (a message can use up memory or panic): as above. Ends with zbus 5." },
@@ -53,6 +53,9 @@ allow = [
 multiple-versions = "allow"
 deny = [
     { crate = "rsa:<0.10", wrappers = ["sequoia-openpgp"], reason = "the exception RUSTSEC-2023-0071 holds for sequoia-openpgp alone" },
+    { crate = "crypto-bigint:<0.7", wrappers = ["cx448", "elliptic-curve"], reason = "the exception RUSTSEC-2026-0387 holds for sequoia-openpgp alone" },
+    { crate = "p256:<0.14", wrappers = ["sequoia-openpgp"], reason = "the same" },
+    { crate = "p384:<0.14", wrappers = ["sequoia-openpgp"], reason = "the same" },
 ]
 
 [sources]

@@ -1041,7 +1041,7 @@ pub fn encrypt(entity: &[u8], to: &[&Certificate], gcm: bool) -> Option<(Vec<u8>
 
 /// The message's key given to one certificate (RFC 5652, RecipientInfo).
 fn give(session: &[u8], certificate: &Certificate, public: &Theirs) -> Option<Vec<u8>> {
-    let mut rng = p256::elliptic_curve::rand_core::OsRng;
+    use p256::elliptic_curve::Generate;
     // The sender's key for this message alone, and what it agrees on with theirs.
     let (point, shared) = match public {
         Theirs::Rsa(key) => {
@@ -1049,11 +1049,11 @@ fn give(session: &[u8], certificate: &Certificate, public: &Theirs) -> Option<Ve
             return Some(seq(&[integer(0), named(certificate), seq(&[tlv(ber::OID, oid::RSA), vec![5, 0]]), tlv(ber::OCTETS, &text)]));
         }
         Theirs::P256(key) => {
-            let mine = p256::ecdh::EphemeralSecret::random(&mut rng);
+            let mine = p256::ecdh::EphemeralSecret::try_generate().ok()?;
             (mine.public_key().to_sec1_bytes().to_vec(), mine.diffie_hellman(key).raw_secret_bytes().to_vec())
         }
         Theirs::P384(key) => {
-            let mine = p384::ecdh::EphemeralSecret::random(&mut rng);
+            let mine = p384::ecdh::EphemeralSecret::try_generate().ok()?;
             (mine.public_key().to_sec1_bytes().to_vec(), mine.diffie_hellman(key).raw_secret_bytes().to_vec())
         }
     };

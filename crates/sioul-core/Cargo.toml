@@ -40,8 +40,8 @@ ring = "0.17"
 # digests are the 0.11 family, `rsa::sha2` and `sha1_oaep`: at sioul-sync's versions.
 rsa = { version = "0.10", features = ["pkcs1v15"] }
 sha1_oaep = { package = "sha1", version = "0.11" }
-p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
-p384 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+p256 = { version = "0.14", features = ["ecdh", "ecdsa", "getrandom"] }
+p384 = { version = "0.14", features = ["ecdh", "ecdsa", "getrandom"] }
 aes = "0.8"
 aes-gcm = "0.10"
 cbc = { version = "0.1", features = ["std", "block-padding"] }
