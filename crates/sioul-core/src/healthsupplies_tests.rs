@@ -1869,6 +1869,9 @@ fn a_strength_is_found_in_a_name() {
         ("EXEMPLINE 100 000 U.I., solution", "100000 UI", true),
         ("EXEMPLINE 500 mg/30 mg, comprimé", "500 mg", true),
         ("EXEMPLINE 500 mg, comprimé", "1000 mg", false),
+        ("EXEMPLINE 500 mg, comprimé", "1 000 mg", false),
+        ("EXEMPLINE 500 mg, comprimé", "1\u{202f}500 mg", false),
+        ("EXEMPLINE 1000 mg, comprimé", "1 000 mg", true),
         ("EXEMPLINE 1500 mg, comprimé", "500 mg", false),
         ("EXEMPLINE 500 UI, comprimé", "500 mg", false),
         ("EXEMPLINE, comprimé", "500 mg", false),
@@ -1893,6 +1896,17 @@ fn a_supply_made_takes_its_count_from_the_list() {
         let made = Shelves::load(None, Some(&root)).unwrap().get(&id).cloned().unwrap();
         assert_eq!((made.unit.as_str(), made.per_pack.map(|q| q.text()).as_deref(), made.packaging.as_str()), (unit, per_pack, listed.label.as_str()), "{amount}");
         assert_ne!(made.name, listed.name, "the medicine keeps the person's name for it");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    // Takes that differ: each is the box's strength, in whatever order, or no count is written.
+    for (morning, evening, per_pack) in [("500 mg", "1000 mg", None), ("1000 mg", "500 mg", None), ("500 mg", "0,5 g", Some("30")), ("1 comprimé", "2 comprimés", Some("30"))] {
+        let root = folder("listed-takes");
+        let take = |time: &str, amount: &str| crate::health::Take { time: time.into(), amount: amount.into() };
+        let mut twice = medicine("thyrolan", "", &["08:00", "20:00"]);
+        twice.set_takes("", &[take("08:00", morning), take("20:00", evening)]).unwrap();
+        let id = Shelves::load(None, Some(&root)).unwrap().add_for_box(&twice, "3400930000120", "", Some(&listed), stamp(1, 0, 0)).unwrap();
+        let made = Shelves::load(None, Some(&root)).unwrap().get(&id).cloned().unwrap();
+        assert_eq!(made.per_pack.map(|q| q.text()).as_deref(), per_pack, "{morning}, {evening}");
         let _ = std::fs::remove_dir_all(&root);
     }
 }
