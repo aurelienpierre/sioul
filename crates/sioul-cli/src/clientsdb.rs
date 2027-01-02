@@ -12,7 +12,7 @@
 use sioul_core::clients::door::Door;
 use sioul_core::clients::file::{self, Row};
 use sioul_core::clients::record;
-use sioul_core::clients::template::{FieldDef, FieldType, KindDef, Settings};
+use sioul_core::clients::template::{FieldDef, FieldType, Settings};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -211,7 +211,7 @@ pub fn supply_names(config: &Path) -> BTreeMap<String, String> {
 mod tests {
     use super::*;
     use sioul_core::clients::door::Memory;
-    use sioul_core::clients::template::ChoiceDef;
+    use sioul_core::clients::template::{ChoiceDef, KindDef};
 
     fn skin_named(settings: &mut Settings, name: &str) {
         settings.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().choice.get_mut("dry").unwrap().name = name.into();

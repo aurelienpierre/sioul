@@ -455,7 +455,6 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.folder.contains_key("consents"), "{why}");
     // A type that would make what is written say something else: refused, in words, here and by the setting itself.
     template(json!({ "action": "add-field", "kind": kind, "name": "Skin", "type": "choice" })).unwrap();
-    let written = std::fs::read_to_string(&path).unwrap();
     let why = template(json!({ "action": "retype-field", "kind": kind, "field": "skin", "type": "line" })).err().expect("refused");
     assert!(why.contains("Add a new field instead"), "{why}");
     let set = |map: Value| super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map))).err().expect("refused");
