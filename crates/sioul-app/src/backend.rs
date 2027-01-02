@@ -4365,7 +4365,8 @@ pub mod qobject {
         /// "contact-hours" (an office's hours on its card, by its file: {key}; "null" for a card
         /// gone: `offices::contact_hours`). "persons-made" (the Porch's card of the persons made
         /// from older texts: `[{id, name, from}]`, `[]` none: `persons::made_card`).
-        /// The Clients page's (`clientsview`): "clients-view" (its lists), "client-file" (one
+        /// The Clients page's (`clientsview`): "clients-view" (its lists), "clients-choices" (whom a
+        /// download can be filed with, and their folders), "client-file" (one
         /// client's page: {id}), "client-row" and "client-note" (a record or a note as its form
         /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
         /// folders and records every file offers), "clients-count-form" (what « Compter » is built
@@ -4719,12 +4720,14 @@ pub mod qobject {
         fn paper_kept(self: Pin<&mut Sioul>, file: QString, title: QString, kind: QString, source: QString);
 
         /// A file a site offered is placed (`downloads::done`): its held
-        /// folder, its place, and the paper's or the letter's id.
+        /// folder, its place, and the paper's, the letter's or the attachment's id;
+        /// said again without a place once a client's file can no longer be undone.
         #[qsignal]
         fn download_filed(self: Pin<&mut Sioul>, hold: QString, place: QString, id: QString);
 
-        /// A place refused a file that came whole (full, closed, not its type):
-        /// it stays held, and its card asks again, saying why.
+        /// A place refused a file that came whole (full, closed, not its type), or
+        /// « Annuler » took it out of a client's file (no problem): it stays held,
+        /// and its card asks again, saying why.
         #[qsignal]
         fn download_refused(self: Pin<&mut Sioul>, hold: QString, problem: QString);
 
@@ -13917,6 +13920,11 @@ impl qobject::Sioul {
             "clients-view" => {
                 let shared = self.shared();
                 Arc::new(move || crate::clientsview::view(&shared))
+            }
+            // Whom a file a site offered can be filed with (DownloadCard.qml).
+            "clients-choices" => {
+                let shared = self.shared();
+                Arc::new(move || crate::clientsview::choices(&shared))
             }
             "client-file" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();

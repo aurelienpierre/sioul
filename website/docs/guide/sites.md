@@ -127,20 +127,21 @@ When a device cannot be opened, because another program holds it or it is unplug
 
 On a computer, when a site offers a file (a statement, an invoice, a form), a card opens over the site, or over the pop-up that offered it, and asks where the file goes. Meanwhile the file comes into Sioul's own private folder and waits there; it goes nowhere else before you say where, and **Cancel** deletes it.
 
-- **The file**: its name, which you may change; its size when the site says it; the site it comes from. A program (an installer, a script) is said to be one, with a word of caution: keep it only if you trust the site. Sioul never starts one, and never files one in Notes, Papers or Letters.
-- **Where**, one of five, each saying where it goes or why it cannot take this file:
+- **The file**: its name, which you may change; its size when the site says it; the site it comes from. A program (an installer, a script) is said to be one, with a word of caution: keep it only if you trust the site. Sioul never starts one, and never files one in Notes, Papers or Letters; a client's file takes it, as it takes any attachment.
+- **Where**, one of six, each saying where it goes or why it cannot take this file:
     - **Downloads**: your system's Downloads folder.
     - **A folder I choose…**: your system's "Save as" window, for the folder and the name.
     - **Notes**: the folder new notes go into, for what Notes show: pictures, PDFs, sounds, texts and office documents. The file shows in [Notes](notes.md#pictures-pdfs-and-sounds) and can be tied like any note.
     - **Papers**: the papers' folder, and a paper made at once, with a title and a type guessed from the file's name. While you are still on the Sites page, [its form](papers.md) opens to correct them; closing it keeps the paper.
     - **Letters**: where scans arrive, as a letter received; it is read within a minute where this computer reads scans. PDFs and pictures only.
+    - **A client's file**: you choose the client, by a part of the name, then the folder when their file has some. Nobody is chosen for you; today's and tomorrow's clients come first in the list. The file joins [their attachments](client-files.md), sealed with the rest. **Undo** takes it out and asks again where it goes.
 - **Save**, or **Cancel**: what came is deleted.
 
 With the keyboard, the arrows move the choice among the places, and Enter on a place saves there.
 
-The place you chose last for a site is offered first the next time: a bank's statements that always go to Papers take one press. Several files at once are asked one after the other; three of one site wait at most, and a site that keeps offering files can be refused as a whole, until you close or reload it. A file offered while you are on another page waits in Sites, and the status line says so.
+The place you chose last for a site is offered first the next time: a bank's statements that always go to Papers take one press; for a client's file, you choose the client each time. Several files at once are asked one after the other; three of one site wait at most, and a site that keeps offering files can be refused as a whole, until you close or reload it. A file offered while you are on another page waits in Sites, and the status line says so.
 
-While a file comes, the status line says so. Once it is there, one notification names it, with **Open** and **Show in its folder** for your system's folders; for Notes, Papers and Letters, it opens it there, in Sioul. A file that fails or is cut short gets a notification too, and nothing half-written is left anywhere. A place that cannot take a file once it came (a full disk, a folder closed) asks again where it goes. A name already there gets a number ("statement (2).pdf"): no file is ever replaced.
+While a file comes, the status line says so. Once it is there, one notification names it, with **Open** and **Show in its folder** for your system's folders; for Notes, Papers and Letters, it opens it there, in Sioul. For a client's file, it names neither the file nor the client, and opens the client's page. A file that fails or is cut short gets a notification too, and nothing half-written is left anywhere. A place that cannot take a file once it came (a full disk, a folder closed) asks again where it goes. A name already there gets a number ("statement (2).pdf"): no file is ever replaced.
 
 <!-- colour: the sites' colours (docs/colour.md). -->
 ## Colours {#colours}

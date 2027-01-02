@@ -324,8 +324,8 @@ fn main() {
         "qml/ClientsPage.qml",
         "qml/ClientFile.qml",
         "qml/ClientRowDialog.qml",
-        "qml/ClientJoinDialog.qml",
         "qml/ClientNoteDialog.qml",
+        "qml/ClientPicker.qml",
         "qml/ClientTemplates.qml",
         "qml/ClientsCount.qml",
         // Bookmarks (docs/bookmarks.md): the page, Sioul's view of a web page (a computer's; a phone's own file gives it to the browser), the card and the capture bar.

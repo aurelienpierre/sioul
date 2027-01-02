@@ -363,3 +363,34 @@ fn a_tie_keeps_what_it_does_not_know_and_outlives_an_absent_event() {
     kept(&door);
     assert_eq!(ties::ties_of(&door, &joined.id).unwrap().items.len(), 1);
 }
+
+/// An attachment added taken out by its Undo: whole, its bytes and its text
+/// with it, while it is as the adding left it; one moved since stays. An
+/// agent's Undo names it by its path in the store and takes the same way.
+#[test]
+fn an_attachment_added_is_taken_out_by_its_undo() {
+    let door = Memory::new();
+    let s = Settings::default();
+    let client = record::make(&door, "", &[], Billing::default()).unwrap();
+    let said = |id: &str| file::part_text(&door, &file::attachment_paths(&client.id, id).1).unwrap().unwrap();
+    let add = |name: &str| file::attach(&door, &client.id, name, "", "", "application/pdf", b"%PDF", &s).unwrap().id;
+    let (one, two, three) = (add("one.pdf"), add("two.pdf"), add("three.pdf"));
+    file::set_pdf_text(&door, &client.id, &one, "words").unwrap();
+    assert!(file::unattach(&door, &client.id, &one, &said(&one)).unwrap());
+    assert!(door.paths().iter().all(|p| !p.contains(&one)), "nothing of it stays: {:?}", door.paths());
+    let left = said(&two);
+    file::move_attachment(&door, &client.id, &two, "consents", &s).unwrap();
+    assert!(!file::unattach(&door, &client.id, &two, &left).unwrap(), "moved since: it stays");
+    assert_eq!(file::attachment_bytes(&door, &client.id, &two).unwrap(), b"%PDF");
+
+    let path = record::undo_attachment_path(&client.id, &three);
+    let named = record::undone_record(&path).expect("an Undo's path names an attachment");
+    assert_eq!(crate::changes::kinds_of_file(&path, None, None), [crate::changes::Kind::Clients]);
+    for other in ["sioul-store:data/clients/../files/x.meta.toml", "sioul-store:data/clients/c-1/files/x", "sioul-store:data/clients/c-1/notes/x.md", "data/clients/c-1/files/x.meta.toml"] {
+        assert_eq!(record::undone_record(std::path::Path::new(other)), None, "{other}");
+    }
+    let left = said(&three);
+    assert!(record::put_back(&door, &named, None, Some("other")).is_ok_and(|done| !done), "changed since: it stays");
+    assert!(record::put_back(&door, &named, None, Some(&left)).unwrap());
+    assert!(door.paths().iter().all(|p| !p.contains(&three)));
+}

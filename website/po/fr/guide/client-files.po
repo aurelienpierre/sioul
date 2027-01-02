@@ -115,8 +115,8 @@ msgstr "**Lié à ce client** : ses factures, ses projets et ses rendez-vous, 
 
 #. item
 #: docs/guide/client-files.md:36
-msgid "**Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it."
-msgstr "**Son dossier** : une seule ligne, **Garder des notes et des fiches sur ce client…**, tant que vous n’avez rien écrit. Ensuite sa description, vos fiches par modèle, la plus récente d’abord, et vos notes et pièces jointes par dossier. Le **⋮** d’une pièce jointe l’enregistre ailleurs, la déplace dans un autre de vos dossiers ou la retire."
+msgid "**Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads))."
+msgstr "**Son dossier** : une seule ligne, **Garder des notes et des fiches sur ce client…**, tant que vous n’avez rien écrit. Ensuite sa description, vos fiches par modèle, la plus récente d’abord, et vos notes et pièces jointes par dossier. Le **⋮** d’une pièce jointe l’enregistre ailleurs, la déplace dans un autre de vos dossiers ou la retire. Un fichier qu’un site propose peut s’ajouter ici dès qu’il arrive ([Sites](sites.md#downloads))."
 
 #. item
 #: docs/guide/client-files.md:37
