@@ -17243,6 +17243,7 @@ day-line-change = Change
 day-line-remove = Take out
 # « La journée », one list by time (tasks-availability §6.1): a row's few words on its right.
 day-row-by = before { $hour }
+day-row-past = past { $hour }, asked by then
 day-row-until = until { $hour }
 day-row-until-day = until { $day }, { $hour }
 day-row-minutes = { $minutes } min
@@ -17271,6 +17272,16 @@ day-order-pinned = “{ $title }” is pinned to { $time }, and the order does n
 day-order-meal = “{ $title }” is tied to a meal: it stays just before it.
 day-order-firm = “{ $title }” is not negotiable: it stays before its hour.
 day-order-prepares = “{ $title }” goes with “{ $event }”: it stays beside it.
+day-order-held-before = “{ $title }” cannot go earlier: “{ $other }” keeps its place before it.
+day-order-held-after = “{ $title }” cannot go later: “{ $other }” keeps its place after it.
+day-order-nowhere = A task goes before or after what is still to come today.
+day-order-stays = It stays on its day
+day-order-lost-hour = “{ $title }” now ends at { $time }, past { $hour }, the hour it is asked by.
+day-order-lost-room = “{ $title }”, asked for today, has no room left today.
+day-order-lost-more = { $count ->
+    [one] One more task asked for today no longer fits.
+   *[other] { $count } more tasks asked for today no longer fit.
+}
 day-order-not-today = The order is for today's tasks only. “Do at…”, on the task's card, gives another day and its hour.
 day-row-tick = Done: { $title }
 day-line-open = Open

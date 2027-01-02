@@ -2218,11 +2218,12 @@ fn plan_by(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<St
     // after the day's other tasks free now and before any other day's (`today::put_back_in`); put
     // back and of no day, after every other. A step before its free siblings too; the plan's order
     // and its days are left as they are, so that the task keeps its day and never goes past its
-    // date asked (the light cards, review 3 and 8).
+    // date asked (the light cards, review 3 and 8). One put by hand after an appointment or a meal
+    // that is not over goes the same way.
     let later = |i: usize| settings.later.contains(&tasks[i].uid);
     // Of the day: asked for today (up its chain), starting today, or it must start today; never one that can wait.
     let day_owns = |i: usize| !can_wait(i) && (must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()) == Some(today));
-    let ready = crate::today::put_back_in(&ready, |&i| later(i), |&i| day_owns(i));
+    let ready = crate::today::put_back_in(&ready, |&i| later(i) || settings.hand.held_until_past(&tasks[i].uid, moment), |&i| day_owns(i));
     // The errands of one place one after the other, at the first of them.
     let ready = crate::itinerary::gather(ready, |&i| gathered(i), |_, _| false);
     // Streams: tasks tied by waiting or by being steps of one bigger task (union-find).

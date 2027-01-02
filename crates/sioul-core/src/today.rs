@@ -213,12 +213,12 @@ pub fn moments(today: &Today, events: &[crate::agenda::Occurrence], tasks: &[cra
     let mut said = BTreeMap::new();
     for (uid, until) in today.until.iter().filter(|(uid, u)| u.day == today.date && today.later.contains(*uid)) {
         let (at, title) = if let Some(id) = until.after.strip_prefix("sioul:event/") {
-            match events.iter().find(|e| e.uid == id && !e.cancelled && (until.after_start == 0 || e.start == until.after_start)) {
+            match events.iter().find(|e| (e.uid == id || crate::links::event_uri(&e.uid) == until.after) && !e.cancelled && (until.after_start == 0 || e.start == until.after_start)) {
                 Some(event) => (event.end + i64::from(event.margins.after) * 60, event.summary.clone()),
                 None => (0, String::new()),
             }
         } else if let Some(id) = until.after.strip_prefix("sioul:task/") {
-            match tasks.iter().find(|t| t.uid == id) {
+            match tasks.iter().find(|t| t.uid == id || crate::links::task_uri(&t.uid) == until.after) {
                 Some(task) if task.status.is_open() => (until.from, task.title.clone()),
                 _ => (0, String::new()),
             }

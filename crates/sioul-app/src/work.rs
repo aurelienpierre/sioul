@@ -4688,7 +4688,8 @@ fn change_order(qt: &QtThread, shared: &Arc<Shared>, change: impl FnOnce(&mut To
 }
 
 /// One move of the day's order at a time: each is asked of the day as the one before left it.
-static ORDERING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Beside it, the last one's Undo (`mail::offer_again`).
+static ORDERING: std::sync::Mutex<Option<Arc<mail::Pending>>> = std::sync::Mutex::new(None);
 
 /// The task `uid` put elsewhere in today's order (`dayorder`; docs/tasks.md, "The day's order by
 /// hand"): written in today's file alone, for every device, then the day laid again in that order
@@ -4696,10 +4697,17 @@ static ORDERING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// and today's file as it is now, so that two presses in a row count twice. Never on the window's thread.
 pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &str) {
     use sioul_core::dayorder::{self, To};
-    let _one = ORDERING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut undo = ORDERING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // To a screen reader too: a move, or why there is none.
+    let read_out = |line: &str| {
+        let line = QString::from(line);
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().day_ordered(line));
+    };
     let now = sioul_core::zone::now();
     let (Some(to), Some(shown)) = (To::parse(to), plan_shown().filter(|s| s.made_on == now.date())) else {
-        tell(qt, shared, tr().text("day-order-not-today", None));
+        let line = tr().text("day-order-not-today", None);
+        read_out(&line);
+        tell(qt, shared, line);
         return;
     };
     let desk = &shown.desk;
@@ -4722,12 +4730,19 @@ pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &st
     let path = Today::default_path();
     let mut today = Today::load(&path, now.date());
     let hand = today.hand.get(&today.date).cloned().unwrap_or_default();
-    let (rows, ..) = laid(&today);
+    let (before, ..) = laid(&today);
     let title = |key: &str| loaded.tasks.iter().find(|t| t.uid == key).map(|t| t.title.clone()).unwrap_or_default();
-    let asked = match dayorder::asked(&rows, &hand, uid, &to, now.timestamp().as_second()) {
+    let asked = match dayorder::asked(&before, &hand, uid, &to, now.timestamp().as_second()) {
         Ok(asked) => asked,
         Err(stays) => {
-            tell(qt, shared, order_stays(&stays, &title(uid), now.time_zone()));
+            let line = order_stays(&stays, &title(uid), now.time_zone());
+            read_out(&line);
+            // Over the line of the move before, its Undo kept.
+            let again = undo.as_ref().and_then(|offered| mail::offer_again(qt, shared, offered, line.clone()));
+            if again.is_none() {
+                tell(qt, shared, line);
+            }
+            *undo = again;
             return;
         }
     };
@@ -4736,10 +4751,16 @@ pub(crate) fn put_in_day(qt: &QtThread, shared: &Arc<Shared>, uid: &str, to: &st
     let kept = saved.as_ref().is_ok_and(Option::is_none);
     let (rows, plan, settings) = laid(&today);
     let (row, outcome) = dayorder::outcome(&rows, &asked, &plan, &settings, &loaded.tasks, &now);
-    let line = crate::backend::state_saved(&path, saved, order_said(&outcome, &title(uid), row.map_or(0, |r| r.from), now.time_zone()));
+    let mut said = order_said(&outcome, &title(uid), row.map_or(0, |r| r.from), now.time_zone());
+    for one in order_lost(&dayorder::lost(&before, &rows, uid, &plan, &loaded.tasks, &now), now.time_zone()) {
+        said = format!("{said} {one}");
+    }
+    let line = crate::backend::state_saved(&path, saved, said);
+    read_out(&line);
     if kept {
-        mail::offer_back_quietly(qt, shared, line, move |qt, shared| change_order(qt, shared, |today| today.put_back_order(&added)));
+        *undo = Some(mail::offer_back_quietly(qt, shared, line, move |qt, shared| change_order(qt, shared, |today| today.put_back_order(&added))));
     } else {
+        *undo = None;
         tell(qt, shared, line);
     }
     show_work(qt, shared);
@@ -4753,12 +4774,32 @@ fn order_stays(stays: &sioul_core::dayorder::Stays, title: &str, zone: &TimeZone
         Stays::NotToday => tr().text("day-order-not-today", None),
         Stays::First => say("day-order-first", &[title]),
         Stays::Last => say("day-order-last", &[title]),
+        Stays::HeldBy { other, sooner } => say(if *sooner { "day-order-held-before" } else { "day-order-held-after" }, &[title, ("other", other.clone())]),
+        Stays::Nowhere => tr().text("day-order-nowhere", None),
         Stays::Same => tr().text("day-order-same", None),
         Stays::Fixed(Fixed::Pinned(at)) => say("day-order-pinned", &[title, ("time", sioul_core::timeline::clock(*at, zone))]),
         Stays::Fixed(Fixed::Meal) => say("day-order-meal", &[title]),
         Stays::Fixed(Fixed::Firm) => say("day-order-firm", &[title]),
         Stays::Fixed(Fixed::Prepares(event)) => say("day-order-prepares", &[title, ("event", event.clone())]),
     }
+}
+
+/// What a move did to the other tasks asked for today (`dayorder::lost`): a sentence for each of
+/// the first two, and how many more.
+fn order_lost(lost: &[sioul_core::dayorder::Lost], zone: &TimeZone) -> Vec<String> {
+    let clock = |at: i64| sioul_core::timeline::clock(at, zone);
+    let mut said: Vec<String> = lost
+        .iter()
+        .take(2)
+        .map(|one| match one.late {
+            Some((by, end)) => say("day-order-lost-hour", &[("title", one.title.clone()), ("hour", clock(by)), ("time", clock(end))]),
+            None => say("day-order-lost-room", &[("title", one.title.clone())]),
+        })
+        .collect();
+    if lost.len() > 2 {
+        said.push(say("day-order-lost-more", &[("count", (lost.len() - 2).to_string())]));
+    }
+    said
 }
 
 /// Where a task put in the day's order went, `at`, in one sentence: its hour, and why it is not

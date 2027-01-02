@@ -17739,6 +17739,7 @@ day-line-change = Modifier
 day-line-remove = Retirer
 # « La journée », une seule liste par heure (tasks-availability §6.1) : les quelques mots à droite d’une ligne.
 day-row-by = avant { $hour }
+day-row-past = après { $hour }, l’heure demandée
 day-row-until = jusqu’à { $hour }
 day-row-until-day = jusqu’à { $day }, { $hour }
 day-row-minutes = { $minutes } min
@@ -17767,6 +17768,16 @@ day-order-pinned = « { $title } » est fixée à { $time }, et l’ordre n�
 day-order-meal = « { $title } » est liée à un repas : elle reste juste avant.
 day-order-firm = « { $title } » est non négociable : elle reste avant son heure.
 day-order-prepares = « { $title } » va avec « { $event } » : elle reste à côté.
+day-order-held-before = « { $title } » ne peut pas venir plus tôt : « { $other } » garde sa place avant elle.
+day-order-held-after = « { $title } » ne peut pas venir plus tard : « { $other } » garde sa place après elle.
+day-order-nowhere = Une tâche se place avant ou après ce qui reste à venir aujourd’hui.
+day-order-stays = Elle reste à son jour
+day-order-lost-hour = « { $title } » finit maintenant à { $time }, après { $hour }, l’heure demandée.
+day-order-lost-room = « { $title } », demandée pour aujourd’hui, n’a plus de place aujourd’hui.
+day-order-lost-more = { $count ->
+    [one] Une autre tâche demandée pour aujourd’hui ne tient plus.
+   *[other] { $count } autres tâches demandées pour aujourd’hui ne tiennent plus.
+}
 day-order-not-today = L’ordre ne vaut que pour les tâches d’aujourd’hui. « Faire à… », sur la fiche de la tâche, donne un autre jour et son heure.
 day-row-tick = Fait : { $title }
 day-line-open = Ouvrir

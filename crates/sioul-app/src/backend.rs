@@ -4400,6 +4400,10 @@ pub mod qobject {
         #[qsignal]
         fn person_put_back(self: Pin<&mut Sioul>);
 
+        /// A task put elsewhere in today's order, or not (`move_in_day`): what is said of it, for a screen reader.
+        #[qsignal]
+        fn day_ordered(self: Pin<&mut Sioul>, said: QString);
+
         /// A gesture of the day written, or refused (`save_gesture`): the settings read it again.
         #[qsignal]
         fn gestures_saved(self: Pin<&mut Sioul>);

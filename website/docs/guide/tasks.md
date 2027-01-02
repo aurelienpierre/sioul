@@ -171,7 +171,8 @@ Put today's tasks in the order you want: the day lays the same tasks in it, and 
 - **On the hours**, drag the step sooner or later, or choose **Earlier** or **Later** in its menu.
 - **Your order comes first today**: before what is important, what can wait, what is started, and the order a steady plan keeps.
 - **What does not move stays**: an appointment, a pinned task, opening hours, a wait, a step that comes before another. The task goes as near as it can, and the status line says its hour and why.
-- **For today only**, on all your devices; each device's moves are kept when two of them change the order. **Undo** takes the last move back. **Plan again**, in the page's **⋮** or on **Now**, forgets the order, and so does the next day.
+- **Your order holds over an hour asked too.** When a move makes another task of today miss its hour, or leaves it no room, the status line names it; **Undo** puts everything back. To keep a task's hour whatever the order, make it **Not negotiable**.
+- **For today only**, on all your devices (a device with Sioul 0.7.1 keeps the plan's own order); each device's moves are kept when two of them change the order. **Undo** takes the last move back. **Plan again**, in the page's **⋮** or on **Now**, forgets the order, and so does the next day.
 - To hold a task at an hour, choose **Do at…** ([Pinned to a time](#pinned-to-a-time)).
 
 ### The hours {#the-hours}

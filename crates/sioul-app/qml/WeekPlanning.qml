@@ -1044,7 +1044,7 @@ ColumnLayout {
     function said(grab, to) {
         // A step put elsewhere in the day's order: the day gives its hour, not the hand.
         if (grab.row.mover === "order")
-            return planning.sioul.text("day-order-follows")
+            return planning.sioul.text(grab.row.date === planning.today && to.column === grab.row.day && to.away !== true ? "day-order-follows" : "day-order-stays")
         const times = planning.clock(to.start) + " – " + planning.clock(to.end)
         if (to.column === grab.row.day && to.away !== true)
             return times
