@@ -694,6 +694,12 @@ pub fn usual_minutes(event: &Occurrence, minutes: u32) -> u32 {
     if event.read_only || leaves_free(event) { 0 } else { minutes }
 }
 
+/// Whether a reminder was set by hand on `event` in Sioul (`X-SIOUL-REMIND` in minutes, a further
+/// one): it tells whoever's agenda the event is in.
+pub fn set_by_hand(event: &Occurrence) -> bool {
+    matches!(Remind::read(&event.remind), Remind::Minutes(_)) || !event.also.is_empty()
+}
+
 /// Whether `event` leaves you free for Sioul's usual reminder
 /// (`usual_minutes`): by its own mark in an agenda yours by ownership
 /// (`Occurrence::authored`: never one someone else shares with you, write
@@ -824,10 +830,11 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         let leg = !event.leg_of.is_empty();
         let hm = |seconds: i64| at(seconds).map(|z| z.strftime("%H:%M").to_string()).unwrap_or_default();
         // Another person's: nothing of theirs, but the time to leave of an outing you set up on
-        // their event (a ride there, things to bring: you go; review of 3346ff96, 4).
+        // their event (a ride there, things to bring: you go; review of 3346ff96, 4), and the
+        // reminders set by hand on it (`set_by_hand`).
         let theirs = event.another_persons();
         let outing = !leg && (theirs || (leaves_free(event) && !event.read_only)) && leaving(event, events, tasks, tr, &hm).is_some();
-        if theirs && !outing {
+        if theirs && !outing && !set_by_hand(event) {
             continue;
         }
         let Some(start) = at(event.start) else { continue };
@@ -926,27 +933,25 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         }
         // Your own further reminders on it (`ownremind`, the line « Rappel »): each at its moment, worth
         // telling until the event starts (a whole day's, until its day ends), told or rung as you said.
-        if !theirs {
-            let leave = (!event.all_day).then(|| event.start - i64::from(event.margins.before) * 60);
-            let until = if event.all_day { event.end } else { event.start };
-            for own in &event.also {
-                let Some(due) = own.moment(event.start, leave, &zone).filter(|due| *due < until) else { continue };
-                out.push(Reminder {
-                    key: format!("own:{}:{}:{}", event.uid, event.start, own.id()),
-                    kind: Kind::Own,
-                    at: due,
-                    until,
-                    title: event.outside(tr),
-                    body: place(when.clone()),
-                    target: event.key.clone(),
-                    work: event.work,
-                    starts: Some(event.start),
-                    event: Some(crate::links::event_uri(&event.uid)),
-                    source: Source::Own,
-                    how: own.how,
-                    ..Default::default()
-                });
-            }
+        let leave = (!event.all_day).then(|| event.start - i64::from(event.margins.before) * 60);
+        let until = if event.all_day { event.end } else { event.start };
+        for own in &event.also {
+            let Some(due) = own.moment(event.start, leave, &zone).filter(|due| *due < until) else { continue };
+            out.push(Reminder {
+                key: format!("own:{}:{}:{}", event.uid, event.start, own.id()),
+                kind: Kind::Own,
+                at: due,
+                until,
+                title: event.outside(tr),
+                body: place(when.clone()),
+                target: event.key.clone(),
+                work: event.work,
+                starts: Some(event.start),
+                event: Some(crate::links::event_uri(&event.uid)),
+                source: Source::Own,
+                how: own.how,
+                ..Default::default()
+            });
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
         // the agenda stays on the Porch and the widgets, never in the notifications.
@@ -3036,7 +3041,7 @@ mod tests {
 
     /// Another person's own agenda (a partner's, another parent's) reminds
     /// you of nothing: neither Sioul's usual reminder nor an alarm its events
-    /// carry; an invitation there you accepted is yours too, and tells. A
+    /// carry; a reminder set by hand on one tells; an invitation there you accepted is yours too, and tells. A
     /// shared calendar its server keeps read only (a contacts' birthdays) is
     /// nobody's own: its alarm still comes. A child's, as before: its holder
     /// is told through their stand-in.
@@ -3051,7 +3056,8 @@ mod tests {
         // A partner's appointment, with an alarm of its own: nothing at all.
         let appointment = partner(event("client", "2026-10-07T14:00", vec![-3600]));
         assert!(befores(&config, &en, &now, std::slice::from_ref(&appointment)).is_empty(), "neither before nor alarm");
-        assert!(befores(&config, &en, &now, &[Occurrence { remind: "30".into(), ..appointment.clone() }]).is_empty(), "nor a number written in it");
+        // A number set on it by hand tells, and brings none of its alarms (`set_by_hand`).
+        assert_eq!(befores(&config, &en, &now, &[Occurrence { remind: "30".into(), ..appointment.clone() }]).iter().map(|r| (r.kind, r.at)).collect::<Vec<_>>(), [(Kind::Before, stamp("2026-10-07T13:30"))]);
         // An invitation there you accepted: yours too, told as any of yours.
         let guest = |answer: &str| Occurrence { attendees: vec![crate::agenda::Attendee { name: "Me".into(), address: "me@example.net".into(), answer: answer.into() }], ..appointment.clone() };
         let mut answered = vec![guest("accepted"), Occurrence { uid: "asked".into(), ..guest("needs-action") }];
@@ -3429,7 +3435,12 @@ mod tests {
         let before = all.iter().find(|r| r.kind == Kind::Before).expect("the usual one");
         assert_eq!((before.how, before.source), (How::Ring, Source::Own), "HOW=RING on its line");
         let theirs = Occurrence { other_person: true, ..ev.clone() };
-        assert!(super::all(&config(), &tr, &now, &[theirs], &[], None, &[], &[], None, |_| true).iter().all(|r| r.kind != Kind::Own), "another person's: none");
+        let told = |event: Occurrence| super::all(&config(), &tr, &now, &[event], &[], None, &[], &[], None, |_| true).iter().map(|r| (r.kind, r.at)).collect::<Vec<_>>();
+        assert_eq!(told(theirs.clone()).iter().filter(|(kind, _)| *kind == Kind::Own).count(), 2, "set by hand: whoever's agenda it is");
+        // Its own minutes alone, too; an alarm it carries, and the usual reminder, stay theirs.
+        let bare = Occurrence { also: Vec::new(), remind_rings: false, alarms: vec![-600], ..theirs };
+        assert_eq!(told(Occurrence { remind: "15".into(), ..bare.clone() }), [(Kind::Before, ev.start - 900)]);
+        assert!(told(Occurrence { remind: String::new(), ..bare.clone() }).is_empty() && told(Occurrence { remind: "NONE".into(), ..bare }).is_empty());
     }
 
     /// A meeting with others keeps « Sonner » and your further reminders in

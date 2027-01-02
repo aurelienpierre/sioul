@@ -250,7 +250,8 @@ impl Log {
     }
 
     /// The profile put back in clear: the lines written while it was sealed lose what they held.
-    /// Looked at once in a process, and again after each sealing.
+    /// Looked at once in a process, and again after each sealing; at the next line too while a
+    /// file could not be read or written.
     fn only_private(&self, sealed: bool) {
         static LOOKED: std::sync::Mutex<std::collections::BTreeSet<PathBuf>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
         {
@@ -259,13 +260,17 @@ impl Log {
                 looked.remove(&self.0);
                 return;
             }
-            if !looked.insert(self.0.clone()) {
+            if looked.contains(&self.0) {
                 return;
             }
         }
-        let _: Result<(), String> = crate::filelock::with_lock(&self.0, || {
+        let cleaned: Result<(), String> = crate::filelock::with_lock(&self.0, || {
             for path in [self.0.clone(), self.older()] {
-                let Ok(text) = crate::files::read_to_string(&path) else { continue };
+                let text = match crate::files::read(&path) {
+                    Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(e) => return Err(e.to_string()),
+                };
                 // A line that does not read, or of a later form, may hold anything: it goes.
                 let kept: String = text.lines().filter_map(|l| serde_json::from_str::<Line>(l).ok()).filter(|l| l.v == FORMAT).filter_map(|l| serde_json::to_string(&l.private()).ok()).map(|l| l + "\n").collect();
                 if kept != text {
@@ -274,6 +279,9 @@ impl Log {
             }
             Ok(())
         });
+        if cleaned.is_ok() {
+            LOOKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(self.0.clone());
+        }
     }
 
     /// The log set beside, in the place of the one before, unless another program just did.
@@ -659,6 +667,24 @@ mod tests {
             assert!(!text.is_empty() && !text.contains("Lilas") && !text.contains("jane") && !text.contains("bob"), "{text}");
         }
         assert_eq!(std::fs::read_to_string(&log.0).unwrap().lines().count(), 2);
+    }
+
+    /// A file that could not be read when the cleaning came is cleaned at a later line, never left for
+    /// the life of the process.
+    #[test]
+    fn a_log_not_read_at_first_is_cleaned_later() {
+        let log = log("unsealed-late");
+        let whole = Line { sent: "clinic, 12 rue des Lilas".into(), whose: "jane@example.org".into(), ..weather(1) };
+        let text = serde_json::to_string(&whole).unwrap() + "\n";
+        // A folder in its place: there, and not read.
+        std::fs::create_dir_all(log.older()).unwrap();
+        log.write(weather(2));
+        std::fs::remove_dir(log.older()).unwrap();
+        // Words no line can be read from go too.
+        std::fs::write(log.older(), [text.as_bytes(), b"jane \xff\xfe\n"].concat()).unwrap();
+        log.write(weather(3));
+        let text = std::fs::read_to_string(log.older()).unwrap();
+        assert!(text.lines().count() == 1 && !text.contains("Lilas") && !text.contains("jane"), "{text}");
     }
 
     /// No secret: neither one given, nor an address an error quotes, whole.

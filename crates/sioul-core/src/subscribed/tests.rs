@@ -813,5 +813,10 @@ fn a_server_that_asked_to_wait_is_left_alone_by_refresh_everything() {
     std::fs::write(&path, toml::to_string(&Fetched { address: address_of(&plain.url), tried: 100, not_before: 200, ..Fetched::default() }).unwrap()).unwrap();
     assert_eq!([99, 100, 199, 200].map(|now| told_to_wait(id, &plain, now)), [false, true, true, false]);
     assert!(!told_to_wait(id, &subscription("https://calendar.example.org/b.ics", None, None), 150));
+    // How many it says it passed over: those alone.
+    let mut config = crate::config::Config::default();
+    config.agenda.subscriptions.insert(id.into(), plain.clone());
+    config.agenda.subscriptions.insert("never-asked".into(), plain.clone());
+    assert_eq!([150, 200].map(|now| waiting(&config, now)), [1, 0]);
     let _ = std::fs::remove_file(path);
 }

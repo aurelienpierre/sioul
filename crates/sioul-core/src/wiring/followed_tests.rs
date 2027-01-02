@@ -1094,9 +1094,16 @@ fn a_preparation_cancelled_frees_its_block_and_leaves_another_s_steps() {
 
 /// A pass of `device` over the lists as they are now: the tasks of `tasks`, and the events of `calendar`.
 fn pass_here(dir: &Path, device: &str, on: &[&str], calendar: &Collection, tasks: &Collection, pull: crate::moves::Pull, memory: &mut Memory) -> engine::Outcome {
-    let of = format!("{}/{}", calendar.account, calendar.id);
+    pass_over(dir, device, on, &[calendar], tasks, pull, memory)
+}
+
+/// `pass_here` over the events of several calendars, read in that order.
+fn pass_over(dir: &Path, device: &str, on: &[&str], calendars: &[&Collection], tasks: &Collection, pull: crate::moves::Pull, memory: &mut Memory) -> engine::Outcome {
     let mut items = steps_counted(&tasks_of(tasks));
-    items.extend(crate::agenda::event_refs_of(std::slice::from_ref(calendar)).iter().map(|e| objects::of_event(e, &of)));
+    for calendar in calendars {
+        let of = format!("{}/{}", calendar.account, calendar.id);
+        items.extend(crate::agenda::event_refs_of(std::slice::from_ref(*calendar)).iter().map(|e| objects::of_event(e, &of)));
+    }
     let kinds = std::collections::BTreeSet::from(["event", "task"]);
     let mut engine = engine_of(dir, device, &only(on));
     engine.local_pull = pull;
@@ -1244,6 +1251,177 @@ fn a_preparation_is_cancelled_with_its_own_time_of_a_series() {
     }
 }
 
+/// One appointment in two calendars is one appointment: cancelled in one of them alone,
+/// nothing is set aside nor said, whichever is read first and however long ago it was;
+/// once no copy stands, what prepares it is cancelled, once; one copy back, it is open again.
+#[test]
+fn an_appointment_in_two_calendars_is_cancelled_when_no_copy_stands() {
+    let dir = scratch("two-copies");
+    let (one, path) = appointment_alone("two-copies");
+    let other = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "two-copies shared", None, &["VEVENT"]).unwrap();
+    let tasks = preparation_of("two-copies");
+    let (uid, go) = ("two-copies-dentist", "two-copies-go");
+    let _ = std::fs::remove_file(&path);
+    for (k, calendars) in [[&one, &other], [&other, &one]].into_iter().enumerate() {
+        // A profile of its own: what one did is not done for the other.
+        let dir = dir.join(k.to_string());
+        let mut memory = Memory::load(&dir.join("desk.json"));
+        let mut look = || {
+            let out = pass_over(&dir, "desk", &BOTH, &calendars, &tasks, crate::moves::Pull::default(), &mut memory);
+            assert!(out.problems.is_empty() && out.refused.is_empty(), "{:?} {:?}", out.problems, out.refused);
+            out.done.iter().map(|d| d.act.act.clone()).collect::<Vec<_>>()
+        };
+        for calendar in calendars {
+            stands(calendar, uid, false, "2026-11-10T08:00");
+        }
+        assert!(look().is_empty());
+        // Nine days ago, in the first alone: past the week a change's own stamp is read for.
+        stands(&one, uid, true, "2026-11-14T10:00");
+        let before = std::fs::read(tasks.dir.join(format!("{go}.ics"))).unwrap();
+        for _ in 0..3 {
+            assert!(look().is_empty(), "one copy stands");
+        }
+        assert_eq!(std::fs::read(tasks.dir.join(format!("{go}.ics"))).unwrap(), before, "nothing written");
+        stands(&other, uid, true, "2026-11-23T10:00");
+        assert_eq!(look(), ["unprepared", "unprepared"], "no copy stands");
+        assert!(look().is_empty() && !status(&tasks, go).is_open());
+        stands(&other, uid, false, "2026-11-23T11:00");
+        assert_eq!(look(), ["prepared-again", "prepared-again"]);
+        assert!(look().is_empty() && status(&tasks, go).is_open());
+    }
+    for gone in [&one.dir, &other.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// A time left out of a series in one of its calendars alone stands in the other.
+#[test]
+fn a_time_left_out_in_one_calendar_alone_cancels_nothing() {
+    let dir = scratch("two-series");
+    let (one, _) = appointment_alone("two-series");
+    let other = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "two-series shared", None, &["VEVENT"]).unwrap();
+    let tasks = preparation_of("two-series");
+    let uid = "two-series-dentist";
+    time_tied(&tasks, "two-series-first", uid, "20261125T130000Z");
+    let series = |calendar: &Collection, left: &str, stamp: &str| {
+        let text = visit(uid, "2026-11-25T13:00", stamp).replace("SUMMARY:Visit", &format!("RRULE:FREQ=WEEKLY;COUNT=6\r\n{left}SUMMARY:Visit"));
+        crate::vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), &text).unwrap();
+    };
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = || pass_over(&dir, "desk", &BOTH, &[&one, &other], &tasks, crate::moves::Pull::default(), &mut memory).done.iter().map(|d| d.act.act.clone()).collect::<Vec<_>>();
+    series(&one, "", "2026-11-23T08:00");
+    series(&other, "", "2026-11-23T08:00");
+    assert!(look().is_empty());
+    series(&one, "EXDATE:20261125T130000Z\r\n", "2026-11-23T10:00");
+    assert!(look().is_empty() && look().is_empty() && status(&tasks, "two-series-first").is_open());
+    series(&other, "EXDATE:20261125T130000Z\r\n", "2026-11-23T11:00");
+    assert_eq!(look(), ["unprepared"]);
+    for gone in [&one.dir, &other.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// The task `uid` of `list`, tied « Avant » the one time `rid` of the event `event`.
+fn time_tied(list: &Collection, uid: &str, event: &str, rid: &str) {
+    let tie = crate::tasks::Link { uri: format!("sioul:event/{event}"), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
+    write(list, uid, TaskEdit { links: vec![tie], ..TaskEdit::default() }, &at("2026-11-22T09:00"));
+    let file = list.dir.join(format!("{uid}.ics"));
+    let text = std::fs::read_to_string(&file).unwrap();
+    crate::vdir::write_item(&file, &text.replace("LINK;", &format!("LINK;{}={rid};", crate::pairs::OCCURRENCE))).unwrap();
+}
+
+/// An invitation to two times alone of someone's series: one of them cancelled sets
+/// aside what prepares it, and nothing of the other, though it comes first in the file.
+#[test]
+fn one_of_two_times_alone_cancelled_leaves_the_other() {
+    let dir = scratch("times-alone");
+    let (calendar, path) = appointment_alone("times-alone");
+    let tasks = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "times-alone errands", None, &["VTODO"]).unwrap();
+    let uid = "times-alone-dentist";
+    time_tied(&tasks, "times-alone-first", uid, "20261125T130000Z");
+    time_tied(&tasks, "times-alone-second", uid, "20261202T130000Z");
+    let invited = |first: &str, second: &str, stamp: &str| {
+        let time = |day: &str, status: &str| format!("BEGIN:VEVENT\r\nUID:{uid}\r\nRECURRENCE-ID:{day}T130000Z\r\nDTSTAMP:{stamp}Z\r\nDTSTART:{day}T130000Z\r\nDTEND:{day}T140000Z\r\n{status}SUMMARY:Visit\r\nEND:VEVENT\r\n");
+        crate::vdir::write_item(&path, &format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{}{}END:VCALENDAR\r\n", time("20261125", first), time("20261202", second))).unwrap();
+    };
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = || pass_here(&dir, "desk", &BOTH, &calendar, &tasks, crate::moves::Pull::default(), &mut memory).done.iter().map(|d| format!("{} {}", d.act.act, d.act.result.trim_start_matches("sioul:task/times-alone-"))).collect::<Vec<_>>();
+    invited("", "", "20261123T080000");
+    assert!(look().is_empty());
+    invited("STATUS:CANCELLED\r\n", "", "20261123T100000");
+    assert_eq!(look(), ["unprepared first"]);
+    assert!(status(&tasks, "times-alone-second").is_open() && look().is_empty());
+    invited("STATUS:CANCELLED\r\n", "STATUS:CANCELLED\r\n", "20261123T110000");
+    assert_eq!(look(), ["unprepared second"], "none of them stands");
+    for gone in [&calendar.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// A time of a series moved later than its name says, then cancelled: it was still to come,
+/// what prepares it is set aside, and open again when that time stands again.
+#[test]
+fn a_time_moved_later_then_cancelled_sets_its_preparation_aside() {
+    let dir = scratch("moved-time");
+    let (calendar, path) = appointment_alone("moved-time");
+    let tasks = crate::vdir::create(Kind::Calendars, crate::vdir::LOCAL, "moved-time errands", None, &["VTODO"]).unwrap();
+    let uid = "moved-time-dentist";
+    time_tied(&tasks, "moved-time-first", uid, "20261123T080000Z");
+    let series = |status: &str, stamp: &str| {
+        let moved = format!("BEGIN:VEVENT\r\nUID:{uid}\r\nRECURRENCE-ID:20261123T080000Z\r\nDTSTAMP:20261122T080000Z\r\nDTSTART:20261130T080000Z\r\nDTEND:20261130T090000Z\r\n{status}SUMMARY:Visit\r\nEND:VEVENT\r\n");
+        let text = visit(uid, "2026-11-23T08:00", stamp).replace("SUMMARY:Visit", "RRULE:FREQ=WEEKLY;COUNT=6\r\nSUMMARY:Visit").replace("END:VCALENDAR", &format!("{moved}END:VCALENDAR"));
+        crate::vdir::write_item(&path, &text).unwrap();
+    };
+    let mut memory = Memory::load(&dir.join("desk.json"));
+    let mut look = || pass_here(&dir, "desk", &BOTH, &calendar, &tasks, crate::moves::Pull::default(), &mut memory).done.iter().map(|d| d.act.act.clone()).collect::<Vec<_>>();
+    series("", "2026-11-23T08:00");
+    assert!(look().is_empty());
+    series("STATUS:CANCELLED\r\n", "2026-11-23T11:00");
+    assert_eq!(look(), ["unprepared"], "its time was the 30th, its name the 23rd");
+    let first = tasks_of(&tasks).into_iter().find(|t| t.uid == "moved-time-first").unwrap();
+    assert_eq!(first.set_aside_end, at("2026-11-30T09:00").timestamp().as_second());
+    series("", "2026-11-23T11:30");
+    assert_eq!(look(), ["prepared-again"]);
+    for gone in [&calendar.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
+/// An appointment whose file is there and can't be read for now is not gone: nothing it has
+/// prepared is cancelled, whatever its file is named; removed for good, it is.
+#[test]
+fn an_appointment_that_can_t_be_read_for_now_cancels_nothing() {
+    let dir = scratch("unread");
+    let (calendar, path) = appointment_alone("unread");
+    let tasks = preparation_of("unread");
+    let uid = "unread-dentist";
+    let named = calendar.dir.join("1765960000-77.ics");
+    let _ = std::fs::remove_file(&path);
+    for (k, file) in [&path, &named].into_iter().enumerate() {
+        let dir = dir.join(k.to_string());
+        let mut memory = Memory::load(&dir.join("desk.json"));
+        let mut look = || pass_here(&dir, "desk", &BOTH, &calendar, &tasks, crate::moves::Pull::default(), &mut memory).done.iter().map(|d| d.act.act.clone()).collect::<Vec<_>>();
+        let text = visit(uid, "2026-11-25T13:00", "2026-11-23T08:00");
+        crate::vdir::write_item(file, &text).unwrap();
+        assert!(look().is_empty());
+        for broken in [&[0xff_u8, 0xfe, 0x00][..], &text.as_bytes()[..60], b""] {
+            std::fs::write(file, broken).unwrap();
+            assert!(look().is_empty() && look().is_empty(), "there, not read");
+            assert!(status(&tasks, "unread-go").is_open());
+        }
+        crate::vdir::write_item(file, &text).unwrap();
+        assert!(look().is_empty());
+        std::fs::remove_file(file).unwrap();
+        assert_eq!(look(), ["unprepared", "unprepared"], "removed");
+        crate::vdir::write_item(file, &text).unwrap();
+        assert_eq!(look(), ["prepared-again", "prepared-again"]);
+        std::fs::remove_file(file).unwrap();
+    }
+    for gone in [&calendar.dir, &tasks.dir, &dir] {
+        let _ = std::fs::remove_dir_all(gone);
+    }
+}
+
 /// The times a series no longer holds, by their names: left out in its own
 /// clock, in UTC, by the day; cancelled by a changed time; a time moved stands.
 #[test]
@@ -1336,4 +1514,30 @@ fn what_prepares_an_appointment_is_not_negotiable_while_tied() {
     look(&both, "desk", &mut desk);
     assert_eq!(mark("form"), (true, false), "the person's own mark");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An appointment moved, put back by Undo with its file's stamp of before, moved and put back
+/// again, a pass after each: four moves, each one of its own, so what follows it follows each.
+#[test]
+fn an_appointment_moved_and_undone_twice_moves_four_times() {
+    let (calendar, path) = appointment_alone("four-moves");
+    let uid = "four-moves-dentist";
+    let of = format!("{}/{}", calendar.account, calendar.id);
+    let put = |from: &str, stamp: &str| {
+        crate::vdir::write_item(&path, &visit(uid, from, stamp)).unwrap();
+        objects::of_event(&crate::agenda::event_refs_of(std::slice::from_ref(&calendar)).into_iter().find(|e| e.uid == uid).unwrap(), &of)
+    };
+    let (here, there) = ("2026-11-25T13:00", "2026-11-26T13:00");
+    let mut mark = objects::Mark::of(&put(here, "2026-11-22T07:00"), true);
+    let start = noon().timestamp().as_second();
+    let mut acts = std::collections::BTreeSet::new();
+    for (k, (from, stamp)) in [(there, "2026-11-22T10:00"), (here, "2026-11-22T07:00"), (there, "2026-11-22T10:30"), (here, "2026-11-22T07:00")].into_iter().enumerate() {
+        let item = put(from, stamp);
+        let moment = objects::Moment { now: start + k as i64 * 60, today: noon().date(), zone: noon().time_zone().clone() };
+        let moves: Vec<_> = objects::event_happened(&item, Some(&mark), &moment).into_iter().filter(|h| h.event == "moves").collect();
+        assert_eq!(moves.len(), 1, "{from} {stamp}");
+        acts.extend(moves.into_iter().map(|h| (h.object, h.at)));
+        mark = objects::Mark::of(&item, true);
+    }
+    assert_eq!(acts.len(), 4, "{acts:?}");
 }

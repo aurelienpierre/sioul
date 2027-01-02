@@ -190,6 +190,8 @@ mod android {
     /// application's Context, never released; called once.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn sioul_android_init_reader(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) -> bool {
+        // A panic here: its words cleared before any log, as in Sioul's other processes.
+        sioul_core::crashlog::hook_panics_said();
         // SAFETY: as the caller promises.
         // Tried again at the next read when it fails (review 18 R18-9): main.cpp keeps only a success.
         match unsafe { sioul_sync::android::init_for_a_read(vm, context) } {

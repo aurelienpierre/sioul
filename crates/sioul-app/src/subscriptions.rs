@@ -224,6 +224,11 @@ pub(crate) fn refresh_all(qt: &QtThread, shared: &Arc<Shared>, part: crate::refr
                 None => std::thread::sleep(std::time::Duration::from_millis(200)),
             }
         };
+        // Passed over: their servers asked to come back later.
+        let waiting = crate::backend::config_read().map_or(0, |config| subscribed::waiting(&config, jiff::Timestamp::now().as_second()));
+        if waiting > 0 {
+            part.left_out(crate::backend::say("refresh-subscriptions-wait", &[("n", waiting.to_string())]));
+        }
         let done = round(&running.0, Which::All);
         drop(running);
         let kept = done.iter().filter(|(_, taken)| matches!(taken, Taken::Kept(_))).count();

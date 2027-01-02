@@ -167,6 +167,12 @@ const TRIP_STOPS: usize = 8;
 /// The most orders of a trip's stops tried against the day, the shortest first.
 const TRIP_ORDERS: usize = 120;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times a step's hours were worked out (`openings_in`), for the tests.
+    static OPENINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A step of today, as the day orders it.
 #[derive(Debug, Clone)]
 struct Step<'a> {
@@ -762,7 +768,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // the same way. A run that would cross something kept, or reach before
     // now, is laid as any step is.
     for event in &timed {
-        if event.start >= next_midnight {
+        // Declined: no appointment to prepare.
+        if event.start >= next_midnight || event.declined {
             continue;
         }
         // Tied to one time of a repeating event, that time alone.
@@ -907,12 +914,21 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             chores.remove(uid);
         }
     }
+    // What the plan laid before them (`Planned::before_chores`), and what of the day it waits for.
+    let mut sooner: BTreeSet<&str> = others.iter().filter(|s| s.planned.before_chores).map(|s| s.task.uid.as_str()).collect();
+    let mut front: Vec<&str> = sooner.iter().copied().collect();
+    while let Some(uid) = front.pop() {
+        front.extend(waits_of[uid].iter().filter_map(|w| waits_of.get_key_value(w.as_str())).map(|(w, _)| *w).filter(|w| !by_hours.contains(w) && sooner.insert(w)));
+    }
+    let (before_chores, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| sooner.contains(s.task.uid.as_str()));
     let (chores, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| chores.contains(s.task.uid.as_str()));
     // When a step may be laid, as things stand; None when it waits for a step not laid that day, or
     // has no hours. `with`: the steps it follows at once, at the same place, with no pause.
     // `beyond`: on the way of something outside the person's hours, where an errand of theirs may go,
     // never one of work.
     let openings_in = |step: &Step, laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], joined: Option<i64>, with: &[&str], beyond: bool| -> Option<Openings> {
+        #[cfg(test)]
+        OPENINGS.with(|n| n.set(n.get() + 1));
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
         // day: what the plan gives an earlier day is done by then).
@@ -1007,7 +1023,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // back for later is gathered with none.
     let stop_of = |step: &Step| if settings.later.contains(&step.task.uid) { String::new() } else { step.planned.stop.clone() };
     let at_hand = |step: &Step| is_today && !step.planned.errand.is_empty() && (step.task.status == crate::tasks::Status::InProcess || here.contains(stop_of(step).as_str()));
-    let list: Vec<Step> = by_hour.into_iter().chain(spread_out(chores)).chain(spread_out(others)).collect();
+    let list: Vec<Step> = by_hour.into_iter().chain(spread_out(before_chores)).chain(spread_out(chores)).chain(spread_out(others)).collect();
     let (now_there, list): (Vec<Step>, Vec<Step>) = list.into_iter().partition(|s| at_hand(s) && !s.planned.waits_for.iter().any(|w| of_the_day.contains(w.as_str()) && !laid.contains_key(w.as_str())));
     let list: Vec<Step> = now_there.into_iter().chain(list).collect();
     let mut list = crate::itinerary::gather(list, &stop_of, |a, b| a.planned.waits_for.contains(&b.task.uid));
@@ -1124,6 +1140,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
             if let Some(at) = hour_of(step.task, step.planned) {
                 out.latest = Some(out.latest.unwrap_or(i64::MAX).min(at - out.whole - length));
+            }
+            // No start left: the steps after it have none to add.
+            if out.allowed.is_empty() {
+                return None;
             }
             out.waived |= open.waived;
             out.whole += length;
@@ -1266,6 +1286,12 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                         }
                     }
                 }
+                // The room against the thing it hangs on: a trip longer than it is not tried there.
+                let room = hook.as_ref().map(|hook| {
+                    let (held, free) = (&places[hook.of], anywhere(&around));
+                    let sides = free.iter().filter(|&&(a, b)| if hook.after { a <= held.end && held.end < b } else { a < held.start && held.start <= b });
+                    sides.map(|&(a, b)| if hook.after { b - held.end } else { held.start - a }).max().unwrap_or(0)
+                });
                 let mut trip: Vec<&Stop> = vec![&first];
                 for stop in &later {
                     let points: Vec<Point> = trip.iter().filter_map(|s| s.point).collect();
@@ -1292,6 +1318,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                         let placed = match &hook {
                             Some(hook) => {
                                 let legs = (way(from, one.point), way(last.point, to));
+                                let long = legs.0 + legs.1 + steps.iter().map(|(s, gap)| gap + i64::from(s.minutes) * 60).sum::<i64>();
+                                if room.is_some_and(|room| long > room) {
+                                    continue;
+                                }
                                 hung_at(&steps, legs, (&places[hook.of], hook.after), &laid, &around, &heavy_laid).map(|at| (at, legs))
                             }
                             None => {
@@ -2373,6 +2403,23 @@ mod tests {
         assert_eq!(blocks[..3], [block("margin", "south", 900, 925), block("task", "south", 925, 940), block("margin", "south", 940, 980)]);
     }
 
+    /// A full day of errands that go together nowhere: the orders of a trip too long for the gap it
+    /// would hang in are passed over without working out each step's hours.
+    #[test]
+    fn a_trip_too_long_for_its_gap_is_not_tried_in_every_order() {
+        let places: Vec<(String, f64)> = (0..6).map(|k| (format!("Shop {k}"), 2.0 + f64::from(k) * 0.3)).chain((0..8).map(|k| (format!("Visit {k}"), 3.0 + f64::from(k) * 0.1))).collect();
+        let places: Vec<(&str, f64)> = places.iter().map(|(name, km)| (name.as_str(), *km)).collect();
+        let events: Vec<Occurrence> = (0..8)
+            .map(|k| Occurrence { uid: format!("visit-{k}"), key: format!("visit-{k}"), ..appointment(&format!("2026-10-05T{:02}:00", 9 + k), &format!("2026-10-05T{:02}:20", 9 + k), &format!("Visit {k}")) })
+            .collect();
+        let tasks: Vec<Task> = (0..6).map(|k| Task { due: "2026-10-05".into(), ..errand(&format!("shop-{k}"), 30, &format!("Shop {k}")) }).collect();
+        OPENINGS.with(|n| n.set(0));
+        let (_, _, view) = with_ways("2026-10-05T08:00", ("09:00", "17:00"), &places, &events, &tasks);
+        let asked = OPENINGS.with(std::cell::Cell::get);
+        assert!(asked > 0 && asked < 3000, "{asked}");
+        assert!(tasks.iter().all(|t| view.unlaid.contains(&t.uid) || view.blocks.iter().any(|b| b.key == t.uid)), "none is lost");
+    }
+
     /// Errands on one road make one trip, by the shortest way, whatever the plan's order.
     #[test]
     fn errands_on_one_road_make_one_trip() {
@@ -2619,6 +2666,9 @@ mod tests {
         for (from, to) in around.into_iter().flatten() {
             assert!(to <= workshop.start || from >= workshop.end, "never over the workshop: {from}–{to}");
         }
+        // Declined: no appointment to leave for, its steps laid as any step.
+        let declined = laid(&[Occurrence { declined: true, ..doctor.clone() }]);
+        assert!(declined.iter().all(Option::is_some) && declined[0] != Some((t("2026-10-06T12:55"), t("2026-10-06T13:15"))), "{declined:?}");
         // Something kept across it (another appointment at 13:00): laid as any step, never over it.
         let call = Occurrence { key: "call.ics".into(), uid: "call".into(), summary: "Call".into(), start: t("2026-10-06T13:00"), end: t("2026-10-06T13:10"), ..Occurrence::default() };
         let both = [doctor.clone(), call.clone()];

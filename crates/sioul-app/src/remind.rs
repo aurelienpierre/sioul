@@ -284,8 +284,9 @@ pub(crate) fn of_event(key: &str, start: i64) -> String {
     }
     // A whole day is reminded the working day before only: nothing to say or choose here. A
     // child's event reminds nobody itself: whoever takes it is reminded by their stand-in (part 3).
-    // Another person's own agenda reminds you of nothing (`reminders`): nothing to say or choose either.
-    let Some(event) = found.iter().find(|o| o.start == start && !o.all_day && !o.child && !o.another_persons()) else { return String::new() };
+    // Another person's own agenda reminds you of nothing (`reminders`): nothing to say or choose
+    // either, but a reminder set by hand there, which tells.
+    let Some(event) = found.iter().find(|o| o.start == start && !o.all_day && !o.child && (!o.another_persons() || reminders::set_by_hand(o))) else { return String::new() };
     let config = load_config();
     let line = match reminders::before_at(event, config.reminders.before_event).and_then(|at| jiff::Timestamp::from_second(at).ok()) {
         Some(at) => {
@@ -304,7 +305,9 @@ pub(crate) fn of_event(key: &str, start: i64) -> String {
 /// longer remind you (an older Sioul told their events), and, on a device
 /// that told reminders before, an event that leaves you free gets none by
 /// itself. Marked told in the state folder (`told-whose-reminds`), whatever
-/// there was to say.
+/// there was to say. The agendas whose server says they are someone else's
+/// count as theirs since a later Sioul: said once too, with the way back,
+/// under a mark of their own (`told-server-owner-reminds`).
 pub(crate) fn tell_once_since_whose(qt: &QtThread) {
     if let Some(line) = once_since_whose(&load_config()) {
         crate::backend::set_status(qt, line);
@@ -314,19 +317,35 @@ pub(crate) fn tell_once_since_whose(qt: &QtThread) {
 /// What `tell_once_since_whose` says, once on this device: None when it was
 /// said before or there is nothing to say; marked told either way.
 fn once_since_whose(config: &sioul_core::config::Config) -> Option<String> {
-    let mark = sioul_core::config::state_dir().join("told-whose-reminds");
-    if mark.present() {
+    use sioul_core::agendas::OwnerFrom;
+    let [said, server] = ["told-whose-reminds", "told-server-owner-reminds"].map(|name| sioul_core::config::state_dir().join(name));
+    // Settings that can't be read for now say nothing of whose each agenda is: at the next start.
+    if (said.present() && server.present()) || config.unread {
         return None;
     }
     let told_before = reminders::told_dir().present_dir();
-    let names: Vec<String> = sioul_core::agendas::all(config).into_iter().filter(|a| a.events && a.whose.another_person()).map(|a| a.name).collect();
+    let agendas = sioul_core::agendas::all(config);
+    let names = |from_server: bool| -> Option<String> {
+        let names: Vec<&str> = agendas.iter().filter(|a| a.events && a.whose.another_person() && (a.owner_from == OwnerFrom::Server) == from_server).map(|a| a.name.as_str()).collect();
+        (!names.is_empty()).then(|| names.join(", "))
+    };
+    let mut lines = Vec::new();
     let _ = crate::files::create_dir_all(sioul_core::config::state_dir());
-    let _ = crate::files::write(&mark, "");
-    match (names.is_empty(), told_before) {
-        (false, _) => Some(say("reminders-update-theirs", &[("agendas", names.join(", "))])),
-        (true, true) => Some(say("reminders-update-free", &[])),
-        (true, false) => None,
+    if !said.present() {
+        match names(false) {
+            Some(agendas) => lines.push(say("reminders-update-theirs", &[("agendas", agendas)])),
+            None if told_before => lines.push(say("reminders-update-free", &[])),
+            None => {}
+        }
+        let _ = crate::files::write(&said, "");
     }
+    if !server.present() {
+        if let Some(agendas) = names(true) {
+            lines.push(say("reminders-update-server", &[("agendas", agendas)]));
+        }
+        let _ = crate::files::write(&server, "");
+    }
+    (!lines.is_empty()).then(|| lines.join(" "))
 }
 
 /// An event's own reminder changed from its details, for every time it
@@ -773,7 +792,17 @@ mod tests {
         let said = once_since_whose(&config).unwrap_or_default();
         assert!(said.contains("Kim's lessons, update test"), "{said}");
         assert_eq!(once_since_whose(&config), None, "once");
+        // One its server says is someone else's, on a device where the first notice was given.
+        let later = sioul_core::config::state_dir().join("told-server-owner-reminds");
+        let _ = std::fs::remove_file(&later);
+        vdir::State { owned: Some(false), ..vdir::State::load(&calendar.state_path()) }.save(&calendar.state_path()).unwrap();
+        let unsaid = sioul_core::config::Config::default();
+        assert_eq!(once_since_whose(&sioul_core::config::Config { unread: true, ..unsaid.clone() }), None, "settings that can't be read: said later");
+        let said = once_since_whose(&unsaid).unwrap_or_default();
+        assert!(said.contains("Kim's lessons, update test") && said.contains("Whose it is"), "{said}");
+        assert_eq!(once_since_whose(&unsaid), None, "once");
         let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_file(&later);
         let _ = std::fs::remove_file(&mark);
     }
 

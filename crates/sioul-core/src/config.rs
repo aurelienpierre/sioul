@@ -23,6 +23,10 @@ pub const KEY_CATALOG_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/confi
 
 #[derive(Debug, Default, Clone, Deserialize)]
 pub struct Config {
+    /// Settings that are there and could not be read: everything below is unknown, not unsaid
+    /// (`agendas::read_config`).
+    #[serde(skip)]
+    pub unread: bool,
     /// The language of what Sioul says ("fr", "en"); the session's language if unset.
     pub language: Option<String>,
     /// Mail's topics (`[[topic]]`, docs/topics.md): standing parts of life, a quiet word on a message.

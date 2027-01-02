@@ -974,6 +974,11 @@ pub fn told_to_wait(id: &str, subscription: &Subscription, now: i64) -> bool {
     state.address == address_of(&subscription.url) && now >= state.tried && now < state.not_before
 }
 
+/// How many calendars "Refresh everything" passes over so, for it to say them.
+pub fn waiting(config: &Config, now: i64) -> usize {
+    config.agenda.subscriptions.iter().filter(|(id, s)| !s.unread && told_to_wait(id, s, now)).count()
+}
+
 /// Whether a calendar is to be read now: never read from this address
 /// here; when Sioul opens (`opening`), unless read in the last ten minutes;
 /// else once its time has come (`every`), and `at_least` seconds after the

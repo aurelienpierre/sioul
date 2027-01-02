@@ -5404,7 +5404,7 @@ mod tests {
         assert!(chosen.extensions.busy_for("school", "lessons", busy_default(&collection, &chosen, false)), "a choice the person made is honoured");
         for lang in ["en", "fr"] {
             let words = sioul_core::i18n::Translator::new(lang);
-            for key in ["extension-agenda-whose", "extension-agenda-whose-person", "extension-agenda-theirs", "event-remind-usual-free", "reminders-update-theirs", "reminders-update-free"] {
+            for key in ["extension-agenda-whose", "extension-agenda-whose-person", "extension-agenda-theirs", "event-remind-usual-free", "reminders-update-theirs", "reminders-update-server", "reminders-update-free"] {
                 assert!(words.own(key).is_some(), "{lang}: {key}");
             }
         }

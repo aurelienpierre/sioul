@@ -195,4 +195,15 @@ mod tests {
         assert!(run.find("outside::listen()").is_some_and(|l| l < begun), "after the hand-over");
         assert!(run.rfind("crash::finish()").is_some_and(|f| f > run.find("app.exec()").unwrap()), "finished after the window closed");
     }
+
+    /// Each process Android starts clears a panic's words before any log, the one that only reads
+    /// for another app too.
+    #[test]
+    fn every_android_process_clears_a_panic_s_words_first() {
+        for (source, name) in [(include_str!("lib.rs"), "fn sioul_android_init("), (include_str!("door.rs"), "fn sioul_android_init_reader(")] {
+            let body = &source[source.find(name).expect(name)..];
+            let hook = body.find("crashlog::hook_panics_said();").expect("the hook");
+            assert!(body.find("sioul_sync::android::init").is_some_and(|init| hook < init), "{name}: before all else");
+        }
+    }
 }

@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Domaine, in a full list's head (ViewHead.qml; docs/areas.md, "A full list
-// never follows the hours"): the three areas as checkboxes, every one
+// never follows the hours"): the four areas as checkboxes, every one
 // ticked as the list's usual state, at any hour; then « Selon vos heures »,
 // unticked unless you tick it, which gives the choice back to the hours. Its
 // name at rest, its value once you tick fewer (« Travail · Démarches »), «
@@ -23,7 +23,7 @@ FilterDrop {
     // "projects", "budgets"); "" when the page keeps it.
     property string view: ""
 
-    // The three areas now ticked, as written ("work+leisure").
+    // The four areas now ticked, as written ("work+leisure").
     signal ticked(string areas)
     // « Selon vos heures » ticked or not.
     signal hoursTicked(bool on)

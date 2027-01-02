@@ -1956,6 +1956,26 @@ pub(crate) fn put_back_said(file: &str, stamp: &str) -> String {
     say("share-put-back-done", &[("file", share::shown(file).to_string()), ("when", kept)])
 }
 
+/// What the sharing says does not work, filed by one at a time: an exchange still ending when the sharing
+/// is stopped files nothing after `stop` closed it all. Taken last, after `BUSY` and `HERE`.
+static FILING: Mutex<()> = Mutex::new(());
+
+/// `file` run while this device still shares the folder `folder`, which `stop` can't end meanwhile.
+pub(crate) fn while_shared(state: &std::path::Path, folder: Option<&std::path::Path>, file: impl FnOnce()) {
+    let _filing = FILING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if folder.is_some() && share::Here::load(state).folder_path().as_deref() == folder {
+        file();
+    }
+}
+
+/// The problems of a sharing stopped before this Sioul closed them by itself: closed, when nothing is shared here.
+fn close_what_was_left(issues: &sioul_core::issues::Issues) {
+    let _filing = FILING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if share::Here::load(&state_dir()).folder_path().is_none() {
+        crate::issues::sharing_stopped(issues);
+    }
+}
+
 /// Stops sharing here: the key forgotten, the folder left as it is for the others.
 pub(crate) fn stop(hours: &crate::hours::Hours, issues: &sioul_core::issues::Issues) -> String {
     // Between two exchanges: one running never writes its memory back after.
@@ -2000,6 +2020,7 @@ pub(crate) fn stop(hours: &crate::hours::Hours, issues: &sioul_core::issues::Iss
         // its files' part (an older Sioul's files.json, the base and its changes) and what the last
         // exchange wrote, noted (`share::journal`), all of this sharing alone; the memory last.
         share::forget_memory(&memory_path());
+        let _filing = FILING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         crate::issues::sharing_stopped(issues);
         here.save(&state).err().unwrap_or_default()
     })
@@ -3486,12 +3507,14 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
             said.push("share-files-unreadable".into());
         }
         once_each(&mut said);
-        remember(&said, now.as_second());
-        crate::issues::exchange(&shared.issues, &said);
-        crate::issues::link(&shared.issues, &memory_path());
-        if let Ok(mut last) = LAST.lock() {
-            *last = Some((now.as_second(), said));
-        }
+        while_shared(&state_dir(), here.folder_path().as_deref(), || {
+            remember(&said, now.as_second());
+            crate::issues::exchange(&shared.issues, &said);
+            crate::issues::link(&shared.issues, &memory_path());
+            if let Ok(mut last) = LAST.lock() {
+                *last = Some((now.as_second(), said));
+            }
+        });
         // Accounts come with another device's settings: their syncs start (asking
         // their passwords, which never travel).
         if accounts {
@@ -3592,6 +3615,7 @@ fn start_worker(qt: &QtThread, shared: &Arc<Shared>) {
 /// the next ones.
 fn worker() {
     let Some((qt, shared)) = WORKER.get() else { return };
+    close_what_was_left(&shared.issues);
     loop {
         {
             let mut soon = SOON.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -4814,6 +4838,31 @@ mod tests {
         let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
         let body = source.split("pub(crate) fn stop(hours: &crate::hours::Hours, issues: &sioul_core::issues::Issues) -> String {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         assert!(body.contains("share::forget_memory(&memory_path());"), "its files taken out: {body}");
+    }
+
+    /// An exchange that ends after the sharing was stopped, or moved to another folder, files nothing.
+    #[test]
+    fn an_exchange_that_ends_after_the_stop_files_nothing() {
+        let state = std::env::temp_dir().join(format!("sioul-while-shared-{}", std::process::id()));
+        std::fs::create_dir_all(&state).unwrap();
+        let exchanged = std::path::PathBuf::from("/stand-in/shared");
+        let filed = |folder: Option<&str>| {
+            share::Here { folder: folder.map(str::to_string), ..share::Here::load(&state) }.save(&state).unwrap();
+            let mut ran = false;
+            while_shared(&state, Some(&exchanged), || ran = true);
+            ran
+        };
+        assert_eq!([Some("/stand-in/shared"), None, Some("/stand-in/other")].map(filed), [true, false, false]);
+        let _ = std::fs::remove_dir_all(&state);
+        // Every filing goes through it, and `stop` closes and saves under the same lock.
+        let source = include_str!("share.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let guarded = source.split("        while_shared(&state_dir(), here.folder_path().as_deref(), || {").nth(1).and_then(|rest| rest.split("\n        });").next()).unwrap();
+        for filing in ["crate::issues::exchange(", "crate::issues::link("] {
+            assert!(source.matches(filing).count() == 1 && guarded.contains(filing), "{filing}");
+        }
+        let stop = source.split("pub(crate) fn stop(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (before, after) = stop.split_once("FILING.lock()").unwrap();
+        assert!(!before.contains("sharing_stopped(") && after.contains("sharing_stopped(") && after.contains("here.save("));
     }
 
     /// Format-4 design §6.2 item 6: the days' file that does not read is said with its button,

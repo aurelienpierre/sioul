@@ -130,14 +130,17 @@ pub struct Appointment {
 }
 
 /// Every event, by its UID, as the plan knows appointments (`plan::Settings::appointments`).
+/// One kept in several calendars is cancelled only when no copy of it stands.
 pub fn appointments_of(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String, Appointment> {
-    events
-        .iter()
-        .map(|e| {
-            let day = (e.start > 0).then(|| jiff::Timestamp::from_second(e.start).ok()).flatten().map(|t| t.to_zoned(zone.clone()).date());
-            (e.uid.clone(), Appointment { day, cancelled: e.cancelled, recurring: e.recurring, start: e.start, end: e.end, all_day: e.all_day })
-        })
-        .collect()
+    let mut all: BTreeMap<String, Appointment> = BTreeMap::new();
+    for e in events {
+        if e.cancelled && all.get(&e.uid).is_some_and(|known| !known.cancelled) {
+            continue;
+        }
+        let day = (e.start > 0).then(|| jiff::Timestamp::from_second(e.start).ok()).flatten().map(|t| t.to_zoned(zone.clone()).date());
+        all.insert(e.uid.clone(), Appointment { day, cancelled: e.cancelled, recurring: e.recurring, start: e.start, end: e.end, all_day: e.all_day });
+    }
+    all
 }
 
 /// The appointments there are, as the plan parks what prepares one gone:
@@ -145,9 +148,19 @@ pub fn appointments_of(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String,
 /// which are still here and park nothing (`switched_off_events`). A copy the
 /// pages show wins over one of an account switched off. The date follows
 /// the pages' events alone (`upkeep`): a copy left in an account switched
-/// off never moves it.
+/// off never moves it. One you declined is no appointment of yours: what
+/// prepares it is parked as a cancelled one's, and nothing is set aside.
 pub fn appointments_here(events: &[EventRef], zone: &TimeZone) -> BTreeMap<String, Appointment> {
     let mut all = appointments_of(events, zone);
+    let own = agenda::own_addresses();
+    for event in events.iter().filter(|e| e.declined(&own)) {
+        // In another calendar too, where it stands without that answer: kept.
+        if !events.iter().any(|e| e.uid == event.uid && !e.cancelled && !e.declined(&own))
+            && let Some(appointment) = all.get_mut(&event.uid)
+        {
+            appointment.cancelled = true;
+        }
+    }
     for (uid, appointment) in appointments_of(&switched_off_events(zone), zone) {
         all.entry(uid).or_insert(appointment);
     }
@@ -1279,9 +1292,10 @@ pub fn cancelling_time(tasks: &[Task], event: &EventRef, rid: Option<&str>, at: 
         }
         None => preparations_of(tasks, event),
     };
+    let text = crate::files::read_to_string(&event.key).ok().filter(|_| event.recurring);
     for preparation in preparations.into_iter().filter(|t| t.status.is_open() && !t.after) {
         // The end its mark keeps: the appointment's, or its own time's.
-        let end = match time_end(event, &preparation.occurrence, zone) {
+        let end = match time_end(event, &text, &preparation.occurrence, zone) {
             Some(end) if end <= at => continue,
             Some(end) => end,
             None if event.end > 0 && !event.recurring => event.end,
@@ -1336,10 +1350,14 @@ pub fn cancelling_time(tasks: &[Task], event: &EventRef, rid: Option<&str>, at: 
     (written, waiting)
 }
 
-/// When the time `rid` of a repeating event ends, as its series has it
-/// (Unix seconds); none for "" (the whole event) or a name that does not read.
-fn time_end(event: &EventRef, rid: &str, zone: &TimeZone) -> Option<i64> {
+/// When the time `rid` of a repeating event ends (Unix seconds): where it is
+/// now, cancelled or not, as its file's `text` says; left out of it, as its name
+/// has it. None for "" (the whole event) or a name that does not read.
+fn time_end(event: &EventRef, text: &Option<String>, rid: &str, zone: &TimeZone) -> Option<i64> {
     let (start, _) = agenda::rid_instant(rid, zone)?;
+    if let Some(moved) = text.as_ref().and_then(|t| agenda::turn_named(t, rid, zone)) {
+        return Some(moved.end);
+    }
     Some(start + (event.end - event.start).max(0))
 }
 
@@ -1354,6 +1372,7 @@ pub fn times_back(tasks: &[Task], event: &EventRef, rid: Option<&str>, out: &[St
         return Vec::new();
     }
     let with_it = |t: &Task| t.status == Status::Cancelled && t.cancelled_with && t.set_aside == event.uid && !t.brought_back;
+    let text = crate::files::read_to_string(&event.key).ok();
     let mut written = Vec::new();
     for task in tasks.iter().filter(|t| with_it(t) && !t.read_only) {
         // The task tied to the event, itself or above it: whose time it is.
@@ -1367,7 +1386,7 @@ pub fn times_back(tasks: &[Task], event: &EventRef, rid: Option<&str>, out: &[St
         }
         let time = top.occurrence.as_str();
         // Never an open step under a task done or set aside since.
-        if under_closed || rid.is_some_and(|rid| rid != time) || out.iter().any(|o| o == time) || time_end(event, time, zone).is_some_and(|end| end <= stamp) {
+        if under_closed || rid.is_some_and(|rid| rid != time) || out.iter().any(|o| o == time) || time_end(event, &text, time, zone).is_some_and(|end| end <= stamp) {
             continue;
         }
         let Some((text, fresh)) = crate::files::read_to_string(&task.key).ok().and_then(|t| tasks::task_of_text(&t, zone).map(|f| (t, f))).filter(|(_, fresh)| with_it(fresh)) else { continue };
@@ -2935,6 +2954,33 @@ mod tests {
         assert!(!appointments_here(&[], &zone).contains_key("away"));
         vdir::set_account_off("pairs-off-test", false);
         let _ = std::fs::remove_dir_all(&off);
+    }
+
+    /// One kept in two calendars is cancelled for the plan only when no copy stands, whichever is
+    /// read last. One you declined parks what prepares it; another guest's answer, your other
+    /// address declining your own meeting, or a series with a time of its own answer, do not.
+    #[test]
+    fn what_you_declined_is_no_appointment_to_prepare() {
+        let zone = zone();
+        let event = |uid: &str, more: &str| {
+            let text = read_event(uid, "20261103T130000Z").replace("SUMMARY:", &format!("{more}SUMMARY:"));
+            agenda::event_ref(&text, "/x.ics", &zone).unwrap()
+        };
+        let (stands, cancelled) = (event("two", ""), event("two", "STATUS:CANCELLED\r\n"));
+        for events in [[stands.clone(), cancelled.clone()], [cancelled.clone(), stands]] {
+            assert!(!appointments_of(&events, &zone)["two"].cancelled);
+        }
+        assert!(appointments_of(&[cancelled.clone(), cancelled], &zone)["two"].cancelled);
+        agenda::own_addresses_here(Some(&["you@example.org", "other@example.org"]));
+        let invited = |organizer: &str, who: &str, answer: &str| event("asked", &format!("ORGANIZER:mailto:{organizer}\r\nATTENDEE;PARTSTAT={answer}:mailto:{who}\r\n"));
+        let parked = |events: &[EventRef]| appointments_here(events, &zone)["asked"].cancelled;
+        let no = invited("camille@example.org", "You@example.org", "DECLINED");
+        assert!(parked(std::slice::from_ref(&no)));
+        assert!(!parked(&[invited("camille@example.org", "you@example.org", "ACCEPTED")]));
+        assert!(!parked(&[invited("camille@example.org", "sam@example.org", "DECLINED")]), "another guest");
+        assert!(!parked(&[invited("you@example.org", "other@example.org", "DECLINED")]), "your own meeting");
+        assert!(!parked(&[no, event("asked", "")]), "it stands in another calendar");
+        agenda::own_addresses_here(None);
     }
 
     /// What closes by itself (§7.5): an appointment over, on a calendar that

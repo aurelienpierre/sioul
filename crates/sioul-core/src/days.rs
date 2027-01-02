@@ -965,12 +965,33 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
 /// A task one of whose open steps (however deep) the plan lays or keeps is
 /// laid already: its next step is what the day shows, one next step (review
 /// 28 R28-8). A task that waits for an open task (`DEPENDS-ON`: « Rentrer »
-/// before « Sortir ») is not shown: the plan holds it back on purpose.
+/// after « Sortir ») is not shown while the day shows one it waits for,
+/// directly or through others: the plan holds it back on purpose. When the day
+/// shows none of them (someone else's, one of a later day), it is listed: nothing else would say it.
 pub fn not_laid(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task]) -> Vec<String> {
     let today = day.to_string();
-    let open: std::collections::BTreeSet<&str> = tasks.iter().filter(|t| t.status.is_open()).map(|t| t.uid.as_str()).collect();
-    let waits = |t: &crate::tasks::Task| t.depends_on().any(|r| open.contains(r.uid.as_str()));
-    unlaid_where(laid, tasks, |t| (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str())) && !waits(t))
+    let open: std::collections::BTreeMap<&str, &crate::tasks::Task> = tasks.iter().filter(|t| t.status.is_open()).map(|t| (t.uid.as_str(), t)).collect();
+    let of_today = |t: &crate::tasks::Task| t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str());
+    let waited = |t: &crate::tasks::Task| t.depends_on().filter_map(|r| open.get(r.uid.as_str()).copied()).collect::<Vec<_>>();
+    if !open.values().any(|t| of_today(t) && !waited(t).is_empty()) {
+        return unlaid_where(laid, tasks, of_today);
+    }
+    // What the day shows without this list, or by it as a task that waits for nothing.
+    let unshown: std::collections::BTreeSet<String> = unlaid_where(laid, tasks, |_| true).into_iter().collect();
+    let shown = |t: &crate::tasks::Task| !unshown.contains(&t.uid) || (of_today(t) && waited(t).is_empty());
+    let after_one_shown = |task: &crate::tasks::Task| {
+        let (mut front, mut seen) = (waited(task), std::collections::BTreeSet::from([task.uid.as_str()]));
+        while let Some(one) = front.pop() {
+            if shown(one) {
+                return true;
+            }
+            if seen.insert(one.uid.as_str()) {
+                front.extend(waited(one));
+            }
+        }
+        false
+    };
+    unlaid_where(laid, tasks, |t| of_today(t) && !after_one_shown(t))
 }
 
 /// The open tasks `wanted` that the day's layout neither lays nor keeps, nor
@@ -1362,6 +1383,35 @@ mod tests {
         assert_eq!(read_day(&state_of(&dir), &dir, day()), ("---\ndate: 2026-12-15\n---\n- ici\n".to_string(), false));
         assert!(dir.join("2026-12-15 (conflicts avec la banque).md").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A task of today that waits is left out while the day shows what it waits for, directly or
+    /// through another; when the day shows none of it (someone else's task, one of tomorrow, two that
+    /// wait for each other), it is listed, at no hour.
+    #[test]
+    fn a_task_of_today_that_waits_is_on_the_page_once() {
+        use crate::tasks::{Relation, Task};
+        let after = |uid: &str| vec![Relation { kind: "DEPENDS-ON".into(), uid: uid.into(), ..Default::default() }];
+        let task = |uid: &str, due: &str| Task { uid: uid.into(), due: due.into(), ..Task::default() };
+        let tasks = [
+            Task { not_yours: true, ..task("figures", "") },
+            Task { relations: after("figures"), ..task("send", "2026-12-15") },
+            Task { relations: after("send"), ..task("file", "2026-12-15") },
+            task("tomorrow", "2026-12-16"),
+            Task { relations: after("tomorrow"), ..task("early", "2026-12-15") },
+            task("out", ""),
+            Task { relations: after("out"), ..task("back", "2026-12-15") },
+            Task { relations: after("back"), ..task("rest", "2026-12-15") },
+            Task { relations: after("loop-b"), ..task("loop-a", "2026-12-15") },
+            Task { relations: after("loop-a"), ..task("loop-b", "2026-12-15") },
+        ];
+        let laid = crate::dayview::DayView { blocks: vec![crate::dayview::Block { kind: "task", key: "out".into(), ..Default::default() }], ..Default::default() };
+        assert_eq!(not_laid(day(), Some(&laid), &tasks), ["send", "file", "early", "loop-a", "loop-b"]);
+        let facts = of_the_day(day(), &jiff::tz::TimeZone::UTC, Some(&laid), &tasks, &Default::default());
+        assert!(facts.iter().any(|f| f.uid == "send" && f.at == 0 && f.dated_today), "{facts:?}");
+        // A day to come, nothing laid: the one that waits is left to the one it waits for.
+        let pair = [task("out", "2026-12-15"), Task { relations: after("out"), ..task("back", "2026-12-15") }];
+        assert_eq!(not_laid(day(), None, &pair), ["out"]);
     }
 
     /// TODO 15ed: what was asked before today and is still open stays on today's page, the oldest

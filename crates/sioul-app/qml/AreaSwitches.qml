@@ -23,7 +23,7 @@ Flow {
     readonly property var on: areas.value === "" ? [] : areas.value.split("+")
     // One switch a line, each as wide as this: for a table's column.
     property bool stacked: false
-    // The kinds offered, in their order: the three areas everywhere; a project's form
+    // The kinds offered, in their order: the four areas everywhere; a project's form
     // offers work, admin and personal (`projects::KINDS`, 12 December 2026).
     property var kinds: ["work", "admin", "household", "leisure"]
 

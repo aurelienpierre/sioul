@@ -4280,7 +4280,7 @@ area-work = Travail
 area-personal = Personnel
 project-field-area = À quoi il sert
 project-area-help = Les pages Projets et Temps le montrent à ces heures-là, et ses tâches y viennent sauf si elles disent les leurs. Personnel vient dans vos heures de démarches et de loisirs : votre temps à vous.
-project-area-unsaid = Rien de coché : il ne compte pour aucune d’elles, qu’il ait un client ou non. Les pages Projets et Temps ne le montrent que quand les trois domaines sont cochés (Tous les domaines), et ses tâches viennent selon ce qu’elles disent elles-mêmes.
+project-area-unsaid = Rien de coché : il ne compte pour aucune d’elles, qu’il ait un client ou non. Les pages Projets et Temps ne le montrent que quand les quatre domaines sont cochés (Tous les domaines), et ses tâches viennent selon ce qu’elles disent elles-mêmes.
 project-field-outcome = Une fois fini
 project-field-outcome-hint = Qu’est-ce qui doit être vrai une fois que c’est fini ?
 project-field-waiting-for = En attente de
@@ -5474,6 +5474,10 @@ refresh-subscriptions-kept = { $n ->
     [one] Un calendrier par son adresse n’a pas pu être lu : sa ligne dans Agenda ⚙ dit pourquoi.
    *[other] { $n } calendriers par leur adresse n’ont pas pu être lus : leurs lignes dans Agenda ⚙ disent pourquoi.
 }
+refresh-subscriptions-wait = { $n ->
+    [one] Un calendrier par son adresse n’a pas été lu : son serveur demande de revenir plus tard.
+   *[other] { $n } calendriers par leur adresse n’ont pas été lus : leurs serveurs demandent de revenir plus tard.
+}
 refresh-signed-out = { $n ->
     [one] Extension non connectée sur cet appareil, donc non actualisée : { $names }.
    *[other] Extensions non connectées sur cet appareil, donc non actualisées : { $names }.
@@ -6165,6 +6169,7 @@ event-remind = Rappel
 event-remind-usual = Comme d’habitude ({ $lead })
 event-remind-usual-free = Comme d’habitude : aucun (vous restez libre)
 reminders-update-theirs = Depuis cette version, les événements de { $agendas } ne vous rappellent rien : ils sont à une autre personne. Un événement à vous qui vous laisse libre n’a pas non plus de rappel de lui-même, sauf si vous en mettez un dans son Rappel.
+reminders-update-server = Depuis cette version, comme le dit leur serveur, ces agendas comptent comme ceux d’une autre personne : { $agendas }. Leurs événements ne vous rappellent rien, sauf un rappel que vous y avez mis. Si l’un d’eux est à vous, dites-le dans Agenda ⚙ ▸ Vos agendas, sur sa ligne, « À qui il est ».
 reminders-update-free = Depuis cette version, un événement qui vous laisse libre n’a pas de rappel de lui-même, sauf si vous en mettez un dans son Rappel.
 event-remind-none = Pas pour celui-ci
 event-remind-before = { $lead } avant

@@ -4252,7 +4252,7 @@ area-work = Work
 area-personal = Personal
 project-field-area = What it is for
 project-area-help = The Projects and Time pages show it in these hours, and its tasks come in them unless they say their own. Personal comes in your admin and leisure hours: your own time.
-project-area-unsaid = Nothing ticked: it counts as none of them, whether it has a client or not. The Projects and Time pages show it only when all three areas are ticked (All areas), and its tasks come by what they say themselves.
+project-area-unsaid = Nothing ticked: it counts as none of them, whether it has a client or not. The Projects and Time pages show it only when all four areas are ticked (All areas), and its tasks come by what they say themselves.
 project-field-outcome = When it is done
 project-field-outcome-hint = What should be true when this is done?
 project-field-waiting-for = Waiting for
@@ -5449,6 +5449,10 @@ refresh-subscriptions-kept = { $n ->
     [one] One calendar by its address could not be read: its line in Agenda ⚙ says why.
    *[other] { $n } calendars by their address could not be read: their lines in Agenda ⚙ say why.
 }
+refresh-subscriptions-wait = { $n ->
+    [one] One calendar by its address was not read: its server asked to come back later.
+   *[other] { $n } calendars by their address were not read: their servers asked to come back later.
+}
 refresh-signed-out = { $n ->
     [one] Extension not signed in on this device, so not refreshed: { $names }.
    *[other] Extensions not signed in on this device, so not refreshed: { $names }.
@@ -6140,6 +6144,7 @@ event-remind = Remind
 event-remind-usual = As usual ({ $lead })
 event-remind-usual-free = As usual: none (it leaves you free)
 reminders-update-theirs = Since this version, the events of { $agendas } remind you of nothing: they are another person's. An event of yours that leaves you free gets no reminder by itself either, unless you set one in its Remind.
+reminders-update-server = Since this version, these agendas count as another person's, as their server says: { $agendas }. Their events remind you of nothing, except a reminder you set on one. If one is yours, say so in Agenda ⚙ ▸ Your agendas, its row, “Whose it is”.
 reminders-update-free = Since this version, an event that leaves you free gets no reminder by itself, unless you set one in its Remind.
 event-remind-none = Not this one
 event-remind-before = { $lead } before

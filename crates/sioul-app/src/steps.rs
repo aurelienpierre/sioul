@@ -602,7 +602,7 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
         crate::sorting::fetched(&SORTING, &account.id, false);
     }
     let issues = crate::issues::begin("steps");
-    crate::issues::link(&issues, &crate::share::memory_path());
+    crate::share::while_shared(&sioul_core::config::state_dir(), crate::share::here().folder_path().as_deref(), || crate::issues::link(&issues, &crate::share::memory_path()));
     std::thread::scope(|scope| {
         for account in fetched_here(&config.accounts, &refused) {
             let (any, written, bytes, issues) = (&any, &written, &bytes, &issues);

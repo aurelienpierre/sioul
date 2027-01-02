@@ -2058,13 +2058,33 @@ msgctxt "column: Part"
 msgid "A bank's or a payment service's account lines, through an extension"
 msgstr "Les lignes de compte d’une banque ou d’un service de paiement, par une extension"
 
-#. heading
+#. item
+#: docs/guide/status.md:313
+msgid "**An appointment cancelled, and the tasks that prepare it**: one kept in two calendars counts as cancelled once neither copy stands, and an appointment whose file can't be read for a moment is not taken for a deleted one. Tried with stand-ins only."
+msgstr "**Un rendez-vous annulé et les tâches qui le préparent** : celui qui est gardé dans deux calendriers compte comme annulé quand aucune des deux copies ne tient plus, et celui dont le fichier ne peut pas être lu un instant n’est pas pris pour supprimé. Essayé avec des doublures seulement."
+
+#. item
 #: docs/guide/status.md:314
+msgid "**A task with a date goes before the chores without one**, in the hours they share, once its last day to start has come, or when they would make it late ([Tasks](tasks.md)). Tried with stand-ins only."
+msgstr "**Une tâche qui a une date passe avant les tâches ménagères qui n’en ont pas**, dans les heures qu’elles partagent, quand son dernier jour pour commencer est venu, ou quand elles la mettraient en retard ([Tâches](tasks.md)). Essayé avec des doublures seulement."
+
+#. item
+#: docs/guide/status.md:315
+msgid "**A reminder you set on an event** comes whoever's agenda the event is in, and the agendas that now count as someone else's are named once, with the way back ([Agenda](agenda.md#several-agendas)). Tried with stand-ins only."
+msgstr "**Un rappel que vous mettez sur un événement** vient, à qui que soit l’agenda de cet événement, et les agendas qui comptent désormais comme ceux de quelqu’un d’autre sont nommés une fois, avec le moyen de revenir en arrière ([Agenda](agenda.md#several-agendas)). Essayé avec des doublures seulement."
+
+#. item
+#: docs/guide/status.md:316
+msgid "**Settings that can't be read when Sioul starts** hide the titles of events outside the window and keep every agenda from being written, until they can be read. Tried with stand-ins only."
+msgstr "**Des réglages qui ne peuvent pas être lus au démarrage de Sioul** cachent les titres des événements hors de la fenêtre et empêchent d’écrire dans tout agenda, jusqu’à ce qu’ils puissent être lus. Essayé avec des doublures seulement."
+
+#. heading
+#: docs/guide/status.md:318
 msgid "Not built"
 msgstr "Pas construit"
 
 #. paragraph
-#: docs/guide/status.md:316
+#: docs/guide/status.md:320
 msgid "Among what people ask for most, not in main: quotes, bank statements read from their PDF files, currency conversion, France's accounting reports, electronic invoices sent through an approved platform (needed in France before September 2027), sending mail later, exporting `.ics` files, changing the title or place of one time of a repeating event, a contact's photo changed in Sioul, Microsoft's calendars and contacts, filing a site's page into a project, a task split into steps by AI, the AI companion, iPhone and iPad. Each with its reasons: [the roadmap](../dev/roadmap.md)."
 msgstr "Parmi ce qu’on demande le plus, pas dans main : les devis, les relevés bancaires lus dans leurs PDF, la conversion des devises, les états comptables français, les factures électroniques envoyées par une plateforme agréée (nécessaires en France avant septembre 2027), l’envoi différé d’un courriel, l’export de fichiers `.ics`, le changement du titre ou du lieu d’une seule occurrence d’un événement répété, la photo d’un contact changée dans Sioul, les agendas et les contacts de Microsoft, le classement de la page d’un site dans un projet, une tâche découpée en étapes par l’IA, le compagnon d’IA, l’iPhone et l’iPad. Chacun avec ses raisons : [la feuille de route](../dev/roadmap.md) (en anglais)."
 

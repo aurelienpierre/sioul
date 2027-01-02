@@ -91,6 +91,9 @@ pub struct Item {
     /// An event: its file, where its times to come are read (`event_happened`,
     /// "a time of it comes"); outside its digest.
     pub source: String,
+    /// An event kept in several calendars (`one_of_each`): the files of its
+    /// other copies that are not cancelled; outside its digest.
+    pub copies: Vec<String>,
     /// A task tied to one time of a repeating event, open or set aside: that
     /// event's address; outside its digest. The events some task waits on
     /// so are those whose times left out are read (`Memory`, `Mark::out`).
@@ -789,6 +792,65 @@ pub fn events_here() -> Vec<Item> {
         .collect()
 }
 
+/// `items` with each event once: one kept in several calendars (a shared
+/// agenda, another account) is one appointment, cancelled when no copy of it
+/// stands. Read from the copy that stands, the last changed of them, then the
+/// first by its calendar; the files of the others that stand in `Item::copies`.
+pub fn one_of_each(items: &[Item]) -> std::borrow::Cow<'_, [Item]> {
+    let mut copies: BTreeMap<&str, Vec<&Item>> = BTreeMap::new();
+    for item in items.iter().filter(|i| i.kind == "event") {
+        copies.entry(&item.address).or_default().push(item);
+    }
+    copies.retain(|_, all| all.len() > 1);
+    if copies.is_empty() {
+        return std::borrow::Cow::Borrowed(items);
+    }
+    let mut out = Vec::new();
+    for item in items {
+        if item.kind != "event" {
+            out.push(item.clone());
+            continue;
+        }
+        match copies.get_mut(item.address.as_str()) {
+            None => out.push(item.clone()),
+            // Taken whole at its first copy, empty at the next ones.
+            Some(all) if !all.is_empty() => {
+                all.sort_by(|a, b| (a.cancelled, -a.modified, &a.list, &a.source).cmp(&(b.cancelled, -b.modified, &b.list, &b.source)));
+                let mut kept = all[0].clone();
+                kept.copies = all[1..].iter().filter(|c| !c.cancelled).map(|c| c.source.clone()).collect();
+                all.clear();
+                out.push(kept);
+            }
+            Some(_) => {}
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+/// The times an event's series no longer holds (`agenda::times_out`), in every
+/// copy of it that stands: a time left out of one calendar alone stands. None
+/// when a copy does not read.
+pub fn times_out_of(item: &Item, zone: &jiff::tz::TimeZone) -> Option<Vec<String>> {
+    let read = |file: &String| crate::files::read_to_string(file).ok().map(|text| crate::agenda::times_out(&text, zone));
+    let mut out = read(&item.source)?;
+    for copy in &item.copies {
+        let other = read(copy)?;
+        out.retain(|rid| other.contains(rid));
+    }
+    Some(out)
+}
+
+/// Whether the file of an event seen before, in a calendar's folder, is still
+/// there without giving an event: one that can't be read for now (half written
+/// by another program, a disk's error), never one removed.
+pub fn unread_there(dir: &Path, address: &str, mark: &Mark) -> bool {
+    let name = if mark.file.is_empty() { format!("{}.ics", crate::links::id_of(address)) } else { mark.file.clone() };
+    match crate::files::read_to_string(dir.join(name)) {
+        Ok(text) => crate::agenda::event_ref(&text, "", &jiff::tz::TimeZone::UTC).is_none(),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 /// Every note of the notes' folder this device has; none without one. Each
 /// with its text's digest (`memo` "text"), the same on every device for the
 /// same words: what "it changes" compares, never its file's time, which is
@@ -1014,6 +1076,12 @@ pub fn change_stamp(modified: i64, now: i64) -> i64 {
     if modified > 0 && modified <= now && now - modified <= crate::wiring::engine::NEWEST { modified } else { now }
 }
 
+/// `change_stamp` of an object against what this device saw: an Undo puts a file back with the stamp
+/// it had before, a change of now, never the first one again.
+fn changed_at(item: &Item, before: Option<&Mark>, moment: &Moment) -> i64 {
+    if before.is_some_and(|b| item.modified < b.modified) { moment.now } else { change_stamp(item.modified, moment.now) }
+}
+
 /// How long before an appointment "it starts soon": a quarter of an hour.
 pub const SOON: i64 = 15 * 60;
 
@@ -1160,8 +1228,7 @@ fn changed_memo(item: &Item, before: Option<&Mark>, moment: &Moment, key: &str, 
     if was == now {
         return None;
     }
-    // An Undo puts a file back with the stamp it had before: a change of now, never the first one again.
-    let at = if item.modified < before?.modified { moment.now } else { change_stamp(item.modified, moment.now) };
+    let at = changed_at(item, before, moment);
     Some(Happening::of(event, at, moment_object(&item.address, event, &short_digest(format!("{now}@{at}").as_bytes()))))
 }
 
@@ -1235,7 +1302,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     }
     // Set aside: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if item.cancelled && memo_of(before, "status").is_some_and(|s| s != "Cancelled") {
-        out.push(Happening::of("is-set-aside", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-set-aside", &item.digest())));
+        out.push(Happening::of("is-set-aside", changed_at(item, before, moment), moment_object(&item.address, "is-set-aside", &item.digest())));
     }
     // In the background (TODO 15p): put there, asking for you (its return time come, or someone's
     // words), back in hand; each moment an object of its own, named from when it was, alike on every
@@ -1287,7 +1354,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
     // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if was.is_some_and(|was| once && was != item.start) {
-        out.push(Happening::of("moves", change_stamp(item.modified, moment.now), moment_object(&item.address, "moves", &item.start.to_string())));
+        out.push(Happening::of("moves", changed_at(item, before, moment), moment_object(&item.address, "moves", &item.start.to_string())));
     }
     if once && item.end > 0 && item.end <= moment.now {
         out.push(Happening::of("is-over", item.end, item.address.clone()));
@@ -1297,7 +1364,7 @@ pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Ve
     }
     // Cancelled: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).
     if item.cancelled && memo_of(before, "cancelled") == Some("no") {
-        out.push(Happening::of("is-cancelled", change_stamp(item.modified, moment.now), moment_object(&item.address, "is-cancelled", &item.digest())));
+        out.push(Happening::of("is-cancelled", changed_at(item, before, moment), moment_object(&item.address, "is-cancelled", &item.digest())));
     }
     // It stands again (phase 28): cancelled when this device last looked, no longer. Stamped with this pass:
     // an Undo of the cancellation puts its file back with the stamp it had before.
@@ -1446,6 +1513,9 @@ pub struct Mark {
     /// cancelled when last seen (`agenda::times_out`); none when never read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub out: Option<Vec<String>>,
+    /// An event: its file's name, when it is not its UID's: what tells a file that can't be read from one removed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub file: String,
 }
 
 /// What is kept of an appointment to come (`Mark::ahead`).
@@ -1493,6 +1563,11 @@ impl Mark {
             fields: if whole { item.fields.iter().filter(|(k, _)| **k != "notes").map(|(k, v)| ((*k).to_string(), v.clone())).collect() } else { BTreeMap::new() },
             ahead: None,
             out: None,
+            file: if item.kind == "event" {
+                Path::new(&item.source).file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| *n != format!("{}.ics", crate::links::id_of(&item.address))).unwrap_or_default()
+            } else {
+                String::new()
+            },
         }
     }
 

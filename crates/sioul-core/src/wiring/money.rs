@@ -317,9 +317,19 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
         }
         Ok(Doing { act: Act { act: "pay-unplanned".into(), result: uri.to_string(), wrote: true, was: kept_line(line), ..c.base.clone() }, ..Doing::default() })
     };
+    let day = match item.kind {
+        "task" => item.due.filter(|_| item.open),
+        _ if item.cancelled || item.recurring || item.start <= 0 => None,
+        _ => Some(e.stamp(Some(item.start)).date()),
+    };
     // A turn ended, then undone: the line planned for the turn after it goes, and this turn's counts again.
     let when = |turn: &str| turn.parse::<i64>().unwrap_or(0);
     let mut never_was: Vec<String> = ours.iter().filter(|a| a.act == "pay-planned" && a.result != uri(&id) && when(&a.was) > when(turn)).map(|a| a.result.clone()).collect();
+    // Ended, undone and ended again with no look between: the line of another turn for this one's very day, as
+    // two turns never ask the same day.
+    let of_this_day = |a: &&&Act| a.act == "pay-planned" && a.result != uri(&id) && a.was != turn && line_of(&a.result).is_some_and(|l| Some(l.date) == day && as_left(l, &a.result));
+    let doubled: Vec<String> = ours.iter().filter(of_this_day).map(|a| a.result.clone()).filter(|theirs| !never_was.contains(theirs)).collect();
+    never_was.extend(doubled.iter().cloned());
     never_was.sort();
     never_was.dedup();
     for theirs in &never_was {
@@ -332,9 +342,11 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     }
     // The turn before this one: done, its line waits for the bank's; skipped, it goes.
     if !turn.is_empty()
-        && let Some(last) = ours.iter().rev().find(|a| !a.undone && !never_was.contains(&a.result)).filter(|a| a.act != "pay-left" && a.result != uri(&id))
+        && let Some(last) = ours.iter().rev().find(|a| !a.undone && !never_was.contains(&a.result)).filter(|a| (a.act != "pay-left" || !doubled.is_empty()) && a.result != uri(&id))
     {
         match line_of(&last.result) {
+            // Left for the bank's by the end that was undone: as if that end had not been.
+            Some(_) if how == "DONE" && last.act == "pay-left" => {}
             Some(line) if how != "DONE" && as_left(line, &last.result) => doings.push(take_out(line, &last.result)?),
             _ => doings.push(Doing { act: Act { act: "pay-left".into(), result: last.result.clone(), ..c.base.clone() }, ..Doing::default() }),
         }
@@ -343,11 +355,6 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     if item.kind == "task" && !item.open && !item.cancelled {
         return Ok(doings);
     }
-    let day = match item.kind {
-        "task" => item.due.filter(|_| item.open),
-        _ if item.cancelled || item.recurring || item.start <= 0 => None,
-        _ => Some(e.stamp(Some(item.start)).date()),
-    };
     let cents = memo(item, crate::wiring::objects::PAY_BANK).parse::<i64>().ok().filter(|c| *c > 0);
     let budget = budget_for(item, e.store.as_ref(), &ledger, param(c, "budget"));
     let wanted = match (day, cents, budget) {
@@ -357,10 +364,12 @@ pub fn run_follow_pay(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     let result = uri(&id);
     match (wanted, line_of(&result)) {
         (Some(w), None) => {
-            // Removed by hand (what a rule last did of it was not to take it out): never written again. A day gone by plans nothing.
-            let removed = ours.iter().rev().find(|a| a.result == result && !a.act.is_empty()).is_some_and(|a| a.act != "pay-unplanned");
-            if removed || w.day < today {
-                return Ok(doings);
+            // Removed by hand (what a rule last did of it was not to take it out): never written again. A day
+            // gone by plans nothing, but what the rule itself took out comes back (an Undo).
+            match ours.iter().rev().find(|a| a.result == result && !a.act.is_empty()) {
+                Some(last) if last.act != "pay-unplanned" => return Ok(doings),
+                None if w.day < today => return Ok(doings),
+                _ => {}
             }
             let line = crate::budget::Line { budget: w.budget.clone(), date: w.day, amount: w.net, label: w.label.clone(), planned: true, ..crate::budget::Line::default() };
             let mut wrote = true;

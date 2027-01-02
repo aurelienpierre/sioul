@@ -41,12 +41,26 @@ pub(crate) fn keep_paused(qt: &QtThread, shared: &Arc<Shared>, why: &str) {
     });
 }
 
-/// The files the last rounds after a save wrote again: each as the save left it, and as the round did.
+/// The files the last rounds wrote again: each as the save left it, and as the round did. Whatever asked
+/// for the round: one the settings asked for takes in what a save asks for meanwhile (`AGAIN`).
 static REWRITTEN: std::sync::Mutex<Vec<(std::path::PathBuf, String, String)>> = std::sync::Mutex::new(Vec::new());
 
 /// What the round after a save made of the file `path`, which the save left as `after`.
 pub(crate) fn rewritten(path: &std::path::Path, after: &str) -> Option<String> {
     REWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(p, saved, _)| p == path && saved == after).map(|(.., now)| now.clone())
+}
+
+/// How many files are held so: more than a round writes of the series of a full agenda, so that none
+/// of them pushes out the one just saved.
+const REWRITTEN_HELD: usize = 200;
+
+fn hold_rewritten(path: &std::path::Path, saved: String, now: String) {
+    let mut kept = REWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept.retain(|(p, ..)| p != path);
+    if kept.len() >= REWRITTEN_HELD {
+        kept.remove(0);
+    }
+    kept.push((path.to_path_buf(), saved, now));
 }
 
 /// What the pauses were last kept from, on this device: your vacations,
@@ -136,16 +150,8 @@ fn round(why: &str) -> usize {
             match vdir::write_item(&item, &new) {
                 Ok(()) => {
                     changed += 1;
-                    if why == "saved" {
-                        let mut kept = REWRITTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                        kept.retain(|(path, ..)| *path != item);
-                        // An Undo is the last few saves': no more are held.
-                        if kept.len() >= 8 {
-                            kept.remove(0);
-                        }
-                        let after = crate::files::read_to_string(&item).unwrap_or(new);
-                        kept.push((item.clone(), text, after));
-                    }
+                    let after = crate::files::read_to_string(&item).unwrap_or(new);
+                    hold_rewritten(&item, text, after);
                 }
                 // Said by its folder's place alone, and why it was refused (a calendar you only read).
                 Err(e) => eprintln!("series ({why}): {}: {e}", sioul_core::logline::file(&item)),
@@ -225,6 +231,22 @@ pub(crate) fn card_lines(text: &str) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
+    /// An Undo of a series just saved finds what the round made of it, whatever asked for that round
+    /// and however many other series it wrote after it.
+    #[test]
+    fn what_a_round_wrote_again_is_held_whatever_asked_for_it() {
+        let file = |k: usize| std::path::PathBuf::from(format!("/stand-in/series-{k}.ics"));
+        for k in 0..50 {
+            super::hold_rewritten(&file(k), format!("saved {k}"), format!("paused {k}"));
+        }
+        assert_eq!(super::rewritten(&file(0), "saved 0").as_deref(), Some("paused 0"));
+        super::hold_rewritten(&file(0), "saved again".into(), "paused again".into());
+        assert_eq!((super::rewritten(&file(0), "saved 0"), super::rewritten(&file(0), "saved again").as_deref()), (None, Some("paused again")));
+        let source = include_str!("series.rs");
+        let round = source.split("\nfn round(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(round.contains("hold_rewritten(") && !round.contains("why =="), "every round holds what it wrote");
+    }
+
     /// The review's F37: a series given guests after it paused keeps the
     /// times left out, and its card says in one line that Sioul no longer
     /// keeps its pauses; one that never paused says nothing of them.

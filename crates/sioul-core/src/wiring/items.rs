@@ -74,6 +74,7 @@ impl Engine<'_> {
             return Vec::new();
         }
 
+        let items = &*objects::one_of_each(items);
         let rules = [( &rule, engine::same(&rule) )];
         let now = self.now.timestamp().as_second();
         let moment = Moment { now, today: self.now.date(), zone: self.zone.clone() };
@@ -158,6 +159,7 @@ impl Engine<'_> {
         if !self.may_act() {
             return empty;
         }
+        let items = &*objects::one_of_each(items);
         let presets = self.presets();
         let rules: Vec<(&Rule, String)> = self.rules.running().chain(&presets).filter(|r| kinds.contains(r.when.kind.as_str())).map(|r| (r, engine::same(r))).collect();
         let now = self.now.timestamp().as_second();
@@ -204,14 +206,16 @@ impl Engine<'_> {
                 if memory.gone.remove(&item.address).is_some_and(|gone| gone.confirmed) && !item.cancelled {
                     returned.push((item.clone(), "is-restored", "gone".into(), now));
                 }
-                if item.recurring && prepared.contains(item.address.as_str()) && let Ok(text) = crate::files::read_to_string(&item.source) {
-                    let out = crate::agenda::times_out(&text, &self.zone);
-                    if let Some(was) = before.as_ref().and_then(|b| b.out.as_ref()).filter(|_| !item.cancelled) {
+                if item.recurring && prepared.contains(item.address.as_str()) {
+                    let was = before.as_ref().and_then(|b| b.out.clone());
+                    // A copy that does not read now: what was seen before stays, compared at the next pass.
+                    let out = objects::times_out_of(item, &self.zone).or_else(|| was.clone());
+                    if let (Some(was), Some(out)) = (was.filter(|_| !item.cancelled), &out) {
                         let at = objects::change_stamp(item.modified, now);
                         returned.extend(out.iter().filter(|rid| !was.contains(rid)).map(|rid| (item.clone(), "is-cancelled", objects::time_key(rid), at)));
                         returned.extend(was.iter().filter(|rid| !out.contains(rid)).map(|rid| (item.clone(), "is-restored", objects::time_key(rid), now)));
                     }
-                    mark.out = Some(out);
+                    mark.out = out;
                 }
             }
             memory.seen.insert(item.address.clone(), mark);
@@ -240,6 +244,15 @@ impl Engine<'_> {
                     if !hooked.is_empty() {
                         self.dispatch(&signal, &Subject::Item(&item), &hooked, Mode::Arrival, &mut pass, tr);
                     }
+                }
+            }
+        }
+        // An appointment whose file is there and can't be read for now: as it was, never gone.
+        if kinds.contains("event") && memory.seen.iter().any(|(address, mark)| mark.kind == "event" && !present.contains(address)) {
+            let folders: Vec<(String, PathBuf)> = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().map(|c| (format!("{}/{}", c.account, c.id), c.dir)).collect();
+            for (address, mark) in memory.seen.iter().filter(|(_, mark)| mark.kind == "event") {
+                if !present.contains(address) && folders.iter().any(|(id, dir)| *id == mark.list && objects::unread_there(dir, address, mark)) {
+                    present.insert(address.clone());
                 }
             }
         }
@@ -334,7 +347,7 @@ impl Engine<'_> {
             // A preparation cancelled with its appointment (phase 28) may have a time block to come: the preset
             // that frees it (B.6) hears it at the next pass, this device's memory left as it was for that.
             let cancelled: BTreeSet<&str> = out.done.iter().filter(|d| d.act.wrote && d.act.act == "unprepared").map(|d| d.act.result.as_str()).collect();
-            for item in (self.reread)(kinds).iter().filter(|i| written.contains(&i.address)) {
+            for item in objects::one_of_each(&(self.reread)(kinds)).iter().filter(|i| written.contains(&i.address)) {
                 // What the write itself raised (a change, a move, a date put off, a box ticked), named from the new
                 // state as every device names it, is recorded done for each rule hooked on it: a device that
                 // receives the write and compares it with what it saw before acts on it no more than this one,

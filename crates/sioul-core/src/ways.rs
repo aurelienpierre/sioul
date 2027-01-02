@@ -13,7 +13,7 @@
 
 use crate::anchors::Way;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The table's file name.

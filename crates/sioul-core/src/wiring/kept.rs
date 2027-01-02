@@ -462,7 +462,15 @@ fn appointment_told(e: &Engine<'_>, c: &Call<'_, '_>, tied: impl Fn(&str) -> boo
     if !events.iter().any(|ev| ev.uid == uid) {
         events = crate::agenda::event_refs();
     }
-    Ok(events.iter().find(|ev| ev.uid == uid).cloned().map(|event| (event, events)))
+    // The copy the rule was told of, when several calendars hold it (`objects::one_of_each`).
+    let told = events.iter().find(|ev| ev.uid == uid && ev.key == item.source).or_else(|| events.iter().find(|ev| ev.uid == uid)).cloned();
+    Ok(told.map(|event| (event, events)))
+}
+
+/// The times out of the series a rule is told of, in every copy of it (`objects::times_out_of`).
+fn times_out_told(c: &Call<'_, '_>, event: &crate::agenda::EventRef, zone: &jiff::tz::TimeZone) -> Option<Vec<String>> {
+    let copies = c.subject.item().map(|i| i.copies.clone()).unwrap_or_default();
+    objects::times_out_of(&objects::Item { source: event.key.clone(), copies, ..Default::default() }, zone)
 }
 
 /// What prepares an appointment, cancelled with it (preset D.8, phase 28):
@@ -486,7 +494,8 @@ pub fn run_cancel_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Ve
         _ => return Ok(Vec::new()),
     };
     // One time of it, put back in the series since: nothing left to cancel.
-    let stands = rid.is_some_and(|rid| crate::files::read_to_string(&event.key).is_ok_and(|text| !crate::agenda::times_out(&text, &e.zone).iter().any(|out| out == rid)));
+    let out = || times_out_told(c, &event, &e.zone);
+    let stands = rid.is_some_and(|rid| out().is_some_and(|out| !out.iter().any(|o| o == rid)));
     let now = e.now.timestamp().as_second();
     let at = match objects::change_stamp(event.modified, now) {
         stamp if stamp == event.modified => stamp,
@@ -511,8 +520,8 @@ pub fn run_restore_preparation(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<V
     let tasks = every_task(e);
     let Some((event, events)) = appointment_told(e, c, |uid| tasks.iter().any(|t| t.set_aside == uid))? else { return Ok(Vec::new()) };
     let written = if event.recurring {
-        let text = crate::files::read_to_string(&event.key).map_err(|_| "rules-refused-not-yet")?;
-        crate::pairs::times_back(&tasks, &event, objects::time_cancelled(&c.base.object), &crate::agenda::times_out(&text, &e.zone), &e.now)
+        let out = times_out_told(c, &event, &e.zone).ok_or("rules-refused-not-yet")?;
+        crate::pairs::times_back(&tasks, &event, objects::time_cancelled(&c.base.object), &out, &e.now)
     } else {
         crate::pairs::back_with(&tasks, &events, &e.now, &event.uid)
     };

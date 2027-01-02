@@ -4216,6 +4216,10 @@ pub struct EventRef {
     pub own_pays: Vec<crate::pay::Pay>,
     /// Its guests' addresses (ATTENDEE), the organizer aside.
     pub guests: Vec<String>,
+    /// Those of them that declined it whole (`EventRef::declined`), lower case.
+    pub declined_by: Vec<String>,
+    /// Its organizer's address, lower case; "" for none.
+    pub organizer: String,
     /// The addresses of the cards it is with (`CONTACT;ALTREP=…`, RFC 5545
     /// §3.8.4.2): `urn:uuid:<UID>` as an extension's door or another program
     /// writes it (`contacts::uid_uri`), or Sioul's `sioul:contact/<UID>`. A
@@ -4228,6 +4232,14 @@ pub struct EventRef {
     /// and most programs rewrite at each change), Unix seconds; 0 when unsaid:
     /// what a move is named by in the rules (`wiring::objects::change_stamp`).
     pub modified: i64,
+}
+
+impl EventRef {
+    /// Whether you, by your addresses `own` (lower case), declined it whole. Your other address
+    /// declining a meeting you organize is a guest's answer, never yours.
+    pub fn declined(&self, own: &[String]) -> bool {
+        !own.contains(&self.organizer) && self.declined_by.iter().any(|a| own.contains(a))
+    }
 }
 
 /// The ties of one event's text; None when it holds no event. A file of
@@ -4269,6 +4281,11 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
                 found.people.push(address(lines::value(line)));
                 if name == "ATTENDEE" {
                     found.guests.push(address(lines::value(line)));
+                    if lines::param(line, "PARTSTAT").is_some_and(|p| p.eq_ignore_ascii_case("DECLINED")) {
+                        found.declined_by.push(address(lines::value(line)).trim().to_lowercase());
+                    }
+                } else if found.organizer.is_empty() {
+                    found.organizer = address(lines::value(line)).trim().to_lowercase();
                 }
             }
             "STATUS" => {
@@ -4287,6 +4304,10 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
             _ => {}
         }
     }
+    // One of its times has an answer of its own, or may have: the series is not declined whole.
+    if event_ranges(&source).len() > 1 {
+        found.declined_by.clear();
+    }
     found.anchor = crate::anchors::parse(text);
     found.way = crate::anchors::way_of(text).map_or("", crate::anchors::Way::id).to_string();
     found.modified = last_modified.or(stamped).unwrap_or(0);
@@ -4295,6 +4316,8 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
         if let Some(first) = times.first() {
             (found.start, found.end, found.all_day) = (first.start, first.end, first.all_day);
             found.over = times.last().map_or(0, |last| last.start);
+            // Cancelled when none of its times stands: one of them cancelled is that time's alone (`times_out`).
+            found.cancelled = times.iter().all(|t| t.cancelled);
         }
         return Some(found);
     }

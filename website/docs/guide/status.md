@@ -310,6 +310,10 @@ Extensions are independent and unofficial: neither Planity nor any school platfo
 | Skolengo's whole school year and its holidays, cancelled events kept (Skolengo 0.2.0) | yes | yes | unknown | recorded answers, and the Ministry's real answers for two académies |
 | A Garmin watch's readings into Health (Garmin 0.1.2) | yes | yes | connected with a real key (29 December 2026); a morning's reading: not on record | invented answers |
 | A bank's or a payment service's account lines, through an extension | yes | yes | no: no such extension is in the list yet | the tests |
+- **An appointment cancelled, and the tasks that prepare it**: one kept in two calendars counts as cancelled once neither copy stands, and an appointment whose file can't be read for a moment is not taken for a deleted one. Tried with stand-ins only.
+- **A task with a date goes before the chores without one**, in the hours they share, once its last day to start has come, or when they would make it late ([Tasks](tasks.md)). Tried with stand-ins only.
+- **A reminder you set on an event** comes whoever's agenda the event is in, and the agendas that now count as someone else's are named once, with the way back ([Agenda](agenda.md#several-agendas)). Tried with stand-ins only.
+- **Settings that can't be read when Sioul starts** hide the titles of events outside the window and keep every agenda from being written, until they can be read. Tried with stand-ins only.
 
 ## Not built {#not-built}
 

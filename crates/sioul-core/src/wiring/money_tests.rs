@@ -375,6 +375,64 @@ fn what_is_undone_is_undone_in_the_budget() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The budget after each look at one monthly bill, `looks` of it in turn: the lines' sums and days. The
+/// first look is at `now`, the next ones a minute apart, or on the day given.
+fn lines_after(name: &str, now: &str, looks: &[(&str, crate::tasks::Task)]) -> Vec<Vec<(i64, String)>> {
+    let dir = scratch(name);
+    std::fs::write(records(&dir).join(crate::budget::LEDGER), BUDGETS).unwrap();
+    let mut engine = engine(&dir, "desk", vec![rule("r-follow", "task", "pay-changes", Vec::new(), ("movement", "follow-pay"), Vec::new())]);
+    engine.store.as_mut().unwrap().projects[0].budget = Some("home".into());
+    let zoned = |text: &str| text.parse::<jiff::civil::DateTime>().unwrap().to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+    engine.now = zoned(now);
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    let all = looks.iter().map(|(when, task)| {
+        engine.acts = Acts::read(&dir.join("desk-acts"));
+        engine.now = if when.is_empty() { engine.now.checked_add(jiff::Span::new().minutes(1)).unwrap() } else { zoned(when) };
+        let out = pass(&engine, &[crate::wiring::objects::of_task(task)], "task", &mut desk);
+        assert!(out.refused.is_empty(), "{:?}", out.refused);
+        let mut lines: Vec<_> = crate::budget::Ledger::load(&records(&dir)).unwrap().lines.iter().map(|l| (l.amount.cents(), l.date.to_string())).collect();
+        lines.sort_by(|a, b| a.1.cmp(&b.1));
+        lines
+    });
+    let all = all.collect();
+    let _ = std::fs::remove_dir_all(&dir);
+    all
+}
+
+/// A monthly bill of 50 € of the project "home", due on `due`, its last turn ended so.
+fn bill(due: &str, modified: i64, turn: Option<(crate::tasks::TurnEnd, i64)>) -> crate::tasks::Task {
+    crate::tasks::Task { uid: "rent".into(), title: "Rent".into(), created: at("2026-11-20T08:00"), modified, due: due.into(), repeat: "FREQ=MONTHLY".into(), projects: vec!["home".into()], to_pay: crate::pay::parse("50 €").into_iter().collect(), turn: turn.map(|(how, at)| crate::tasks::Turn { how, at, day: None }), ..crate::tasks::Task::default() }
+}
+
+/// A turn ended, undone and ended again before the rules looked: one line for the next date, and the
+/// turn's own waits for the bank's when done, goes when skipped; at the looks after it too.
+#[test]
+fn a_turn_ended_twice_between_two_looks_leaves_one_line() {
+    use crate::tasks::TurnEnd::{Done, Skipped};
+    let made = at("2026-11-23T08:00");
+    let line = |day: &str| (-5_000, day.to_string());
+    for (k, (how, left)) in [(Done, vec![line("2026-12-05"), line("2027-01-05")]), (Skipped, vec![line("2027-01-05")])].into_iter().enumerate() {
+        let looks = [("", bill("2026-12-05", made, None)), ("", bill("2027-01-05", made + 120, Some((Done, made + 120)))), ("", bill("2027-01-05", made + 150, Some((how, made + 150)))), ("", bill("2027-01-05", made + 150, Some((how, made + 150)))), ("", bill("2027-02-05", made + 900, Some((Done, made + 900))))];
+        let lines = lines_after(&format!("twice-{k}"), "2026-11-23T12:00", &looks);
+        assert_eq!((&lines[2], &lines[3]), (&left, &left), "{lines:?}");
+        assert_eq!(lines[4], [left, vec![line("2027-02-05")]].concat(), "the next turn, as ever");
+    }
+}
+
+/// A bill due yesterday set aside by mistake, then open again: its line comes back. One never
+/// planned before its day went by is not planned after it.
+#[test]
+fn a_line_taken_out_comes_back_after_its_day() {
+    let open = bill("2026-11-22", at("2026-11-20T08:00"), None);
+    let mut aside = crate::tasks::Task { modified: at("2026-11-23T10:00"), ..open.clone() };
+    aside.status = crate::tasks::Status::Cancelled;
+    let looks = [("", open.clone()), ("2026-11-23T10:05", aside), ("2026-11-23T10:10", open.clone()), ("", open.clone())];
+    let lines = lines_after("back-late", "2026-11-20T12:00", &looks);
+    let one = vec![(-5_000, "2026-11-22".to_string())];
+    assert_eq!(lines, [one.clone(), vec![], one.clone(), one], "taken out, then back");
+    assert_eq!(lines_after("never-planned", "2026-11-23T12:00", &[("", open)]), [vec![]], "its day gone by, never planned");
+}
+
 /// An event's sum is planned on its day in its project's budget, else in the one the rule names;
 /// cancelled, it goes; one that repeats, or with no budget to go in, plans nothing and says nothing.
 #[test]
