@@ -240,13 +240,13 @@ fn found(sender: &Sender, all: &[Contact], region: Option<&Region>) -> Value {
 /// A card's list of `field` (`contacts::card_fields`: each line paired with its own) with
 /// `value` after its lines; None when it holds it already; refused for any other field and for
 /// nothing to add.
-pub(crate) fn with_line(record: &Value, field: &str, value: &str) -> Result<Option<Value>, String> {
+pub(crate) fn with_line(record: &Value, field: &str, value: &str, region: Option<&Region>) -> Result<Option<Value>, String> {
     if !["phones", "emails", "addresses"].contains(&field) || value.trim().is_empty() {
         return Err(tr().text("thing-gone", None));
     }
     let mut list = record[field].as_array().cloned().unwrap_or_default();
     let values: Vec<&str> = list.iter().filter_map(|l| l["value"].as_str()).collect();
-    if holds(&values, field, value, sioul_core::reach::region(&load_config())) {
+    if holds(&values, field, value, region) {
         return Ok(None);
     }
     list.push(json!({ "label": "", "value": value.trim() }));
@@ -379,14 +379,14 @@ mod tests {
     fn a_line_is_added_after_the_card_s_own() {
         let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz\r\nFN:Lou\r\nTEL;TYPE=CELL;PREF=1:+33 1 99 00 12 34\r\nitem1.TEL:+33 1 99 00 12 35\r\nitem1.X-ABLabel:club\r\nEND:VCARD\r\n";
         let record = contacts::card_fields(text);
-        let list = with_line(&record, "phones", "01 99 00 56 78").unwrap().unwrap();
+        let list = with_line(&record, "phones", "01 99 00 56 78", france()).unwrap().unwrap();
         let written = contacts::with_field(text, "phones", &list).unwrap().unwrap();
         let (before, after) = (sioul_core::lines::unfold(text), sioul_core::lines::unfold(&written));
         for line in before.iter().filter(|l| l.contains("TEL") || l.contains("X-ABLabel")) {
             assert!(after.contains(line), "{line} kept: {written}");
         }
         assert_eq!(contacts::card_fields(&written)["phones"].as_array().unwrap().len(), 3, "{written}");
-        assert_eq!(with_line(&contacts::card_fields(&written), "phones", "+33199005678").unwrap(), None, "there already");
-        assert!(with_line(&record, "notes", "x").is_err() && with_line(&record, "emails", " ").is_err());
+        assert_eq!(with_line(&contacts::card_fields(&written), "phones", "+33199005678", france()).unwrap(), None, "there already");
+        assert!(with_line(&record, "notes", "x", france()).is_err() && with_line(&record, "emails", " ", france()).is_err());
     }
 }

@@ -1237,7 +1237,7 @@ pub(crate) fn add_line(qt: &QtThread, shared: &Arc<Shared>, token: String, id: S
 /// `add_line`'s work: the card read now, its list and the new line written through `changed`.
 fn line_added(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &str, value: &str) -> Result<(String, Option<Value>), String> {
     let record = read("contact", id)?;
-    match crate::sendercard::with_line(&record, field, value)? {
+    match crate::sendercard::with_line(&record, field, value, sioul_core::reach::region(&load_config()))? {
         Some(list) => changed(qt, shared, "contact", id, field, &list.to_string(), "null"),
         None => Ok((id.to_string(), None)),
     }

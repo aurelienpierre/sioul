@@ -5847,6 +5847,13 @@ fn an_offered_routine_is_listed_and_taken() {
     assert!(again["structuredContent"]["presets"].as_array().unwrap().iter().any(|p| p["preset"] == "laundry" && p["taken"] == true), "taken (before: {taken_before})");
     let refused = call(&mut server, "add_routine", json!({ "preset": "none-such" }));
     assert_eq!(refused["isError"], true, "{refused}");
+    // One no longer offered: refused, saying which are offered instead.
+    let presets = listed["structuredContent"]["presets"].as_array().unwrap();
+    for (old, new) in [("hand-wash", "<hand-laundry>"), ("clean-house", "<wash-floors>"), ("vacuum", "<daily-clean>"), ("clean-bathroom", "<bathroom-sink>")] {
+        assert!(presets.iter().all(|p| p["preset"] != old), "{old} is not listed");
+        let retired = call(&mut server, "add_routine", json!({ "preset": old }));
+        assert!(retired["isError"] == true && text(&retired).contains("no longer offered") && text(&retired).contains(new) && text(&retired).contains("Nothing was written"), "{retired}");
+    }
     // Taken once: a second take is refused, saying where it is, nothing written (review 23 R23-8).
     let twice = call(&mut server, "add_routine", json!({ "preset": "laundry" }));
     assert_eq!(twice["isError"], true, "{twice}");

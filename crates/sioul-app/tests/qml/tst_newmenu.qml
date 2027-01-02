@@ -435,7 +435,7 @@ Item {
         // shrinks.
         function test_every_card_opens_where_you_are() {
             const inTheirPage = {
-                // What Sioul offers (fifty routines taken with one press) lives in Tasks ▸ Routines.
+                // What Sioul offers (routines taken with one press) lives in Tasks ▸ Routines.
                 "routine": "the offer",
                 // A note is written in Notes, beside its list (card-unity §3.5); a memo is recorded there.
                 "note-written": "the note", "memo": "the recorder",
