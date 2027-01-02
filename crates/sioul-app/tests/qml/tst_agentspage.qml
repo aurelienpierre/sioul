@@ -69,6 +69,7 @@ Item {
         property bool tied: true
         // A switch of a later core, which this page does not know.
         property bool later: false
+        property bool callsChosen: false
 
         function text(key) {
             return root.catalogs[mock.language][key] || key
@@ -104,7 +105,7 @@ Item {
                 sw("features.ai", "ai-general", ["set-ai-off", "set-ai-on"], ["set-ai-off", "set-ai-on"]),
                 Object.assign(row("connect.claude-code", "ai-connect-code", "copy", "claude mcp add --scope user sioul -- sioul mcp")),
                 reach,
-                sw("mcp.calls", "ai-calls", ["set-ai-calls", "set-ai-calls"], thing),
+                Object.assign(sw("mcp.calls", "ai-calls", ["set-ai-calls", "set-ai-calls"], thing), { line: mock.callsChosen ? "" : mock.text("set-ai-calls-follow") }),
                 sw("agents.own_health", "ai-own-health", ["set-ai-word-own-health", "set-ai-word-own-health"], thing),
                 list("project", "ai-projects", [["taxes.ai", "Taxes", "open"], ["flat.ai", "The flat, its lease and the long repairs of its roof", "closed"], ["fair.ai", "The craft fair", "open"], ["garden.ai", "Garden", "open"], ["choir.ai", "Choir", "closed"], ["boat.ai", "Boat", "closed"], ["attic.ai", "Attic", "closed"], ["trip.ai", "Trip", "closed"]], open),
                 list("person", "ai-people", [["p1", "Iris", "closed"], ["p2", "Tom", "closed"], ["p3", "Noa", "closed"], ["p4", "Sam", "closed"]], open.concat([["health", "set-ai-open-health"]])),
@@ -270,6 +271,7 @@ Item {
             mock.open = ["features.ai", "mcp.outside_projects", "mcp.ring"]
             mock.tied = true
             mock.later = false
+            mock.callsChosen = false
             computerFont.font.pixelSize = 14
             phoneFont.font.pixelSize = 14
             show("en")
@@ -335,7 +337,7 @@ Item {
         }
 
         // A word pressed says its whole name, its sentence and its choices, the one it has ticked;
-        // the same again saves nothing; another is saved as the core takes it, and the word stands
+        // the same again is written too where it followed something else; another is saved as the core takes it, and the word stands
         // under its new heading at once.
         function test_a_word_is_changed_where_it_is_read() {
             for (const page of [wide, narrow]) {
@@ -348,7 +350,8 @@ Item {
                 verify(choice("off").checked && !choice("read").checked && !choice("write").checked)
                 choice("off").click()
                 tryVerify(() => shownPopup().length === 0)
-                compare(mock.saved.length, 0, "the choice it had")
+                compare([mock.saved.length, mock.saved[0][0], mock.saved[0][2]], [1, "mcp.reach.settings", "off"], "chosen by hand, it no longer follows what is not set")
+                mock.saved = []
                 press(page, "mcp.reach.settings")
                 choice("read").click()
                 tryVerify(() => shownPopup().length === 0)
@@ -361,8 +364,12 @@ Item {
                 press(page, "mcp.show_codes")
                 compare(one(over, "agentWordHelp").text, mock.text("set-ai-codes-help"))
                 verify(choice("false").checked)
+                choice("false").click()
+                tryVerify(() => shownPopup().length === 0)
+                compare(mock.saved.length, 0, "the choice it had, which follows nothing")
+                press(page, "mcp.show_codes")
                 choice("true").click()
-                tryVerify(() => one(page, "setting:mcp.show_codes").text === "Codes shown")
+                tryVerify(() => one(page, "setting:mcp.show_codes").text === mock.text("set-ai-word-codes-on"))
                 compare(mock.saved, [["mcp.show_codes", false, true]])
                 mock.saved = []
                 press(page, "mcp.whereabouts")
@@ -370,6 +377,58 @@ Item {
                 tryVerify(() => one(page, "agentsOthers").text === "5 others are off:")
                 compare(mock.saved, [["mcp.whereabouts", false, true]])
             }
+        }
+
+        // What is said before the choices is read with the one that has the keyboard; the texts say
+        // that the calls open with them, until the calls are chosen.
+        function test_the_sentence_is_read_before_the_choice() {
+            const over = root.Window.window.Overlay.overlay
+            press(wide, "mcp.show_codes")
+            tryVerify(() => choice("false").activeFocus)
+            verify(choice("false").Accessible.description.indexOf(mock.text("set-ai-codes-help")) >= 0, choice("false").Accessible.description)
+            closePopup()
+            press(wide, "mcp.reach.settings")
+            verify(choice("off").Accessible.description.indexOf(mock.text("set-ai-settings-note")) >= 0)
+            closePopup()
+            press(wide, "mcp.reach.texts")
+            compare(one(over, "agentWordNote").text, mock.text("set-ai-calls-follow"))
+            closePopup()
+            mock.callsChosen = true
+            show("en")
+            press(wide, "mcp.reach.texts")
+            compare(named(over, "agentWordNote").length, 0)
+            closePopup()
+        }
+
+        // In large letters the pop-up is taller than the window: what has the keyboard is in view.
+        function test_the_keyboard_is_always_in_view() {
+            const over = root.Window.window.Overlay.overlay
+            const popup = walk(narrow, i => i.openWord !== undefined, [])[0].popupItem
+            const size = popup.font.pixelSize
+            popup.font.pixelSize = 60
+            press(narrow, "mcp.show_numbers")
+            const inView = item => {
+                const at = item.mapToItem(popup.contentItem, 0, 0).y
+                return item.activeFocus && at >= -0.5 && at + item.height <= popup.contentItem.height + 0.5
+            }
+            tryVerify(() => popup.contentItem.contentHeight > popup.contentItem.height + 10, 3000, "taller than its room")
+            tryVerify(() => inView(choice("false")), 3000, "the choice it has")
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => inView(choice("true")), 3000, "the next one")
+            closePopup()
+            popup.font.pixelSize = size
+        }
+
+        // Its word made again elsewhere by another change: the pop-up is by it still.
+        function test_a_word_moved_by_another_change() {
+            press(wide, "mcp.ring")
+            mock.open = ["features.ai", "mcp.outside_projects"]
+            wide.reload(true)
+            tryVerify(() => one(wide, "agentsOthers").text === mock.text("set-ai-special-none"))
+            const popup = tabOf(wide).popupItem
+            tryVerify(() => popup.opener !== null && popup.opener === one(wide, "setting:mcp.ring"), 3000, "by its word")
+            verify(popup.opened && choice("false").checked)
+            closePopup()
         }
 
         // The lists: each project, person and client by its own key, where its word is pressed.
@@ -430,9 +489,11 @@ Item {
 
         // A project's or a person's page leads here: their list opens.
         function test_a_link_opens_its_list() {
-            wide.showSetting("person")
-            tryVerify(() => shownPopup().some(i => i.objectName === "agentList:person"), 3000)
-            closePopup()
+            for (const asked of [["person", "person"], ["clients.protect.keep_tied", "client"]]) {
+                wide.showSetting(asked[0])
+                tryVerify(() => shownPopup().some(i => i.objectName === "agentList:" + asked[1]), 3000)
+                closePopup()
+            }
         }
 
         function test_pictures() {
