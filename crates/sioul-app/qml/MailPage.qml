@@ -380,7 +380,7 @@ Item {
         if (!state)
             return
         // The mailbox as it shows already (Back after a link): its rows stay, and the place in them.
-        const same = page.boxShown && !page.searchOpen && !state.search && !state.drafts && !state.account
+        const same = page.boxShown && !page.draftsShown && !page.searchOpen && !page.boxFresh && (page.boxRows.length >= (state.rows || 0) || !page.boxMore) && !state.search && !state.drafts && !state.account
             && page.query === (state.query || "") && JSON.stringify(page.boxMarks) === JSON.stringify(state.marks || [])
         page.boxMarks = state.marks || []
         page.threadsOpen = state.threads || ({})
@@ -396,6 +396,7 @@ Item {
             // Mail there already (Back after a link): at once.
             if (same) {
                 page.keptAsk = null
+                page.clearSelection()
                 page.fromLink = false
                 page.openKey = ""
                 page.answer = null
@@ -623,6 +624,9 @@ Item {
         const end = start + rows.length
         const last = end >= page.boxRows.length || !got.more
         const before = page.boxRows
+        // Said before the rows: what waits for the whole list (`reopenKept`) reads it as they change.
+        if (last)
+            page.boxMore = got.more
         page.boxRows = page.boxRows.slice(0, start).concat(rows, got.more ? page.boxRows.slice(end) : [])
         for (let i = 0; i < rows.length; i++) {
             if (start + i < boxModel.count) {
@@ -635,8 +639,6 @@ Item {
         }
         if (!got.more && boxModel.count > end)
             boxModel.remove(end, boxModel.count - end)
-        if (last)
-            page.boxMore = got.more
     }
 
     // The list's end in sight while the window holds more: the next page.

@@ -361,6 +361,8 @@ Item {
             verify(!directions.visible && link.visible, "a call's name is no place")
             moved("Réunion Zoom, ID: 123 456, https://meet.example.org/abc")
             verify(!directions.visible && link.visible)
+            moved("Ligne 4, https://tram.example.org")
+            verify(directions.visible)
             moved("Town hall https://hall.example.org")
             verify(directions.visible && link.visible)
             moved("https://maps.example.org/Hall_(town)")

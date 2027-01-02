@@ -153,7 +153,7 @@ CardFrame {
     readonly property string placeWords: !card.there ? "" : card.placeLink === "" ? card.event.location : card.event.location.replace(card.placeLink, "").replace(/\(\s*\)|<\s*>|\[\s*\]/g, "").replace(/^[\s.,;:–-]+|[\s.,;:–-]+$/g, "")
     // The words beside it may only name the call ("Zoom:", "Google Meet").
     readonly property bool placeOnline: card.placeLink !== "" && (card.placeWords === "" || card.callNamed.test(card.placeWords) && card.placeWords.split(/[\s.,;:!?()\[\]<>–-]+/).every(word => /^\d*$/.test(word) || card.callNamed.test(word) || /^(microsoft|ms|google|cisco|en|ligne|id|r[ée]union|code|link|lien|appel|password|passcode|join|via|on|sur)$/i.test(word)))
-    readonly property var callNamed: /^(.*\s)?(zoom|teams|meet|meeting|webex|jitsi|skype|whereby|visio|visioconf[ée]rence|video|vid[ée]o|call|online|ligne)([\s.,;:!?)-].*)?$/i
+    readonly property var callNamed: /^(.*\s)?(zoom|teams|meet|meeting|webex|jitsi|skype|whereby|visio|visioconf[ée]rence|video|vid[ée]o|call|online|en ligne)([\s.,;:!?)-].*)?$/i
     // Where that address leads, after any "name@" put before it to mislead.
     readonly property string placeHost: (/^https?:\/\/(?:[^\/?#]*@)?([^\/?#:]*)/i.exec(card.placeLink) || ["", ""])[1]
 

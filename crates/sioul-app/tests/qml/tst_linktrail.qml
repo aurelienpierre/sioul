@@ -269,6 +269,24 @@ Item {
             stand.compact = false
         }
 
+        // A card's link to the page under it, then another card's link there: the first card stays Back's.
+        function test_the_first_card_is_not_lost() {
+            stand.compact = true
+            host.leftRef = { kind: "task", title: "Form" }
+            trail.leaving("")
+            settle()
+            host.leftRef = null
+            trail.leaving("")
+            host.show({ kind: "call", title: "A call" })
+            settle()
+            compare(trail.steps.length, 1)
+            trail.stepBack()
+            verify(!host.open)
+            trail.stepBack()
+            compare(host.ref.title, "Form")
+            stand.compact = false
+        }
+
         // On a phone, what you open yourself where a link led goes back to its list first.
         function test_opened_by_hand_goes_to_its_list() {
             stand.compact = true

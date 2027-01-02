@@ -26,6 +26,8 @@ QtObject {
     readonly property int most: 30
     // A link is opening a place, or Back is: the page changes by it, not by hand.
     property bool moving: false
+    // The link being opened left a step of its own (`leaving`).
+    property bool added: false
     // The title of what the last link opened, while its page shows.
     property string arrived: ""
     // The one thing the page shows was opened by the link that led here (or given back by Back
@@ -82,11 +84,14 @@ QtObject {
             return
         }
         trail.moving = true
+        trail.added = true
         const now = trail.here()
         const last = trail.any ? trail.steps[trail.steps.length - 1] : null
         // A link of a card whose place is known a while later (a setting): one step for it, the card's.
         if (!(last !== null && last.card && now.card === null && trail.samePlace(last, now)))
             trail.steps = trail.steps.concat([now]).slice(-trail.most)
+        else
+            trail.added = false
         trail.arrived = title || ""
         Qt.callLater(trail.opening)
     }
@@ -104,7 +109,9 @@ QtObject {
         const host = trail.window.cardHost
         // A phone's card closed to show the page under it: that card is what Back gives.
         if (trail.samePlace(last, trail.here()) && !(last.card && !host.open)) {
-            trail.steps = trail.steps.slice(0, -1)
+            // Never the step of the link before.
+            if (trail.added)
+                trail.steps = trail.steps.slice(0, -1)
             trail.arrived = last.arrived
             trail.arrivedOpen = last.byLink && trail.deeper
             return

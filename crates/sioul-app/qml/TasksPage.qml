@@ -329,8 +329,9 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        // The view and the project a link chose since go (a project's board).
-        if ((state.project || "") !== page.projectFilter)
+        // The view and the project a link chose since go (a project's board); a page just made
+        // reads its own first, kept with its other filters.
+        if (page.shown !== null && (state.project || "") !== page.projectFilter)
             page.choose({ project: state.project || "" })
         if (state.mode && state.mode !== page.mode)
             page.mode = state.mode

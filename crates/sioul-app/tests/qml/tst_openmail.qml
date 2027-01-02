@@ -419,6 +419,31 @@ Item {
             compare([page.openKey, page.listItems.length, page.keptAsk, mock.boxAsks], ["/stand-in/mail/alice/cur/k130", 150, null, 0])
         }
 
+        // The same after a folder was shown, the mailbox read again page by page: the message past
+        // the first page opens once its rows are there.
+        function test_back_past_the_first_page() {
+            fakeWindow.trailed = true
+            fakeWindow.page = 2
+            const page = fakeWindow.mailPage
+            tryVerify(() => page.boxShown)
+            const row = i => ({ key: "/stand-in/mail/alice/cur/k" + i, account: "alice", folder: "INBOX", uri: "mid:k" + i + "@example.org", who: "Ben", address: "ben@example.org", subject: "Message " + i, day: "today", time: "09:00" })
+            const give = (start, more) => mock.mailboxPage(JSON.stringify({ start: start, more: more, rows: Array.from({ length: 60 }, (_, i) => row(start + i)), addresses: [], hidden: [], sentence: "", chip: "all", prefix: "" }))
+            give(0, true)
+            give(60, false)
+            page.openKey = row(100).key
+            trail.leaving("")
+            fakeWindow.page = 5
+            settle()
+            page.openFolder("alice", "INBOX")
+            trail.back()
+            settle()
+            verify(page.boxShown && page.openKey === "")
+            give(0, true)
+            compare(page.openKey, "", "waits for its row")
+            give(60, false)
+            compare(page.openKey, row(100).key)
+        }
+
         // From a message to another of Mail and back: Escape as Back, the mailbox again though a
         // folder was chosen meanwhile, and nothing left waiting for the next list.
         function test_back_gives_the_mailbox_again() {

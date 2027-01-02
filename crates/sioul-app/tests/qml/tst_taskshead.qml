@@ -253,6 +253,11 @@ Item {
             page.restoreState(left)
             tryCompare(page, "projectFilter", "")
             compare(page.mode, "day")
+            // A page just made, its filters not read yet: none is written over.
+            mock.calls = []
+            page.tasksText = ""
+            page.restoreState(Object.assign({}, left, { project: "home" }))
+            verify(!mock.calls.some(c => c.what === "display"))
         }
 
         function test_the_routines_line() {
