@@ -7,7 +7,8 @@
 //! are tested alone:
 //!
 //! - **The places** (`Place`): the system's Downloads folder, a folder chosen
-//!   in the system's "Save as" window, Notes, Papers, Letters.
+//!   in the system's "Save as" window, Notes, Papers, Letters, a client's
+//!   file (an attachment of the client picked in the card).
 //! - **The name a site gives is never a path** (`clean_name`): one plain file
 //!   name, no separator, no "..", no leading dot, no character a file system
 //!   refuses, nothing that turns the text around, and a sensible length, its
@@ -39,11 +40,13 @@ pub enum Place {
     Papers,
     /// Where scans arrive, read as a letter received.
     Letters,
+    /// A client's file: an attachment of the client picked, in the folder picked.
+    Client,
 }
 
 impl Place {
     /// Every place, in the card's order.
-    pub const ALL: [Place; 5] = [Place::Downloads, Place::Folder, Place::Notes, Place::Papers, Place::Letters];
+    pub const ALL: [Place; 6] = [Place::Downloads, Place::Folder, Place::Notes, Place::Papers, Place::Letters, Place::Client];
 
     /// Its id, as the window and the memory name it.
     pub fn id(self) -> &'static str {
@@ -53,6 +56,7 @@ impl Place {
             Place::Notes => "notes",
             Place::Papers => "papers",
             Place::Letters => "letters",
+            Place::Client => "client",
         }
     }
 
@@ -61,18 +65,20 @@ impl Place {
         Place::ALL.into_iter().find(|p| p.id() == id)
     }
 
-    /// Whether the file then lives in Sioul (Notes, Papers, Letters): its
+    /// Whether the file then lives in Sioul (Notes, Papers, Letters, a client's
+    /// file): its
     /// notice opens it there, and nothing half-written may stay there.
     pub fn in_sioul(self) -> bool {
-        matches!(self, Place::Notes | Place::Papers | Place::Letters)
+        matches!(self, Place::Notes | Place::Papers | Place::Letters | Place::Client)
     }
 
     /// How a name already there gets its number in this place: as the
     /// system's folders do (`Paren`), as the papers' folder does
-    /// (`Wallet::keep_file`: `Dash`), as new notes do (`notes::free_path`: `Space`).
+    /// (`Wallet::keep_file`: `Dash`), as new notes do (`notes::free_path`: `Space`);
+    /// in a client's file two attachments may share a name, so nothing is numbered.
     pub fn numbering(self) -> Numbering {
         match self {
-            Place::Downloads | Place::Folder | Place::Letters => Numbering::Paren,
+            Place::Downloads | Place::Folder | Place::Letters | Place::Client => Numbering::Paren,
             Place::Papers => Numbering::Dash,
             Place::Notes => Numbering::Space,
         }
@@ -568,6 +574,10 @@ mod tests {
         let mut read = read;
         read.chose("chat", Place::Notes, "");
         assert_eq!(read.site["chat"], Chosen { place: "notes".into(), folder: "/stand-in/Shared".into() });
+        // A client's file is kept as a place, never whose: the client is picked each time.
+        read.chose("chat", Place::Client, "");
+        assert_eq!(read.first("chat").0, Place::Client);
+        assert_eq!(toml::to_string(&read.site["chat"]).unwrap(), "place = \"client\"\nfolder = \"/stand-in/Shared\"\n");
         // A file written by a newer Sioul with a place this one does not know: Downloads.
         std::fs::write(&path, "[site.bank]\nplace = \"elsewhere\"\n").unwrap();
         assert_eq!(Memory::load(&path).first("bank").0, Place::Downloads);

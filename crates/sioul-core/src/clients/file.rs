@@ -959,6 +959,19 @@ pub fn remove_attachment(door: &dyn Door, id: &str, file: &str) -> Result<bool, 
     Ok(removed)
 }
 
+/// The Undo of an attachment just added: taken out again (`remove_attachment`)
+/// while what is said of it is still as the adding left it (`after`, its
+/// description's text); renamed, moved or removed since, it stays. Whether it was.
+pub fn unattach(door: &dyn Door, id: &str, file: &str, after: &str) -> Result<bool, Error> {
+    client_folder(id)?;
+    let (_, meta, _) = attachment_paths(id, checked(file)?);
+    if part_text(door, &meta)?.as_deref() != Some(after) {
+        return Ok(false);
+    }
+    remove_attachment(door, id, file)?;
+    Ok(true)
+}
+
 /// Parts of client `id` gone at the person's word: a client joined into it
 /// that brought one is not missing it (`keep::no_longer_brought`).
 fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {

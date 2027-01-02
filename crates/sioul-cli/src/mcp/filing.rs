@@ -117,7 +117,7 @@ pub(super) fn source_file(s: &Session, args: &Args, consent: &sioul_core::consen
         return Err(refused("move is only for a file in Downloads or the letters' inbox; without move, it is copied."));
     }
     if in_inbox && !moving {
-        return Err(refused("a scan in the letters' inbox is filed with move: true, so that the inbox does not read it again."));
+        return Err(refused("a scan in the letters' inbox is filed by add_letter or add_paper with move: true, so that the inbox does not read it again."));
     }
     Ok(Some(real))
 }

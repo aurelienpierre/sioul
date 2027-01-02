@@ -120,10 +120,11 @@ sioul-app/src/crypto.rs	export	1	crate::files::write(&path, armored)
 sioul-app/src/dnd.rs	save	1	crate::files::write(&fresh, text)
 sioul-app/src/dnd.rs	save	1	crate::files::rename(&fresh, path)
 
-# sioul-app/src/downloads.rs: a file a site offered, held in Sioul's cache while its question waits (its held folder taken away once placed, failed, cancelled, and the whole held folder at start), then placed in the folder you chose (the system's Downloads, one you chose, the notes'): no item.
+# sioul-app/src/downloads.rs: a file a site offered, held in Sioul's cache while its question waits (its held folder taken away once placed, failed, cancelled, or once the Undo of a client's file is past, and the whole held folder at start), then placed in the folder you chose (the system's Downloads, one you chose, the notes'): no item.
 sioul-app/src/downloads.rs	place_held	1	sioul_core::filelock::place_new(file, folder, &names, true)
 sioul-app/src/downloads.rs	place_held	1	sioul_core::filelock::Pending::prepare(file, &root.join(&sub), true)
 sioul-app/src/downloads.rs	done	2	crate::files::remove_dir_all(&hold)
+sioul-app/src/downloads.rs	offer_client_back	1	crate::files::remove_dir_all(&hold)
 sioul-app/src/downloads.rs	failed	1	crate::files::remove_dir_all(hold)
 sioul-app/src/downloads.rs	drop_held	1	crate::files::remove_dir_all(&hold)
 sioul-app/src/downloads.rs	at_start	1	crate::files::rename(&root, &aside)

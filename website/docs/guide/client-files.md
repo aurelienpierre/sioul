@@ -33,7 +33,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, each one press away.
-- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it.
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
 - **History**: what happened, on one line of time.
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.

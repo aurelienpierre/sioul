@@ -7,9 +7,11 @@
 // Rust made it), its size when the site says it and the host it comes from,
 // one calm line saying it waits in Sioul's own folder until a place is
 // chosen and that Cancel deletes it, and a line of caution for a program.
-// Where: the five places, one chosen (the one chosen last for this site
+// Where: the six places, one chosen (the one chosen last for this site
 // first), each with a line saying where it goes or why it cannot take this
-// file; they follow the name typed. A site that had a file refused, or
+// file; they follow the name typed. A client's file asks whose, never
+// guessed, in the picker of the clients (ClientPicker.qml: those of today's
+// and tomorrow's appointments first), then the folder, when there are any. A site that had a file refused, or
 // offers several, gets a flat link to refuse every file from it until it is
 // closed. Save and Cancel; Escape and a phone's back key are Cancel. By
 // keyboard: Tab through it; the arrows move the choice among the places;
@@ -38,8 +40,16 @@ SafeDialog {
     property bool canRefuseSite: false
     // Each place's button by its id, as the rows made them (for the arrows).
     property var radios: ({})
-    // The place chosen here: "downloads", "folder", "notes", "papers", "letters".
+    // The place chosen here: "downloads", "folder", "notes", "papers", "letters", "client".
     property string place: "downloads"
+    // For a client's file: whose ("" nobody chosen yet), and its folder's id ("" in none).
+    property string client: ""
+    property string clientName: ""
+    property string clientFolder: ""
+    // Whom it can be filed with, as Rust lists them (`clientsview::choices`): {clients, unread, problem}.
+    property var choices: ({ clients: [], unread: "", problem: "" })
+    readonly property var clientFolders: ((card.choices.clients || []).find(c => c.id === card.client) || { folders: [] }).folders
+    readonly property var clientFolderIds: [""].concat(card.clientFolders.map(f => f.id))
     // Why the file could not start, from its page; "" none.
     property string problem: ""
     // Answered (Save or Cancel): closing then says nothing more.
@@ -54,10 +64,17 @@ SafeDialog {
     // The name in the field changed, by you.
     signal renamed(string name)
 
-    // The question for one file; `problem`, why its last place refused it ("" none).
-    function ask(offer, problem, canRefuseSite) {
+    // The question for one file; `problem`, why its last place refused it ("" none);
+    // `kept`, what was chosen for it when its card last closed (`chosen`), null none.
+    function ask(offer, problem, canRefuseSite, kept) {
         card.offer = offer
-        card.place = offer.first || "downloads"
+        const again = kept && (offer.places || []).some(p => p.id === kept.place && p.enabled)
+        card.place = again ? kept.place : offer.first || "downloads"
+        card.client = again ? kept.client : ""
+        card.clientName = again ? kept.clientName : ""
+        card.clientFolder = again ? kept.clientFolder : ""
+        if (card.place === "client")
+            card.readClients()
         card.answered = false
         card.canRefuseSite = canRefuseSite === true
         nameField.text = offer.name || ""
@@ -75,6 +92,60 @@ SafeDialog {
         card.offer = Object.assign({}, card.offer, { program: offer.program, caution: offer.caution, places: offer.places })
         const still = (offer.places || []).some(p => p.id === place && p.enabled)
         card.place = still ? place : "downloads"
+    }
+
+    // What is chosen now, for the same question asked again.
+    function chosen() {
+        return { place: card.place, client: card.client, clientName: card.clientName, clientFolder: card.clientFolder }
+    }
+
+    onPlaceChanged: if (card.place === "client")
+        card.readClients()
+
+    function readClients() {
+        clientsAsk.again()
+    }
+    readonly property Asked clientsAsk: Asked {
+        id: clientsAsk
+
+        sioul: card.sioul
+        kind: "clients-choices"
+        onArrived: text => {
+            card.choices = JSON.parse(text)
+            clientPicker.others = card.choices.clients || []
+        }
+    }
+
+    // Whose file: the picker over the card, never a guess.
+    function pickClient() {
+        card.readClients()
+        clientPicker.begin(card.sioul.text("download-client-who"), card.choices.clients || [])
+    }
+    // Another client has other folders: none chosen there yet.
+    function clientPicked(client) {
+        if (client.id !== card.client)
+            card.clientFolder = ""
+        card.client = client.id
+        card.clientName = client.name
+        card.say("")
+        const radio = card.radios["client"]
+        if (radio)
+            radio.forceActiveFocus()
+    }
+
+    // Whose file and which folder, last under the places, scrolled into view once laid out.
+    Timer {
+        id: revealSoon
+
+        interval: 50
+        onTriggered: card.revealClient()
+    }
+    function revealClient() {
+        if (!clientChoice.visible)
+            return
+        const flick = scroll.contentItem
+        const bottom = clientChoice.mapToItem(column, 0, clientChoice.height).y
+        flick.contentY = Math.max(flick.contentY, Math.min(bottom + 8, flick.contentHeight) - flick.height)
     }
 
     // The keys back in the card, its name's field first (the system's "Save as" window closed).
@@ -114,6 +185,11 @@ SafeDialog {
             card.say(card.sioul.text("download-no-name"))
             return
         }
+        // A client's file is somebody's: whose is asked first, and nothing is filed yet.
+        if (card.place === "client" && card.client === "") {
+            card.pickClient()
+            return
+        }
         card.problem = ""
         card.saved(card.place, nameField.text)
     }
@@ -135,6 +211,7 @@ SafeDialog {
     // However it closes unanswered (Escape, a phone's back key), nothing is saved;
     // a close heard once the next question opened belongs to the one before.
     onClosed: {
+        clientPicker.close()
         if (!card.visible)
             card.cancel()
     }
@@ -267,7 +344,7 @@ SafeDialog {
                         Layout.fillWidth: true
                         spacing: 0
 
-                        RadioButton {
+                        WrapRadioButton {
                             id: radio
 
                             objectName: "downloadPlace:" + choice.modelData.id
@@ -310,6 +387,41 @@ SafeDialog {
                             color: card.theme.muted
                             opacity: radio.enabled ? 1 : 0.8
                         }
+                    }
+                }
+                // A client's file: whose, then in which of its folders.
+                ColumnLayout {
+                    id: clientChoice
+
+                    objectName: "downloadClientChoice"
+                    // In view in a low window too, a moment after it shows or grows by the folders.
+                    onVisibleChanged: if (revealSoon) revealSoon.restart()
+                    visible: card.place === "client"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    WrapButton {
+                        id: clientButton
+
+                        objectName: "downloadClient"
+                        readonly property string says: card.client === "" ? card.sioul.text("download-client-pick") : card.sioul.textWith("download-client-picked", "name", card.clientName)
+
+                        Layout.fillWidth: true
+                        text: clientButton.says
+                        Accessible.name: clientButton.says
+                        onClicked: card.pickClient()
+                    }
+                    PlainComboBox {
+                        id: folderBox
+
+                        objectName: "downloadClientFolder"
+                        visible: card.clientFolders.length > 0
+                        onVisibleChanged: if (revealSoon) revealSoon.restart()
+                        Layout.fillWidth: true
+                        model: [card.sioul.text("clients-no-folder")].concat(card.clientFolders.map(f => card.theme.plain(f.name)))
+                        currentIndex: Math.max(0, card.clientFolderIds.indexOf(card.clientFolder))
+                        Accessible.name: card.sioul.text("clients-folder")
+                        onActivated: index => card.clientFolder = card.clientFolderIds[index] || ""
                     }
                 }
             }
@@ -362,6 +474,19 @@ SafeDialog {
                 }
             }
         }
+    }
+
+    ClientPicker {
+        id: clientPicker
+
+        sioul: card.sioul
+        theme: card.theme
+        // Over the same window as the card: Sioul's, or the pop-up's.
+        parent: card.parent
+        nobody: card.sioul.text("download-client-nobody")
+        empty: card.clientsAsk.known && (card.choices.problem || "") === "" ? card.sioul.text("clients-none") : ""
+        says: card.clientsAsk.known ? [card.choices.problem || "", card.choices.unread || ""].filter(t => t !== "").join(" ") : card.sioul.text("download-client-reading")
+        onChosen: client => card.clientPicked(client)
     }
 
     // Save and Cancel under what scrolls, always in view, a phone's height too.

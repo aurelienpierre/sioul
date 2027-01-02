@@ -84,6 +84,22 @@ pub struct Page {
     pub unread: String,
 }
 
+/// A folder a file can go into, by its path in words: "Contracts ▸ 2026".
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct FolderName {
+    pub id: String,
+    pub name: String,
+}
+
+/// A client something can be filed with, and the folders of their file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Choice {
+    pub id: String,
+    pub name: String,
+    pub line: String,
+    pub folders: Vec<FolderName>,
+}
+
 /// A place of a file where words were found.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct FoundRow {
@@ -418,6 +434,40 @@ pub fn page(base: &Base, occurrences: &[Occurrence]) -> Page {
     out.clients.sort_by_cached_key(by_name);
     out.archived.sort_by_cached_key(by_name);
     out
+}
+
+/// The clients something can be filed with (a download's card): those of
+/// today's and tomorrow's appointments first, in their order, as « Aujourd'hui »
+/// shows them, then every other by name, the archived last. Nothing of their
+/// files is read: the folders are the template's and each client's own.
+pub fn choices(base: &Base, occurrences: &[Occurrence]) -> Vec<Choice> {
+    let lists = page(base, occurrences);
+    let mut out: Vec<Choice> = Vec::new();
+    for v in &lists.visits {
+        if out.iter().all(|c| c.id != v.client) {
+            let day = base.at(v.start).map(|at| base.day_words(at.date())).unwrap_or_default();
+            out.push(Choice { id: v.client.clone(), name: v.name.clone(), line: [day, v.time.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "), folders: Vec::new() });
+        }
+    }
+    let archived = base.tr.text("clients-archived", None);
+    let rest = lists.clients.into_iter().map(|c| (c, false)).chain(lists.archived.into_iter().map(|c| (c, true)));
+    for (row, away) in rest {
+        if out.iter().all(|c| c.id != row.id) {
+            let line = away.then(|| archived.clone()).into_iter().chain(Some(row.line).filter(|l| !l.is_empty())).collect::<Vec<_>>().join(" · ");
+            out.push(Choice { id: row.id, name: row.name, line, folders: Vec::new() });
+        }
+    }
+    for choice in &mut out {
+        choice.folders = base.client(&choice.id).map(|c| folder_names(c, base.settings)).unwrap_or_default();
+    }
+    out
+}
+
+/// The folders a client's file offers now, one in another by its path in words; those no longer in the template left out.
+pub fn folder_names(client: &Client, settings: &Settings) -> Vec<FolderName> {
+    let all = super::template::folders_of(&client.own_folders, settings, &BTreeSet::new());
+    let within = |f: &super::template::FolderView| all.iter().find(|up| !f.parent.is_empty() && up.id == f.parent).map(|up| format!("{} ▸ ", up.name)).unwrap_or_default();
+    all.iter().map(|f| FolderName { id: f.id.clone(), name: format!("{}{}", within(f), f.name) }).collect()
 }
 
 /// Every place holding all the words, the clients by name, each place said in words.
@@ -1030,6 +1080,19 @@ mod tests {
         assert_eq!(away("2046-11-02").over, "");
         let past = away("2046-11-30");
         assert!(past.over.starts_with("An archived client") && past.archived[0].line.ends_with("past the time you keep"), "{} / {}", past.over, past.archived[0].line);
+
+        // Where a download can be filed: whom today's appointment is with first, the archived last,
+        // each with the folders of their file, one in another by its path, a removed one left out.
+        let mut nested = settings.clone();
+        nested.folder.insert("signed".into(), super::super::template::FolderDef { name: "Signed".into(), parent: "consents".into(), place: 2, ..Default::default() });
+        nested.folder.insert("old".into(), super::super::template::FolderDef { name: "Old".into(), removed: 2, ..Default::default() });
+        let zoe = record::make(&door, "Zoé Exemple", &[], Billing::default()).unwrap();
+        let abel = record::make(&door, "Abel Exemple", &[], Billing::default()).unwrap();
+        let every = record::list(&door).unwrap().items;
+        let offered = choices(&Base { settings: &nested, clients: &every, ..base }, &[occurrences[0].clone(), Occurrence { start: at("2026-11-24", 17), ..occurrences[0].clone() }]);
+        assert_eq!(offered.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), [&marie.id, &abel.id, &zoe.id, &robin.id]);
+        assert!(offered[0].line.ends_with("· 14:00") && offered[1].line.is_empty() && offered[3].line.starts_with("Archived"), "{offered:?}");
+        assert_eq!(offered[0].folders.iter().map(|f| (f.id.as_str(), f.name.as_str())).collect::<Vec<_>>(), [("consents", "Consents"), ("signed", "Consents ▸ Signed")]);
 
         let whole = super::whole(&base, &marie.id, &crate::clients::Clients::default(), &occurrences).unwrap();
         assert_eq!((whole.name.as_str(), whole.used, whole.damaged), ("Marie Exemple", true, 1), "the damaged note counted, the rest read");
