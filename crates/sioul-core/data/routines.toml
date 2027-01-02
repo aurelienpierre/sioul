@@ -181,7 +181,7 @@ home = true
 area = "household"
 
 [[routine]]
-id = "clean-bathroom"
+id = "bathroom-sink"
 group = "deep"
 rhythm = "daily"
 every = 14

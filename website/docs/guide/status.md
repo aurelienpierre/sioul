@@ -200,6 +200,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only.
 - **An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only.
 - **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
+- **The chores Sioul offers are sorted anew**: hand laundry is apart from machine laundry, and the everyday cleaning (vacuum or sweep, dishes, bins…) is apart from the deep cleaning, where the toilet, floors, shower, fridge, windows, and the descaling or cleaning of the coffee machine, washing machine, dishwasher and dryer each come back at their own rhythm. A search looks in the groups and the steps too, and unfolds the list. A chore you already took stays as it is ([Tasks](tasks.md)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

@@ -391,8 +391,9 @@ pub fn shipped() -> Vec<Shipped> {
 /// does not count it as one of the new ones. Never used again as an id.
 pub const RETIRED: &[(&str, &[&str])] = &[
     ("hand-wash", &["hand-laundry"]),
-    ("clean-house", &["daily-clean", "clean-toilet", "clean-kitchen", "wash-floors", "clean-shower", "clean-bathroom", "dusting"]),
+    ("clean-house", &["daily-clean", "clean-toilet", "clean-kitchen", "wash-floors", "clean-shower", "bathroom-sink", "dusting"]),
     ("vacuum", &["daily-clean"]),
+    ("clean-bathroom", &["bathroom-sink", "clean-shower", "clean-toilet"]),
 ];
 
 /// The ids of the offered routines already taken among `tasks` (`tasks::PRESET`).
@@ -503,6 +504,8 @@ pub struct Offered {
 /// and the offered list, no file: what the window's thread may make.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct View {
+    /// A routine is taken, whatever the head leaves out: the offer may be folded.
+    pub any: bool,
     pub today: Vec<Row>,
     /// « Aujourd'hui · environ 1 h 05 »: the heading, with its sum.
     pub today_said: String,
@@ -569,18 +572,24 @@ impl Narrow {
     }
 
     /// Whether a routine stays: its words, one of its domains ticked (`of`), one of its categories ticked.
-    fn keeps(&self, task: &crate::tasks::Task, of: &crate::areas::TaskAreas) -> bool {
+    /// One taken from an offer is found by that offer's words too (`offered`, by id), as it was before it was taken.
+    fn keeps(&self, task: &crate::tasks::Task, of: &crate::areas::TaskAreas, offered: &std::collections::BTreeMap<String, String>) -> bool {
         let none = crate::taskview::NONE;
-        crate::taskview::holds_words(task, &self.words)
+        (crate::taskview::holds_words(task, &self.words) || offered.get(&task.preset).is_some_and(|said| self.held_in(said)))
             && self.areas.is_none_or(|shown| of.of(task).meets(shown))
             && (self.categories.is_empty() || self.categories.iter().any(|c| (c == none && task.categories.is_empty()) || task.categories.iter().any(|t| t.to_lowercase() == c.to_lowercase())))
     }
 
-    /// Whether an offered routine stays: its title's words, its domain ticked (one that says none, every one).
-    fn keeps_offered(&self, title: &str, area: &str) -> bool {
+    /// Whether `said` holds every word searched.
+    fn held_in(&self, said: &str) -> bool {
         let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
-        let held = fold(title);
+        let held = fold(said);
         self.words.split_whitespace().all(|w| held.contains(fold(w).as_str()))
+    }
+
+    /// Whether an offered routine stays: the words said of it (`title`), its domain ticked (one that says none, every one).
+    fn keeps_offered(&self, title: &str, area: &str) -> bool {
+        self.held_in(title)
             && self.areas.is_none_or(|shown| crate::areas::Area::parse(area).is_none_or(|a| a.meets(shown)))
             && self.categories.is_empty()
     }
@@ -616,10 +625,22 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         (unit, every) => say(&format!("routine-tab-every-{unit}"), &[("every", every.to_string())]),
     };
     let last = |t: &crate::tasks::Task| t.turn.and_then(|turn| jiff::Timestamp::from_second(turn.at).ok()).map(|at| say("routine-tab-last", &[("day", tr.day_short(at.to_zoned(zone.clone()).date()))]));
+    // What an offer is found by: its name, its group's (« ménage ») and its steps'.
+    let presets = shipped();
+    let words_of: std::collections::BTreeMap<String, String> = presets
+        .iter()
+        .map(|p| {
+            let steps = (1..=p.steps.len()).map(|n| format!("routine-preset-{}-step-{n}", p.id));
+            let keys = [format!("routine-preset-{}", p.id), format!("routine-group-{}", p.group)].into_iter().chain(steps);
+            (p.id.clone(), keys.map(|k| tr.text(&k, None)).collect::<Vec<_>>().join(" "))
+        })
+        .collect();
     let mut out = View::default();
     let mut total = 0u32;
     let mut about = false;
-    let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && narrow.keeps(t, of)).collect();
+    let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()).collect();
+    out.any = !routines.is_empty();
+    routines.retain(|t| narrow.keeps(t, of, &words_of));
     routines.sort_by_key(|a| a.title.to_lowercase());
     for t in routines {
         if t.status == Status::Cancelled {
@@ -663,9 +684,10 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
     out.today_said = if about { say("routine-tab-today-about", &[("length", sum)]) } else { say("routine-tab-today", &[("length", sum)]) };
     out.admin = narrow.shows("resting") && narrow.keeps_offered(&tr.text("routine-admin", None), "admin");
     let taken = taken(tasks);
-    for preset in shipped().into_iter().filter(|p| !taken.contains(&p.id)) {
+    for preset in presets.into_iter().filter(|p| !taken.contains(&p.id)) {
         let title = tr.text(&format!("routine-preset-{}", preset.id), None);
-        if !narrow.keeps_offered(&title, &preset.area) {
+        let group = tr.text(&format!("routine-group-{}", preset.group), None);
+        if !narrow.keeps_offered(words_of.get(&preset.id).map_or("", String::as_str), &preset.area) {
             continue;
         }
         let lengths = if preset.long > 0 { say("routine-tab-lengths", &[("short", preset.minutes.to_string()), ("long", preset.long.to_string())]) } else { length(preset.minutes) };
@@ -680,7 +702,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         if matches!(preset.tight.as_str(), "skips" | "adds") {
             parts.push(tr.text(&format!("routine-tab-tight-{}", preset.tight), None));
         }
-        out.offered.push(Offered { id: preset.id.clone(), title, group: tr.text(&format!("routine-group-{}", preset.group), None), said: parts.join(" · "), form: preset.form.clone() });
+        out.offered.push(Offered { id: preset.id.clone(), title, group, said: parts.join(" · "), form: preset.form.clone() });
     }
     out
 }
@@ -856,7 +878,7 @@ mod tests {
         // Every day the vacuum cleaner or the broom alone; the rest of the cleaning from time to time.
         let daily = &read("daily-clean")[0];
         assert_eq!((daily.repeat.as_str(), daily.every, daily.rhythm, daily.tight, daily.notes.as_str()), ("daily", 1, Rhythm::Fixed, Tight::Skips, ""));
-        for (id, days) in [("clean-toilet", 7), ("clean-kitchen", 7), ("wash-floors", 14), ("clean-shower", 14), ("clean-bathroom", 14), ("dusting", 14), ("clean-fridge", 30), ("descale-kettle", 60), ("descale-coffee-machine", 90), ("descale-washing-machine", 90), ("descale-dishwasher", 180), ("clean-dryer", 30), ("windows", 90), ("defrost-freezer", 180)] {
+        for (id, days) in [("clean-toilet", 7), ("clean-kitchen", 7), ("wash-floors", 14), ("clean-shower", 14), ("bathroom-sink", 14), ("dusting", 14), ("clean-fridge", 30), ("descale-kettle", 60), ("descale-coffee-machine", 90), ("descale-washing-machine", 90), ("descale-dishwasher", 180), ("clean-dryer", 30), ("windows", 90), ("defrost-freezer", 180)] {
             let deep = &read(id)[0];
             assert_eq!((deep.repeat.as_str(), deep.every, deep.rhythm), ("daily", days, Rhythm::SinceDone), "{id}");
             assert_eq!(all.iter().find(|p| p.id == id).unwrap().group, "deep", "{id}");
@@ -985,12 +1007,19 @@ mod tests {
         let titles = |rows: &[Row]| rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
         let found = narrowed(r#"{"words":"lessi"}"#);
         assert_eq!((titles(&found.today), titles(&found.resting)), (vec![], vec!["Lessive".to_string()]));
-        assert!(found.offered.iter().all(|o| o.title.to_lowercase().contains("lessi")) && !found.offered.is_empty(), "the offer narrowed by its titles");
+        assert!(found.offered.iter().all(|o| o.title.to_lowercase().contains("lessi")) && !found.offered.is_empty(), "the offer narrowed by its words");
         // Each chore found by the word one thinks of.
-        for (words, id) in [("lessive", "laundry"), ("lessive", "hand-laundry"), ("main", "hand-laundry"), ("LESSIVE MAIN", "hand-laundry"), ("balai", "daily-clean"), ("aspirateur", "daily-clean"), ("sol", "wash-floors"), ("vitres", "windows"), ("cafetiere", "descale-coffee-machine"), ("lave-linge", "descale-washing-machine"), ("seche", "clean-dryer")] {
+        for (words, id) in [("lessive", "laundry"), ("lessive", "hand-laundry"), ("main", "hand-laundry"), ("LESSIVE MAIN", "hand-laundry"), ("balai", "daily-clean"), ("aspirateur", "daily-clean"), ("sol", "wash-floors"), ("vitres", "windows"), ("cafetiere", "descale-coffee-machine"), ("lave-linge", "descale-washing-machine"), ("seche", "clean-dryer"), ("ménage", "daily-clean"), ("grand ménage", "wash-floors"), ("laver à la main", "hand-laundry")] {
             let json = serde_json::json!({ "words": words }).to_string();
             assert!(narrowed(&json).offered.iter().any(|o| o.id == id), "« {words} » finds {id}");
         }
+        // Once taken, found by the same words, whatever its own title; and something is taken, whatever the words leave out.
+        let floor = Task { uid: "f".into(), title: "Le carrelage".into(), rhythm: Rhythm::WhenWanted, preset: "wash-floors".into(), ..Task::default() };
+        let taken_floor = view(&[floor], &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"words":"ménage"}"#, crate::areas::Area::ALL), &of);
+        assert_eq!(titles(&taken_floor.resting), ["Le carrelage"]);
+        let nothing = narrowed(r#"{"words":"balai"}"#);
+        assert!(nothing.any && nothing.today.is_empty() && nothing.resting.is_empty());
+        assert!(!view(&[], &[], &fr, today, 30, &zone, &Narrow::default(), &of).any);
         let mut household = tasks.to_vec();
         household[0].area = "household".into();
         household[1].area = "admin".into();

@@ -270,8 +270,10 @@ Item {
         page.mode = "routines"
         Qt.callLater(() => {
             const view = routinesLoader.item ? routinesLoader.item.contentChildren[0] : null
-            if (view)
+            if (view) {
                 view.offeredOpen = true
+                view.foundFolded = false
+            }
         })
         page.leaveForm()
         page.window.cardHost.startNewRoutine()
@@ -1657,7 +1659,7 @@ Item {
                                 theme: page.theme
                                 model: page.shown && page.shown.routines ? page.shown.routines : ({})
                                 stoppedShown: page.routineStates.indexOf("stopped") >= 0
-                                searched: page.query.trim() !== ""
+                                words: page.query.trim()
                                 onPlayed: routine => page.window.playRoutine(routine)
                                 // The admin hours' sequence, made with the tab on the plan's thread (`admin_play`,
                                 // review 24 R24-13): never a plan made on the window's thread.

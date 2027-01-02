@@ -42,19 +42,19 @@ ColumnLayout {
     property var added: ({})
     onModelChanged: view.added = ({})
     property bool offeredOpen: false
-    // Words typed in the head's search: what they find in the offer is never left folded.
-    property bool searched: false
-    onSearchedChanged: {
-        if (view.searched)
-            view.offeredOpen = true
-    }
+    // The words searched in the head: what they find in the offer is unfolded, folded by hand until
+    // other words. The person's own fold is left as it was, and is there again once they are cleared.
+    property string words: ""
+    property bool foundFolded: false
+    onWordsChanged: view.foundFolded = false
+    readonly property bool offeredShown: view.words !== "" ? !view.foundFolded : view.offeredOpen || view.empty
     property bool stoppedOpen: false
     readonly property var today: view.model.today || []
     readonly property var resting: view.model.resting || []
     readonly property var stopped: view.model.stopped || []
     readonly property var offered: view.model.offered || []
-    // Nothing taken yet: the offer is the whole page, open.
-    readonly property bool empty: view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
+    // Nothing taken yet, whatever the head leaves out: the offer is the whole page, open.
+    readonly property bool empty: view.model.any !== true && view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
 
     spacing: 6
 
@@ -249,10 +249,15 @@ ColumnLayout {
         Layout.fillWidth: true
         text: view.sioul.textWith("routine-tab-offered", "count", view.offered.length)
         font.bold: true
-        onClicked: view.offeredOpen = !view.offeredOpen
+        onClicked: {
+            if (view.words !== "")
+                view.foundFolded = !view.foundFolded
+            else
+                view.offeredOpen = !view.offeredOpen
+        }
     }
     Repeater {
-        model: (view.offeredOpen || view.empty) ? view.offered : []
+        model: view.offeredShown ? view.offered : []
 
         RowLayout {
             id: offeredRow

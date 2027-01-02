@@ -5849,7 +5849,7 @@ fn an_offered_routine_is_listed_and_taken() {
     assert_eq!(refused["isError"], true, "{refused}");
     // One no longer offered: refused, saying which are offered instead.
     let presets = listed["structuredContent"]["presets"].as_array().unwrap();
-    for (old, new) in [("hand-wash", "<hand-laundry>"), ("clean-house", "<wash-floors>"), ("vacuum", "<daily-clean>")] {
+    for (old, new) in [("hand-wash", "<hand-laundry>"), ("clean-house", "<wash-floors>"), ("vacuum", "<daily-clean>"), ("clean-bathroom", "<bathroom-sink>")] {
         assert!(presets.iter().all(|p| p["preset"] != old), "{old} is not listed");
         let retired = call(&mut server, "add_routine", json!({ "preset": old }));
         assert!(retired["isError"] == true && text(&retired).contains("no longer offered") && text(&retired).contains(new) && text(&retired).contains("Nothing was written"), "{retired}");
