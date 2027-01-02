@@ -35,7 +35,7 @@ use sioul_core::vdir::{self, Collection, Kind};
 use sioul_core::{agenda, contacts, lines, maildir};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::Ordering;
 
 /// Where new notes go in the notes folder, unless the configuration says otherwise.
