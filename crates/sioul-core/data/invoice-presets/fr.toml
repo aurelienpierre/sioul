@@ -241,9 +241,10 @@ schemes = ["franchise", "care", "liable"]
 
 # The franchise (art. 293 B CGI): no VAT shown (art. 293 E CGI); the mention
 # of BOI-TVA-DECLA-40-10-20 §50. VAT law moves into the CIBS on 1 January
-# 2027 (ordonnance 2025-1247, date moved by 2026-671); the CGI wording stays
-# valid until 30 June 2028, and the CIBS article number is not settled
-# (L. 223-3 or L. 233-3): the person may write the new one once it is.
+# 2027 (ordonnance 2025-1247, date moved by 2026-671), and the mention cites
+# its article L. 233-3 or the CGI's, as one likes (SP F31808, checked by them
+# on 1 January 2027): the CGI's until 30 June 2028, its last valid day, then
+# the new one; the person may write the new one before.
 [tax.franchise]
 category = "E"
 reason_code = "VATEX-FR-FRANCHISE"
@@ -251,6 +252,10 @@ reason_code = "VATEX-FR-FRANCHISE"
 [[tax.franchise.mention]]
 from = "2000-01-01"
 text = "TVA non applicable, article 293 B du CGI"
+
+[[tax.franchise.mention]]
+from = "2028-07-01"
+text = "TVA non applicable, art. L.233-3 du code des impositions sur les biens et services"
 
 # Care exempt by its nature (art. 261, 4-1° CGI): what the regulated health
 # professions do to prevent, diagnose or treat, whatever the turnover. Its
@@ -386,8 +391,9 @@ text.fr = "Indemnité forfaitaire pour frais de recouvrement : 40 € (art. L441
 # ECB main refinancing rate + 10 points, the rate in force on 1 January for
 # the first half-year, on 1 July for the second (L441-10 II); a contract may
 # set another, not below three times the legal interest rate. ECB rates from
-# ecb.europa.eu (key ECB interest rates); the legal rate for professional
-# creditors from the arrêté of 26 June 2026 (SP A15398).
+# ecb.europa.eu (key ECB interest rates; the release of 17 December 2026); the
+# legal rate for professional creditors from the arrêtés of 26 June 2026 (SP
+# A15398) and 17 December 2026 (NOR ECOT2635111A). Both checked 2 January 2027.
 [penalty]
 points = 1000
 floor_times = 3
@@ -397,10 +403,12 @@ reference = [
     { from = "2025-06-11", rate = 215 },
     { from = "2026-06-17", rate = 240 },
     { from = "2026-09-16", rate = 265 },
+    { from = "2026-12-23", rate = 290 },
 ]
 legal = [
     { from = "2026-01-01", rate = 262 },
     { from = "2026-07-01", rate = 275 },
+    { from = "2027-01-01", rate = 333 },
 ]
 
 # Activities for the books and the URSSAF declaration (autoentrepreneur.urssaf.fr).

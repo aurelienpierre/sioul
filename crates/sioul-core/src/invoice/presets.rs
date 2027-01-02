@@ -640,6 +640,12 @@ mod tests {
         assert_eq!(micro.penalty_on("2026-03-02".parse().unwrap()), Some(1215));
         assert_eq!(micro.penalty_on(day), Some(1240));
         assert_eq!(micro.penalty_floor_on(day), Some(825));
+        // 2.90 % since 23 December 2026, 3.33 % legal since 1 January 2027.
+        let next: Date = "2027-02-01".parse().unwrap();
+        assert_eq!((micro.penalty_on(next), micro.penalty_floor_on(next)), (Some(1290), Some(999)));
+        // The franchise's mention: the CGI's article while it is valid, then the new code's.
+        assert_eq!(micro.mention_on("franchise", "2028-06-30".parse().unwrap()), "TVA non applicable, article 293 B du CGI");
+        assert_eq!(micro.mention_on("franchise", "2028-07-01".parse().unwrap()), "TVA non applicable, art. L.233-3 du code des impositions sur les biens et services");
         assert_eq!(zone("FR", "FR"), "domestic");
         assert_eq!(zone("FR", "be"), "eu");
         assert_eq!(zone("FR", "CH"), "abroad");
