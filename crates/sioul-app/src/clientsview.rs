@@ -232,15 +232,13 @@ pub(crate) fn count_form() -> String {
         .into_iter()
         .filter(|(_, k)| k.archived == 0)
         .map(|(id, k)| {
-            let mut fields: Vec<_> = k.field.iter().filter(|(_, f)| f.removed == 0).collect();
-            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-            let fields: Vec<Value> = fields
+            let fields: Vec<Value> = k
+                .fields()
                 .into_iter()
+                .filter(|(_, f)| f.removed == 0)
                 .map(|(id, f)| {
-                    let mut choices: Vec<_> = f.choice.iter().collect();
-                    choices.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
                     let unit = if f.kind == template::FieldType::Duration { "min" } else { f.unit.as_str() };
-                    json!({ "id": id, "name": f.name, "type": f.kind.id(), "unit": unit, "choices": choices.into_iter().map(|(id, c)| json!({ "id": id, "name": c.name })).collect::<Vec<_>>() })
+                    json!({ "id": id, "name": f.name, "type": f.kind.id(), "unit": unit, "choices": f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name })).collect::<Vec<_>>() })
                 })
                 .collect();
             json!({ "id": id, "name": k.name, "fields": fields })
@@ -283,21 +281,37 @@ pub(crate) fn counted_behind(shared: &Shared, asked: &str) -> String {
 /// The templates as « Dossiers et fiches… » shows them (`ask("clients-templates")`):
 /// the folders, the kinds and their fields, the starts by trade, the types a field can be.
 pub(crate) fn templates() -> String {
-    let settings = load_config().clients;
+    templates_of(&load_config().clients).to_string()
+}
+
+/// The types a field can be given here: a supply and an attachment are not yet.
+fn offered_types() -> impl Iterator<Item = template::FieldType> {
+    template::FieldType::KNOWN.into_iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply))
+}
+
+/// A field as its row and what opens under it show it. `keeps`: the types it can take with every
+/// value already written still read; any other may leave some "as written before".
+fn field_shown(kind: &template::KindDef, id: &str, f: &template::FieldDef) -> Value {
+    let choices: Vec<Value> = f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name, "removed": c.archived > 0 })).collect();
+    let keeps: Vec<String> = offered_types().filter(|t| file::still_reads(&f.kind, t)).map(|t| t.id().to_string()).collect();
+    json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "unit": f.unit, "shown": kind.shows(id), "keeps": keeps, "removed": f.removed > 0, "choices": choices })
+}
+
+fn templates_of(settings: &template::Settings) -> Value {
+    // The one appointments make now, chosen or the first (`view::session_kind`).
+    let default = view::session_kind(settings).map(|(id, _)| id.as_str());
     let folders: Vec<Value> = settings.folders().into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "parent": f.parent, "removed": f.removed > 0 })).collect();
     let kinds: Vec<Value> = settings
         .kinds()
         .into_iter()
         .map(|(id, k)| {
-            let mut fields: Vec<_> = k.field.iter().collect();
-            fields.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-            let fields: Vec<Value> = fields.into_iter().map(|(id, f)| json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "removed": f.removed > 0, "choices": f.choice.iter().filter(|(_, c)| c.archived == 0).map(|(_, c)| c.name.clone()).collect::<Vec<_>>() })).collect();
-            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "fields": fields })
+            let fields: Vec<Value> = k.fields().into_iter().map(|(id, f)| field_shown(k, id, f)).collect();
+            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "default": default == Some(id.as_str()), "fields": fields })
         })
         .collect();
     let starts: Vec<Value> = template::starts(tr().language()).into_iter().map(|s| json!({ "id": s.id, "name": s.name, "about": s.about })).collect();
-    let types: Vec<Value> = template::FieldType::KNOWN.iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply)).map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
-    json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types }).to_string()
+    let types: Vec<Value> = offered_types().map(|t| json!({ "id": t.id(), "name": type_words(t.id()) })).collect();
+    json!({ "folders": folders, "kinds": kinds, "starts": starts, "types": types })
 }
 
 fn type_words(id: &str) -> String {
@@ -789,30 +803,47 @@ fn start(asked: &Value) -> Made {
     Ok((info.id, Value::Null))
 }
 
-/// One evolution of the templates: `what` ("folder", "kind", "field",
-/// "choice"), `does` ("add", "rename", "remove", "back"); a removal hides, it never takes
-/// what a file holds.
+/// One evolution of the templates at `path`: `what` ("folder", "kind", "field", "choice", a
+/// choice named by `choice` in its field `id`), `does` ("add", "rename", "remove", "back", "move"
+/// with `up`, and a setting's name with what it becomes); a removal hides, it never takes what a
+/// file holds. None when nothing was there to change (moved past an end of its list).
+fn evolved(path: &std::path::Path, asked: &Value) -> Result<Option<template::Evolved>, String> {
+    use template::{FieldChange, KindChange};
+    let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
+    let (choice, on, up) = (text(asked, "choice"), asked["on"].as_bool(), asked["up"].as_bool().unwrap_or(false));
+    match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
+        ("folder", "add") => template::add_folder(path, &name, ""),
+        ("folder", "rename") => template::rename_folder(path, &id, &name),
+        ("folder", "remove") => template::remove_folder(path, &id),
+        ("folder", "back") => template::bring_back_folder(path, &id),
+        ("kind", "add") => template::add_kind(path, &name),
+        ("kind", "rename") => template::rename_kind(path, &id, &name),
+        ("kind", "remove") => template::archive_kind(path, &id),
+        ("kind", "back") => template::bring_back_kind(path, &id),
+        ("kind", "appointments") => template::set_kind(path, &id, &KindChange { appointments: on, ..KindChange::default() }),
+        ("kind", "default") => template::set_kind(path, &id, &KindChange { default: on, ..KindChange::default() }),
+        ("kind", "move") => return template::move_kind(path, &id, up),
+        ("field", "add") => template::add_field(path, &kind, &name, &text(asked, "type")),
+        ("field", "rename") => template::rename_field(path, &kind, &id, &name),
+        ("field", "remove") => template::remove_field(path, &kind, &id),
+        ("field", "back") => template::bring_back_field(path, &kind, &id),
+        ("field", "type") => template::retype_field(path, &kind, &id, &text(asked, "type")),
+        ("field", "unit") => template::set_field(path, &kind, &id, &FieldChange { unit: Some(text(asked, "unit")), ..FieldChange::default() }),
+        ("field", "shown") => template::set_field(path, &kind, &id, &FieldChange { shown: on, ..FieldChange::default() }),
+        ("field", "move") => return template::move_field(path, &kind, &id, up),
+        ("choice", "add") => template::add_choice(path, &kind, &id, &name),
+        ("choice", "rename") => template::rename_choice(path, &kind, &id, &choice, &name),
+        ("choice", "remove") => template::archive_choice(path, &kind, &id, &choice),
+        ("choice", "back") => template::bring_back_choice(path, &kind, &id, &choice),
+        _ => Err(tr().text("task-save-failed-unknown", None)),
+    }
+    .map(Some)
+}
+
+/// `evolved` on the person's own templates, said with « Annuler ».
 fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let path = sioul_core::config::default_path();
-    let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
-    let evolved = match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
-        ("folder", "add") => template::add_folder(&path, &name, ""),
-        ("folder", "rename") => template::rename_folder(&path, &id, &name),
-        ("folder", "remove") => template::remove_folder(&path, &id),
-        ("folder", "back") => template::bring_back_folder(&path, &id),
-        ("kind", "add") => template::add_kind(&path, &name),
-        ("kind", "rename") => template::rename_kind(&path, &id, &name),
-        ("kind", "remove") => template::archive_kind(&path, &id),
-        ("kind", "back") => template::bring_back_kind(&path, &id),
-        ("kind", "appointments") => template::set_kind(&path, &id, &template::KindChange { appointments: asked["on"].as_bool(), ..template::KindChange::default() }),
-        ("field", "add") => template::add_field(&path, &kind, &name, &text(asked, "type")),
-        ("field", "rename") => template::rename_field(&path, &kind, &id, &name),
-        ("field", "remove") => template::remove_field(&path, &kind, &id),
-        ("field", "back") => template::bring_back_field(&path, &kind, &id),
-        ("choice", "add") => template::add_choice(&path, &kind, &id, &name),
-        _ => return Err(tr().text("task-save-failed-unknown", None)),
-    };
-    let done = evolved?;
+    let Some(done) = evolved(&path, asked)? else { return Ok((text(asked, "id"), Value::Null)) };
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     let made = done.id.clone();
     crate::mail::offer_back(qt, shared, tr().text("clients-said-template", None), move |_, _| {
@@ -873,6 +904,60 @@ mod tests {
         let found = |opens: &str, kind: &str, id: &str| view::FoundRow { client: "c-1".into(), opens: opens.into(), kind: kind.into(), id: id.into(), ..Default::default() };
         assert!(waits(&found("note", "", "n-1"), &hidden) && waits(&found("row", "visit", "r-1"), &hidden) && waits(&found("", "file", "f-1"), &hidden));
         assert!(!waits(&found("note", "", "n-2"), &hidden) && !waits(&found("", "", ""), &hidden));
+    }
+
+    /// « Dossiers et fiches… » gives each setting a control changes as it is: a field's type with
+    /// those that keep every value, its unit, its place in the line, its choices by id in their
+    /// order with those put away; the kind appointments make. Each of its acts reaches the core.
+    #[test]
+    fn the_templates_show_and_change_each_setting() {
+        let dir = std::env::temp_dir().join(format!("sioul-app-templates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "").unwrap();
+        let act = |asked: Value| evolved(&path, &asked).unwrap();
+        let shown = || {
+            let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            templates_of(&template::Settings::of(&read["clients"]))
+        };
+        for name in ["Visit", "Order"] {
+            act(json!({ "what": "kind", "does": "add", "name": name }));
+            act(json!({ "what": "kind", "does": "appointments", "id": name.to_lowercase(), "on": true }));
+        }
+        for (name, kind) in [("What", "line"), ("Time", "number"), ("Skin", "choice")] {
+            act(json!({ "what": "field", "does": "add", "in": "visit", "name": name, "type": kind }));
+        }
+        for name in ["Oily", "Calm", "Dry"] {
+            act(json!({ "what": "choice", "does": "add", "in": "visit", "id": "skin", "name": name }));
+        }
+        let first = shown();
+        assert_eq!((&first["kinds"][0]["default"], &first["kinds"][1]["default"]), (&json!(true), &json!(false)), "the first, while none is chosen");
+        act(json!({ "what": "kind", "does": "default", "id": "order", "on": true }));
+        act(json!({ "what": "kind", "does": "move", "id": "order", "up": true }));
+        assert_eq!(act(json!({ "what": "kind", "does": "move", "id": "order", "up": true })), None, "at its end");
+        act(json!({ "what": "choice", "does": "rename", "in": "visit", "id": "skin", "choice": "dry", "name": "Very dry" }));
+        act(json!({ "what": "choice", "does": "remove", "in": "visit", "id": "skin", "choice": "oily" }));
+        act(json!({ "what": "choice", "does": "remove", "in": "visit", "id": "skin", "choice": "calm" }));
+        act(json!({ "what": "choice", "does": "back", "in": "visit", "id": "skin", "choice": "calm" }));
+        act(json!({ "what": "field", "does": "unit", "in": "visit", "id": "time", "unit": "min" }));
+        act(json!({ "what": "field", "does": "shown", "in": "visit", "id": "time", "on": true }));
+        act(json!({ "what": "field", "does": "move", "in": "visit", "id": "time", "up": true }));
+        let now = shown();
+        assert_eq!((&now["kinds"][0]["id"], &now["kinds"][0]["default"], &now["kinds"][1]["default"]), (&json!("order"), &json!(true), &json!(false)));
+        let fields = now["kinds"][1]["fields"].as_array().unwrap();
+        assert_eq!(fields.iter().map(|f| f["id"].as_str().unwrap()).collect::<Vec<_>>(), ["time", "what", "skin"]);
+        assert_eq!((&fields[0]["unit"], &fields[0]["shown"], &fields[1]["shown"]), (&json!("min"), &json!(true), &json!(false)));
+        assert_eq!(fields[2]["choices"], json!([{ "id": "oily", "name": "Oily", "removed": true }, { "id": "calm", "name": "Calm", "removed": false }, { "id": "dry", "name": "Very dry", "removed": false }]));
+        assert_eq!(fields[2]["keeps"], json!(["line", "text", "choice", "choices"]));
+        act(json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "choices" }));
+        assert_eq!(shown()["kinds"][1]["fields"][2]["type"], "choices");
+        // A type not offered is said as it is, and is no choice of another field.
+        let odd = template::Settings::of(&toml::from_str("[kind.visit.field.used]\ntype = \"supply\"\n[kind.visit.field.later]\ntype = \"hologram\"\n").unwrap());
+        let odd = templates_of(&odd);
+        assert_eq!((&odd["kinds"][0]["fields"][0]["type"], &odd["kinds"][0]["fields"][1]["type"]), (&json!("hologram"), &json!("supply")));
+        assert!(odd["types"].as_array().unwrap().iter().all(|t| t["id"] != "supply" && t["id"] != "hologram"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A file's text or a client's name never goes to a log from here: what is said there holds no value.

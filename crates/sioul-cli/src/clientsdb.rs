@@ -68,14 +68,14 @@ fn unique(taken: &mut BTreeSet<String>, name: &str, fallback: &str) -> String {
 /// their names, a date and a time as written, anything with parts as JSON.
 fn cell(def: Option<&FieldDef>, value: &toml::Value, names: &Names) -> rusqlite::types::Value {
     use rusqlite::types::Value as V;
-    let choice_name = |id: &str| def.and_then(|d| d.choice.get(id)).map_or_else(|| id.to_string(), |c| c.name.clone());
+    let choice_name = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         // A supply by its name and quantity; an attachment by its name and where the export put it.
         (Some(FieldType::Supply), toml::Value::Table(t)) => V::Text(used(names, t.get("id").and_then(toml::Value::as_str).unwrap_or_default(), t.get("quantity").and_then(|q| q.as_float().or_else(|| q.as_integer().map(|n| n as f64))).unwrap_or(0.0))),
         (Some(FieldType::Attachment), toml::Value::String(id)) => V::Text(names.attachments.get(id).cloned().unwrap_or_else(|| id.clone())),
-        (Some(FieldType::Choice), toml::Value::String(id)) => V::Text(choice_name(id)),
-        (Some(FieldType::Choices), toml::Value::Array(ids)) => V::Text(ids.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), choice_name)).collect::<Vec<_>>().join(", ")),
-        (_, toml::Value::String(s)) => V::Text(s.clone()),
+        // Whatever the field's type is now: a list's choice stays one by its name.
+        (_, toml::Value::String(id)) => V::Text(choice_name(id)),
+        (Some(d), toml::Value::Array(ids)) if *d == FieldType::Choices || ids.iter().all(toml::Value::is_str) => V::Text(ids.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), choice_name)).collect::<Vec<_>>().join(", ")),
         (_, toml::Value::Integer(n)) => V::Integer(*n),
         (_, toml::Value::Float(f)) => V::Real(*f),
         (_, toml::Value::Boolean(b)) => V::Integer(i64::from(*b)),
@@ -260,7 +260,11 @@ mod tests {
         let again = std::env::temp_dir().join(format!("sioul-clientsdb-left-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&again);
         std::fs::create_dir_all(&again).unwrap();
+        // A list of choices that became words keeps their names.
+        settings.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().kind = FieldType::Line;
         assert_eq!(write(&door, &again, &settings, &supplies).unwrap().left_out, 1);
+        let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
+        assert!(csv.contains("45,Dry,"), "{csv}");
         let _ = std::fs::remove_dir_all(&again);
         let _ = std::fs::remove_dir_all(&out);
     }

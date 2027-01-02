@@ -4,7 +4,8 @@
 // The clients' templates (ClientsPage.qml; `clients::template`): the folders
 // and the kinds of records every client's file offers. « Partir de… » a trade
 // first, while there is none; then each folder and each kind, renamed, taken
-// out or brought back, and a kind's own fields. Taking one out hides it for
+// out or brought back, and a kind's own fields, each on one row: what it holds,
+// its unit, its place, its choices open under it. Taking one out hides it for
 // what comes next: nothing a file holds is lost. Each change is made at once,
 // with « Annuler ».
 
@@ -41,9 +42,15 @@ SafeDialog {
         dialog.problem = ""
         dialog.page.act(name, asked, answer => {
             dialog.problem = answer.problem
+            // Refused: each box ticked or chosen shows again what is.
+            if (answer.problem !== "") {
+                dialog.shown = JSON.parse(JSON.stringify(dialog.shown))
+                dialog.refused()
+            }
             dialog.templatesAsk.again()
         })
     }
+    signal refused
     function evolve(what, does, more) {
         dialog.act("template", Object.assign({ what: what, does: does }, more))
     }
@@ -71,14 +78,18 @@ SafeDialog {
         closes: false
     }
 
-    // One of them: its name, changed in place, and « Retirer » or « Remettre ».
+    // One of them: its name, changed in place, « Retirer » or « Remettre », and what opens the
+    // rest of it under its row, where it has more (`opens`).
     component NameLine: RowLayout {
         id: line
 
         property string name: ""
         property string says: ""
         property bool removed: false
+        property bool opens: false
+        property bool open: false
 
+        signal toggled
         signal renamed(string name)
         signal removeAsked
         signal backAsked
@@ -114,6 +125,183 @@ SafeDialog {
             text: line.removed ? dialog.sioul.text("clients-template-back") : dialog.sioul.text("ui-remove")
             Accessible.name: text + ": " + line.name
             onClicked: line.removed ? line.backAsked() : line.removeAsked()
+        }
+        BareButton {
+            objectName: "templateMore"
+            Layout.preferredWidth: 40
+            visible: line.opens && !line.removed
+            text: line.open ? "▾" : "▸"
+            Accessible.name: dialog.sioul.text("clients-field-settings") + ": " + line.name
+            Accessible.checkable: true
+            Accessible.checked: line.open
+            onClicked: line.toggled()
+        }
+    }
+    // Its place among the others, by one at a time.
+    component MoveLine: Flow {
+        id: moving
+
+        property int at: 0
+        property int count: 0
+        property string name: ""
+
+        signal moved(bool up)
+
+        // Come to an end of the list, the keyboard goes to the button that still moves it.
+        function stay(other) {
+            if (other.enabled)
+                other.forceActiveFocus(Qt.TabFocusReason)
+        }
+
+        visible: moving.count > 1
+        Layout.fillWidth: true
+        spacing: 4
+
+        Button {
+            id: upButton
+
+            objectName: "templateUp"
+            flat: true
+            enabled: moving.at > 0
+            text: dialog.sioul.text("clients-move-up")
+            Accessible.name: text + ": " + moving.name
+            onClicked: moving.moved(true)
+            onActiveFocusChanged: if (!upButton.activeFocus && !upButton.enabled) Qt.callLater(moving.stay, downButton)
+        }
+        Button {
+            id: downButton
+
+            objectName: "templateDown"
+            flat: true
+            enabled: moving.at < moving.count - 1
+            text: dialog.sioul.text("clients-move-down")
+            Accessible.name: text + ": " + moving.name
+            onClicked: moving.moved(false)
+            onActiveFocusChanged: if (!downButton.activeFocus && !downButton.enabled) Qt.callLater(moving.stay, upButton)
+        }
+    }
+    // What opens under a field's row: what it holds, its unit, whether its record's line says it,
+    // its place, then a list's choices.
+    component FieldSettings: ColumnLayout {
+        id: settings
+
+        required property var entry
+        property string kindId: ""
+        property bool lists: false
+        property int at: 0
+        property int count: 0
+        // The type chosen, "" none: kept until the field has it.
+        property string wanted: ""
+        readonly property string type: settings.entry.type
+        // Those offered, and its own when it is none of them, shown as it is.
+        readonly property var types: dialog.shown.types.some(t => t.id === settings.type) ? dialog.shown.types : [{ id: settings.type, name: settings.entry.type_words }].concat(dialog.shown.types)
+        // Some of what is written may not read as the type chosen.
+        readonly property bool warns: settings.wanted !== "" && settings.wanted !== settings.type && (settings.entry.keeps || []).indexOf(settings.wanted) < 0
+
+        signal changed(string does, var more)
+
+        onTypeChanged: settings.wanted = ""
+
+        Connections {
+            target: dialog
+
+            function onRefused() {
+                settings.wanted = ""
+            }
+        }
+
+        objectName: "templateFieldSettings"
+        spacing: 2
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+
+            PlainComboBox {
+                id: typeBox
+
+                objectName: "templateType"
+                Layout.fillWidth: true
+                model: settings.types.map(t => dialog.theme.plain(t.name))
+                currentIndex: settings.types.findIndex(t => t.id === (settings.wanted || settings.type))
+                Accessible.name: dialog.sioul.text("clients-field-type") + ": " + settings.entry.name
+                onActivated: index => {
+                    settings.wanted = settings.types[index].id
+                    if (settings.wanted !== settings.type && !settings.warns)
+                        settings.changed("type", { type: settings.wanted })
+                }
+            }
+            FormField {
+                id: unitField
+
+                objectName: "templateUnit"
+                visible: settings.type === "number"
+                Layout.preferredWidth: 90
+                given: [settings.entry.unit || ""]
+                placeholderText: dialog.sioul.text("clients-field-unit")
+                Accessible.name: dialog.sioul.text("clients-field-unit") + ": " + settings.entry.name
+                onEditingFinished: {
+                    const typed = unitField.text.trim()
+                    if (typed !== (settings.entry.unit || ""))
+                        settings.changed("unit", { unit: typed })
+                }
+            }
+        }
+        Label {
+            objectName: "templateTypeSays"
+            visible: settings.warns
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-field-retype-says")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.muted
+        }
+        Button {
+            objectName: "templateRetype"
+            visible: settings.warns
+            text: dialog.sioul.text("clients-field-retype")
+            onClicked: settings.changed("type", { type: settings.wanted })
+        }
+        WrapCheckBox {
+            objectName: "templateShown"
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-field-shown")
+            checked: settings.entry.shown === true
+            onToggled: settings.changed("shown", { on: checked })
+        }
+        MoveLine {
+            at: settings.at
+            count: settings.count
+            name: settings.entry.name
+            onMoved: up => settings.changed("move", { up: up })
+        }
+        KeptRows {
+            id: choiceRows
+
+            keyOf: choice => choice.id
+            list: settings.lists ? settings.entry.choices : []
+
+            delegate: NameLine {
+                required property int rowKey
+                readonly property var modelData: choiceRows.entry(rowKey)
+
+                function change(does, more) {
+                    dialog.evolve("choice", does, Object.assign({ "in": settings.kindId, id: settings.entry.id, choice: modelData.id }, more))
+                }
+
+                objectName: "templateChoice"
+                name: modelData.name
+                removed: modelData.removed
+                onRenamed: name => change("rename", { name: name })
+                onRemoveAsked: change("remove", {})
+                onBackAsked: change("back", {})
+            }
+        }
+        AddLine {
+            objectName: "templateChoiceAdd"
+            visible: settings.lists
+            hint: dialog.sioul.text("clients-choice-new")
+            onAdded: name => dialog.evolve("choice", "add", { "in": settings.kindId, id: settings.entry.id, name: name })
         }
     }
     // A new one, by its name.
@@ -212,6 +400,7 @@ SafeDialog {
                 delegate: ColumnLayout {
                     id: kind
 
+                    required property int index
                     required property int rowKey
                     readonly property var modelData: kindRows.entry(kind.rowKey)
 
@@ -230,7 +419,8 @@ SafeDialog {
                         objectName: "templateFields"
                         visible: !kind.modelData.removed
                         Layout.fillWidth: true
-                        Layout.leftMargin: dialog.theme.indent
+                        // On a phone, the fold's own step in is enough: the rest is for the names.
+                        Layout.leftMargin: dialog.width < 480 ? 0 : dialog.theme.indent
                         theme: dialog.theme
                         title: dialog.sioul.text("clients-fields")
                         name: dialog.sioul.text("clients-fields") + ": " + kind.modelData.name
@@ -238,12 +428,34 @@ SafeDialog {
                         ColumnLayout {
                             spacing: 2
 
-                            WrapCheckBox {
-                                objectName: "templateAppointments"
+                            // The kind's own settings, one under the other, before its fields.
+                            ColumnLayout {
+                                objectName: "templateKindSettings"
                                 Layout.fillWidth: true
-                                text: dialog.sioul.text("clients-kind-appointments")
-                                checked: kind.modelData.appointments === true
-                                onToggled: dialog.evolve("kind", "appointments", { id: kind.modelData.id, on: checked })
+                                spacing: 2
+
+                                WrapCheckBox {
+                                    objectName: "templateAppointments"
+                                    Layout.fillWidth: true
+                                    text: dialog.sioul.text("clients-kind-appointments")
+                                    checked: kind.modelData.appointments === true
+                                    onToggled: dialog.evolve("kind", "appointments", { id: kind.modelData.id, on: checked })
+                                }
+                                // One of several offered: another is chosen in its place, never none.
+                                WrapRadioButton {
+                                    objectName: "templateDefault"
+                                    visible: kind.modelData.appointments === true && dialog.shown.kinds.filter(k => k.appointments && !k.removed).length > 1
+                                    Layout.fillWidth: true
+                                    text: dialog.sioul.text("clients-kind-default")
+                                    checked: kind.modelData.default === true
+                                    onClicked: if (kind.modelData.default !== true) dialog.evolve("kind", "default", { id: kind.modelData.id, on: true })
+                                }
+                                MoveLine {
+                                    at: kind.index
+                                    count: dialog.shown.kinds.length
+                                    name: kind.modelData.name
+                                    onMoved: up => dialog.evolve("kind", "move", { id: kind.modelData.id, up: up })
+                                }
                             }
                             KeptRows {
                                 id: fieldRows
@@ -254,34 +466,64 @@ SafeDialog {
                                 delegate: ColumnLayout {
                                     id: field
 
+                                    required property int index
                                     required property int rowKey
                                     readonly property var modelData: fieldRows.entry(field.rowKey)
+                                    readonly property var choices: field.modelData.choices || []
+                                    readonly property bool lists: field.modelData.type === "choice" || field.modelData.type === "choices"
+                                    property bool open: false
 
+                                    function change(does, more) {
+                                        dialog.evolve("field", does, Object.assign({ "in": kind.modelData.id, id: field.modelData.id }, more))
+                                    }
+
+                                    // A list without a choice yet: where they are written shows.
+                                    Component.onCompleted: field.open = field.lists && field.choices.length === 0
+
+                                    objectName: "templateField"
                                     Layout.fillWidth: true
                                     spacing: 2
 
                                     NameLine {
                                         name: field.modelData.name
-                                        says: field.modelData.type_words
+                                        // Open, the box under it says it.
+                                        says: field.open && !field.modelData.removed ? "" : field.modelData.type_words
                                         removed: field.modelData.removed
-                                        onRenamed: name => dialog.evolve("field", "rename", { "in": kind.modelData.id, id: field.modelData.id, name: name })
-                                        onRemoveAsked: dialog.evolve("field", "remove", { "in": kind.modelData.id, id: field.modelData.id })
-                                        onBackAsked: dialog.evolve("field", "back", { "in": kind.modelData.id, id: field.modelData.id })
+                                        opens: true
+                                        open: field.open
+                                        onToggled: field.open = !field.open
+                                        onRenamed: name => field.change("rename", { name: name })
+                                        onRemoveAsked: field.change("remove", {})
+                                        onBackAsked: field.change("back", {})
                                     }
                                     Label {
-                                        visible: (field.modelData.choices || []).length > 0
+                                        readonly property string names: field.choices.filter(c => !c.removed).map(c => c.name).join(", ")
+
+                                        objectName: "templateChoices"
+                                        visible: names !== "" && field.lists && (!field.open || field.modelData.removed)
                                         Layout.fillWidth: true
                                         Layout.leftMargin: dialog.theme.indent
-                                        text: (field.modelData.choices || []).join(", ")
+                                        text: names
                                         textFormat: Text.PlainText
                                         wrapMode: Text.Wrap
                                         color: dialog.theme.muted
                                     }
-                                    AddLine {
-                                        visible: !field.modelData.removed && (field.modelData.type === "choice" || field.modelData.type === "choices")
+                                    Loader {
+                                        active: field.open && !field.modelData.removed
+                                        visible: active
+                                        Layout.fillWidth: true
                                         Layout.leftMargin: dialog.theme.indent
-                                        hint: dialog.sioul.text("clients-choice-new")
-                                        onAdded: name => dialog.evolve("choice", "add", { "in": kind.modelData.id, id: field.modelData.id, name: name })
+
+                                        sourceComponent: Component {
+                                            FieldSettings {
+                                                entry: field.modelData
+                                                kindId: kind.modelData.id
+                                                lists: field.lists
+                                                at: field.index
+                                                count: kind.modelData.fields.length
+                                                onChanged: (does, more) => field.change(does, more)
+                                            }
+                                        }
                                     }
                                 }
                             }

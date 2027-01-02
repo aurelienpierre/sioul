@@ -69,6 +69,15 @@ A figure about your patients or your clients is for you. Publishing it, or using
 - **Your records**: each kind of record and its fields: a line, a text, a number, an amount, a day, a duration, one choice or several, yes or no. **Offered on an appointment, as its session** makes a kind the one **Write the session** can open.
 - **Your folders**: where notes go.
 
+The arrow at the end of a field's row opens its settings:
+
+- what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;
+- **In the record's line, on the client's page**: what you read of each record before you open it. While you choose no field, Sioul shows the first three that are filled in;
+- **Move up** and **Move down**: its place in the form;
+- the choices of a list: rename one, or remove it. A record that holds a choice you removed keeps it.
+
+A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**.
+
 Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again.
 
 ## Not there yet {#not-there-yet}

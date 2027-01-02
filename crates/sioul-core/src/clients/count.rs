@@ -552,6 +552,29 @@ mod tests {
         });
     }
 
+    /// A choice renamed or put away counts as before, by its name of now; a field that became
+    /// words keeps the names of its choices, and the records behind say theirs.
+    #[test]
+    fn a_choice_renamed_or_put_away_still_counts() {
+        with_base(|base, _| {
+            let mut settings = base.settings.clone();
+            let kind = settings.kind.get_mut("treatment").unwrap();
+            kind.line = String::new();
+            let dry = kind.field.get_mut("skin").unwrap().choice.get_mut("dry").unwrap();
+            dry.name = "Very dry".into();
+            dry.archived = 4;
+            let q = Question { kind: "treatment".into(), by: "field".into(), by_field: "skin".into(), ..Question::default() };
+            let now = Base { settings: &settings, ..*base };
+            assert_eq!(said(&now, &q).0, ["Calm: 2", "Very dry: 2"]);
+            let is = Question { conditions: vec![Where { field: "skin".into(), op: "is".into(), value: "dry".into() }], ..Question { by: String::new(), ..q.clone() } };
+            let rows = behind(&now, &is, None).unwrap();
+            assert_eq!(rows.iter().map(|r| plain(&r.line)).collect::<Vec<_>>(), ["Sunday 6 December · No · €90.50 · Very dry", "Tuesday 3 November · Face, Hands · Yes · €40.00"], "a kind with no line of its own says its first fields");
+            let mut words = settings.clone();
+            words.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().kind = FieldType::Line;
+            assert_eq!(said(&Base { settings: &words, ..*base }, &q).0, ["Calm: 2", "Very dry: 2"]);
+        });
+    }
+
     /// A number measured; the records that say none are counted apart.
     #[test]
     fn a_question_measures_a_number() {

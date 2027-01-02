@@ -433,17 +433,27 @@ fn amount(raw: &toml::Value) -> Option<crate::money::Money> {
     }
 }
 
-fn as_text(raw: &toml::Value) -> String {
+/// A value as a text, a choice of its field's list by its name.
+fn as_text(def: &FieldDef, raw: &toml::Value) -> String {
     match raw {
-        toml::Value::String(s) => s.clone(),
+        toml::Value::String(s) => def.choice_name(s).to_string(),
+        toml::Value::Array(a) if !a.is_empty() && a.iter().all(toml::Value::is_str) => a.iter().filter_map(toml::Value::as_str).map(|s| def.choice_name(s)).collect::<Vec<_>>().join(", "),
         other => other.to_string(),
     }
 }
 
 /// Whether a choice's value names a choice this device's list lacks: an id
-/// (as Sioul makes them), never free text.
+/// (as Sioul makes them), never free text. A field whose type changed may hold
+/// any word written before, which reads as an id: never taken for a choice.
 fn newer_choice(def: &FieldDef, value: &str) -> bool {
-    super::address::valid_id(value) && !def.choice.contains_key(value)
+    def.retyped == 0 && super::address::valid_id(value) && !def.choice.contains_key(value)
+}
+
+/// Whether every value a field of type `from` was given still reads once it
+/// is of type `to`; else some may be left "as written before" (`Row::value`).
+pub fn still_reads(from: &FieldType, to: &FieldType) -> bool {
+    use FieldType::{Amount, Choice, Choices, Day, Duration, Line, Number, Text};
+    from == to || matches!((from, to), (Line | Text | Amount | Day | Choice, Line | Text) | (Amount | Duration, Number) | (Number | Duration, Amount) | (Choice, Choices))
 }
 
 impl Row {
@@ -451,10 +461,10 @@ impl Row {
     pub fn value(&self, kind: Option<&KindDef>, field: &str) -> Value {
         let Some(raw) = self.fields.get(field) else { return Value::Empty };
         let Some(def) = kind.and_then(|k| k.field.get(field)) else { return Value::Unknown(raw.clone()) };
-        let unfit = || Value::AsWrittenBefore(as_text(raw));
+        let unfit = || Value::AsWrittenBefore(as_text(def, raw));
         match &def.kind {
-            FieldType::Line => raw.as_str().map_or_else(unfit, |s| Value::Line(s.to_string())),
-            FieldType::Text => raw.as_str().map_or_else(unfit, |s| Value::Text(s.to_string())),
+            FieldType::Line => raw.as_str().map_or_else(unfit, |s| Value::Line(def.choice_name(s).to_string())),
+            FieldType::Text => raw.as_str().map_or_else(unfit, |s| Value::Text(def.choice_name(s).to_string())),
             FieldType::Number => match raw {
                 toml::Value::Integer(n) => Value::Number { value: *n as f64, unit: def.unit.clone() },
                 toml::Value::Float(f) => Value::Number { value: *f, unit: def.unit.clone() },
@@ -465,8 +475,13 @@ impl Row {
             FieldType::Day => raw.as_str().and_then(|s| s.trim().get(..10)?.parse().ok()).or_else(|| raw.as_datetime().and_then(|d| d.to_string().get(..10)?.parse().ok())).map_or_else(unfit, Value::Day),
             FieldType::Duration => raw.as_integer().map_or_else(unfit, Value::Duration),
             // A text that names no choice of the list (a line before its type changed) reads as written before.
-            FieldType::Choice => raw.as_str().filter(|c| def.choice.contains_key(*c)).map_or_else(unfit, |s| Value::Choices(vec![s.to_string()])),
-            FieldType::Choices => raw.as_array().and_then(|a| a.iter().map(|v| v.as_str().filter(|c| def.choice.contains_key(*c)).map(str::to_string)).collect::<Option<Vec<_>>>()).map_or_else(unfit, Value::Choices),
+            // One choice reads as several, and a list of one as a choice: what a change between the two leaves.
+            FieldType::Choice => raw.as_str().or_else(|| raw.as_array().filter(|a| a.len() == 1)?[0].as_str()).filter(|c| def.choice.contains_key(*c)).map_or_else(unfit, |s| Value::Choices(vec![s.to_string()])),
+            FieldType::Choices => match raw {
+                toml::Value::Array(a) => a.iter().map(|v| v.as_str().filter(|c| def.choice.contains_key(*c)).map(str::to_string)).collect::<Option<Vec<_>>>(),
+                one => one.as_str().filter(|c| def.choice.contains_key(*c)).map(|c| vec![c.to_string()]),
+            }
+            .map_or_else(unfit, Value::Choices),
             FieldType::YesNo => raw.as_bool().map_or_else(unfit, Value::YesNo),
             FieldType::Supply => raw.clone().try_into::<SupplyUse>().map_or_else(|_| unfit(), Value::Supply),
             FieldType::Attachment => raw.as_str().filter(|s| super::address::valid_id(s)).map_or_else(unfit, |s| Value::Attachment(s.to_string())),

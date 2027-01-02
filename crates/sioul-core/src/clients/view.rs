@@ -487,21 +487,28 @@ pub(super) fn value_words(base: &Base, value: &file::Value, def: Option<&FieldDe
     }
 }
 
+/// How many fields a row's line is made of when the person chose none.
+const LINE_FIELDS: usize = 3;
+
 /// A row's line: its kind's words with the fields in their place
 /// ("{services} · {price}"), else the fields shown; empty parts leave no
-/// separator behind.
+/// separator behind. A kind that says neither has its first fields that hold
+/// something, in their order, a long text only when nothing else says
+/// anything. A field removed never shows.
 pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, files: &BTreeMap<String, String>) -> String {
     let Some(def) = def else { return String::new() };
-    let one = |id: &str| value_words(base, &row.value(Some(def), id), def.field.get(id), files).lines().next().unwrap_or_default().trim().to_string();
-    if !def.line.trim().is_empty() {
+    let words = |id: &str| value_words(base, &row.value(Some(def), id), def.field.get(id), files);
+    let first = |text: &str| text.lines().next().unwrap_or_default().trim().to_string();
+    let one = |id: &str| first(&words(id));
+    if let Some(line) = def.line_words() {
         let mut parts = Vec::new();
-        for part in def.line.split(" · ") {
+        for part in line.split(" · ") {
             let mut filled = part.to_string();
             let mut held = !part.contains('{');
-            for id in def.field.keys() {
-                let mark = format!("{{{id}}}");
+            for (id, field) in &def.field {
+                let mark = super::template::mark(id);
                 if filled.contains(&mark) {
-                    let words = one(id);
+                    let words = if field.removed == 0 { one(id) } else { String::new() };
                     held |= !words.is_empty();
                     filled = filled.replace(&mark, &words);
                 }
@@ -512,9 +519,22 @@ pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, file
         }
         return parts.join(" · ");
     }
-    let mut shown: Vec<(&String, &FieldDef)> = def.field.iter().filter(|(_, f)| f.shown && f.removed == 0).collect();
-    shown.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
-    shown.into_iter().map(|(id, _)| one(id)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ")
+    let used: Vec<(&String, &FieldDef)> = def.fields().into_iter().filter(|(_, f)| f.removed == 0).collect();
+    if used.iter().any(|(_, f)| f.shown) {
+        return used.iter().filter(|(_, f)| f.shown).map(|(id, _)| one(id)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+    }
+    let (mut short, mut long) = (Vec::new(), None);
+    for (id, f) in used.iter().filter(|(_, f)| !matches!(f.kind, FieldType::Unknown(_))) {
+        let words = words(id);
+        let Some(line) = words.lines().map(first).find(|l| !l.is_empty()) else { continue };
+        // Words of several lines, left by a change of type, are a long text too.
+        if f.kind == FieldType::Text || words.lines().count() > 1 {
+            long = long.or(Some(line));
+        } else if short.len() < LINE_FIELDS {
+            short.push(line);
+        }
+    }
+    if short.is_empty() { long.unwrap_or_default() } else { short.join(" · ") }
 }
 
 /// A tie as the page names it: the thing as it is now, else what the tie kept of it.
@@ -751,8 +771,6 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                 file::Value::Choices(ids) => ids.iter().collect(),
                 _ => Vec::new(),
             };
-            let mut choices: Vec<(&String, &super::template::ChoiceDef)> = f.choice.iter().filter(|(c, d)| d.archived == 0 || chosen.contains(c)).collect();
-            choices.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
             FieldView {
                 id: id.clone(),
                 name: f.name.clone(),
@@ -765,7 +783,7 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                     file::Value::Unknown(_) => base.tr.text("clients-fields-newer", None),
                     _ => String::new(),
                 },
-                choices: choices.into_iter().map(|(id, c)| ChoiceView { id: id.clone(), name: c.name.clone() }).collect(),
+                choices: f.choices().into_iter().filter(|(c, d)| d.archived == 0 || chosen.contains(c)).map(|(id, c)| ChoiceView { id: id.clone(), name: c.name.clone() }).collect(),
             }
         })
         .collect();
@@ -1041,6 +1059,158 @@ mod tests {
         let blank = blank_row(&base, &marie.id, "treatment", at("2026-11-24", 14)).unwrap();
         assert_eq!((blank.id.as_str(), blank.day.as_str(), blank.time.as_str()), ("", "2026-11-24", "14:00"));
         assert!(blank.fields.iter().all(|f| f.value.is_null()), "nothing filled by itself");
+    }
+
+    /// A base on a client alone, for what one record says.
+    fn with_settings<T>(door: &Memory, settings: &Settings, f: impl FnOnce(&Base) -> T) -> T {
+        let clients = record::list(door).unwrap().items;
+        let index = Index::build(door, &clients, &Sources::default());
+        let (zone, tr) = (TimeZone::UTC, Translator::new("en"));
+        f(&Base { door, settings, clients: &clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &zone, tr: &tr, describe: &describe })
+    }
+
+    /// The line of a kind whose person chose no field for it: its first fields that hold
+    /// something, three at most, in their order; a long text only alone; never a field removed.
+    #[test]
+    fn a_record_of_a_kind_made_by_hand_says_what_it_holds() {
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |more: &str| {
+            let text = format!(
+                r#"
+                [kind.visit]
+                name = "Visit"
+                {more}
+                [kind.visit.field]
+                said = {{ name = "Said", type = "text", place = 1 }}
+                what = {{ name = "What", type = "line", place = 2 }}
+                old = {{ name = "Old", type = "line", place = 3, removed = 4 }}
+                mood = {{ name = "Mood", type = "choice", place = 4, choice = {{ calm = {{ name = "Calm" }} }} }}
+                day = {{ name = "Day", type = "day", place = 6 }}
+                time = {{ name = "Time", type = "number", unit = "min", place = 5 }}
+                later = {{ name = "Later", type = "hologram", place = 0 }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let line = |settings: &Settings, fields: &str| {
+            let fields: toml::Table = toml::from_str(fields).unwrap();
+            let row = file::Row { kind: "visit".into(), fields: fields.into_iter().collect(), ..file::Row::default() };
+            let said = with_settings(&door, settings, |base| row_line(base, &row, settings.kind.get("visit"), &BTreeMap::new()));
+            said.replace(['\u{2068}', '\u{2069}'], "").replace(['\u{a0}', '\u{202f}'], " ")
+        };
+        let plain = of("");
+        let every = "said = \"\\nA long talk.\\nAnd more.\"\nwhat = \"Hedge\"\nold = \"gone\"\nmood = \"calm\"\ntime = 45\nday = \"2026-11-03\"\nlater = \"x\"";
+        assert_eq!(line(&plain, every), "Hedge · Calm · 45 min", "three, in their order");
+        assert_eq!(line(&plain, "said = \"\\nA long talk.\\nAnd more.\"\nold = \"gone\""), "A long talk.", "a long text alone: its first words");
+        assert_eq!(line(&plain, "said = \"Talk\"\ntime = 45"), "45 min");
+        assert_eq!(line(&plain, "old = \"gone\""), "", "a field removed never");
+        // A number in several lines, written before its type changed, is a long text.
+        assert_eq!(line(&plain, "what = \"Hedge\"\ntime = \"about\\nan hour\""), "Hedge");
+        // Chosen by the person: these alone, even where they hold nothing.
+        let mut chosen = plain.clone();
+        chosen.kind.get_mut("visit").unwrap().field.get_mut("mood").unwrap().shown = true;
+        assert_eq!((line(&chosen, every), line(&chosen, "what = \"Hedge\"")), ("Calm".into(), String::new()));
+        // One chosen, then removed, chooses nothing any more.
+        chosen.kind.get_mut("visit").unwrap().field.get_mut("mood").unwrap().removed = 5;
+        assert_eq!(line(&chosen, every), "Hedge · 45 min · Tuesday 3 November");
+        // The kind's own words, a field removed left out of them; none of their fields left, as no words.
+        assert_eq!(line(&of("line = \"{what} · {old} · {time}\""), every), "Hedge · 45 min");
+        assert_eq!(line(&of("line = \"{old} · {unheard}\""), every), "Hedge · Calm · 45 min");
+        // The client's page and its history say it too.
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", [("what".to_string(), toml::Value::from("Hedge"))].into(), &plain).unwrap();
+        let whole = with_settings(&door, &plain, |base| whole(base, &marie.id, &crate::clients::Clients::default(), &[]).unwrap());
+        assert_eq!((whole.databases[0].rows[0].id.as_str(), whole.databases[0].rows[0].line.as_str()), (row.id.as_str(), "Hedge"));
+        assert_eq!(whole.history[0].detail, "Hedge");
+    }
+
+    /// A record that holds a choice put away, or a value its field no longer takes, shows it
+    /// in its form, and is saved without losing it while that field is not touched.
+    #[test]
+    fn what_a_record_held_before_stays_through_its_form() {
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |skin: &str| {
+            let text = format!(
+                r#"
+                kinds_version = 9
+                [kind.visit]
+                name = "Visit"
+                [kind.visit.field]
+                what = {{ name = "What", type = "line", place = 1 }}
+                [kind.visit.field.skin]
+                name = "Skin"
+                place = 2
+                {skin}
+                [kind.visit.field.skin.choice]
+                oily = {{ name = "Oily", place = 1 }}
+                dry = {{ name = "Very dry", place = 2, archived = 3 }}
+                calm = {{ name = "Calm", place = 3, archived = 3 }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let choice = of("type = \"choice\"");
+        let fields = |skin: toml::Value| BTreeMap::from([("what".to_string(), toml::Value::from("Hedge")), ("skin".to_string(), skin)]);
+        let dry = file::add_row(&door, &marie.id, "visit", "2026-11-03", fields("dry".into()), &choice).unwrap();
+        let form = |settings: &Settings, id: &str| with_settings(&door, settings, |base| super::row(base, &marie.id, "visit", id).unwrap());
+        let seen = form(&choice, &dry.id);
+        let names: Vec<&str> = seen.fields[1].choices.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!((names, &seen.fields[1].value, seen.fields[1].words.as_str()), (vec!["Oily", "Very dry"], &serde_json::json!(["dry"]), "Very dry"), "the one it holds, no other put away");
+        // That very field saved again as it is.
+        let skin = &choice.kind["visit"].field["skin"];
+        assert_eq!(typed(skin, &seen.fields[1].value, "en"), Ok(Some("dry".into())));
+        // Another field saved: this one stays to the letter, whatever its type is now.
+        for kind in ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"] {
+            let settings = of(&format!("type = \"{kind}\"\nretyped = 8"));
+            for value in [toml::Value::from("dry"), toml::Value::from("forty"), toml::Value::from(vec!["dry", "oily"]), toml::Value::from(45), toml::Value::from(true)] {
+                let row = file::add_row(&door, &marie.id, "visit", "2026-11-04", fields(value.clone()), &choice).unwrap();
+                let seen = form(&settings, &row.id);
+                assert!(!seen.read_only && !seen.fields[1].words.is_empty(), "{kind}: {value} shows and its record can be changed");
+                let change = file::RowChange { fields: vec![("what".into(), Some("Path".into()))], ..file::RowChange::default() };
+                let after = file::change_row(&door, &marie.id, "visit", &row.id, &change, &settings).unwrap();
+                assert_eq!((after.fields["what"].as_str(), &after.fields["skin"]), (Some("Path"), &value), "{kind}");
+                assert!(!form(&settings, &row.id).read_only, "{kind}: once saved too");
+            }
+        }
+        // A choice is read by its name in a field of words, one as several, and a list of one as a choice.
+        let read = |kind: &str, value: toml::Value| {
+            let settings = of(&format!("type = \"{kind}\"\nretyped = 8"));
+            file::Row { kind: "visit".into(), fields: fields(value), ..file::Row::default() }.value(settings.kind.get("visit"), "skin")
+        };
+        assert_eq!(read("line", "dry".into()), file::Value::Line("Very dry".into()));
+        assert_eq!(read("choices", "dry".into()), file::Value::Choices(vec!["dry".into()]));
+        assert_eq!(read("choice", vec!["dry"].into()), file::Value::Choices(vec!["dry".into()]));
+        assert_eq!(read("choice", vec!["dry", "oily"].into()), file::Value::AsWrittenBefore("Very dry, Oily".into()));
+    }
+
+    /// `file::still_reads` says of two types what reading each value typed in one as the other gives.
+    #[test]
+    fn a_change_of_type_says_whether_all_still_reads() {
+        let json = |v: &str| serde_json::Value::String(v.into());
+        let samples = |kind: &FieldType| match kind {
+            FieldType::Line | FieldType::Text => vec![json("forty"), json("12.5")],
+            FieldType::Number => vec![json("45"), json("36.6")],
+            FieldType::Amount => vec![json("65"), json("-1.50")],
+            FieldType::Day => vec![json("2026-11-03")],
+            FieldType::Duration => vec![json("1h30")],
+            FieldType::Choice => vec![serde_json::json!(["dry"])],
+            FieldType::Choices => vec![serde_json::json!(["dry"]), serde_json::json!(["dry", "calm"])],
+            _ => vec![serde_json::json!(true), serde_json::json!(false)],
+        };
+        let of = |kind: &FieldType| {
+            let choice = ["dry", "calm"].map(|id| (id.to_string(), crate::clients::template::ChoiceDef { name: id.to_uppercase(), ..Default::default() }));
+            FieldDef { name: "F".into(), kind: kind.clone(), choice: choice.into(), ..FieldDef::default() }
+        };
+        let offered = || FieldType::KNOWN.into_iter().filter(|t| !matches!(t, FieldType::Supply | FieldType::Attachment));
+        for (from, to) in offered().flat_map(|from| offered().map(move |to| (from.clone(), to))) {
+            let def = KindDef { field: [("f".to_string(), of(&to))].into(), ..KindDef::default() };
+            let all = samples(&from).iter().all(|v| {
+                let value = typed(&of(&from), v, "en").unwrap().unwrap();
+                !matches!(file::Row { fields: [("f".to_string(), value)].into(), ..file::Row::default() }.value(Some(&def), "f"), file::Value::AsWrittenBefore(_))
+            });
+            assert_eq!(all, file::still_reads(&from, &to), "{from:?} to {to:?}");
+        }
     }
 
     /// What a form holds, as a row keeps it: an amount typed in French, a duration, an emptied

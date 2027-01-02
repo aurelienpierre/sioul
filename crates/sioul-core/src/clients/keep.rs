@@ -354,15 +354,16 @@ pub struct Export {
 /// A field's value as an export says it: a choice, a supply and an attachment
 /// by their names, everything else as it is kept.
 fn json(def: Option<&FieldDef>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
-    let choice = |id: &str| def.and_then(|d| d.choice.get(id)).map_or_else(|| id.to_string(), |c| c.name.clone());
+    let choice = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
-        (Some(FieldType::Choice), toml::Value::String(id)) => choice(id).into(),
-        (Some(FieldType::Choices), toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         (Some(FieldType::Supply), toml::Value::Table(t)) => {
             let id = t.get("id").and_then(toml::Value::as_str).unwrap_or_default();
             serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
         }
         (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
+        // Whatever the field's type is now: a list's choice stays one by its name.
+        (_, toml::Value::String(id)) => choice(id).into(),
+        (_, toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
     }
 }
@@ -1013,6 +1014,11 @@ mod tests {
         let one = &rows["rows"][0];
         assert_eq!((&one["fields"]["Note"], &one["fields"]["Note (2)"], &one["fields"]["Touch"]), (&"After".into(), &"Before".into(), &"Very dry".into()));
         assert_eq!(one["supplies"], serde_json::json!([{ "name": "The cream", "quantity": 2.0 }]));
+        // The field became words: what it held is still said by the choice's name.
+        s.kind.get_mut("treatment").unwrap().field.get_mut("touch").unwrap().kind = FieldType::Line;
+        let out = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
+        let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+        assert_eq!(rows["rows"][0]["fields"]["Touch"], "Very dry");
     }
 
     /// Erase goes through the purge and says what stays; refused within the

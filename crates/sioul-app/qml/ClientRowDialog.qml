@@ -184,6 +184,8 @@ SafeDialog {
                     // Shown and never written here: a type this Sioul does not know, a value of a
                     // newer template, a supply or an attachment.
                     readonly property bool fixed: dialog.readOnly || ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"].indexOf(field.modelData.type) < 0
+                    // A value its editor can't show, written before the field's type changed: said under it.
+                    readonly property bool apart: !field.fixed && (field.modelData.says || "") !== "" && ["day", "choice", "choices", "yes-no"].indexOf(field.modelData.type) >= 0
                     readonly property bool typedLine: ["line", "number", "amount", "duration"].indexOf(field.modelData.type) >= 0
 
                     function focusField() {
@@ -263,7 +265,7 @@ SafeDialog {
                                 theme: dialog.theme
                                 sioul: dialog.sioul
                                 pickLabel: field.modelData.name
-                                given: [field.modelData.value !== null ? String(field.modelData.value) : ""]
+                                given: [field.modelData.value !== null && !field.apart ? String(field.modelData.value) : ""]
                                 onEdited: dialog.change(field.modelData.id, dayEdit.date)
                             }
                         }
@@ -316,9 +318,10 @@ SafeDialog {
                         }
                     }
                     Label {
+                        objectName: "clientFieldSays"
                         visible: (field.modelData.says || "") !== ""
                         Layout.fillWidth: true
-                        text: field.modelData.says || ""
+                        text: (field.apart && field.modelData.words !== "" ? field.modelData.words + "  ·  " : "") + (field.modelData.says || "")
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: 12

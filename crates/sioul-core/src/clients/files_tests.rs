@@ -363,3 +363,164 @@ fn a_tie_keeps_what_it_does_not_know_and_outlives_an_absent_event() {
     kept(&door);
     assert_eq!(ties::ties_of(&door, &joined.id).unwrap().items.len(), 1);
 }
+
+/// The kinds' ids in their order, and their places.
+fn places(s: &Settings) -> Vec<(String, u32)> {
+    s.kinds().into_iter().map(|(id, k)| (id.clone(), k.place)).collect()
+}
+
+fn ids(s: &Settings) -> String {
+    places(s).into_iter().map(|(id, _)| id).collect::<Vec<_>>().join(" ")
+}
+
+/// A kind and a field moved by one: two places change hands, in one write undone by one Undo that
+/// takes back nothing else; places equal or missing are numbered again; the ends stay.
+#[test]
+fn a_kind_and_a_field_move_by_one() {
+    let path = config_file("moves");
+    for name in ["A", "B", "C"] {
+        template::add_kind(&path, name).unwrap();
+    }
+    let s = settings(&path);
+    assert_eq!(ids(&s), "a b c");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!((template::move_kind(&path, "a", true).unwrap(), template::move_kind(&path, "c", false).unwrap()), (None, None));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "at its end: nothing written");
+    assert!(template::move_kind(&path, "gone", true).is_err());
+
+    let done = template::move_kind(&path, "c", true).unwrap().unwrap();
+    let now = settings(&path);
+    assert_eq!(places(&now), [("a".into(), 1), ("c".into(), 2), ("b".into(), 3)]);
+    assert!(now.kinds_version > s.kinds_version);
+    // A field added to one of them meanwhile outlives the Undo.
+    template::add_field(&path, "b", "What", "line").unwrap();
+    let back = template::undo(&path, &done).unwrap();
+    let undone = settings(&path);
+    assert_eq!((ids(&undone), undone.kind["b"].field.len()), ("a b c".into(), 1));
+    template::undo(&path, &back).unwrap();
+    assert_eq!(ids(&settings(&path)), "a c b", "and back again");
+
+    // Equal places, and none at all: numbered again, no two equal.
+    let write = |places: [&str; 4]| {
+        let kinds: String = ["a", "b", "c", "d"].iter().zip(places).map(|(id, place)| format!("[clients.kind.{id}]\nname = \"{id}\"\n{place}\n")).collect();
+        std::fs::write(&path, format!("# Mine.\n{kinds}")).unwrap();
+    };
+    for start in [["place = 2"; 4], [""; 4], ["", "place = 1", "place = 1", "place = 7"], ["place = 3", "place = 3", "place = 5", "place = 9"]] {
+        write(start);
+        let before = std::fs::read_to_string(&path).unwrap();
+        let done = template::move_kind(&path, "c", true).unwrap().unwrap();
+        assert_eq!(places(&settings(&path)), [("a".into(), 1), ("c".into(), 2), ("b".into(), 3), ("d".into(), 4)], "{start:?}");
+        assert!(std::fs::read_to_string(&path).unwrap().contains("# Mine."), "its comments kept");
+        template::undo(&path, &done).unwrap();
+        let (was, is): (Settings, Settings) = (Settings::of(&toml::from_str::<toml::Value>(&before).unwrap()["clients"]), settings(&path));
+        assert_eq!(is.kind, was.kind, "{start:?}: as it was");
+    }
+
+    // A field among its kind's own, one removed among them as the window lists it.
+    std::fs::write(&path, "").unwrap();
+    template::add_kind(&path, "Visit").unwrap();
+    for name in ["One", "Two", "Three"] {
+        template::add_field(&path, "visit", name, "line").unwrap();
+    }
+    template::remove_field(&path, "visit", "two").unwrap();
+    let order = |path: &std::path::Path| settings(path).kind["visit"].fields().into_iter().map(|(id, _)| id.clone()).collect::<Vec<_>>().join(" ");
+    template::move_field(&path, "visit", "three", true).unwrap().unwrap();
+    assert_eq!(order(&path), "one three two");
+    let done = template::move_field(&path, "visit", "three", true).unwrap().unwrap();
+    assert_eq!(order(&path), "three one two");
+    template::undo(&path, &done).unwrap();
+    assert_eq!((order(&path).as_str(), template::move_field(&path, "visit", "two", false).unwrap()), ("one three two", None));
+}
+
+/// Two devices each move a kind before they exchange, each place travelling on its own: neither
+/// loses a kind, both show one order, and the next move leaves no two places equal.
+#[test]
+fn two_moves_on_two_devices_leave_one_order() {
+    let base = config_file("moves-base");
+    for name in ["A", "B", "C", "D"] {
+        template::add_kind(&base, name).unwrap();
+    }
+    let text = std::fs::read_to_string(&base).unwrap();
+    let was = places(&settings(&base));
+    // The moves of two devices, then each place as the one that changed it says, the second where both did.
+    let both = |first: (&str, bool), second: (&str, bool)| {
+        let on = |name: &str, (kind, up): (&str, bool)| {
+            let path = config_file(name);
+            std::fs::write(&path, &text).unwrap();
+            template::move_kind(&path, kind, up).unwrap();
+            settings(&path)
+        };
+        let (a, b) = (on("moves-a", first), on("moves-b", second));
+        let mut met = a.clone();
+        for (id, place) in &was {
+            if b.kind[id].place != *place {
+                met.kind.get_mut(id).unwrap().place = b.kind[id].place;
+            }
+        }
+        met
+    };
+    assert_eq!(ids(&both(("b", true), ("d", true))), "b a d c", "two moves apart: both kept");
+    assert_eq!(ids(&both(("b", true), ("b", true))), "b a c d", "the same move twice is one");
+    let met = both(("b", true), ("b", false));
+    assert_eq!(places(&met), [("a".into(), 2), ("c".into(), 2), ("b".into(), 3), ("d".into(), 4)], "each kind is there, two places equal");
+    let path = config_file("moves-met");
+    let kinds: String = met.kind.iter().map(|(id, k)| format!("[clients.kind.{id}]\nname = \"{id}\"\nplace = {}\n", k.place)).collect();
+    std::fs::write(&path, kinds).unwrap();
+    template::move_kind(&path, "d", true).unwrap().unwrap();
+    assert_eq!(places(&settings(&path)), [("a".into(), 1), ("c".into(), 2), ("d".into(), 3), ("b".into(), 4)]);
+}
+
+/// The default among the kinds appointments make changes hands in one write, and its Undo gives it back.
+#[test]
+fn the_default_kind_changes_hands_whole() {
+    let path = config_file("default");
+    for name in ["A", "B"] {
+        let id = template::add_kind(&path, name).unwrap().id;
+        template::set_kind(&path, &id, &template::KindChange { appointments: Some(true), ..Default::default() }).unwrap();
+    }
+    let default = || {
+        let s = settings(&path);
+        let marked: Vec<String> = s.kind.iter().filter(|(_, k)| k.default).map(|(id, _)| id.clone()).collect();
+        (marked.join(" "), super::view::session_kind(&s).map(|(id, _)| id.clone()).unwrap_or_default())
+    };
+    assert_eq!(default(), (String::new(), "a".into()), "none chosen: the first");
+    let to = |id: &str| template::set_kind(&path, id, &template::KindChange { default: Some(true), ..Default::default() }).unwrap();
+    to("a");
+    let version = settings(&path).kinds_version;
+    let done = to("b");
+    assert_eq!((default(), settings(&path).kinds_version), (("b".into(), "b".into()), version + 1));
+    template::undo(&path, &done).unwrap();
+    assert_eq!(default(), ("a".into(), "a".into()), "its Undo gives it back to the one that had it");
+}
+
+/// A field shown in a record's line or not: its mark, and the kind's own words for a line where it has some.
+#[test]
+fn a_field_is_shown_or_not_in_the_line() {
+    let path = config_file("shown");
+    let (_, written) = template::start_from(&path, "beauty", "en").unwrap();
+    assert!(written.contains(&"kind.treatment".to_string()));
+    let kind = || settings(&path).kind["treatment"].clone();
+    let show = |field: &str, on: bool| template::set_field(&path, "treatment", field, &template::FieldChange { shown: Some(on), ..Default::default() }).unwrap();
+    let shows = || kind().fields().into_iter().filter(|(id, _)| kind().shows(id)).map(|(id, _)| id.clone()).collect::<Vec<_>>().join(" ");
+    assert_eq!(shows(), "services price");
+    show("skin", true);
+    assert_eq!((kind().line.as_str(), shows().as_str()), ("{services} · {price} · {skin}", "services skin price"));
+    show("skin", true);
+    assert_eq!(kind().line, "{services} · {price} · {skin}", "named once");
+    let done = show("services", false);
+    assert_eq!((kind().line.as_str(), kind().field["services"].shown), ("{price} · {skin}", false));
+    template::undo(&path, &done).unwrap();
+    assert_eq!(shows(), "services skin price");
+    for field in ["services", "price", "skin"] {
+        show(field, false);
+    }
+    assert_eq!((kind().line.as_str(), shows().as_str()), ("", ""), "none left: no words either");
+    // Words of one's own around a field go with it; words that name removed fields alone give way.
+    template::set_kind(&path, "treatment", &template::KindChange { line: Some("Done: {services} · {price} / {skin}".into()), ..Default::default() }).unwrap();
+    show("services", false);
+    assert_eq!(kind().line, "{price} / {skin}");
+    template::remove_field(&path, "treatment", "price").unwrap();
+    template::remove_field(&path, "treatment", "skin").unwrap();
+    show("products", true);
+    assert_eq!((kind().line.as_str(), shows().as_str()), ("", "products"));
+}

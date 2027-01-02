@@ -225,16 +225,46 @@ msgstr "**Vos dossiers** : là où vont les notes."
 
 #. paragraph
 #: docs/guide/client-files.md:72
+msgid "The arrow at the end of a field's row opens its settings:"
+msgstr "La flèche au bout de la ligne d’un champ ouvre ses réglages :"
+
+#. item
+#: docs/guide/client-files.md:74
+msgid "what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;"
+msgstr "ce qu’il contient, et l’unité d’un nombre. Quand vous changez ce qu’un champ contient, Sioul dit d’abord si quelque chose de déjà écrit peut ne plus convenir : cela reste **tel qu’écrit avant**, et rien n’en est perdu ;"
+
+#. item
+#: docs/guide/client-files.md:75
+msgid "**In the record's line, on the client's page**: what you read of each record before you open it. While you choose no field, Sioul shows the first three that are filled in;"
+msgstr "**Dans la ligne de la fiche, sur la page du client** : ce que vous lisez de chaque fiche avant de l’ouvrir. Tant que vous ne choisissez aucun champ, Sioul montre les trois premiers qui sont remplis ;"
+
+#. item
+#: docs/guide/client-files.md:76
+msgid "**Move up** and **Move down**: its place in the form;"
+msgstr "**Monter** et **Descendre** : sa place dans le formulaire ;"
+
+#. item
+#: docs/guide/client-files.md:77
+msgid "the choices of a list: rename one, or remove it. A record that holds a choice you removed keeps it."
+msgstr "les choix d’une liste : renommez-en un, ou retirez-le. Une fiche qui contient un choix retiré le garde."
+
+#. paragraph
+#: docs/guide/client-files.md:79
+msgid "A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**."
+msgstr "Un modèle de fiche se déplace de la même façon, sous **Ses réglages et ses champs**. Quand plusieurs sont proposés sur un rendez-vous, vous choisissez là **celle qu’ouvre « Écrire la séance »**."
+
+#. paragraph
+#: docs/guide/client-files.md:81
 msgid "Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again."
 msgstr "Renommez tout, quand vous voulez. Retirer un champ, un modèle ou un dossier le cache de ce qui vient ensuite : ce que vos dossiers y contiennent est gardé, et **Remettre** le montre de nouveau."
 
 #. heading
-#: docs/guide/client-files.md:74
+#: docs/guide/client-files.md:83
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/client-files.md:76
+#: docs/guide/client-files.md:85
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
 
