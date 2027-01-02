@@ -236,4 +236,9 @@ fn a_large_removal_notes_every_bookmark() {
     say_taken_out(&door, &["captures/one/".into(), "files/one/".into(), "marks/one.toml".into()]);
     let text = door.read_text(&format!("{FOLDER}/{TAKEN_OUT}")).unwrap().unwrap().0;
     assert_eq!(taken_out(&text).iter().filter(|path| path.starts_with("marks/")).count(), 4_101);
+    // Full of bookmarks, the last capture of one is noted all the same.
+    say_taken_out(&door, &(0..12_000).map(|n| format!("marks/n{n}.toml")).collect::<Vec<_>>());
+    say_taken_out(&door, &["captures/last/".into()]);
+    let text = door.read_text(&format!("{FOLDER}/{TAKEN_OUT}")).unwrap().unwrap().0;
+    assert!(taken_out(&text).contains(&"captures/last/".to_string()));
 }
