@@ -103,6 +103,10 @@ QtObject {
         const digits = String(text || "").replace(/\s/g, "")
         return /^\d{12,14}$/.test(digits) && codes.checks(digits)
     }
+    // Whether a code is a French medicine's (`barcodes::is_medicine`).
+    function isMedicine(code) {
+        return /^0?3400\d{9}$/.test(code)
+    }
     // Whether its last digit is the check digit of the others.
     function checks(digits) {
         let sum = 0

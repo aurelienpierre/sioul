@@ -229,6 +229,17 @@ Item {
         page.codeAsked = asked
         page.sioul.supplyAct(token, "code-read", JSON.stringify({ id: "", codes: codes }))
     }
+    // A medicine's code typed in the inventory: asked as one scanned is; with Health off, the
+    // inventory's last row begins with it, as with any product's.
+    function typedMedicine(code) {
+        page.codes += 1
+        const token = "supplies-code " + Date.now() + " " + page.codes
+        const asked = Object.assign({}, page.codeAsked)
+        const codes = [{ text: code, raw: code, symbology: "", format: "", gs1: false }]
+        asked[token] = { lookUp: false, codes: codes, typed: code }
+        page.codeAsked = asked
+        page.sioul.supplyAct(token, "code-read", JSON.stringify({ id: "", codes: codes }))
+    }
     function boxIs(codes, read, medicine, name) {
         page.codes += 1
         const token = "supplies-code " + Date.now() + " " + page.codes
@@ -263,6 +274,8 @@ Item {
             page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: false } })
         else if (Array.isArray(read.which))
             boxWhich.now().ask(was.codes, read)
+        else if (was.typed !== undefined && inventory.made !== null)
+            inventory.made.beginWith(was.typed)
         else
             page.newFromCode(read, was.lookUp)
     }
@@ -548,6 +561,7 @@ Item {
                         ownFields: page.ownFields
                         narrow: page.tableNarrow
                         known: page.known
+                        onMedicineCode: code => page.typedMedicine(code)
                         // The one domain ticked; several, or the hours', choose none for it.
                         freshArea: page.display.hours !== true && page.areas !== null && page.areas.length === 1 ? page.areas[0] : ""
                         freshCategory: page.categories.length === 1 && page.categories[0] !== page.noCategory ? page.categories[0] : ""

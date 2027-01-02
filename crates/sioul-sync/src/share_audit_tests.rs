@@ -190,6 +190,8 @@ const SETTINGS: &[Setting] = &[
     row("rotation", How::Whole, "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n"),
     // « Noter mes nuits et mes siestes » (H6): one entry, the switch every device follows.
     row("sleep", How::Entry, "[sleep]\nnoted = false\n"),
+    // The medicines' list: renewed by itself or not, and from where; each entry its own.
+    row("medicines", How::Entry, "[medicines]\nrenew = false\n"),
 ];
 
 /// The format 2 rules of `config.toml`, as every device writes it now.

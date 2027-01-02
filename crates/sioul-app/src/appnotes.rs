@@ -1902,7 +1902,8 @@ mod tests {
         let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         crate::everywhere::files_cleared();
         Choices { people: Some(true), ..Choices::default() }.save(&Choices::default_path()).unwrap();
-        let now = sioul_core::zone::now();
+        // A fixed morning: at 9:00, 13:00 and 18:00 the gathering releases by itself.
+        let now = sioul_core::zone::now().with().hour(10).minute(0).second(0).subsec_nanosecond(0).build().unwrap();
         let stamp = now.timestamp().as_second();
         let held = |app: &str, label: &str, kind: &str, who: &str, until: i64| appnotes::Held { app: app.into(), label: label.into(), kind: kind.into(), via: if kind == "gathered" { String::new() } else { "messages".into() }, who: who.into(), conversation: "talk-noa".into(), since: stamp - 3600, until, ..Default::default() };
         let mut ledger = Ledger::default();
@@ -2022,7 +2023,8 @@ mod tests {
         let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         crate::everywhere::files_cleared();
         Choices { people: Some(true), ..Choices::default() }.save(&Choices::default_path()).unwrap();
-        let now = sioul_core::zone::now();
+        // A fixed morning: at 9:00, 13:00 and 18:00 the gathering releases by itself.
+        let now = sioul_core::zone::now().with().hour(10).minute(0).second(0).subsec_nanosecond(0).build().unwrap();
         let stamp = now.timestamp().as_second();
         let held = |app: &str, label: &str, kind: &str| appnotes::Held { app: app.into(), label: label.into(), kind: kind.into(), via: "messages".into(), who: "neutral".into(), conversation: "talk-noa".into(), since: stamp - 3600, until: stamp + 7200, ..Default::default() };
         let mut ledger = Ledger::default();
