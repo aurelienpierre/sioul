@@ -449,7 +449,7 @@ fn person_rows(b: &mut Builder<'_>, persons: &crate::persons::Persons) {
     let named = |id: &str, name: &str| if name.trim().is_empty() { id.to_string() } else { name.to_string() };
     let here = persons.persons.iter().map(|p| (p.id.clone(), state(p.agents, p.agents_health), named(&p.id, &p.name)));
     let gone = persons.gone_records.iter().filter(|(id, g)| g.agents && persons.get(id).is_none()).map(|(id, g)| {
-        let mut args = FluentArgs::new();
+        let mut args = fluent_bundle::FluentArgs::new();
         args.set("name", named(id, if g.name.trim().is_empty() { &g.full_name } else { &g.name }));
         (id.clone(), state(true, g.agents_health), tr.text("set-ai-person-gone", Some(&args)))
     });
