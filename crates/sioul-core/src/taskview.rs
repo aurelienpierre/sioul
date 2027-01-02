@@ -424,9 +424,9 @@ impl Offices {
         self.open_for(task) && self.closes_too_soon(task, minutes).is_none()
     }
 
-    /// Whether the office a task needs is open at `at`, a moment to come.
-    pub fn open_at(&self, task: &Task, at: &jiff::Zoned) -> bool {
-        !task.office_hours || self.follows(task).open_until(&self.holidays, at).is_some()
+    /// Whether the office a task needs is open at `at`, a moment to come, and long enough for `minutes`.
+    pub fn open_at(&self, task: &Task, minutes: u32, at: &jiff::Zoned) -> bool {
+        !task.office_hours || (self.follows(task).open_until(&self.holidays, at).is_some() && self.closes_within(task, minutes, at).is_none())
     }
 
     /// When the office a task needs opens next after `at`, its own, its card's or the usual ones.
@@ -438,12 +438,12 @@ impl Offices {
     /// hours, closes before `minutes` from now could be done there (places
     /// §5: « Ferme à 19:30 : trop court maintenant »): its closing time.
     pub fn closes_too_soon(&self, task: &Task, minutes: u32) -> Option<jiff::Zoned> {
-        self.closes_within(task, minutes)
+        self.closes_within(task, minutes, self.now.as_ref()?)
     }
 
-    /// When a task's place, asked open, closes within `minutes` from now
+    /// When a task's place, asked open, closes within `minutes` from `now`
     /// (its own hours or its card's; never the usual ones): its closing time.
-    fn closes_within(&self, task: &Task, minutes: u32) -> Option<jiff::Zoned> {
+    fn closes_within(&self, task: &Task, minutes: u32, now: &jiff::Zoned) -> Option<jiff::Zoned> {
         if !task.office_hours {
             return None;
         }
@@ -451,7 +451,6 @@ impl Offices {
         if matches!(followed.whose, crate::opening::Whose::Usual | crate::opening::Whose::Unknown) {
             return None;
         }
-        let now = self.now.as_ref()?;
         let close = followed.open_until(&self.holidays, now)?;
         (close.timestamp().as_second() < now.timestamp().as_second() + i64::from(minutes) * 60).then_some(close)
     }
@@ -476,7 +475,12 @@ impl Context<'_> {
 
     /// The same, `frames` the hours to come, to say when what they hold back comes back.
     pub fn possible_in(&self, task: &Task, frames: &[(jiff::Zoned, jiff::Zoned, crate::quiet::Mode)]) -> Option<Possible> {
-        crate::possible::possible(task, self.planned(&task.uid)?, &self.moment(self.filter.quiet.as_ref(), frames))
+        crate::possible::possible(task, self.planned(&task.uid)?, &self.moment(self.quiet_for(task), frames))
+    }
+
+    /// The hours `task` is asked about: none for one just made on the page, kept in view whatever they are.
+    fn quiet_for(&self, task: &Task) -> Option<&crate::quiet::QuietTasks> {
+        self.filter.quiet.as_ref().filter(|_| !self.filter.fresh.contains_key(&task.uid))
     }
 
     fn task(&self, uid: &str) -> Option<&Task> {
@@ -1035,8 +1039,7 @@ fn free_now<'a>(cx: &Context<'a>) -> Vec<(&'a Task, Option<Held>)> {
         .filter_map(|t| {
             let planned = cx.planned(&t.uid)?;
             let tie = crate::possible::Tie { put_off: false, ..planned.tie.clone() };
-            let quiet = cx.filter.quiet.as_ref().filter(|_| !cx.filter.fresh.contains_key(&t.uid));
-            let held = crate::possible::of_tie(t, &tie, planned.left, &cx.moment(quiet, &[])).held;
+            let held = crate::possible::of_tie(t, &tie, planned.left, &cx.moment(cx.quiet_for(t), &[])).held;
             (!matches!(held, Some(Held::Elsewhere | Held::Hours))).then_some((t, held))
         })
         .collect()
@@ -1049,9 +1052,13 @@ pub fn meanwhile_from<'a>(cx: &Context<'a>, aside: &std::collections::BTreeSet<S
 }
 
 /// What is offered in free time (docs/pauses.md): the open tasks that can be
-/// done now, what is optional among them, in no order of its own.
+/// done now, what is optional among them, in no order of its own; those of a
+/// list kept out of the plan too, which the plan is not asked about.
 pub fn leisure_now<'a>(cx: &Context<'a>) -> Vec<&'a Task> {
-    cx.tasks.iter().filter(|t| cx.possible(t).is_some_and(Possible::now)).collect()
+    let free = |t: &Task| {
+        cx.planned(&t.uid).is_some_and(|p| t.status.is_open() && p.open_steps == 0 && crate::possible::of_tie(t, &p.tie, p.left, &cx.moment(cx.quiet_for(t), &[])).now())
+    };
+    cx.tasks.iter().filter(|t| free(t)).collect()
 }
 
 pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<String>) -> NowView {
@@ -1220,7 +1227,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             why.push(cx.say("task-why-leave", &[("time", crate::timeline::clock(at, now.time_zone())), ("about", about)]));
         }
         // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
-        if let Some(close) = cx.offices.closes_within(first, doable(first).saturating_add(60)) {
+        if let Some(close) = cx.offices.closes_too_soon(first, doable(first).saturating_add(60)) {
             why.push(cx.say("task-why-closes-soon", &[("time", close.strftime("%H:%M").to_string())]));
         }
         // A step of a composed task (§7.2): which step of what, and what it comes before; never

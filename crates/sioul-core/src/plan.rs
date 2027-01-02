@@ -1463,7 +1463,8 @@ impl Graph {
     fn predecessors(&self, i: usize) -> Vec<(usize, Gap)> {
         let mut out: Vec<(usize, Gap)> = Vec::new();
         for holder in std::iter::once(i).chain(self.ancestors(i)) {
-            for &(from, gap) in &self.before[holder] {
+            // Never for itself, when its own bigger task waits for it.
+            for &(from, gap) in self.before[holder].iter().filter(|(from, _)| *from != i) {
                 match out.iter_mut().find(|(f, _)| *f == from) {
                     Some((_, known)) => *known = longer(*known, gap),
                     None => out.push((from, gap)),
@@ -1629,7 +1630,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         })
         .collect();
     let meal_gone: Vec<bool> = cook.iter().map(|c| matches!(c, crate::mealtie::Cook::Gone)).collect();
-    let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // A task whose day has come, its own or a bigger task's, never waits for an open task that the
+    // plan leaves out (a list kept out of it, a child's other holder): nothing would offer either.
+    let its_day = |i: usize| std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()).is_some_and(|due| due <= today);
+    let left_out = |p: usize| tasks[p].status.is_open() && !kept(tasks[p]) && !crate::turns::given_up(tasks[p]);
+    let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i).into_iter().filter(|&(p, _)| !(left_out(p) && its_day(i))).collect()).collect();
     // The pantry step (places §6) is no tie of the plan's own (review 20, R20-6: written nowhere,
     // it could not be untied and a cancelled check held the shop for good): the shop's step waits
     // for the check only through a wait written in the task (`RELATED-TO`), by its template, the
@@ -1638,13 +1643,22 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // reviewer's recommendation adopted): offered as that task's prerequisite, as if called,
     // and written nowhere; a firm waiter's day then holds it too (below). Done, it rests again.
     let mut open = open;
-    let wanted_at_rest: Vec<usize> = (0..n)
-        .filter(|&p| kept(tasks[p]) && !tasks[p].not_yours && tasks[p].resting())
-        .filter(|&p| (0..n).any(|i| open[i] && preds[i].iter().any(|&(q, _)| q == p) && crate::turns::waits_for_turn(tasks[i], tasks[p], today)))
-        .collect();
-    for &p in &wanted_at_rest {
-        open[p] = true;
+    // And the one at rest it waits for itself, up the chain.
+    let mut wanted_at_rest: Vec<usize> = Vec::new();
+    loop {
+        let more: Vec<usize> = (0..n)
+            .filter(|&p| !open[p] && kept(tasks[p]) && !tasks[p].not_yours && tasks[p].resting())
+            .filter(|&p| (0..n).any(|i| open[i] && preds[i].iter().any(|&(q, _)| q == p) && crate::turns::waits_for_turn(tasks[i], tasks[p], today)))
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        for &p in &more {
+            open[p] = true;
+        }
+        wanted_at_rest.extend(more);
     }
+    wanted_at_rest.sort_unstable();
     // What waits for a task that comes back waits for one of its turns, never for the series
     // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
     // turn. A task done once is waited for while it is open, as before.
