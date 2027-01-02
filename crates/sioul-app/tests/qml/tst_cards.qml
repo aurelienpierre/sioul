@@ -1519,6 +1519,14 @@ Item {
             host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
             host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
             compare([host.ref.title, host.previous.title, host.older.length], ["B", "A", 0])
+            // A task opened from a row of the day, then its own reminder.
+            host.show({ kind: "step", owner: "t1", title: "T" })
+            host.follow({ kind: "task", owner: "t1", title: "T" })
+            compare(host.previous, null)
+            // A contract and a paper of one name are two things.
+            host.show({ kind: "contract", itemId: "lease" })
+            host.follow({ kind: "paper", itemId: "lease" })
+            compare(host.previous.kind, "contract")
             host.close()
             host.startNew("project", {})
             host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
