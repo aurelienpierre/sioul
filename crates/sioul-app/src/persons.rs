@@ -983,6 +983,17 @@ pub(crate) fn letter_persons(store: &Persons, local: &LocalLinks, own: &[String]
     (ids, said)
 }
 
+/// Whom a letter is for, as « Correct… » says it: the persons' ids, and their names, you
+/// among them; nobody here, the name its address block bears.
+pub(crate) fn letter_whom(letter: &sioul_core::letters::Letter) -> (Vec<String>, String) {
+    let store = store();
+    let local = LocalLinks::load(&LocalLinks::default_path());
+    let ids = store.letter_for(&letter.id, &letter.reading.addressee, &local, &own_names(&load_config()));
+    let names: Vec<String> = ids.iter().map(|id| store.name_of(id, &you())).filter(|n| !n.is_empty()).collect();
+    let said = if names.is_empty() { letter.reading.addressee.clone() } else { names.join(", ") };
+    (ids, said)
+}
+
 /// "Make a person of “…”" on a paper's card: a person of that name, among your people, nothing more said.
 pub(crate) fn make_person_of(name: &str) -> String {
     let name = name.trim().to_string();

@@ -52,7 +52,7 @@ Item {
             if (kind !== "letters-view")
                 return ""
             return JSON.stringify({
-                inbox: "/notes/letters/inbox", read: true, missing: "", reader: "", projects: [], choices: [], folders: [],
+                inbox: "/notes/letters/inbox", read: true, missing: "", reader: "", projects: [], choices: [{ id: "me", name: "You" }, { id: "lea", name: "Léa" }], folders: [],
                 states: [{ id: "received", label: "Received", folders: [] }, { id: "sent", label: "Sent", folders: [] }, { id: "draft", label: "Drafts", folders: [] }],
                 letters: [mock.letter("a", { subject: "What your meter says this year" }), mock.letter("w", { corrects: false, written: true, subject: "My request" }), mock.letter("n", {})],
                 filed: [{ year: "2026", letters: [mock.letter("f", { subject: "A very long subject that one line of a phone's screen cannot hold whole, so it is cut" }), mock.letter("s", { corrects: false, written: true })] }]
@@ -62,6 +62,10 @@ Item {
         function textWith(id) { return id }
         function textCounted(id) { return id }
         function textOf(id) { return id }
+        property var chosen: []
+        function personAct(token, act, json) {
+            mock.chosen = mock.chosen.concat([{ token: token, act: act, json: json }])
+        }
         property string status: ""
         function openableUrl(path) { return "file://" + path }
         function config() { return "{}" }
@@ -86,6 +90,12 @@ Item {
         }
     }
 
+    SignalSpy {
+        id: whomSpy
+
+        signalName: "whomWanted"
+    }
+
     TestCase {
         name: "LetterRecord"
         when: windowShown
@@ -93,12 +103,12 @@ Item {
         function opened(more) {
             const field = (was, check) => ({ was: was, shown: was, check: check === true })
             return Object.assign({
-                id: "a", file: "/notes/letters/a.pdf", gone: false, task: false,
+                id: "a", file: "/notes/letters/a.pdf", gone: false, task: false, event: false, sent: false, whom: { persons: [], for: "Léa MARTIN" },
                 kinds: [{ id: "bill", label: "a bill" }, { id: "reminder", label: "a reminder" }, { id: "other", label: "a letter" }],
                 fields: {
                     sender: field("Exemple Energie", true), sender_address: field(""), subject: { was: "", shown: "Your meter", check: false }, kind: field("bill"),
                     dated: field("2026-11-01"), amount: { was: "86.40", shown: "86,40", check: false }, deadline: field("2026-11-30"), appointment: field("2026-12-02T14:30"),
-                    reference: field("C-1000", true), addressee: field("")
+                    reference: field("C-1000", true)
                 }
             }, more)
         }
@@ -145,7 +155,7 @@ Item {
             part(form, "letterRecordSave").clicked()
             compare(last().verb, "save")
             compare(last().all, false)
-            compare(last().puts.length, 10)
+            compare(last().puts.length, 9)
             for (const p of last().puts)
                 compare(p.now, p.shown, p.field)
             compare(put("amount"), { field: "amount", was: "86.40", shown: "86,40", now: "86,40" })
@@ -156,6 +166,51 @@ Item {
             compare(mock.asked.length, asks)
             mock.reply({ problem: "" })
             tryVerify(() => !form.opened)
+        }
+
+        // Its event's own day, said as its task's; a letter sent says to whom; the three dates have
+        // their name, « to check » with it.
+        function test_dates_have_names_and_an_event_is_said() {
+            const field = (was, check) => ({ was: was, shown: was, check: check === true })
+            const more = opened({ event: true, sent: true })
+            more.fields.dated = field("2026-11-01", true)
+            more.fields.deadline = field("2026-11-30", true)
+            more.fields.appointment = field("2026-12-02T14:30", true)
+            const form = make(more)
+            verify(part(form, "letterRecordEvent").visible)
+            compare(part(form, "letterRecordSender").Accessible.name, "letter-record-recipient, to check")
+            const name = of => findChild(part(form, of), "dateText").Accessible.name
+            compare([name("letterRecordDated"), name("letterRecordDeadline"), name("letterRecordAppointment")], ["letter-record-dated, to check", "dated-letter-deadline, to check", "dated-letter-appointment, to check"])
+            part(form, "letterRecordDeadline").date = "2026-12-15"
+            compare(name("letterRecordDeadline"), "dated-letter-deadline")
+            form.close()
+            const other = make()
+            verify(!part(other, "letterRecordEvent").visible)
+            compare(findChild(part(other, "letterRecordDated"), "dateText").Accessible.name, "letter-record-dated")
+            other.close()
+        }
+
+        // Whom it is for is shown, never typed: « For… » asks for the persons' menu, and what was
+        // chosen is read again, the fields left as they are.
+        function test_whom_it_is_for_is_shown_and_chosen() {
+            const form = make()
+            compare(part(form, "letterRecordWhom").text, "Léa MARTIN")
+            verify(!part(form, "letterRecordFor").visible, "nobody to choose")
+            form.choosable = true
+            whomSpy.target = form
+            whomSpy.clear()
+            part(form, "letterRecordFor").clicked()
+            compare(whomSpy.count, 1)
+            compare(whomSpy.signalArguments[0][0], { id: "a", persons: [] })
+            part(form, "letterRecordSubject").text = "Mine"
+            form.readWhom()
+            compare(last(), { verb: "whom", id: "a" })
+            mock.reply({ persons: ["lea"], for: "Léa" })
+            tryVerify(() => part(form, "letterRecordWhom").text === "Léa")
+            compare(part(form, "letterRecordSubject").text, "Mine")
+            part(form, "letterRecordSave").clicked()
+            verify(last().puts.every(p => p.field !== "addressee"))
+            mock.reply({ problem: "" })
         }
 
         // What is changed goes with what it was; « to check » is gone once changed; a refusal is said, what was typed kept.
@@ -199,7 +254,7 @@ Item {
             for (let turn = 0; turn < 2; turn += 1) {
                 part(form, "letterRecordAgain").clicked()
                 compare(last(), { verb: "read", id: "a" })
-                mock.reply({ problem: "", fields: { sender: { shown: "Another", check: true }, reference: { shown: "R-2000", check: false }, amount: { shown: "90,00", check: false }, dated: { shown: "2026-11-03", check: false } } })
+                mock.reply({ problem: "", why: { date: "2026-12-15", words: "by 15 December" }, fields: { deadline: { shown: "2026-12-15", check: false }, sender: { shown: "Another", check: true }, reference: { shown: "R-2000", check: false }, amount: { shown: "90,00", check: false }, dated: { shown: "2026-11-03", check: false } } })
                 wait(0)
                 compare(sender.text, "Exemple Energiex")
                 compare(part(form, "letterRecordReference").text, "R-2000")
@@ -209,6 +264,7 @@ Item {
             verify(mock.asked.every(a => a.args.verb !== "save"))
             part(form, "letterRecordSave").clicked()
             compare(put("reference"), { field: "reference", was: "C-1000", shown: "C-1000", now: "R-2000" })
+            compare(last().why, { date: "2026-12-15", words: "by 15 December" })
             compare([put("amount").now, put("dated").now, put("subject").now], ["90,00", "2026-11-03", "Your meter"])
             mock.reply({ problem: "" })
             // A text not here is said.
@@ -242,6 +298,19 @@ Item {
             tryVerify(() => all(page, "letterCorrect").length === 5)
             const said = item => item.text === "It is gone" && item.visible || Array.from(item.children || []).some(said)
             verify(said(page))
+            // « For… » in the form: the persons' menu over it, this letter's own ticked, saved at once.
+            all(page, "letterCorrect").filter(b => b.visible)[2].clicked()
+            mock.reply(opened({ id: "f", whom: { persons: ["lea"], for: "Léa" } }))
+            const menuItem = () => findChild(root.Window.window.contentItem.parent || root, "letterForPerson-lea") || findChild(Overlay.overlay, "letterForPerson-lea")
+            const forButton = () => findChild(Overlay.overlay, "letterRecordFor")
+            tryVerify(() => forButton() !== null && forButton().visible)
+            forButton().clicked()
+            tryVerify(() => menuItem() !== null && menuItem().visible && menuItem().checked)
+            mouseClick(menuItem())
+            tryVerify(() => mock.chosen.length === 1)
+            compare(JSON.parse(mock.chosen[0].json), { letter: "f", persons: "[]" })
+            mock.thingWritten(mock.chosen[0].token, "{}")
+            tryVerify(() => last().verb === "whom")
         }
     }
 }

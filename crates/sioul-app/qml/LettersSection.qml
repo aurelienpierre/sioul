@@ -95,6 +95,8 @@ ColumnLayout {
             return
         section.forAsked = ""
         section.problem = JSON.parse(text || "{}").problem || ""
+        if (recordForm.form)
+            recordForm.form.readWhom()
         section.reload()
     }
     // A letter's task, its appointment and its Done, made by the forms' thread, never the
@@ -436,7 +438,12 @@ ColumnLayout {
             LetterRecordForm {
                 sioul: section.sioul
                 theme: section.theme
+                choosable: (section.shown.choices || []).length > 1
                 onSaved: section.reload()
+                onWhomWanted: letter => {
+                    forMenu.letter = letter
+                    forMenu.popup()
+                }
                 onRefused: why => section.problem = why
             }
         }

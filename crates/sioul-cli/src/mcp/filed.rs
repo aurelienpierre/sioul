@@ -334,7 +334,7 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
         ("addressee", json!(r.addressee)),
         ("subject", json!(r.subject)),
         ("sender_address", json!(r.sender_address)),
-        ("said", json!(letter.said)),
+        ("said", json!(letter.said_now())),
         ("by_agent", json!(letter.by_agent)),
         ("id", json!(letter.id)),
         ("file", json!(letter_file(&letter.file))),

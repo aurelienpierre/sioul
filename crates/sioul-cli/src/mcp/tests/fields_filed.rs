@@ -358,7 +358,9 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     Letters::try_change_at(&places, |all| {
         let letter = all.list.iter_mut().find(|l| l.id == "zz-fields-letter").unwrap();
         letter.reading.subject.clear();
-        letter.said = vec!["amount".into(), "subject".into()];
+        letter.said.clear();
+        letter.confirm(sioul_core::letters::Field::Amount);
+        letter.confirm(sioul_core::letters::Field::Subject);
         letter.by_agent.clear();
         Ok(())
     })
@@ -373,6 +375,16 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     assert_ne!(beside["isError"], true, "{beside}");
     let read = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
     assert_eq!((&read["reference"], &read["by_agent"], &read["said"]), (&json!("REF-9"), &json!(["reference"]), &json!(["amount", "subject"])));
+    // Another value there than the one confirmed (an older Sioul's): no longer said, and an agent may put it right.
+    Letters::try_change_at(&places, |all| {
+        all.list.iter_mut().find(|l| l.id == "zz-fields-letter").unwrap().reading.amount = Some(sioul_core::money::Money(100));
+        Ok(())
+    })
+    .unwrap();
+    let read = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
+    assert_eq!(read["said"], json!(["subject"]));
+    let again = call(&mut server, "update_letter", json!({ "letter": letter, "amount": 12.0 }));
+    assert_ne!(again["isError"], true, "{again}");
     Letters::try_change_at(&places, |all| {
         all.list.retain(|l| l.id != "zz-fields-letter");
         Ok(())

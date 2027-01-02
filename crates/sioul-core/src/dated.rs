@@ -153,6 +153,15 @@ pub fn letter_event(letters: &Letters, letter: &crate::letters::Letter, at: Opti
         .or_else(|| at.and_then(|at| events.iter().position(|e| e.yours && (e.start - at).abs() <= 3_600)))
 }
 
+/// The event « Into the agenda » made for a letter, on whatever day it is now: one that carries
+/// the letter's address beside its scan's (`file:`; an event tied to the letter by hand has the
+/// first alone), or its address on the appointment's own day (`day`: when that begins and ends).
+/// Never one cancelled, nor one being deleted (`gone`).
+pub fn event_made<'a>(letter: &str, events: &'a [crate::agenda::EventRef], day: Option<(i64, i64)>, gone: &dyn Fn(&str) -> bool) -> Option<&'a crate::agenda::EventRef> {
+    let address = crate::links::letter_uri(letter);
+    events.iter().filter(|e| !e.cancelled && e.links.iter().any(|l| l.uri.trim() == address) && !gone(&e.key)).find(|e| e.links.iter().any(|l| l.uri.trim().starts_with("file:")) || day.is_some_and(|(from, to)| (from..to).contains(&e.start)))
+}
+
 /// Whether a LINK's address names the scan at `scan` (relative to the notes
 /// folder `root`, or absolute): a `file:` address whose path ends with it,
 /// so that the same scan reads on a device whose notes folder lies elsewhere.
@@ -431,6 +440,21 @@ mod tests {
             reading: crate::letters::Reading { sender: "CAF".into(), deadline: deadline.map(day), appointment: appointment.map(|(d, t)| (day(d), t)), ..Default::default() },
             ..Default::default()
         }
+    }
+
+    /// The event made for a letter's appointment is found on another day than the appointment's
+    /// now; one tied to the letter by hand counts on that day alone; one cancelled or being
+    /// deleted never, nor another letter's.
+    #[test]
+    fn the_event_made_for_a_letter_is_found_on_any_day() {
+        let event = |key: &str, start: i64, links: &[&str]| crate::agenda::EventRef { key: key.into(), start, links: links.iter().map(|l| crate::tasks::Link { uri: l.to_string(), ..Default::default() }).collect(), ..Default::default() };
+        let of = |e: &crate::agenda::EventRef, day: Option<(i64, i64)>| event_made("l1", std::slice::from_ref(e), day, &|key| key == "gone").is_some();
+        let made = event("made", 1_000, &["file:///notes/letters/a.pdf", "sioul:letter/l1"]);
+        assert!(of(&made, Some((90_000, 176_400))) && of(&made, None));
+        let tied = event("tied", 1_000, &["sioul:letter/l1"]);
+        assert!(!of(&tied, Some((90_000, 176_400))) && !of(&tied, None) && of(&tied, Some((0, 86_400))));
+        assert!(!of(&crate::agenda::EventRef { cancelled: true, ..made.clone() }, None) && !of(&crate::agenda::EventRef { key: "gone".into(), ..made.clone() }, None));
+        assert!(!of(&event("other", 1_000, &["file:///notes/letters/a.pdf", "sioul:letter/l10"]), None));
     }
 
     /// A letter's date asked gives way to its open task; its appointment to an

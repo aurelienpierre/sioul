@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// « Correct… » on a received letter read from a scan (docs/porch.md, "Paper letters"): who sent it,
-// their address, its subject, what it is, its dates, its amount, its reference and whom it is for,
-// each as its record holds it. Save writes the fields changed alone, and the person has then said
+// « Correct… » on a letter read from a scan (docs/porch.md, "Paper letters"): who sent it, their
+// address, its subject, what it is, its dates, its amount and its reference, each as its record
+// holds it. Whom it is for is only shown, with the card's « For… » to choose the persons. Save writes the fields changed alone, and the person has then said
 // them; « Everything is right » says every field shown. « Read again » puts what its kept text says
 // now in the fields nobody confirmed and nobody typed in here; nothing is written before Save. Read
 // and written off the window's thread (`actOff` "letter-record", `letters::record_act`). Beside a
@@ -25,7 +25,7 @@ SafeDialog {
     property string problem: ""
     // What « Read again » found, in a sentence.
     property string note: ""
-    // The letter as `letters::record_act` opened it: {file, gone, task, kinds, fields: {<id>: {was, shown, check}}}.
+    // The letter as `letters::record_act` opened it: {file, gone, task, event, sent, kinds, whom: {persons, for}, fields: {<id>: {was, shown, check}}}.
     property var record: ({ fields: {}, kinds: [] })
     // The values it opened with, by field (FormField.qml, `given`).
     property var first: ({})
@@ -37,9 +37,17 @@ SafeDialog {
     property int opening: 0
     // An answer is waited for: no second press.
     property bool busy: false
-    readonly property var fields: ["sender", "sender_address", "subject", "kind", "dated", "amount", "deadline", "appointment", "reference", "addressee"]
+    readonly property var fields: ["sender", "sender_address", "subject", "kind", "dated", "amount", "deadline", "appointment", "reference"]
+
+    // The words that set the deadline last read again, {date, words}: saved with that day.
+    property var why: ({})
+    // Whom it is for, {persons, for}; and whether there are persons to choose from.
+    property var whom: ({})
+    property bool choosable: false
 
     signal saved
+    // « For… » pressed: the persons' menu, with the letter's own ticked.
+    signal whomWanted(var letter)
     // The letter is gone, or its list does not read: said where the form was asked.
     signal refused(string why)
 
@@ -67,6 +75,8 @@ SafeDialog {
             form.problem = ""
             form.note = ""
             form.record = answer
+            form.why = {}
+            form.whom = answer.whom || {}
             const values = {}
             const checks = {}
             for (const field of form.fields) {
@@ -88,7 +98,7 @@ SafeDialog {
     }
 
     function put(field, value) {
-        const words = { sender: senderField, sender_address: addressField, subject: subjectField, amount: amountField, reference: referenceField, addressee: addresseeField }[field]
+        const words = { sender: senderField, sender_address: addressField, subject: subjectField, amount: amountField, reference: referenceField }[field]
         if (words !== undefined)
             words.text = value
         else if (field === "kind")
@@ -124,10 +134,19 @@ SafeDialog {
             return appointmentField.date + (/[0-9]/.test(timeField.text) ? "T" + timeField.said() : "")
         case "reference":
             return referenceField.text
-        case "addressee":
-            return addresseeField.text
         }
         return ""
+    }
+
+    // Chosen with « For… » while the form is open: whom it is for now.
+    function readWhom() {
+        if (!form.opened)
+            return
+        const opening = form.opening
+        form.actsOff.act("letter-record", { verb: "whom", id: form.letterId }, () => "{}", answer => {
+            if (answer.persons !== undefined && opening === form.opening)
+                form.whom = answer
+        })
     }
 
     // « to check » beside a field, until its value is another.
@@ -154,6 +173,8 @@ SafeDialog {
                     continue
                 if (found[field].shown !== form.values[field])
                     put.push(field)
+                if (field === "deadline")
+                    form.why = answer.why || {}
                 values[field] = found[field].shown
                 checks[field] = found[field].check === true
             }
@@ -173,7 +194,7 @@ SafeDialog {
         Qt.inputMethod.commit()
         form.problem = ""
         const puts = form.fields.map(field => ({ field: field, was: form.record.fields[field].was, shown: form.record.fields[field].shown, now: form.now(field) }))
-        form.ask({ verb: "save", id: form.letterId, all: all, puts: puts }, answer => {
+        form.ask({ verb: "save", id: form.letterId, all: all, puts: puts, why: form.why }, answer => {
             if ((answer.problem || "") !== "") {
                 form.problem = answer.problem
                 return
@@ -264,7 +285,7 @@ SafeDialog {
                 color: form.theme.muted
             }
 
-            Head { words: "letter-record-sender"; field: "sender"; now: senderField.text }
+            Head { words: form.record.sent === true ? "letter-record-recipient" : "letter-record-sender"; field: "sender"; now: senderField.text }
             FormField {
                 id: senderField
 
@@ -272,7 +293,7 @@ SafeDialog {
                 Layout.fillWidth: true
                 given: [form.first.sender]
                 whose: form.opening
-                Accessible.name: form.nameOf("letter-record-sender", "sender", text)
+                Accessible.name: form.nameOf(form.record.sent === true ? "letter-record-recipient" : "letter-record-sender", "sender", text)
             }
             Head { words: "letter-record-sender-address"; field: "sender_address"; now: addressField.text }
             FormArea {
@@ -309,6 +330,7 @@ SafeDialog {
                 id: datedField
 
                 objectName: "letterRecordDated"
+                name: form.nameOf("letter-record-dated", "dated", date)
                 theme: form.theme
                 sioul: form.sioul
                 locale: Qt.locale(form.sioul.text("qt-locale"))
@@ -331,6 +353,7 @@ SafeDialog {
                 id: deadlineField
 
                 objectName: "letterRecordDeadline"
+                name: form.nameOf("dated-letter-deadline", "deadline", date)
                 theme: form.theme
                 sioul: form.sioul
                 locale: Qt.locale(form.sioul.text("qt-locale"))
@@ -355,6 +378,7 @@ SafeDialog {
                     id: appointmentField
 
                     objectName: "letterRecordAppointment"
+                    name: form.nameOf("dated-letter-appointment", "appointment", form.now("appointment"))
                     theme: form.theme
                     sioul: form.sioul
                     locale: Qt.locale(form.sioul.text("qt-locale"))
@@ -371,6 +395,16 @@ SafeDialog {
                     Accessible.name: form.sioul.text("dated-letter-time")
                 }
             }
+            Label {
+                objectName: "letterRecordEvent"
+                visible: form.record.event === true
+                Layout.fillWidth: true
+                text: form.sioul.text("letter-record-event")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: form.theme.muted
+            }
             Head { words: "letter-record-reference"; field: "reference"; now: referenceField.text }
             FormField {
                 id: referenceField
@@ -381,15 +415,41 @@ SafeDialog {
                 whose: form.opening
                 Accessible.name: form.nameOf("letter-record-reference", "reference", text)
             }
-            Head { words: "letter-record-addressee"; field: "addressee"; now: addresseeField.text }
-            FormField {
-                id: addresseeField
-
-                objectName: "letterRecordAddressee"
+            // Whom it is for: shown, and chosen among the persons, saved at once as on the card.
+            Label {
+                visible: whomWords.visible || whomButton.visible
                 Layout.fillWidth: true
-                given: [form.first.addressee]
-                whose: form.opening
-                Accessible.name: form.nameOf("letter-record-addressee", "addressee", text)
+                Layout.topMargin: 4
+                text: form.sioul.text("letter-record-addressee")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: form.theme.text
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    id: whomWords
+
+                    objectName: "letterRecordWhom"
+                    visible: text !== ""
+                    width: Math.min(implicitWidth, parent.width)
+                    topPadding: whomButton.visible ? (whomButton.height - contentHeight) / 2 : 0
+                    text: form.whom.for || ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: form.theme.text
+                }
+                Button {
+                    id: whomButton
+
+                    objectName: "letterRecordFor"
+                    visible: form.choosable
+                    flat: true
+                    text: form.sioul.text("letters-for")
+                    onClicked: form.whomWanted({ id: form.letterId, persons: form.whom.persons || [] })
+                }
             }
         }
     }

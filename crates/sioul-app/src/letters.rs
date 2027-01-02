@@ -579,7 +579,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             lines.push(say("letter-amount", &[("amount", tr().money(amount))]));
         }
         if let Some(deadline) = r.deadline {
-            lines.push(say("letter-deadline", &[("date", day(deadline)), ("why", r.why.clone())]));
+            lines.push(deadline_line(day(deadline), &r.why));
         }
         if let Some((date, time)) = r.appointment {
             let when = match time {
@@ -647,6 +647,11 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             FiledYear { year: year.to_string(), letters: letters.into_iter().map(|(_, l)| l).collect() }
         })
         .collect();
+}
+
+/// A letter's date asked, in words, with the words that set it when it has any.
+pub(crate) fn deadline_line(day: String, why: &str) -> String {
+    if why.trim().is_empty() { say("letter-deadline-alone", &[("date", day)]) } else { say("letter-deadline", &[("date", day), ("why", why.to_string())]) }
 }
 
 /// One letter of the list at `places` changed under the file's lock, over the
@@ -747,7 +752,17 @@ pub(crate) fn make_task(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String
 }
 
 /// Its appointment in the agenda, an hour long, tied to its scan (filed first, so the tie holds).
+/// One made for it before is said instead, on whatever day it is (`event_there`): an appointment
+/// put right since never gives two events.
 pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
+    let appointment = load_config().places().and_then(|places| Letters::load_at(&places).ok()).and_then(|l| l.get(id)?.reading.appointment);
+    if let Some((date, _)) = appointment {
+        let removed = crate::mail::hidden_pim(shared).0;
+        let there = event_there(id, date, &sioul_core::agenda::event_refs(), &|key| removed.contains(Path::new(key)));
+        if !there.is_empty() {
+            return there;
+        }
+    }
     let filed = with_letter(id, |letters, letter| letters.file_away(letter).map(|()| String::new()));
     if !filed.is_empty() {
         return filed;
@@ -756,6 +771,18 @@ pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> Strin
     let Some((letter, letters)) = letter else { return tr().text("papers-gone", None) };
     let Some((date, time)) = letter.reading.appointment else { return String::new() };
     crate::pim::save_event(qt, shared, "", &event_of(&letters, &letter, date, time).to_string(), "").err().unwrap_or_default()
+}
+
+/// The event made for a letter already (`dated::event_made`), in words: its title and its day, and
+/// that it is moved there when that is not the appointment's (`date`); "" for none.
+fn event_there(id: &str, date: jiff::civil::Date, events: &[sioul_core::agenda::EventRef], gone: &dyn Fn(&str) -> bool) -> String {
+    let zone = sioul_core::zone::current();
+    let from = sioul_core::timeline::midnight(date, &zone);
+    let to = date.tomorrow().map_or(from, |next| sioul_core::timeline::midnight(next, &zone));
+    let Some(event) = sioul_core::dated::event_made(id, events, Some((from, to)), gone) else { return String::new() };
+    let on = jiff::Timestamp::from_second(event.start).map_or(date, |t| t.to_zoned(zone).date());
+    let words = [("title", event.summary.clone()), ("day", tr().day_in(on, sioul_core::zone::now().date()))];
+    say(if on == date { "letter-event-there" } else { "letter-event-other-day" }, &words)
 }
 
 /// The event form "Into the agenda" saves for a letter's appointment on
@@ -1089,8 +1116,24 @@ pub(crate) fn add(files: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::place_scan;
+    use super::{Link, event_there, place_scan, say, tr};
     use sioul_core::storage::Places;
+
+    /// « Into the agenda » says the event made for the letter before, on the day it is on, rather
+    /// than make a second one once the appointment was put right.
+    #[test]
+    fn an_appointment_put_right_makes_no_second_event() {
+        let zone = sioul_core::zone::current();
+        let day = |text: &str| text.parse::<jiff::civil::Date>().unwrap();
+        let link = |uri: &str| Link { uri: uri.into(), ..Link::default() };
+        let event = sioul_core::agenda::EventRef { key: "/c/e.ics".into(), summary: "Example clinic".into(), start: day("2026-12-02").at(9, 0, 0, 0).to_zoned(zone).unwrap().timestamp().as_second(), links: vec![link("file:///notes/letters/a.pdf"), link("sioul:letter/l1")], ..Default::default() };
+        let there = |id: &str, on: &str, gone: bool| event_there(id, day(on), std::slice::from_ref(&event), &|_| gone);
+        let today = sioul_core::zone::now().date();
+        let words = |key: &str| say(key, &[("title", "Example clinic".into()), ("day", tr().day_in(day("2026-12-02"), today))]);
+        assert_eq!(there("l1", "2026-12-03", false), words("letter-event-other-day"));
+        assert_eq!(there("l1", "2026-12-02", false), words("letter-event-there"));
+        assert_eq!((there("l1", "2026-12-03", true), there("l2", "2026-12-03", false)), (String::new(), String::new()));
+    }
 
     /// Scans linked where they are (the Letters page's "Link scans…"): kept
     /// there, never copied, one letter each, twice linked once; a file that
@@ -1132,7 +1175,8 @@ mod tests {
         // What the person said of it before it was read stays as they said it.
         Letters::change(&root, |letters| {
             letters.list[0].reading.reference = "MINE-1".into();
-            letters.list[0].said = vec!["reference".into(), "amount".into()];
+            letters.list[0].confirm(sioul_core::letters::Field::Reference);
+            letters.list[0].confirm(sioul_core::letters::Field::Amount);
         })
         .unwrap();
         assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 1);

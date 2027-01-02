@@ -650,6 +650,10 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         if !theirs.is_empty() {
             return Err(format!("The person confirmed or corrected this letter's {}: only they change it, in the window. Nothing was written.", theirs.join(", ")));
         }
+        // Another name there since it was read may be someone's kept from agents.
+        if changed.reading.addressee != old.reading.addressee && current.reading.addressee != old.reading.addressee {
+            return Err("This letter's addressee changed meanwhile: read it again with get_letter. Nothing was written.".into());
+        }
         let mut letter = letter_over(&old, &changed, current);
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));

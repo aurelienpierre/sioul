@@ -168,7 +168,8 @@ pub struct Reading {
     pub addressee: String,
     /// What it is about, on one line: what follows "Objet :" or "Subject:"; "" when it says none (`subject_of`).
     pub subject: String,
-    /// The sender's postal address, line by line, as the person or an agent gives it: never filled by a reading.
+    /// The sender's postal address, line by line, as the person or an agent gives it: never filled
+    /// by a reading. `Letters::sender_address` says which address is the sender's.
     pub sender_address: String,
 }
 
@@ -367,7 +368,9 @@ pub fn read(looked: &Words, text: &str, received: Date) -> Reading {
 /// first 30 lines): the name line of a block ending with a postcode and a
 /// town ("69006 LYON"), a civility taken off ("Madame", "M. et Mme", "Mr");
 /// of several blocks (the sender's letterhead has one too), the first whose
-/// name begins with a civility, else the last. "" when none is found.
+/// name begins with a civility, else the last. "" when none is found. Where
+/// that block stands beside another column, the block on the right whose
+/// name has a civility is the addressee's (`addressee_beside`).
 pub fn addressee_of(text: &str) -> String {
     let lines: Vec<&str> = text.lines().map(str::trim).take(30).collect();
     let postcode = |line: &str| {
@@ -378,7 +381,9 @@ pub fn addressee_of(text: &str) -> String {
         let lower = line.to_lowercase();
         CIVILITIES.iter().find(|c| lower.starts_with(*c) && lower[c.len()..].starts_with([' ', '\u{a0}'])).map(|c| line[c.len()..].trim().to_string())
     };
-    let mut blocks: Vec<(bool, String)> = Vec::new();
+    // Whether a civility begins its name, its name, and whether its name and its rows stand alone on their lines.
+    let mut blocks: Vec<(bool, String, bool, bool)> = Vec::new();
+    let alone = |line: &str| columns(&line.chars().take(record::READ_LONGEST).collect::<String>()).len() < 2;
     for (at, line) in lines.iter().enumerate() {
         if !postcode(line) {
             continue;
@@ -392,12 +397,29 @@ pub fn addressee_of(text: &str) -> String {
             continue;
         }
         let name = lines[top];
+        let (name_alone, all_alone) = (alone(name), lines[top..=at].iter().all(|l| alone(l)));
         match civility(name) {
-            Some(rest) if !rest.is_empty() => blocks.push((true, rest)),
-            _ => blocks.push((false, name.to_string())),
+            Some(rest) if !rest.is_empty() => blocks.push((true, rest, name_alone, all_alone)),
+            _ => blocks.push((false, name.to_string(), name_alone, all_alone)),
         }
     }
-    blocks.iter().find(|(said, _)| *said).or_else(|| blocks.last()).map(|(_, name)| name.clone()).unwrap_or_default()
+    let found = blocks.iter().find(|(said, ..)| *said).or_else(|| blocks.last());
+    // Lines of one column each: nothing else could be meant.
+    if let Some((said, name, name_alone, all_alone)) = found
+        && (*all_alone || (*said && *name_alone))
+    {
+        return name.clone();
+    }
+    addressee_beside(text).or_else(|| found.map(|(_, name, ..)| name.clone())).unwrap_or_default()
+}
+
+/// The addressee of a letter whose head has two columns: the name with a
+/// civility of the first block that has words at its left. Without one,
+/// nothing tells which of the two is meant: None.
+fn addressee_beside(text: &str) -> Option<String> {
+    let lines: Vec<Vec<(usize, usize, String)>> = head_lines(text);
+    let beside = |block: &HeadBlock| lines[block.rows.0..=block.rows.1].iter().flatten().any(|(_, end, _)| *end < block.from);
+    head_blocks(text).iter().filter(|block| block.said && beside(block)).find_map(|block| block.address.name.lines().find_map(without_civility).map(str::to_string))
 }
 
 /// The sender's postal address, as a letter's head gives it (`Letters::sender_address`).
@@ -407,15 +429,56 @@ pub struct SenderBlock {
     pub name: String,
     /// The street and what follows it, without the town's line.
     pub lines: Vec<String>,
+    /// "" with `city` for an address whose town's line was not told: `lines` holds it all.
     pub postcode: String,
+    /// The town; of an address the person wrote, with the lines under it (a country's).
     pub city: String,
 }
 
 impl SenderBlock {
     /// The address on its lines, the town last, without the name.
     pub fn address(&self) -> String {
-        self.lines.iter().cloned().chain(std::iter::once(format!("{} {}", self.postcode, self.city))).collect::<Vec<_>>().join("\n")
+        let town = format!("{} {}", self.postcode, self.city);
+        self.lines.iter().cloned().chain(Some(town).filter(|t| !t.trim().is_empty())).collect::<Vec<_>>().join("\n")
     }
+
+    /// An address kept on its lines (`Reading::sender_address`): the town's line told by its
+    /// postcode, the lines over the street as its name.
+    fn of_lines(text: &str) -> SenderBlock {
+        let all: Vec<String> = text.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+        let found = all.iter().rposition(|l| town_of(l).is_some());
+        let (over, under) = all.split_at(found.unwrap_or(all.len()));
+        // « 99100 VALBOURG » and what is under it, as written.
+        let (postcode, city) = under.join("\n").split_once(char::is_whitespace).map(|(code, town)| (code.to_string(), town.trim_start().to_string())).unwrap_or_default();
+        let first = over.iter().position(|l| is_street(l)).unwrap_or(0);
+        SenderBlock { name: over[..first].join("\n"), lines: over[first..].to_vec(), postcode, city }
+    }
+}
+
+/// A line's postcode and its town ("69006 LYON"); None for any other line.
+fn town_of(line: &str) -> Option<(String, String)> {
+    let (code, town) = line.split_once(char::is_whitespace)?;
+    if code.len() != 5 || !code.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    // The town's own words: to a telephone, a site or an address printed after it, and to a
+    // number but CEDEX's; another postcode there is another column's, and no town is told.
+    let words: Vec<&str> = town.split_whitespace().collect();
+    if words.iter().any(|w| w.len() == 5 && w.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    let ends = |at: usize| {
+        let word = words[at].to_lowercase();
+        ["tel", "tél", "telephone", "téléphone", "fax", "www", "mail", "email", "e-mail", "siret", "siren"].iter().any(|w| word.trim_end_matches(['.', ':']) == *w || word.starts_with(&format!("{w}."))) || word.contains('@') || (word.starts_with(|c: char| c.is_ascii_digit() || c == '+') && (at == 0 || !words[at - 1].eq_ignore_ascii_case("cedex")))
+    };
+    let town = words[..(0..words.len()).find(|at| ends(*at)).unwrap_or(words.len())].join(" ").trim_end_matches([' ', '-', '–', '—', '|', '·', '•', ',', '/']).to_string();
+    town.chars().any(char::is_alphabetic).then(|| (code.to_string(), town))
+}
+
+/// Where a street or a box begins: a house number, a box's letters, a street's word (never a
+/// line of figures alone, a telephone's).
+fn is_street(line: &str) -> bool {
+    (line.starts_with(|c: char| c.is_ascii_digit()) && line.chars().any(char::is_alphabetic)) || line.split_whitespace().next().is_some_and(|first| ["bp", "cs", "tsa"].iter().any(|w| first.eq_ignore_ascii_case(w))) || has(&plain(line), &STREETS.map(str::to_string))
 }
 
 /// A line's pieces, each with where it starts and ends, in characters: two columns printed side
@@ -443,37 +506,38 @@ fn columns(line: &str) -> Vec<(usize, usize, String)> {
     out
 }
 
-/// Every address block of a letter's head (its first 30 lines, each column apart): the lines
-/// over its street, then those down to its postcode and its town; and whether a civility begins
-/// one of its names, which makes it an addressee's; with the rows it takes, first and last.
-fn head_blocks(text: &str) -> Vec<(SenderBlock, bool, (usize, usize))> {
-    let town = |line: &str| {
-        let (code, town) = line.split_once(char::is_whitespace)?;
-        if code.len() != 5 || !code.chars().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        // The town's own words: to a telephone, a site or an address printed after it, and to a
-        // number but CEDEX's; another postcode there is another column's, and no town is told.
-        let words: Vec<&str> = town.split_whitespace().collect();
-        if words.iter().any(|w| w.len() == 5 && w.chars().all(|c| c.is_ascii_digit())) {
-            return None;
-        }
-        let ends = |at: usize| {
-            let word = words[at].to_lowercase();
-            ["tel", "tél", "telephone", "téléphone", "fax", "www", "mail", "email", "e-mail", "siret", "siren"].iter().any(|w| word.trim_end_matches(['.', ':']) == *w || word.starts_with(&format!("{w}."))) || word.contains('@') || (word.starts_with(|c: char| c.is_ascii_digit() || c == '+') && (at == 0 || !words[at - 1].eq_ignore_ascii_case("cedex")))
-        };
-        let town = words[..(0..words.len()).find(|at| ends(*at)).unwrap_or(words.len())].join(" ").trim_end_matches([' ', '-', '–', '—', '|', '·', '•', ',', '/']).to_string();
-        town.chars().any(char::is_alphabetic).then(|| (code.to_string(), town))
-    };
-    // Where a street or a box begins: a house number, a box's letters, a street's word.
-    // (never a line of figures alone, a telephone's).
-    let street = |line: &str| (line.starts_with(|c: char| c.is_ascii_digit()) && line.chars().any(char::is_alphabetic)) || line.split_whitespace().next().is_some_and(|first| ["bp", "cs", "tsa"].iter().any(|w| first.eq_ignore_ascii_case(w))) || has(&plain(line), &STREETS.map(str::to_string));
+/// An address block of a letter's head (`head_blocks`).
+struct HeadBlock {
+    address: SenderBlock,
+    /// A civility begins one of its names, which makes it an addressee's.
+    said: bool,
+    /// The rows it takes, first and last.
+    rows: (usize, usize),
+    /// The column its town's line starts at.
+    from: usize,
+}
+
+/// The most address blocks looked at: a head with more is a table.
+const BLOCKS_MOST: usize = 40;
+
+/// A letter's head: its first 30 lines, each column apart, the start of each line alone.
+fn head_lines(text: &str) -> Vec<Vec<(usize, usize, String)>> {
+    text.lines().take(30).map(|l| columns(&l.chars().take(record::READ_LONGEST).collect::<String>())).collect()
+}
+
+/// Every address block of a letter's head (`head_lines`): the lines over its street, then those
+/// down to its postcode and its town.
+fn head_blocks(text: &str) -> Vec<HeadBlock> {
+    let (town, street) = (town_of, is_street);
     // A telephone's, a mail address's or a register's line between them is no part of an address.
     let reached = |line: &str| line.contains('@') || has(&plain(line), &["tel", "telephone", "fax", "appel", "siret", "siren", "www"].map(str::to_string));
-    let lines: Vec<Vec<(usize, usize, String)>> = text.lines().take(30).map(columns).collect();
-    let mut blocks: Vec<(SenderBlock, bool, (usize, usize))> = Vec::new();
+    let lines = head_lines(text);
+    let mut blocks: Vec<HeadBlock> = Vec::new();
     for (at, line) in lines.iter().enumerate() {
         for (from, to, piece) in line {
+            if blocks.len() >= BLOCKS_MOST {
+                return blocks;
+            }
             // All on one line, its parts set apart by commas, dashes or bars.
             let parts: Vec<&str> = piece.split([',', '|', '•', '·', '–', '—']).flat_map(|p| p.split(" - ")).map(str::trim).filter(|p| !p.is_empty()).collect();
             let last = parts.iter().position(|p| town(p).is_some()).unwrap_or(0);
@@ -481,7 +545,7 @@ fn head_blocks(text: &str) -> Vec<(SenderBlock, bool, (usize, usize))> {
                 let (postcode, city) = town(parts[last]).unwrap_or_default();
                 let name = parts[..first].join(" ");
                 let said = addressee_said(&name);
-                blocks.push((SenderBlock { name, lines: parts[first..last].iter().map(|p| p.to_string()).collect(), postcode, city }, said, (at, at)));
+                blocks.push(HeadBlock { address: SenderBlock { name, lines: parts[first..last].iter().map(|p| p.to_string()).collect(), postcode, city }, said, rows: (at, at), from: *from });
                 continue;
             }
             let Some((postcode, city)) = town(piece) else { continue };
@@ -497,7 +561,7 @@ fn head_blocks(text: &str) -> Vec<(SenderBlock, bool, (usize, usize))> {
             above.retain(|l| !reached(l));
             let Some(first) = above.iter().position(|l| street(l)) else { continue };
             let said = above[..first].iter().any(|l| addressee_said(l));
-            blocks.push((SenderBlock { name: above[..first].join("\n"), lines: above[first..].iter().map(|l| l.to_string()).collect(), postcode, city }, said, (top, at)));
+            blocks.push(HeadBlock { address: SenderBlock { name: above[..first].join("\n"), lines: above[first..].iter().map(|l| l.to_string()).collect(), postcode, city }, said, rows: (top, at), from: *from });
         }
     }
     blocks
@@ -517,7 +581,7 @@ fn head_blocks(text: &str) -> Vec<(SenderBlock, bool, (usize, usize))> {
 /// told to be the addressee's. A sender with a civility of their own ("Madame Anne DURAND,
 /// infirmière") has their block only once `own` knows the other.
 pub fn sender_block_of(text: &str, sender: &str, own: &dyn Fn(&SenderBlock) -> bool) -> Option<SenderBlock> {
-    let (blocks, rows): (Vec<(SenderBlock, bool)>, Vec<(usize, usize)>) = head_blocks(text).into_iter().map(|(block, said, rows)| ((block, said), rows)).unzip();
+    let (blocks, rows): (Vec<(SenderBlock, bool)>, Vec<(usize, usize)>) = head_blocks(text).into_iter().map(|b| ((b.address, b.said), b.rows)).unzip();
     let all: Vec<(SenderBlock, bool, bool)> = blocks
         .into_iter()
         .map(|(block, said)| {
@@ -707,10 +771,12 @@ pub struct Letter {
     /// `x.pdf`), named as `file` is; "" for a scan. Written only when given;
     /// it moves with the letter (`Letters::file_into`).
     pub markdown: String,
-    /// The fields of its reading the person confirmed or corrected, by their
-    /// keys (`Field`), an emptied one included: no reading and no agent
-    /// changes them. Written only when given; a name this version does not
-    /// know is kept. An older Sioul carries the key without heeding it.
+    /// The fields of its reading the person confirmed or corrected, an emptied
+    /// one included, each as its key (`Field`) and a digest of the value said
+    /// ("amount=9f…", `Letter::is_said`): no reading and no agent changes
+    /// them. Written only when given; a name this version does not know is
+    /// kept. An older Sioul carries the key without heeding it: a value it
+    /// changed is no longer said.
     pub said: Vec<String>,
     /// The fields an agent wrote, not confirmed by the person since: written
     /// only when given, and carried, as `said`.
@@ -983,14 +1049,21 @@ impl Letters {
         crate::files::read_to_string(Letters::folder(&self.root).join(format!("{}.txt", letter.id))).unwrap_or_default()
     }
 
-    /// A received letter's sender's postal address, read from its kept text each time it is asked
-    /// (`sender_block_of`; `own`: whether a block is the household's); None for a letter sent or
-    /// a draft, whose `Reading::sender` is its recipient, and when it could not be told.
+    /// A received letter's sender's postal address: the one the person said, first, and none when
+    /// they said there is none; else the one its kept text gives, read each time it is asked
+    /// (`sender_block_of`; `own`: whether a block is the household's); else the one its record
+    /// holds unsaid, an agent's, unless it is the household's: whoever asks shows it before
+    /// anything is made with it. None for a letter sent or a draft, whose `Reading::sender` is
+    /// its recipient, and when it could not be told.
     pub fn sender_address(&self, letter: &Letter, own: &dyn Fn(&SenderBlock) -> bool) -> Option<SenderBlock> {
         if letter.state != State::Received {
             return None;
         }
-        sender_block_of(&self.text(letter), &letter.reading.sender, own)
+        let held = Some(SenderBlock::of_lines(&letter.reading.sender_address)).filter(|_| !letter.reading.sender_address.trim().is_empty());
+        if letter.is_said(Field::SenderAddress) {
+            return held;
+        }
+        sender_block_of(&self.text(letter), &letter.reading.sender, own).or_else(|| held.filter(|block| !own(block)))
     }
 
     pub fn save_text(&self, id: &str, text: &str) -> Result<(), String> {
@@ -1551,6 +1624,19 @@ mod tests {
         assert_eq!(addressee_of("Water board\n1 Main Street\n\nAlex Durand\n3 Rue Fictive\n75011 PARIS\nDear customer"), "Alex Durand", "the last block, no civility");
         assert_eq!(addressee_of("M. et Mme Alex et Sam Martin\n4 allée des Tilleuls\n69006 Lyon"), "Alex et Sam Martin");
         assert_eq!(addressee_of("Dear Alex,\nYour bill is attached."), "");
+        // The two addresses side by side: the one on the right, whether its lines are level with the sender's or not.
+        let beside = |rows: &[(&str, &str)]| rows.iter().map(|(a, b)| format!("{a:<50}{b}").trim_end().to_string()).collect::<Vec<_>>().join("\n");
+        let (sender, lea) = (["Caisse des eaux du Val", "12 rue des Tilleuls", "99100 VALBOURG"], ["Madame Léa MARTIN", "3 rue des Exemples", "99200 MONTFICTIF"]);
+        assert_eq!(addressee_of(&beside(&[(sender[0], lea[0]), (sender[1], lea[1]), (sender[2], lea[2])])), "Léa MARTIN");
+        assert_eq!(addressee_of(&beside(&[(sender[0], ""), (sender[1], ""), (sender[2], lea[0]), ("Tél. 01 99 00 00 00", lea[1]), ("", lea[2])])), "Léa MARTIN");
+        assert_eq!(addressee_of(&beside(&[("Madame Anne DURAND", lea[0]), (sender[1], lea[1]), (sender[2], lea[2])])), "Léa MARTIN", "a sender with a civility");
+        // No civility on the right: both names stay, as nothing tells which is meant.
+        let both = addressee_of(&beside(&[(sender[0], "Léa MARTIN"), (sender[1], lea[1]), (sender[2], lea[2])]));
+        assert!(both.contains(sender[0]) && both.contains("Léa MARTIN"), "{both}");
+        // The addressee alone on their lines, before or after a head of two columns: theirs as before.
+        let nurse = beside(&[("Cabinet infirmier", "Madame Anne DURAND"), ("Soins à domicile", "12 rue Haute"), ("", "69006 LYON")]);
+        assert_eq!(addressee_of(&format!("{nurse}\n\nAlex Durand\n3 rue Fictive\n75011 PARIS")), "Alex Durand");
+        assert_eq!(addressee_of(&format!("Madame Léa MARTIN\n3 rue des Exemples\n99200 MONTFICTIF\n\n{nurse}")), "Léa MARTIN");
     }
 
     /// A letter read with the packs built in (French and English, France).
@@ -1687,6 +1773,42 @@ mod tests {
         // A letter sent or a draft names its recipient: nothing is said.
         let letters = Letters::default();
         assert_eq!(letters.sender_address(&Letter { state: State::Sent, ..Letter::default() }, &|_| false), None);
+    }
+
+    /// The address the person said is the sender's, over what the text says, and no address when
+    /// they said there is none; an agent's stands only where the text gives none and never when it
+    /// is the household's; changed since it was said, it is no longer the person's.
+    #[test]
+    fn the_sender_s_address_said_comes_first() {
+        let root = std::env::temp_dir().join(format!("sioul-letters-sender-said-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let letters = Letters { root: root.clone(), ..Letters::default() };
+        letters.save_text("a1", "Example Water\n12 rue Haute\n69006 LYON\n\nMadame Camille MARTIN\n3 place Basse\n69001 LYON\n").unwrap();
+        let mut letter = Letter { id: "a1".into(), reading: Reading { sender: "Example Water".into(), ..Reading::default() }, ..Letter::default() };
+        let address = |letter: &Letter| letters.sender_address(letter, &|b| b.postcode == "69001").map(|b| b.address());
+        assert_eq!(address(&letter).as_deref(), Some("12 rue Haute\n69006 LYON"));
+        letter.reading.sender_address = "Service clients\n9 rue Neuve\n99100 VALBOURG\nFRANCE".into();
+        letter.wrote_by_agent(Field::SenderAddress);
+        assert_eq!(address(&letter).as_deref(), Some("12 rue Haute\n69006 LYON"), "an agent's, unconfirmed");
+        let bare = |letter: &Letter| Letter { id: "no-text".into(), ..letter.clone() };
+        assert_eq!(address(&bare(&letter)).as_deref(), Some("9 rue Neuve\n99100 VALBOURG\nFRANCE"));
+        letter.confirm(Field::SenderAddress);
+        let said = letters.sender_address(&letter, &|_| true).unwrap();
+        assert_eq!(said, SenderBlock { name: "Service clients".into(), lines: vec!["9 rue Neuve".into()], postcode: "99100".into(), city: "VALBOURG\nFRANCE".into() });
+        letter.reading.sender_address = "3 place Basse\n69001 LYON".into();
+        assert_eq!(address(&letter).as_deref(), Some("12 rue Haute\n69006 LYON"), "changed since");
+        assert_eq!(address(&bare(&letter)), None, "the household's own");
+        letter.reading.sender_address.clear();
+        letter.confirm(Field::SenderAddress);
+        assert_eq!(address(&letter), None, "said to have none");
+        for (kept, lines) in [("Le Bourg\n99100 VALBOURG", 1), ("1 High Street\nExampleton\nEX1 1EX", 3), ("Poste restante", 1)] {
+            letter.reading.sender_address = kept.into();
+            letter.confirm(Field::SenderAddress);
+            let block = letters.sender_address(&letter, &|_| false).unwrap();
+            assert_eq!((block.address().as_str(), block.lines.len(), block.name.as_str()), (kept, lines, ""), "every line kept");
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

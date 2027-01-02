@@ -2,8 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! A letter's data record put right (docs/porch.md, "Paper letters"): its
-//! fields by name (`Field`), what the person said of them (`Letter::said`),
-//! what an agent wrote (`Letter::by_agent`), and the one way the window
+//! fields by name (`Field`), what the person said of them (`Letter::said`,
+//! each with a digest of the value said), what an agent wrote (`Letter::by_agent`), and the one way the window
 //! writes a correction (`Letters::correct_at`), with its Undo. A reading
 //! never replaces what the letter holds (`Letter::take_reading`), and an
 //! agent never changes what the person said.
@@ -15,6 +15,8 @@ use crate::words::{LetterWords, Words};
 
 /// The longest subject, sender, reference or addressee kept, in characters.
 const LINE_LONGEST: usize = 200;
+/// The most characters read of a line of a letter's text (a page printed has some 200).
+pub(super) const READ_LONGEST: usize = 400;
 /// The most lines of a postal address, and the longest of them.
 const ADDRESS_LINES: usize = 12;
 const ADDRESS_LINE_LONGEST: usize = 120;
@@ -40,8 +42,11 @@ pub enum Field {
 impl Field {
     pub const ALL: [Field; 12] = [Field::Sender, Field::SenderAddress, Field::Subject, Field::Kind, Field::Dated, Field::Amount, Field::Deadline, Field::Why, Field::Appointment, Field::Registered, Field::Reference, Field::Addressee];
 
-    /// Those the window's « Correct… » shows, in its order.
-    pub const SHOWN: [Field; 10] = [Field::Sender, Field::SenderAddress, Field::Subject, Field::Kind, Field::Dated, Field::Amount, Field::Deadline, Field::Appointment, Field::Reference, Field::Addressee];
+    /// Those the window's « Correct… » shows to be put right, in its order.
+    /// Not the addressee: whom a letter is for is chosen among the persons
+    /// (« For… »), since a name typed there could take the letter away from
+    /// someone kept from agents (`persons::Persons::kept_letters`).
+    pub const SHOWN: [Field; 9] = [Field::Sender, Field::SenderAddress, Field::Subject, Field::Kind, Field::Dated, Field::Amount, Field::Deadline, Field::Appointment, Field::Reference];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -178,10 +183,50 @@ fn mark(list: &mut Vec<String>, field: Field, on: bool) {
     }
 }
 
+/// What the person said of a field, as `Letter::said` holds it: its name and
+/// a digest of its value, FNV-1a on 64 bits of `Reading::value`'s text, each
+/// of its lines with its white space single ("amount=…", 16 hexadecimal
+/// digits). The same on every device and in every version: neither that text
+/// nor this digest may change.
+fn said_as(field: Field, value: &str) -> String {
+    let plain = value.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
+    let digest = plain.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{}={digest:016x}", field.id())
+}
+
+/// The name of a field in a line of `Letter::said`.
+fn said_name(said: &str) -> &str {
+    said.split_once('=').map_or(said, |(name, _)| name)
+}
+
 impl Letter {
-    /// Whether the person confirmed or corrected this field, an emptied one included.
+    /// What `said` holds of this field, whatever its value is now.
+    fn said_of(&self, field: Field) -> Option<&String> {
+        self.said.iter().find(|s| said_name(s) == field.id())
+    }
+
+    /// What `said` holds of this field set, in its place when it had one.
+    fn set_said(&mut self, field: Field, said: Option<String>) {
+        let at = self.said.iter().position(|s| said_name(s) == field.id());
+        match (at, said) {
+            (Some(at), Some(said)) => self.said[at] = said,
+            (None, Some(said)) => self.said.push(said),
+            (Some(at), None) => drop(self.said.remove(at)),
+            (None, None) => {}
+        }
+    }
+
+    /// Whether the person confirmed or corrected this field, an emptied one
+    /// included, and its value is still the one they said: another one there
+    /// (an older Sioul changed it, which knows no mark) is not theirs.
     pub fn is_said(&self, field: Field) -> bool {
-        self.said.iter().any(|f| f == field.id())
+        self.said_of(field).is_some_and(|said| *said == said_as(field, &self.reading.value(field)))
+    }
+
+    /// The names of the fields the person said, as they are now (`is_said`);
+    /// one this version does not know is named too.
+    pub fn said_now(&self) -> Vec<&str> {
+        self.said.iter().map(|s| said_name(s)).filter(|name| Field::of(name).is_none_or(|f| self.is_said(f))).collect()
     }
 
     /// Whether an agent wrote this field, not confirmed since.
@@ -194,8 +239,9 @@ impl Letter {
         mark(&mut self.by_agent, field, true);
     }
 
-    fn confirm(&mut self, field: Field) {
-        mark(&mut self.said, field, true);
+    /// The person says this field, as it is now.
+    pub fn confirm(&mut self, field: Field) {
+        self.set_said(field, Some(said_as(field, &self.reading.value(field))));
         mark(&mut self.by_agent, field, false);
     }
 
@@ -220,10 +266,11 @@ impl Letter {
     }
 
     /// Whether a field's value is a guess the person may look at: one an
-    /// agent wrote, or a sender taken from the letterhead's first line
-    /// rather than a body the word lists know. Never one the person said.
+    /// agent wrote, one that is no longer what the person said, or a sender
+    /// taken from the letterhead's first line rather than a body the word
+    /// lists know. Never one the person said.
     pub fn to_check(&self, looked: &Words, field: Field) -> bool {
-        !self.is_said(field) && (self.is_by_agent(field) || (field == Field::Sender && guessed_sender(looked, &self.reading.sender)))
+        !self.is_said(field) && (self.is_by_agent(field) || self.said_of(field).is_some() || (field == Field::Sender && guessed_sender(looked, &self.reading.sender)))
     }
 }
 
@@ -264,8 +311,15 @@ impl Letters {
     /// it is. A field that changed elsewhere since the form opened refuses
     /// the whole, nothing written. The letter before, then after: the same
     /// when there was nothing to write, and the file is left as it is.
-    pub fn correct_at(places: &Places, id: &str, puts: &[Put], all_right: bool) -> Result<(Letter, Letter), Refused> {
-        let asked: Vec<&Put> = puts.iter().filter(|p| all_right || p.now != p.shown).collect();
+    ///
+    /// A deadline changed takes the words that set it with it: those of a
+    /// `Field::Why` among `puts`, read with that day, whatever it says it
+    /// was; else the letter's own, unless they name another date. They are
+    /// never said on their own. The addressee is left as it is: whom a
+    /// letter is for is chosen among the persons (`Field::SHOWN`).
+    pub fn correct_at(places: &Places, looked: &Words, id: &str, puts: &[Put], all_right: bool) -> Result<(Letter, Letter), Refused> {
+        let asked: Vec<&Put> = puts.iter().filter(|p| !matches!(p.field, Field::Addressee | Field::Why) && (all_right || p.now != p.shown)).collect();
+        let why = puts.iter().find(|p| p.field == Field::Why).map(|p| p.now.trim());
         Letters::put_right(places, id, |letter| {
             let mut elsewhere = Vec::new();
             for put in &asked {
@@ -278,6 +332,13 @@ impl Letters {
                 if held != put.was && (put.now == put.was || given.value(put.field) != held) {
                     elsewhere.push(put.field);
                 }
+                if put.field == Field::Deadline && given.deadline != letter.reading.deadline {
+                    let words = why.unwrap_or(if names_another_day(looked, &given.why, given.deadline) { "" } else { given.why.as_str() }).to_string();
+                    if words != given.why {
+                        given.why = words;
+                        mark(&mut letter.by_agent, Field::Why, false);
+                    }
+                }
                 letter.reading = given;
                 letter.confirm(put.field);
             }
@@ -289,7 +350,7 @@ impl Letters {
     /// it, as it was, while it is still as the correction left it; one
     /// changed since refuses the whole, nothing written.
     pub fn uncorrect_at(places: &Places, id: &str, was: &Letter, to: &Letter) -> Result<(), Refused> {
-        let held = |letter: &Letter, field: Field| (letter.reading.value(field), letter.is_said(field), letter.is_by_agent(field));
+        let held = |letter: &Letter, field: Field| (letter.reading.value(field), letter.said_of(field).cloned(), letter.is_by_agent(field));
         let changed: Vec<Field> = Field::ALL.into_iter().filter(|f| held(was, *f) != held(to, *f)).collect();
         Letters::put_right(places, id, |letter| {
             let since: Vec<Field> = changed.iter().copied().filter(|f| held(letter, *f) != held(to, *f)).collect();
@@ -298,7 +359,7 @@ impl Letters {
             }
             for field in &changed {
                 letter.reading.take(&was.reading, *field);
-                mark(&mut letter.said, *field, was.is_said(*field));
+                letter.set_said(*field, was.said_of(*field).cloned());
                 mark(&mut letter.by_agent, *field, was.is_by_agent(*field));
             }
             Ok(())
@@ -356,23 +417,63 @@ fn cells(line: &str) -> Vec<(usize, String)> {
     out
 }
 
+/// Whether the words that set a deadline name a date, and not `day`: a date
+/// without its year is one of `day`'s.
+fn names_another_day(looked: &Words, why: &str, day: Option<jiff::civil::Date>) -> bool {
+    let plain = super::plain(why);
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let mut named: Vec<jiff::civil::Date> = super::dates(&looked.letters, &words).into_iter().map(|(_, d)| d).collect();
+    if named.is_empty() {
+        let year = day.map_or_else(|| "2000".to_string(), |d| d.year().to_string());
+        let number = |w: &str| w.chars().all(|c| c.is_ascii_digit());
+        named = words.windows(2).filter(|two| !(number(two[0]) && number(two[1]))).flat_map(|two| super::dates(&looked.letters, &[two[0], two[1], &year])).map(|(_, d)| d).collect();
+    }
+    !named.is_empty() && !day.is_some_and(|day| named.contains(&day))
+}
+
+/// Whether a line under a subject is no second line of it: a label and its
+/// colon (an hour's is none), a salutation, or a place and a date.
+fn begins_anew(lw: &LetterWords, line: &str) -> bool {
+    let chars: Vec<char> = line.chars().collect();
+    let digit = |at: Option<usize>| at.and_then(|at| chars.get(at)).is_some_and(char::is_ascii_digit);
+    if chars.iter().enumerate().any(|(at, c)| *c == ':' && !(digit(at.checked_sub(1)) && digit(Some(at + 1)))) {
+        return true;
+    }
+    let plain = super::plain(line);
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let first = words.first().copied().unwrap_or_default();
+    if ["madame", "monsieur", "mademoiselle", "mesdames", "messieurs", "mme", "mlle", "dear", "hello", "bonjour", "sir", "madam", "cher", "chere", "chers", "cheres"].contains(&first) {
+        return true;
+    }
+    // « Valbourg, le 3 mars 2030 »: a name, a comma or « le », and a date to the line's end.
+    let Some((at, _)) = super::dates(lw, &words).into_iter().next_back().filter(|(at, _)| at + 3 == words.len()) else { return false };
+    let before = &words[..at];
+    let joined = before.last().is_none_or(|w| ["le", "the", "on"].contains(w)) || line.contains(',');
+    joined && before.len() <= 6 && line.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| c.is_uppercase() || c.is_numeric())
+}
+
 /// What a letter is about, as its own line says it ("Objet : …",
 /// "Subject: …", "Re: …": `LetterWords::subjects`), with the next line when
-/// that one goes on further in than the label; "" when it says none. Only
-/// the letter's first two pages are looked at, and the first such line counts.
+/// that one goes on at the words' own column; in a text that keeps no
+/// indentation (a page read by Tesseract), when it starts in lower case.
+/// "" when it says none. Only the letter's first two pages are looked at,
+/// `READ_LONGEST` characters of each line, and the first such line counts.
 pub fn subject_of(looked: &Words, text: &str) -> String {
     let lw: &LetterWords = &looked.letters;
-    let (labels, others) = (super::normal(&lw.subjects), super::normal(&lw.references));
+    let labels = super::normal(&lw.subjects);
     // A cell that starts by one of the labels and a colon: what follows it.
-    let after = |cell: &str, labels: &[String]| -> Option<String> {
+    let after = |cell: &str| -> Option<String> {
         let (label, rest) = cell.split_once(':')?;
         labels.iter().any(|l| super::plain(label).trim() == l).then(|| rest.trim().to_string())
     };
-    let lines: Vec<&str> = text.lines().take(150).collect();
-    for (n, row) in lines.iter().enumerate() {
-        let row = cells(row);
+    // Each line's cells made once, a hostile text's long lines cut.
+    let lines: Vec<String> = text.lines().take(150).map(|l| l.chars().take(READ_LONGEST).collect()).collect();
+    let rows: Vec<Vec<(usize, String)>> = lines.iter().map(|l| cells(l)).collect();
+    let indented = lines.iter().any(|l| !l.trim().is_empty() && l.trim_start_matches('\u{c}').starts_with(char::is_whitespace));
+    for (n, row) in rows.iter().enumerate() {
+        let next = rows.get(n + 1).map(Vec::as_slice).unwrap_or_default();
         for (k, (column, cell)) in row.iter().enumerate() {
-            let Some(mut subject) = after(cell, &labels) else { continue };
+            let Some(mut subject) = after(cell) else { continue };
             // The words' own column: the label's cell, or the next one of its line.
             let mut words_at = None;
             if subject.is_empty() && let Some((at, next)) = row.get(k + 1) {
@@ -381,11 +482,18 @@ pub fn subject_of(looked: &Words, text: &str) -> String {
             } else if !subject.is_empty() {
                 words_at = Some(column + cell.chars().count() - subject.chars().count());
             }
-            if let Some((at, more)) = lines.get(n + 1).and_then(|l| cells(l).into_iter().find(|(at, _)| at > column))
-                && words_at.is_none_or(|w| at <= w + 2)
-                && after(&more, &labels).is_none()
-                && !more.split_once(':').is_some_and(|(label, _)| super::has(&super::plain(label), &others))
-            {
+            // Nothing to read in its words (control characters alone): the next label.
+            subject = line(&subject, LINE_LONGEST);
+            if subject.is_empty() && words_at.is_some() {
+                continue;
+            }
+            let more = match words_at {
+                // Its words on the next line, further in than the label.
+                None => next.iter().find(|(at, _)| at > column),
+                Some(_) if !indented => next.first().filter(|(at, more)| *at == 0 && k == 0 && more.starts_with(char::is_lowercase)),
+                Some(words_at) => next.iter().find(|(at, _)| at.abs_diff(words_at) <= 2),
+            };
+            if let Some((_, more)) = more.filter(|(_, more)| !begins_anew(lw, more)) {
                 subject = format!("{subject} {more}");
             }
             let subject = line(&subject, LINE_LONGEST);
@@ -446,6 +554,22 @@ mod tests {
             ("Objet : Votre demande\n                                             99100 VALBOURG", "Votre demande"),
             ("Objet : Votre demande\n        Référence : 12345", "Votre demande"),
             ("Objet : Votre demande\nMadame, Monsieur,", "Votre demande"),
+            // Under the words' own column alone, never what begins anew there.
+            ("Objet : Résiliation du contrat\n    Madame, Monsieur,", "Résiliation du contrat"),
+            ("Objet : Votre demande\n        Madame, Monsieur,", "Votre demande"),
+            ("Objet : Votre demande\n        Dossier suivi par : Mme Exemple", "Votre demande"),
+            ("Objet : Votre demande\n        Valbourg, le 3 mars 2030", "Votre demande"),
+            ("Objet : Votre demande\n        PJ : 2 documents", "Votre demande"),
+            ("Objet : Votre demande\n  du 3 mars 2030", "Votre demande"),
+            ("Objet : Votre demande\n        du 3 mars 2030 à 14:30", "Votre demande du 3 mars 2030 à 14:30"),
+            ("Objet : Votre demande\n          Annexe", "Votre demande Annexe"),
+            ("Objet : Votre demande\n           Annexe", "Votre demande"),
+            // A text without indentation: a next line that goes on in lower case.
+            ("Exemple Energie\nObjet : Relevé de votre\ncompteur d'eau\n\n\u{c}Page 2", "Relevé de votre compteur d'eau"),
+            ("Exemple Energie\nObjet : Relevé\n\ncompteur d'eau", "Relevé"),
+            ("Exemple Energie\nObjet : Relevé\nVotre compteur", "Relevé"),
+            ("Exemple Energie\nObjet : Relevé\nréf : 12", "Relevé"),
+            ("   Exemple Energie\nObjet : Relevé\ncompteur d'eau", "Relevé"),
             ("Cet objet est à vous.\nL'objet du contrat : une chaudière", ""),
             ("Objet :\n\nMadame,", ""),
             ("", ""),
@@ -487,7 +611,7 @@ mod tests {
         let mut full = sample();
         full.reading.subject = "Relevé de \"votre\" compteur".into();
         full.reading.sender_address = "Service clients\n12 rue des Tilleuls\n99100 VALBOURG".into();
-        full.said = vec!["sender".into(), "of_a_newer_sioul".into()];
+        full.said = vec![said_as(Field::Sender, "Exemple Energie"), "of_a_newer_sioul".into()];
         full.by_agent = vec!["reference".into()];
         let bare = Letter { id: "b1".into(), ..sample() };
         Letters::change(&root, |letters| letters.list = vec![full.clone(), bare.clone()]).unwrap();
@@ -527,25 +651,25 @@ mod tests {
             letters.list[0].reading.addressee = "Sam Exemple".into();
         })
         .unwrap();
-        let puts = [put(Field::Sender, "Exemple Energie", " Exemple  Énergie "), put(Field::Amount, "86.40", ""), put(Field::Reference, "C-1000", "C-1000"), put(Field::Addressee, "", "")];
-        let (was, now) = Letters::correct_at(&places, "a1", &puts, false).unwrap();
+        let puts = [put(Field::Sender, "Exemple Energie", " Exemple  Énergie "), put(Field::Amount, "86.40", ""), put(Field::Reference, "C-1000", "C-1000"), put(Field::Addressee, "Sam Exemple", "")];
+        let (was, now) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &puts, false).unwrap();
         let kept = Letters::load(&root).unwrap().list[0].clone();
         assert_eq!(kept, now);
         assert_eq!((was.reading.sender.as_str(), kept.reading.sender.as_str(), kept.reading.amount), ("Exemple Energie", "Exemple Énergie", None));
-        assert_eq!((kept.said.clone(), kept.by_agent.clone()), (vec!["sender".to_string(), "amount".into()], vec!["reference".to_string()]));
+        assert_eq!((kept.said_now(), kept.by_agent.clone()), (vec!["sender", "amount"], vec!["reference".to_string()]));
         assert_eq!((kept.status.as_str(), kept.reading.addressee.as_str(), kept.reading.why.as_str()), ("done", "Sam Exemple", "avant le 30 novembre 2026"), "the rest as it is now");
         // Nothing changed: nothing written.
         let before = (std::fs::read(list(&root)).unwrap(), std::fs::metadata(list(&root)).unwrap().modified().unwrap());
-        assert_eq!(Letters::correct_at(&places, "a1", &[put(Field::Reference, "C-1000", "C-1000")], false), Ok((kept.clone(), kept.clone())));
+        assert_eq!(Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Reference, "C-1000", "C-1000")], false), Ok((kept.clone(), kept.clone())));
         assert_eq!((std::fs::read(list(&root)).unwrap(), std::fs::metadata(list(&root)).unwrap().modified().unwrap()), before);
         // Everything is right: each field shown, as it is; a proposal shown is written.
         let all: Vec<Put> = Field::SHOWN.into_iter().map(|f| put(f, &kept.reading.value(f), &kept.reading.value(f))).map(|p| if p.field == Field::Subject { Put { shown: "Relevé".into(), now: "Relevé".into(), ..p } } else { p }).collect();
-        let (_, right) = Letters::correct_at(&places, "a1", &all, true).unwrap();
-        assert!(Field::SHOWN.into_iter().all(|f| right.is_said(f)) && right.by_agent.is_empty() && !right.is_said(Field::Why), "{right:?}");
+        let (_, right) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &all, true).unwrap();
+        assert!(Field::SHOWN.into_iter().all(|f| right.is_said(f)) && right.by_agent.is_empty() && !right.is_said(Field::Why) && !right.is_said(Field::Addressee), "{right:?}");
         assert_eq!(right.reading, Reading { subject: "Relevé".into(), ..kept.reading.clone() });
         // A proposal taken out is said to be nothing.
         Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
-        let (_, none) = Letters::correct_at(&places, "a1", &[Put { field: Field::Subject, was: String::new(), shown: "Relevé".into(), now: String::new() }], false).unwrap();
+        let (_, none) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[Put { field: Field::Subject, was: String::new(), shown: "Relevé".into(), now: String::new() }], false).unwrap();
         assert!(none.is_said(Field::Subject) && none.subject_held() == Some(""));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -562,15 +686,15 @@ mod tests {
         Letters::change(&root, |letters| letters.list[0].reading.reference = "C-2000".into()).unwrap();
         let before = std::fs::read(list(&root)).unwrap();
         let sender = put(Field::Sender, "Exemple Energie", "Another");
-        assert_eq!(Letters::correct_at(&places, "a1", &[sender.clone(), put(Field::Reference, "C-1000", "C-3000")], false), Err(Refused::Elsewhere(vec![Field::Reference])));
-        assert_eq!(Letters::correct_at(&places, "a1", &[put(Field::Reference, "C-1000", "C-1000")], true), Err(Refused::Elsewhere(vec![Field::Reference])), "a value not seen is not said right");
-        assert_eq!(Letters::correct_at(&places, "a1", &[sender.clone(), put(Field::Deadline, "2026-11-30", "the 3rd")], false), Err(Refused::Unread(Field::Deadline)));
-        assert_eq!(Letters::correct_at(&places, "gone", &[sender.clone()], false), Err(Refused::Gone));
+        assert_eq!(Letters::correct_at(&places, Words::builtin_ref(), "a1", &[sender.clone(), put(Field::Reference, "C-1000", "C-3000")], false), Err(Refused::Elsewhere(vec![Field::Reference])));
+        assert_eq!(Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Reference, "C-1000", "C-1000")], true), Err(Refused::Elsewhere(vec![Field::Reference])), "a value not seen is not said right");
+        assert_eq!(Letters::correct_at(&places, Words::builtin_ref(), "a1", &[sender.clone(), put(Field::Deadline, "2026-11-30", "the 3rd")], false), Err(Refused::Unread(Field::Deadline)));
+        assert_eq!(Letters::correct_at(&places, Words::builtin_ref(), "gone", &[sender.clone()], false), Err(Refused::Gone));
         assert_eq!(std::fs::read(list(&root)).unwrap(), before, "nothing written");
-        let (_, same) = Letters::correct_at(&places, "a1", &[put(Field::Reference, "C-1000", "C-2000")], false).unwrap();
+        let (_, same) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Reference, "C-1000", "C-2000")], false).unwrap();
         assert_eq!((same.reading.reference.as_str(), same.is_said(Field::Reference)), ("C-2000", true));
         std::fs::write(list(&root), "not = [a list").unwrap();
-        assert!(matches!(Letters::correct_at(&places, "a1", &[sender], false), Err(Refused::File(why)) if !why.is_empty()));
+        assert!(matches!(Letters::correct_at(&places, Words::builtin_ref(), "a1", &[sender], false), Err(Refused::File(why)) if !why.is_empty()));
         assert_eq!(std::fs::read(list(&root)).unwrap(), b"not = [a list");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -584,12 +708,12 @@ mod tests {
         let mut letter = sample();
         letter.by_agent = vec!["sender".into()];
         Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
-        let (was, to) = Letters::correct_at(&places, "a1", &[put(Field::Sender, "Exemple Energie", "Another"), put(Field::Appointment, "2026-12-02T09:05", "2026-12-03")], false).unwrap();
+        let (was, to) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Sender, "Exemple Energie", "Another"), put(Field::Appointment, "2026-12-02T09:05", "2026-12-03")], false).unwrap();
         Letters::change(&root, |letters| letters.list[0].reading.reference = "C-2000".into()).unwrap();
         Letters::uncorrect_at(&places, "a1", &was, &to).unwrap();
         letter.reading.reference = "C-2000".into();
         assert_eq!(Letters::load(&root).unwrap().list, [letter]);
-        let (was, to) = Letters::correct_at(&places, "a1", &[put(Field::Sender, "Exemple Energie", "Another")], false).unwrap();
+        let (was, to) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Sender, "Exemple Energie", "Another")], false).unwrap();
         Letters::change(&root, |letters| letters.list[0].reading.sender = "A third".into()).unwrap();
         let before = std::fs::read(list(&root)).unwrap();
         assert_eq!(Letters::uncorrect_at(&places, "a1", &was, &to), Err(Refused::Elsewhere(vec![Field::Sender])));
@@ -608,13 +732,124 @@ mod tests {
         before.take_reading(&read);
         let filled = Reading { dated: read.dated, registered: true, addressee: "Sam Exemple".into(), subject: "Relevé".into(), ..sample().reading };
         assert_eq!(before.reading, filled, "an entry without marks");
-        let mut empty = Letter { said: vec!["deadline".into(), "kind".into(), "subject".into()], by_agent: vec!["reference".into()], ..Letter::default() };
+        let mut empty = Letter { by_agent: vec!["reference".into()], ..Letter::default() };
+        for field in [Field::Deadline, Field::Kind, Field::Subject] {
+            empty.confirm(field);
+        }
         empty.take_reading(&read);
         let expected = Reading { deadline: None, why: String::new(), kind: Kind::Other, subject: String::new(), reference: String::new(), ..read.clone() };
         assert_eq!(empty.reading, expected, "what was emptied stays empty");
         let mut fresh = Letter::default();
         fresh.take_reading(&read);
         assert_eq!(fresh.reading, read);
+    }
+
+    /// A text made to be slow, labels by the thousand over lines of a million
+    /// characters: only the start of each line is read.
+    #[test]
+    fn a_hostile_text_is_read_in_bounded_work() {
+        let words = Words::builtin();
+        let far = |n: usize| format!("{}Objet : Votre demande", " ".repeat(n));
+        assert_eq!(subject_of(&words, &far(READ_LONGEST - 30)), "Votre demande");
+        assert_eq!(subject_of(&words, &far(READ_LONGEST)), "", "past what is read of a line");
+        let rows = format!("{}\n{}\n", "Re:   \u{1}   ".repeat(2_000), "\u{1}   ".repeat(250_000)).repeat(2);
+        let blocks = format!("{}\n{}\n", "12 rue Haute    ".repeat(60_000), "69006 LYON      ".repeat(60_000)).repeat(4);
+        let begun = std::time::Instant::now();
+        assert_eq!(subject_of(&words, &rows), "");
+        assert_eq!(super::super::head_blocks(&blocks).len(), super::super::BLOCKS_MOST);
+        crate::letters::addressee_of(&blocks);
+        crate::letters::sender_block_of(&blocks, "Exemple", &|_| false);
+        assert!(begun.elapsed() < std::time::Duration::from_secs(1), "{:?}", begun.elapsed());
+    }
+
+    /// What `said` holds: the field's name and a digest of its value, the
+    /// same on every device and in every version. Another value there (an
+    /// older Sioul's, which knows no mark) is not the person's: it is to
+    /// check, and an appointment's hour counts.
+    #[test]
+    fn what_was_said_is_a_value_and_not_a_field_alone() {
+        let words = Words::builtin();
+        for (field, value, said) in [
+            (Field::Amount, "86.40", "amount=2982f5e42cfb44eb"),
+            (Field::Subject, "", "subject=cbf29ce484222325"),
+            (Field::SenderAddress, "12 rue des Tilleuls\n99100 VALBOURG", "sender_address=51eabec5ffaf4a77"),
+            (Field::Appointment, "2026-12-02T09:05", "appointment=20c2f6281c27d18e"),
+        ] {
+            assert_eq!(said_as(field, value), said);
+        }
+        let mut letter = sample();
+        letter.by_agent = vec!["why".into()];
+        for field in [Field::Amount, Field::Appointment, Field::Subject, Field::Reference] {
+            letter.confirm(field);
+        }
+        assert_eq!(letter.said_now(), ["amount", "appointment", "subject", "reference"]);
+        letter.reading.amount = Some(Money(9900));
+        letter.reading.appointment = Some((day("2026-12-02"), Some((10, 5))));
+        letter.reading.subject = "Relevé".into();
+        assert_eq!(letter.said_now(), ["reference"]);
+        for field in [Field::Amount, Field::Appointment, Field::Subject] {
+            assert!(!letter.is_said(field) && letter.to_check(&words, field), "{field:?}");
+        }
+        letter.confirm(Field::Amount);
+        assert_eq!((letter.said_now(), letter.said.len()), (vec!["amount", "reference"], 4), "said again, in its place");
+        letter.reading.subject.clear();
+        assert!(letter.is_said(Field::Subject), "emptied, as it was said");
+    }
+
+    /// The words that set a deadline go with it: a deadline read again brings
+    /// its own; one typed by hand drops words that name another date, and
+    /// keeps the others. Undo brings them back.
+    #[test]
+    fn a_deadline_s_words_go_with_it() {
+        let root = folder("record-why");
+        let places = Places::under(&root);
+        let mut letter = sample();
+        letter.by_agent = vec!["why".into()];
+        Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
+        let deadline = |now: &str| put(Field::Deadline, "2026-11-30", now);
+        let words = Put { field: Field::Why, was: String::new(), shown: String::new(), now: "au plus tard le 15 décembre 2026".into() };
+        let (was, to) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[deadline("2026-12-15"), words.clone()], false).unwrap();
+        assert_eq!((to.reading.why.as_str(), to.said_now(), to.by_agent.clone()), ("au plus tard le 15 décembre 2026", vec!["deadline"], vec![]), "said with its day alone");
+        Letters::uncorrect_at(&places, "a1", &was, &to).unwrap();
+        assert_eq!(Letters::load(&root).unwrap().list, [letter.clone()]);
+        // Its day unchanged: its words too.
+        let (_, same) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[deadline("2026-11-30"), words], true).unwrap();
+        assert_eq!(same.reading.why, "avant le 30 novembre 2026");
+        for (why, now, kept) in [
+            ("avant le 30 novembre 2026", "2026-12-15", ""),
+            ("avant le 30 novembre 2026", "", ""),
+            ("avant le 15 décembre 2026", "2026-12-15", "avant le 15 décembre 2026"),
+            ("Pay by 30 November", "2026-12-15", ""),
+            ("Pay by 15 December", "2026-12-15", "Pay by 15 December"),
+            ("dans un délai de deux mois", "2026-12-15", "dans un délai de deux mois"),
+        ] {
+            Letters::change(&root, |letters| {
+                letters.put(letter.clone());
+                letters.list[0].reading.why = why.into();
+            })
+            .unwrap();
+            let (_, typed) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[deadline(now)], false).unwrap();
+            assert_eq!(typed.reading.why, kept, "{why} {now}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Whom a letter is for is never changed by the form's way: it stays kept
+    /// from agents with someone of the household who is.
+    #[test]
+    fn a_correction_never_takes_a_letter_from_its_addressee() {
+        let root = folder("record-addressee");
+        let places = Places::under(&root);
+        let mut letter = sample();
+        letter.reading.addressee = "Léa MARTIN".into();
+        Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
+        let mut persons = crate::persons::Persons::default();
+        persons.persons.push(crate::persons::Person { id: "lea".into(), name: "Léa".into(), full_name: "Léa Martin".into(), relation: "child".into(), ..Default::default() });
+        let kept = |letter: &Letter| persons.kept_letters(&[(letter.id.clone(), letter.reading.addressee.clone())], &crate::links::LocalLinks::default(), &[]).len();
+        assert_eq!(kept(&letter), 1);
+        let (_, now) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[put(Field::Sender, "Exemple Energie", "Another"), put(Field::Addressee, "Léa MARTIN", "Léa")], true).unwrap();
+        assert_eq!((now.reading.addressee.as_str(), kept(&now), now.is_said(Field::Addressee)), ("Léa MARTIN", 1, false));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// What the form marks « to check »: a sender no list knows, a value an
@@ -626,9 +861,11 @@ mod tests {
         letter.by_agent = vec!["reference".into()];
         let marked = |letter: &Letter| Field::ALL.into_iter().filter(|f| letter.to_check(&words, *f)).collect::<Vec<_>>();
         assert_eq!(marked(&letter), [Field::Sender, Field::Reference]);
-        letter.said = vec!["sender".into(), "reference".into()];
+        letter.confirm(Field::Sender);
+        letter.confirm(Field::Reference);
         assert!(marked(&letter).is_empty());
         letter.said.clear();
+        letter.by_agent = vec!["reference".into()];
         letter.reading.sender = "CAF".into();
         assert_eq!(marked(&letter), [Field::Reference], "a body the lists know");
     }
