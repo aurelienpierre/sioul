@@ -118,6 +118,7 @@ ItemDelegate {
     Keys.onReturnPressed: event => row.entered(event)
     Keys.onEnterPressed: event => row.entered(event)
     Accessible.name: row.task.title
+    Accessible.description: row.done ? "" : row.task.importance_said || ""
 
     background: Rectangle {
         color: row.highlighted || row.hovered ? row.theme.surface : "transparent"
@@ -299,6 +300,18 @@ ItemDelegate {
                         text: row.handle ? "⠿" : row.task.folded ? "▸" : "▾"
                         Accessible.name: row.handle || !row.sioul ? "" : row.sioul.text(row.task.folded ? "task-fold-open" : "task-fold-close")
                         onClicked: row.fold(row.task.uid, !!row.task.folded)
+                    }
+                }
+                // Important, or can wait: a flag or a minus, never a colour alone nor an arrow (the
+                // fold's); its tip and screen readers say the word. A normal one shows none.
+                Loader {
+                    active: !!row.task.importance_said && !row.done
+                    visible: active
+                    sourceComponent: Icon {
+                        objectName: "taskRowImportance"
+                        iconName: row.task.importance === "important" ? "mail-flag" : "list-remove"
+                        size: 14
+                        tip: row.task.importance_said || ""
                     }
                 }
                 // Its kind, quietly: a call, a form, going out…

@@ -257,6 +257,22 @@ CardFrame {
         return panel.limited.indexOf(field) < 0
     }
 
+    // What its bigger task says of it while it says nothing itself.
+    readonly property string importanceAbove: panel.detail !== null ? panel.detail.importance_above || "normal" : "normal"
+
+    // Its word, from its number (`tasks::Importance`): 1 to 4 important, 5 normal, 6 to 9 can
+    // wait; none, its bigger task's.
+    function importanceNow() {
+        const number = panel.edit !== null ? panel.edit.priority || 0 : 0
+        return number === 0 ? panel.importanceAbove : number < 5 ? "important" : number === 5 ? "normal" : "can-wait"
+    }
+
+    // Another word alone writes a number (`tasks::number_for`): another program's 3 stays 3.
+    function setImportance(word) {
+        if (word !== panel.importanceNow())
+            panel.change("priority", word === "important" ? 1 : word === "can-wait" ? 9 : panel.importanceAbove === "normal" ? 0 : 5)
+    }
+
     // Whether a place holds a pointer: the person's places or a card's address.
     function hasPlace(place) {
         return !!place && ((place.mine || []).length > 0 || (place.contact || "") !== "")
@@ -781,7 +797,7 @@ CardFrame {
     // For the window's tests: the menus and editors of the card, made, by name
     // ("putOff", "when", "length", "category", "area", "list", "more", "start").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryPills.editor, area: areaPill.menu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryPills.editor, area: areaPill.menu, importance: importanceMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
         return later ? later.now() : null
     }
 
@@ -1984,6 +2000,23 @@ CardFrame {
             // A new task's preset, said where it came from (its tags, its list, the hours).
             head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
             onAreaToggled: (id, on) => panel.setArea(id, on)
+        }
+        // How important it is (docs/tasks.md, "Important, normal, can wait"): always there, faint
+        // while it is normal, and its icon alone then on a phone, so that the row stays one; no
+        // date and no hour is asked for it.
+        Pill {
+            id: importancePill
+            theme: panel.theme
+            wordsWidth: panel.width - 3 * panel.pad - 40
+
+            objectName: "taskImportance"
+            iconName: ({ "important": "mail-flag", "can-wait": "list-remove" })[panel.importanceNow()] || "view-sort"
+            enabled: panel.canEdit && panel.keeps("priority")
+            word: importancePill.faint && panel.theme.compact ? "" : panel.sioul.text("task-importance-" + panel.importanceNow())
+            faint: panel.importanceNow() === "normal"
+            Accessible.name: panel.sioul.textWith("task-pill-importance", "name", panel.sioul.text("task-importance-" + panel.importanceNow()))
+            chosen: importanceMenu.item !== null && importanceMenu.item.visible
+            onClicked: importanceMenu.now().popup(importancePill, 0, importancePill.height)
         }
         // Its place (places §3): its short name, the editor under it; only when it has one.
         Pill {
@@ -4463,6 +4496,29 @@ CardFrame {
                     objectName: "taskLengthOther"
                     text: panel.sioul.text("task-length-other")
                     onTriggered: otherLength.now().ask()
+                }
+            }
+        }
+    }
+
+    // Its three words.
+    Later {
+        id: importanceMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                Repeater {
+                    model: ["important", "normal", "can-wait"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "taskImportance:" + modelData
+                        text: panel.sioul.text("task-importance-" + modelData)
+                        checkable: true
+                        checked: panel.importanceNow() === modelData
+                        onTriggered: panel.setImportance(modelData)
+                    }
                 }
             }
         }

@@ -15,7 +15,7 @@ use crate::i18n::Translator;
 use crate::links::{Kind, Related};
 use crate::plan::{Column, Plan, Planned};
 use crate::possible::{Held, Possible};
-use crate::tasks::{Status, Task, TaskEdit};
+use crate::tasks::{Importance, Status, Task, TaskEdit};
 use crate::today::{FOG_MINUTES, Weather};
 use fluent_bundle::FluentArgs;
 use jiff::civil::Date;
@@ -726,6 +726,10 @@ pub struct CardView {
     pub pinned_time: String,
     /// A step that comes after its appointment (`Task::after`, part E6).
     pub after: bool,
+    /// The word said on it (`Importance`), or its bigger task's; and in words on its row, its own
+    /// alone, while it is open: "Important", "Can wait"; "" for a normal one.
+    pub importance: Importance,
+    pub importance_said: String,
     /// Not negotiable (`Task::non_negotiable`): Put off… offers no "Not today" (the light cards).
     pub non_negotiable: bool,
     /// It comes back (a repeat): Put off…'s Give up says it will not come back.
@@ -893,6 +897,12 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         no_time,
         in_loop: planned.in_loop,
         after: task.after,
+        importance: if task.priority > 0 { Importance::of(task.priority) } else { crate::tasks::importance_above(cx.tasks, task) },
+        importance_said: match Importance::of(task.priority) {
+            Importance::Normal => String::new(),
+            said if task.status.is_open() => cx.tr.text(&format!("task-importance-{}", said.id()), None),
+            _ => String::new(),
+        },
         non_negotiable: task.non_negotiable,
         repeats: !task.repeat.is_empty(),
         routine: task.comes_back(),
@@ -1015,7 +1025,7 @@ fn dates_after(cx: &Context, uid: &str) -> Vec<(String, String, Date)> {
 /// tie; two steps of one bigger task never do: their sequence says which.
 fn alike(a: &Planned, b: &Planned, ta: &Task, tb: &Task) -> bool {
     let siblings = ta.parent().is_some() && ta.parent() == tb.parent();
-    !siblings && a.latest_start == b.latest_start && a.unblocks == b.unblocks && ta.priority == tb.priority && a.left == b.left && ta.status == tb.status
+    !siblings && a.latest_start == b.latest_start && a.unblocks == b.unblocks && ta.priority == tb.priority && a.importance == b.importance && a.left == b.left && ta.status == tb.status
 }
 
 /// Why a step of a composed task comes now (§7.2): "Second step of “Going
@@ -1146,10 +1156,11 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         view.tied_note = cx.tr.text("task-only-tied", None);
     }
     let free: Vec<&Task> = if others.is_empty() { not_aside } else { others };
+    let can_wait = |t: &Task| cx.planned(&t.uid).is_some_and(|p| p.importance == Importance::CanWait);
     // "Not now" (`Plan::later`; tasks-availability rule 3, T5): a task of the day put back after the
     // day's others and before any other day's, of no day after every other (`today::put_back_in`,
     // the plan's own helper); a step before its free siblings too, and on a fog day as well.
-    let free: Vec<&Task> = crate::today::put_back_in(&free, |t| cx.plan.later.contains(&t.uid), |t| of_the_day(cx, t));
+    let free: Vec<&Task> = crate::today::put_back_in(&free, |t| cx.plan.later.contains(&t.uid), |t| of_the_day(cx, t) && !can_wait(t));
     // A step pinned to a time later (its block, `blocks`; or a time given today
     // by a drag before blocks) waits for it: the others come first; it is still
     // proposed when nothing else is free.
@@ -1161,7 +1172,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     // not negotiable, nor those of the place the person is supposed to be at, which come first.
     let soon = stamp + 15 * 60;
     let stop = |t: &Task| cx.plan.items.get(&t.uid).map_or("", |p| p.stop.as_str());
-    let here = crate::itinerary::supposed_at(cx.tasks, stamp, stop);
+    let here = crate::itinerary::supposed_at(cx.tasks, stamp, |t| if cx.planned(&t.uid).is_some_and(|p| p.waits_its_turn(t)) { "" } else { stop(t) });
     let at_hand = |t: &Task| here.contains(stop(t)) && !cx.plan.later.contains(&t.uid);
     let hours = cx.plan.errand_hours.as_ref().filter(|(date, _)| *date == cx.today).map(|(_, hours)| hours);
     let errand_waits = |t: &Task| hours.is_some_and(|hours| cx.planned(&t.uid).is_some_and(|p| !p.errand.is_empty()) && hours.get(&t.uid).is_none_or(|at| *at > soon)) && t.status != Status::InProcess && !firm_today(t) && !at_hand(t);
@@ -1177,7 +1188,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             held
         } else if small.is_empty() {
             // The smallest; one put back for later only when nothing else is free.
-            free.iter().copied().min_by_key(|t| (cx.plan.later.contains(&t.uid), cx.planned(&t.uid).map_or(u32::MAX, |p| p.left))).into_iter().collect()
+            free.iter().copied().min_by_key(|t| (cx.plan.later.contains(&t.uid), can_wait(t), cx.planned(&t.uid).map_or(u32::MAX, |p| p.left))).into_iter().collect()
         } else {
             small
         }
@@ -1259,6 +1270,16 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             let hour = firm_hour(cx, first);
             why.insert(0, if hour.is_empty() { cx.tr.text("task-why-firm-day", None) } else { cx.say("task-why-firm", &[("time", hour)]) });
         }
+        // What its word decided: put before others that are not as important, or offered since nothing
+        // else can be done now.
+        let soon = planned.latest_start.is_some_and(|d| days_between(cx.today, d) <= crate::plan::SOON_DAYS);
+        let passed = |t: &&Task| cx.planned(&t.uid).is_some_and(|p| p.importance > planned.importance);
+        if planned.importance == Importance::CanWait && free.iter().all(|t| can_wait(t)) {
+            why.insert(0, cx.tr.text("task-why-can-wait", None));
+        } else if planned.importance == Importance::Important && !firm && !soon && first.status != Status::InProcess && candidates.iter().any(passed) {
+            let own = first.priority > 0 || crate::tasks::importance_above(cx.tasks, first) == Importance::Important;
+            why.insert(0, cx.tr.text(if own { "task-why-important" } else { "task-why-important-after" }, None));
+        }
         if why.is_empty() {
             why.push(cx.tr.text("task-why-free", None));
         }
@@ -1271,7 +1292,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         }
         view.now = Some(card(cx, first));
         // Then: the step after it in its task, when it has one; else the plan's next.
-        let next_in_task = first.parent().and_then(|p| crate::tasks::steps_of(cx.tasks, p).into_iter().skip_while(|s| s.uid != first.uid).skip(1).find(|s| s.status.is_open()));
+        let next_in_task = first.parent().and_then(|p| crate::tasks::steps_of(cx.tasks, p).into_iter().skip_while(|s| s.uid != first.uid).skip(1).find(|s| s.status.is_open() && (can_wait(first) || !can_wait(s))));
         if weather != Weather::Fog {
             view.then = next_in_task.or_else(|| candidates.get(1).copied()).map(|t| card(cx, t));
             let then = view.then.as_ref().map(|c| c.uid.clone());
@@ -2951,6 +2972,46 @@ mod tests {
         let bars: Vec<String> = timeline(&cx, None, &[false; 7], Fold::Open).rows.iter().map(|b| b.title.clone()).collect();
         assert_eq!(bars, vec!["Buy a winter coat"]);
         assert_eq!(plan.items.len(), 2, "the plan whole");
+    }
+
+    /// What a word decided is said in one sentence, and only when it decided; a card carries its
+    /// task's word, its row its own alone; what can wait is never ahead for being started or late.
+    #[test]
+    fn a_word_that_decided_is_said() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let said = |tasks: &[Task], weather: Weather| {
+            let plan = plan(tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+            let cx = Context { filter: &filter, offices: Offices::always(), tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let view = now(&cx, weather, &BTreeSet::new());
+            let first = view.now.unwrap();
+            (first.uid, view.why.join(" "), first.importance, first.importance_said)
+        };
+        let (important, after, waits) = (tr.text("task-why-important", None), tr.text("task-why-important-after", None), tr.text("task-why-can-wait", None));
+        let form = Task { priority: 3, estimate: 60, ..task("form", "Fill in the form") };
+        let plain = Task { estimate: 5, ..task("call", "Call") };
+        let polish = Task { priority: 9, status: Status::InProcess, due: "2026-10-01".into(), ..task("polish", "Polish") };
+        assert_eq!(said(&[plain.clone(), form.clone(), polish.clone()], Weather::Clear), ("form".into(), important.clone(), Importance::Important, "Important".into()));
+        // Alone, or beside its equals, its word decided nothing.
+        assert!(!said(&[form.clone()], Weather::Clear).1.contains(&important));
+        // What an important task waits for.
+        let blocked = Task { relations: vec![Relation { kind: "DEPENDS-ON".into(), uid: "print".into(), ..Default::default() }], ..form.clone() };
+        let (uid, why, word, own) = said(&[plain.clone(), blocked, Task { estimate: 30, ..task("print", "Print it") }], Weather::Clear);
+        assert_eq!((uid.as_str(), word, own.as_str()), ("print", Importance::Normal, ""), "the card shows the task's own word");
+        assert!(why.contains(&after) && !why.contains(&important), "{why}");
+        // Started and late, it comes after a normal one; when nothing else is free, it says so.
+        assert_eq!(said(&[polish.clone(), plain.clone()], Weather::Clear).0, "call");
+        let (uid, why, word, own) = said(&[polish.clone()], Weather::Clear);
+        assert_eq!((uid.as_str(), word, own.as_str()), ("polish", Importance::CanWait, "Can wait"));
+        assert!(why.contains(&waits), "{why}");
+        // In fog with nothing small, the smallest that cannot wait.
+        let long = |t: Task, minutes: u32| Task { estimate: minutes, ..t };
+        assert_eq!(said(&[long(Task { status: Status::NeedsAction, ..polish }, 40), long(plain, 60)], Weather::Fog).0, "call");
+        // A step says its bigger task's word; its row says only its own.
+        let step = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "form".into(), ..Default::default() }], ..task("sign", "Sign") };
+        let (uid, _, word, own) = said(&[form, step], Weather::Clear);
+        assert_eq!((uid.as_str(), word, own.as_str()), ("sign", Importance::Important, ""));
     }
 
     #[test]

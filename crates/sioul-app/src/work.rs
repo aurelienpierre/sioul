@@ -1789,6 +1789,8 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
         "area_preset": area_preset,
         "area_from": area_from,
         "area_how": how.id(),
+        // What a word unsaid takes: its bigger task's.
+        "importance_above": tasks::importance_above(&loaded.tasks, &Task { relations: vec![tasks::Relation { kind: "PARENT".into(), uid: edit.parent.clone(), ..Default::default() }], ..Task::default() }),
         "limited": limited,
         "budget": "",
         "source": source,
@@ -2283,7 +2285,10 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
         meal: serde_json::Value,
         /// A call: what to say first and its references (`writtenkit::card_of`); null for any other task.
         call: Option<sioul_core::callcard::CallCard>,
+        /// What a word unsaid takes: its bigger task's (`tasks::importance_above`).
+        importance_above: tasks::Importance,
     }
+    let importance_above = tasks::importance_above(&loaded.tasks, task);
     let config = load_config();
     let call = crate::writtenkit::card_of(&config, &loaded, task);
     let limited = tasks::lists()
@@ -2337,7 +2342,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let place_said = desk.plan.items.get(uid).map(|planned| place_said(planned, tr())).unwrap_or_default();
     let gathered = gathered_of(task, &loaded);
     let meal = meal_line(&desk.settings, task, &loaded.tasks, today, &zone, sioul_core::zone::now().timestamp().as_second());
-    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal, call })
+    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said, gathered, meal, call, importance_above })
 }
 
 /// A task's tie « Avant » a meal on its card (model §7.3.1, review 99
@@ -5079,7 +5084,7 @@ pub(crate) fn focus_meanwhile(minutes: i32) -> String {
     // Whatever the page is narrowed to: its hours and this device alone.
     let filter = Filter { quiet: desk.filter.quiet.clone(), ..Filter::default() };
     let ready = sioul_core::taskview::meanwhile_from(&desk.context_with(&filter), &desk.today.aside).into_iter().filter(|t| !busy.contains(&t.uid));
-    let picked: Vec<serde_json::Value> = sioul_core::background::meanwhile(ready, left)
+    let picked: Vec<serde_json::Value> = sioul_core::background::meanwhile(ready, left, |t| plan.desk.plan.items.get(&t.uid).map(|p| p.importance).unwrap_or_default())
         .into_iter()
         .map(|t| serde_json::json!({ "uid": t.uid, "title": t.title, "line": say("focus-background-meanwhile-item", &[("title", t.title.clone()), ("minutes", t.estimate.to_string())]) }))
         .collect();

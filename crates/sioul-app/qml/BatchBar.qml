@@ -6,7 +6,7 @@
 // showed that a selection existed) or tasks or events are selected (Ctrl or
 // Shift with a click, a long press on a touch screen). How many, then what
 // changes for all of them in one act, with Undo on the status line: project,
-// type, category, day, status, list, Done, Delete; each waits for a first
+// type, importance, category, day, status, list, Done, Delete; each waits for a first
 // row ticked. What a batch leaves out, a meeting with others above all, is
 // said under it, each with why (`batch.rs`).
 
@@ -97,7 +97,7 @@ ColumnLayout {
 
         // Its acts side by side at their ease, measured on what is offered, folded or not
         // (« Faites », which folds to its icon, counted at its words' width).
-        readonly property real wanted: [projectAct, kindAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
+        readonly property real wanted: [projectAct, kindAct, importanceAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
 
         visible: bar.any || bar.selecting
         Layout.fillWidth: true
@@ -201,6 +201,34 @@ ColumnLayout {
                         objectName: "batchArea:" + modelData
                         text: bar.sioul.text("area-filter-" + modelData)
                         onTriggered: bar.change({ area: modelData })
+                    }
+                }
+            }
+        }
+        // How important they are: one word for every task picked.
+        Button {
+            id: importanceAct
+
+            readonly property bool offered: bar.hasTasks
+
+            objectName: "batchImportance"
+            visible: importanceAct.offered && !bar.folded
+            enabled: bar.ready
+            text: bar.sioul.text("task-importance") + " ▾"
+            onClicked: importanceMenu.popup()
+
+            SioulMenu {
+                id: importanceMenu
+
+                Repeater {
+                    model: ["important", "normal", "can-wait"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "batchImportance:" + modelData
+                        text: bar.sioul.text("task-importance-" + modelData)
+                        onTriggered: bar.change({ importance: modelData })
                     }
                 }
             }
@@ -457,6 +485,10 @@ ColumnLayout {
                 Act {
                     of: kindAct
                     opens: kindMenu
+                }
+                Act {
+                    of: importanceAct
+                    opens: importanceMenu
                 }
                 MenuItem {
                     objectName: "more:batchDate"

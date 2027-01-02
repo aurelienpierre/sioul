@@ -28,7 +28,7 @@
 //!
 //! Every write takes the file's lock, which the sharing takes too.
 
-use crate::tasks::{Status, Task};
+use crate::tasks::{Importance, Status, Task};
 use crate::timelog::{self, Running, Session};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -243,11 +243,12 @@ pub fn line(title: &str, held: &Held, now: i64, tr: &crate::i18n::Translator) ->
 /// prerequisites met, their hours open), each short enough to be done whole
 /// in `left` minutes (its estimate said, no longer) and light for the mind
 /// (thinking 3 or less; unsaid, its word "light"). A task that says neither
-/// its length nor its weight is never proposed. The shortest first.
-pub fn meanwhile<'a>(ready: impl IntoIterator<Item = &'a Task>, left: u32) -> Vec<&'a Task> {
+/// its length nor its weight is never proposed. The most important first, as the plan holds
+/// them (`importance`), then the shortest.
+pub fn meanwhile<'a>(ready: impl IntoIterator<Item = &'a Task>, left: u32, importance: impl Fn(&Task) -> Importance) -> Vec<&'a Task> {
     let light = |t: &Task| t.demands.cognitive.map_or(t.energy.eq_ignore_ascii_case("light"), |c| c <= 3);
     let mut out: Vec<&Task> = ready.into_iter().filter(|t| t.status.is_open() && t.estimate > 0 && t.estimate <= left && light(t)).collect();
-    out.sort_by(|a, b| a.estimate.cmp(&b.estimate).then_with(|| a.title.cmp(&b.title)));
+    out.sort_by(|a, b| importance(a).cmp(&importance(b)).then_with(|| a.estimate.cmp(&b.estimate)).then_with(|| a.title.cmp(&b.title)));
     out.truncate(3);
     out
 }
@@ -630,9 +631,17 @@ mod tests {
             task("Fold the laundry", 8, None, ""),
             task("Empty the bin", 3, Some(0), ""),
         ];
-        let picked: Vec<&str> = meanwhile(tasks.iter(), 15).iter().map(|t| t.title.as_str()).collect();
+        let picked: Vec<&str> = meanwhile(tasks.iter(), 15, |t| Importance::of(t.priority)).iter().map(|t| t.title.as_str()).collect();
         assert_eq!(picked, ["Empty the bin", "Water the plants", "Shine the shoes"]);
-        assert!(meanwhile(tasks.iter(), 2).is_empty(), "nothing fits whole");
+        assert!(meanwhile(tasks.iter(), 2, |_| Importance::Normal).is_empty(), "nothing fits whole");
+        // The important one first, however long; one that can wait last, however short.
+        let word = |t: &Task| match t.title.as_str() {
+            "Shine the shoes" => Importance::Important,
+            "Empty the bin" => Importance::CanWait,
+            _ => Importance::Normal,
+        };
+        let picked: Vec<&str> = meanwhile(tasks.iter(), 15, word).iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(picked, ["Shine the shoes", "Water the plants", "Empty the bin"]);
     }
 
     /// The file as it travels: each task's entry and each stretch a table of

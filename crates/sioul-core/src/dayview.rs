@@ -985,7 +985,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // Chores next, in « Ménage »'s hours, as the plan gave them those first (`Settings::chores_first`):
     // the work and admin that may share them go around. One that waits for a step of the day that is
     // not a chore keeps its place among the others.
-    let mut chores: BTreeSet<&str> = others.iter().filter(|s| settings.chores_first(s.task)).map(|s| s.task.uid.as_str()).collect();
+    let mut chores: BTreeSet<&str> = others.iter().filter(|s| settings.chores_first(s.task) && s.planned.importance != crate::tasks::Importance::CanWait).map(|s| s.task.uid.as_str()).collect();
     loop {
         let held: Vec<&str> = chores.iter().copied().filter(|uid| waits_of[uid].iter().any(|w| of_the_day.contains(w.as_str()) && !by_hours.contains(w.as_str()) && !laid.contains_key(w.as_str()) && !chores.contains(w.as_str()))).collect();
         if held.is_empty() {
@@ -1103,11 +1103,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         keep_ways(laid_later, &mut places, &mut ways, &mut busy);
     }
     // Where the person is supposed to be: the place of an errand under way, or ticked a moment ago.
-    let here = if is_today { crate::itinerary::supposed_at(tasks, real_now, |t| plan.items.get(&t.uid).map_or("", |p| p.stop.as_str())) } else { BTreeSet::new() };
+    let here = if is_today { crate::itinerary::supposed_at(tasks, real_now, |t| plan.items.get(&t.uid).filter(|p| !p.waits_its_turn(t)).map_or("", |p| p.stop.as_str())) } else { BTreeSet::new() };
     // The errands of one place, one after the other, those of where the person is first; one put
     // back for later is gathered with none.
     let stop_of = |step: &Step| if settings.later.contains(&step.task.uid) { String::new() } else { step.planned.stop.clone() };
-    let at_hand = |step: &Step| is_today && !step.planned.errand.is_empty() && (step.task.status == crate::tasks::Status::InProcess || here.contains(stop_of(step).as_str()));
+    let at_hand = |step: &Step| is_today && !step.planned.errand.is_empty() && ((step.task.status == crate::tasks::Status::InProcess && !step.planned.waits_its_turn(step.task)) || here.contains(stop_of(step).as_str()));
     let list: Vec<Step> = by_hour.into_iter().chain(spread_out(before_chores)).chain(spread_out(chores)).chain(spread_out(others)).collect();
     let (now_there, list): (Vec<Step>, Vec<Step>) = list.into_iter().partition(|s| at_hand(s) && !s.planned.waits_for.iter().any(|w| of_the_day.contains(w.as_str()) && !laid.contains_key(w.as_str())));
     let list: Vec<Step> = now_there.into_iter().chain(list).collect();

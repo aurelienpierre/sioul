@@ -2033,6 +2033,26 @@ Item {
                         }
                     }
                 }
+                // How important it is, in one gesture, with Undo.
+                SioulMenu {
+                    objectName: "taskImportanceMenu"
+                    enabled: taskMenuForm.target !== null && !taskMenuForm.target.read_only && taskMenuForm.target.status !== "completed" && taskMenuForm.target.status !== "cancelled"
+                    title: page.sioul.text("task-importance")
+
+                    Repeater {
+                        model: ["important", "normal", "can-wait"]
+
+                        delegate: MenuItem {
+                            required property string modelData
+
+                            objectName: "taskImportance:" + modelData
+                            text: page.sioul.text("task-importance-" + modelData)
+                            checkable: true
+                            checked: taskMenuForm.target !== null && (taskMenuForm.target.importance || "normal") === modelData
+                            onTriggered: page.sayImportance(taskMenuForm.target, modelData)
+                        }
+                    }
+                }
                 MenuSeparator {}
                 AddMenu {
                     sioul: page.sioul
@@ -2133,6 +2153,19 @@ Item {
             page.anyway = true
             page.sioul.showTasksAnyway(true)
         }
+    }
+
+    // A task's word from its row's menu: the batch's act on this one alone, off the window's
+    // thread, with its Undo; what it leaves out is said with why.
+    function sayImportance(task, word) {
+        if (task === null || word === (task.importance || "normal"))
+            return
+        const things = [{ thing: "task", key: task.key || "", uid: task.uid }], asked = { importance: word }
+        page.taskActs.act("batch", { things: things, asked: asked }, () => page.sioul.changeThings(JSON.stringify(things), JSON.stringify(asked)), answer => {
+            const left = (answer.left || []).map(l => l.line).join(" ")
+            if (answer.error || answer.said || left !== "")
+                page.sioul.status = answer.error || answer.said || left
+        })
     }
 
     // « Après… » (tasks-availability §6.4): its chooser, made the first time it is asked.
