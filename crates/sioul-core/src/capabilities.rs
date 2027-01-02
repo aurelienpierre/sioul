@@ -52,7 +52,7 @@ pub fn task_fields_lost(provider: Provider, is_step: bool) -> Vec<&'static str> 
     if provider != Provider::GoogleTasks {
         return Vec::new();
     }
-    let mut lost = vec!["start", "due_hour", "estimate", "project", "kind", "office", "non_negotiable", "dependant", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs", "pay"];
+    let mut lost = vec!["start", "due_hour", "estimate", "priority", "project", "kind", "office", "non_negotiable", "dependant", "categories", "assigned_to", "billable", "busy", "energy", "repeat", "waits", "margins", "costs", "pay"];
     if is_step {
         lost.push("steps");
     }

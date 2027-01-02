@@ -382,6 +382,8 @@ pub struct LetterWords {
     pub at: Vec<String>,
     /// Labels of your number with them.
     pub references: Vec<String>,
+    /// Labels of what a letter is about.
+    pub subjects: Vec<String>,
 }
 
 /// The kinds of paper, by the words a file's name or a subject carries (`papers`).

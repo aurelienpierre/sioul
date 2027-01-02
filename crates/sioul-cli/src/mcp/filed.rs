@@ -321,7 +321,7 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
     };
     let task = Some(links::task_uri(&letter.task)).filter(|uri| !letter.task.is_empty() && consent.allows(uri)).unwrap_or_default();
     let text: String = all.text(letter).chars().take(TEXT_LONGEST).collect();
-    let fields: [(&str, Value); 28] = [
+    let fields: [(&str, Value); 32] = [
         ("sender", json!(r.sender)),
         ("kind", json!(r.kind.id())),
         ("amount", r.amount.map_or(Value::Null, |a| json!(a.cents() as f64 / 100.0))),
@@ -332,6 +332,10 @@ pub(super) fn letter_record(all: &Letters, letter: &Letter, consent: &Consent) -
         ("registered", json!(r.registered)),
         ("reference", json!(r.reference)),
         ("addressee", json!(r.addressee)),
+        ("subject", json!(r.subject)),
+        ("sender_address", json!(r.sender_address)),
+        ("said", json!(letter.said_now())),
+        ("by_agent", json!(letter.by_agent)),
         ("id", json!(letter.id)),
         ("file", json!(letter_file(&letter.file))),
         ("received", day(letter.received)),
@@ -383,8 +387,8 @@ fn attachments_listed(attachments: &[sioul_core::letter::attach::Attachment], co
     json!(attachments.iter().map(|a| json!({ "file": a.file, "from": attached_from(&a.from, consent), "pages": a.pages, "fit": a.fit, "layout": a.layout, "turn": a.turn })).collect::<Vec<_>>())
 }
 
-/// Each letter field with the named argument of `update_letter` that writes it.
-const LETTER_ARGUMENTS: &[(&str, &str)] = &[
+/// Each letter field with the named argument of `add_letter` and `update_letter` that writes it.
+pub(super) const LETTER_ARGUMENTS: &[(&str, &str)] = &[
     ("sender", "sender"),
     ("kind", "kind"),
     ("amount", "amount"),
@@ -395,6 +399,8 @@ const LETTER_ARGUMENTS: &[(&str, &str)] = &[
     ("registered", "registered"),
     ("reference", "reference"),
     ("addressee", "addressee"),
+    ("subject", "subject"),
+    ("sender_address", "sender_address"),
     ("received", "received"),
     ("project", "project"),
     ("status", "done"),

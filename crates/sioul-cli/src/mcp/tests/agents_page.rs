@@ -178,6 +178,12 @@ fn the_instructions_say_the_page_as_it_is() {
     let keys: Vec<(&str, &str)> = every.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let longest = instructions(&mut Server::new(&with("every", &keys), "en"));
     assert!(longest.chars().count() <= 4_000, "{} characters: {longest}", longest.chars().count());
+    // Half read, half kept, one written, and every special permission given.
+    let mut every: Vec<(String, String)> = sioul_core::agents::TYPES.iter().enumerate().skip(1).map(|(k, t)| (format!("mcp.reach.{}", t.id), (if k % 2 == 0 { "\"off\"" } else { "\"read\"" }).to_string())).collect();
+    every.extend(["mcp.calls", "mcp.texts", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"].map(|key| (key.to_string(), "true".to_string())));
+    let keys: Vec<(&str, &str)> = every.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let longest = instructions(&mut Server::new(&with("given", &keys), "en"));
+    assert!(longest.contains("special permissions given") && longest.chars().count() <= 4_000, "{} characters: {longest}", longest.chars().count());
 }
 
 /// Agents never change their own access: every key of Settings ▸ AI agents

@@ -147,6 +147,11 @@ Item {
             mock.calls = []
             mock.problem = ""
             mock.status = ""
+            touchTheme.touch = true
+        }
+        function cleanup() {
+            when.close()
+            eventForm.close()
         }
 
         function walk(item, test, found) {
@@ -224,7 +229,7 @@ Item {
                 compare([field.text, field.wrong], [row.typed, why])
             }
             over(field, "0930", false)
-            compare(field.wrong, "", "typed over")
+            compare([field.wrong, mock.status], ["", ""], "typed over: said nowhere")
             away.forceActiveFocus()
             compare([field.text, field.wrong, told.pop()], ["09:30", "", "09:30"])
             // Left wrong, then its form closed: the hour it holds at the next opening.
@@ -233,7 +238,19 @@ Item {
             tryCompare(field, "wrong", why)
             field.visible = false
             tryCompare(field, "text", "08:05")
-            compare(field.wrong, "")
+            compare([field.wrong, mock.status], ["", ""], "its reason goes with it")
+            // Closed before its reason was ever shown: said as it goes.
+            field.visible = true
+            over(field, row.typed, false)
+            away.forceActiveFocus()
+            field.visible = false
+            tryCompare(field, "text", "08:05")
+            compare([field.wrong, mock.status], ["", why])
+            // Another sentence of the status line is never taken out.
+            mock.status = "other"
+            field.visible = true
+            over(field, "1000", false)
+            compare(mock.status, "other")
         }
 
         // Enter says it too, the keyboard still there.
@@ -321,12 +338,13 @@ Item {
             over(named(named(letter.contentItem, "letterAppointment"), "dateText"), "20270105", false)
             over(named(letter.contentItem, "letterTime"), "1430", false)
             letter.save()
-            compare(mock.calls, [{ deadline: "2027-01-15", appointment: "2027-01-05", time: "14:30" }])
+            const was = { deadline: "2026-11-30", appointment: "", time: "" }
+            compare(mock.calls, [{ deadline: "2027-01-15", appointment: "2027-01-05", time: "14:30", was: was }])
             // No hour: none, not the colon alone.
             mock.calls = []
             letter.edit("demo", { deadline: "2026-11-30", appointment: "", time: "" })
             letter.save()
-            compare(mock.calls, [{ deadline: "2026-11-30", appointment: "", time: "" }])
+            compare(mock.calls, [{ deadline: "2026-11-30", appointment: "", time: "", was: was }])
         }
 
         function test_a_reserve_s_date() {
@@ -447,6 +465,74 @@ Item {
                 wait(0)
                 compare(when.told.map(t => t.start.slice(11) + "-" + t.end.slice(11)), start === "" ? [] : [start + "-" + end], typed)
                 compare(mock.status, start === "" ? "health-take-unreadable:" + typed : "")
+            }
+        }
+
+        // An end typed beside a start that does not read, or before it, stays as typed once the start
+        // is corrected; the length it gives is then the event's.
+        function test_an_end_typed_stays_data() {
+            return [{ tag: "on a phone", touch: true }, { tag: "on a computer", touch: false }]
+        }
+        function test_an_end_typed_stays(row) {
+            touchTheme.touch = row.touch
+            const from = new Date(2026, 11, 21, 10, 0).getTime() / 1000
+            when.event = { uid: "demo", start: from, end: from + 3600, all_day: false }
+            when.told = []
+            when.ask(away)
+            tryVerify(() => when.opened, 2000)
+            const start = named(when.contentItem, "eventStartTime"), end = named(when.contentItem, "eventEndTime")
+            const type = (field, typed) => {
+                if (row.touch)
+                    return over(field, typed, false)
+                field.forceActiveFocus()
+                field.selectAll()
+                for (const digit of typed)
+                    keyClick(digit)
+            }
+            type(start, "2077")
+            type(end, "1830")
+            compare(end.text, row.touch ? "1830" : "18:30")
+            type(start, "1715")
+            end.forceActiveFocus()
+            compare([start.text, end.text], ["17:15", "18:30"], "the end typed")
+            // From here on the end follows its start, as long as it said.
+            type(start, "1615")
+            compare(end.text, "17:30")
+            // An end typed before the start: the start brought before it, the end stays.
+            type(end, "0900")
+            type(start, "0800")
+            end.forceActiveFocus()
+            compare([start.text, end.text], ["08:00", "09:00"])
+            when.close()
+            tryVerify(() => !when.visible, 2000)
+            compare(when.told.map(t => t.start.slice(11) + "-" + t.end.slice(11)), ["08:00-09:00"])
+        }
+
+        // An end before its start, or at it: why it is not taken, in words, on the card and in the form;
+        // never another end in its place.
+        function test_an_end_before_its_start_is_said() {
+            const from = new Date(2026, 11, 21, 10, 0).getTime() / 1000
+            when.event = { uid: "demo", start: from, end: from + 3600, all_day: false }
+            for (const typed of ["0900", "1000"]) {
+                when.told = []
+                mock.status = ""
+                when.ask(away)
+                tryVerify(() => when.opened, 2000)
+                over(named(when.contentItem, "eventEndTime"), typed, false)
+                when.close()
+                tryVerify(() => !when.visible, 2000)
+                wait(0)
+                compare([when.told.length, mock.status], [0, "event-end-before-start"], typed)
+                mock.calls = []
+                eventForm.edit("", "2026-12-21", 10)
+                tryVerify(() => eventForm.opened, 2000)
+                eventForm.fill("Demo", "10:00", "11:00", "")
+                over(named(eventForm.contentItem, "eventEndTime"), typed, false)
+                eventForm.save()
+                compare([mock.calls.length, eventForm.problem], [0, "event-end-before-start"], typed)
+                over(named(eventForm.contentItem, "eventEndTime"), "1030", false)
+                eventForm.save()
+                compare(mock.calls.length, 1)
             }
         }
 

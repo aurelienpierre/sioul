@@ -685,7 +685,10 @@ fn answered_mark(hold: &Path) -> PathBuf {
 
 fn mark_answered(hold: &Path, held: &str, name: &str) {
     let mark = serde_json::to_string(&Answered { held: held.to_string(), name: name.to_string() }).unwrap_or_default();
-    if let Err(e) = crate::files::write(answered_mark(hold), mark) {
+    // Whole or not at all: beside, then renamed.
+    let to = answered_mark(hold);
+    let part = to.with_extension("part");
+    if let Err(e) = crate::files::write(&part, mark).and_then(|()| crate::files::rename(&part, &to)) {
         eprintln!("sioul: downloads: {e}");
     }
 }
@@ -707,7 +710,14 @@ fn rescue(root: &Path, downloads: &Path) -> (Vec<(Notice, String)>, bool) {
     for entry in crate::files::read_dir(root).into_iter().flatten().filter_map(Result::ok) {
         let mark = entry.path();
         let Some(hold) = mark.to_str().and_then(|m| m.strip_suffix(ANSWERED)).map(PathBuf::from) else { continue };
-        let said: Answered = crate::files::read_to_string(&mark).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        // A mark that does not read: the one file of its folder, under the name it has there.
+        let said: Answered = crate::files::read_to_string(&mark).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| {
+            let names: Vec<String> = crate::files::read_dir(&hold).into_iter().flatten().filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            match names.as_slice() {
+                [one] => Answered { held: one.clone(), name: one.clone() },
+                _ => Answered::default(),
+            }
+        });
         let (held, name) = (rules::clean_name(&said.held), rules::clean_name(&said.name));
         let file = hold.join(&held);
         if held != said.held || !file.present_file() {
@@ -720,6 +730,9 @@ fn rescue(root: &Path, downloads: &Path) -> (Vec<(Notice, String)>, bool) {
         if decision.does == Does::Refuse {
             let line = decision.said(decision.line);
             told.push((Notice::new(&about, Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new()));
+            // Said once, and its bytes gone whatever becomes of the others.
+            let _ = crate::files::remove_dir_all(&hold);
+            forget_answered(&hold);
             continue;
         }
         let names = |n: u32| rules::numbered(&name, n, Place::Downloads.numbering());
@@ -734,6 +747,15 @@ fn rescue(root: &Path, downloads: &Path) -> (Vec<(Notice, String)>, bool) {
             Err(e) => {
                 eprintln!("sioul: downloads: a file answered stays held: {:?}", e.kind());
                 whole = false;
+            }
+        }
+    }
+    if !whole {
+        // What nobody answered does not wait with them.
+        for entry in crate::files::read_dir(root).into_iter().flatten().filter_map(Result::ok) {
+            let hold = entry.path();
+            if hold.present_dir() && !answered_mark(&hold).present_file() {
+                let _ = crate::files::remove_dir_all(&hold);
             }
         }
     }
@@ -846,7 +868,9 @@ pub(crate) fn said(qt: &QtThread, shared: &Shared, what: &str, asked: &str) {
 #[cfg(not(target_os = "android"))]
 pub(crate) fn at_start() {
     let root = hold_root();
-    let aside = root.with_file_name(format!("downloads-gone-{}", std::process::id()));
+    // A name of this start alone: a process may have the same number at each start, and what an
+    // earlier one could not place is still under its own.
+    let aside = root.with_file_name(format!("downloads-gone-{}", jiff::Timestamp::now().as_nanosecond()));
     let moved = crate::files::rename(&root, &aside).is_ok();
     let cache = config::cache_dir();
     crate::spawn_named("downloads", move || {
@@ -1075,6 +1099,15 @@ mod tests {
         std::fs::write(own.base.join("no-folder"), b"").unwrap();
         assert!(!rescue(&root, &own.base.join("no-folder")).1);
         assert_eq!(rescue(&root, &downloads).0.len(), 1);
+        // Its mark cut short: the file, under the name it is held by.
+        let hold = held("six.pdf", true);
+        std::fs::write(answered_mark(&hold), b"").unwrap();
+        // One that waits for room keeps none that nobody answered.
+        let loose = held("seven.pdf", false);
+        assert!(!rescue(&root, &own.base.join("no-folder")).1);
+        assert!(hold.join("six.pdf").exists() && !loose.exists());
+        rescue(&root, &downloads);
+        assert_eq!(std::fs::read(downloads.join("six.pdf")).unwrap(), b"six.pdf");
     }
 
     /// The card: the name made plain, the host, the size, a program's

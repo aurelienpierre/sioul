@@ -55,7 +55,7 @@ pub(crate) fn call(shared: &crate::backend::Shared, verb: &str, asked: &Value) -
 /// Whether an address block of a letter is the household's own: someone of it named there
 /// (`names`: the names you go by), or the home of one of them. A place of work is not one, since
 /// an employer writes from there.
-fn ours(block: &SenderBlock, persons: &Persons, names: &[String]) -> bool {
+pub(crate) fn ours(block: &SenderBlock, persons: &Persons, names: &[String]) -> bool {
     let home = |person: &sioul_core::persons::Person| person.place("home").is_some_and(|home| sioul_core::letters::same_place(block, &home.lines, &home.postcode));
     !persons.addressed(&block.name, names).is_empty() || home(&persons.me) || persons.persons.iter().filter(|p| p.relation().holds_papers()).any(home)
 }

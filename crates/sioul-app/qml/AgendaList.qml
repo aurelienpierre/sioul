@@ -329,7 +329,7 @@ Item {
             selectionActs: BatchBar {
                 objectName: "agendaListBatch"
                 inHead: true
-                room: head.toolsLine.width - 260
+                room: head.actsRoom
                 sioul: list.sioul
                 theme: list.theme
                 things: list.pickedList

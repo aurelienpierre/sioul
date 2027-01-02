@@ -745,6 +745,38 @@ Item {
             compare(mock.changes.length, 0)
         }
 
+        // A press on the time's pill, or the repeat's, while the editor is open closes it, the hours typed
+        // asked once; the next one opens it again. On a phone as on a computer.
+        function test_a_press_on_its_time_closes_the_editor_data() {
+            return [{ tag: "a finger", finger: true }, { tag: "a mouse", finger: false }]
+        }
+        function test_a_press_on_its_time_closes_the_editor(row) {
+            const card = open("garage").eventCard
+            const time = pill(card, "eventWhen")
+            const press = () => {
+                if (!row.finger)
+                    return mouseClick(time, 20, time.height / 2)
+                const touch = touchEvent(time)
+                touch.press(0, time, 20, time.height / 2).commit()
+                wait(150)
+                touch.release(0, time, 20, time.height / 2).commit()
+            }
+            mock.changes = []
+            press()
+            tryVerify(() => popup("eventStartTime") !== null && popup("eventStartTime").visible)
+            const from = popup("eventStartTime")
+            from.text = "10:00"
+            from.textEdited()
+            press()
+            wait(150)
+            verify(!from.visible, "closed, and not opened again")
+            compare(mock.changes.map(c => c.start.slice(11)), ["10:00"])
+            press()
+            tryVerify(() => from.visible, 1000, "the next press opens it")
+            from.accepted()
+            tryVerify(() => !from.visible)
+        }
+
         // An hour emptied or half typed as the editor closes: said, the half typed one by its own
         // words, and nothing asked; nothing said untouched, nor for a whole day.
         function test_an_hour_missing_is_said_as_the_editor_closes_data() {

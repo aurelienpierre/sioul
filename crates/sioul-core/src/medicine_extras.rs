@@ -655,6 +655,7 @@ mod tests {
             generic: String::new(),
             strength: String::new(),
             since: None,
+            other: Default::default(),
         }
     }
 
