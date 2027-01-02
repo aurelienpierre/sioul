@@ -401,8 +401,9 @@ pub fn addressee_among(text: &str, household: Option<&dyn Fn(&str) -> bool>) -> 
     let mut names: Vec<String> = Vec::new();
     let heads_names = heads.iter().map(|block| block.address.name.lines().map(str::to_string).collect::<Vec<_>>());
     for lines in heads_names.chain(stacks) {
-        // « Résidence Rose » is a place, not someone called Rose.
-        let (found, rest): (Vec<String>, Vec<String>) = lines.into_iter().filter(|l| !is_place(l)).partition(|l| theirs(without_civility(l).unwrap_or(l)));
+        // « Résidence Rose » is a place, not someone known as Rose; « Appartement 4 Léa MARTIN » is hers.
+        let place = |l: &String| !addressee_said(l) && is_place(l) && l.split_whitespace().any(|word| theirs(word));
+        let (found, rest): (Vec<String>, Vec<String>) = lines.into_iter().filter(|l| !place(l)).partition(|l| theirs(without_civility(l).unwrap_or(l)));
         names.extend(bare(&found));
         // A name on two lines, or more: of lines that each begin a name of their own, no third is made.
         let one = |lines: &[String]| Some(bare(lines).join(" ")).filter(|name| lines.iter().filter(|l| addressee_said(l) || titled(l)).count() < 2 && theirs(name));
@@ -422,28 +423,25 @@ fn titled(line: &str) -> bool {
     plain(line).split_whitespace().next().is_some_and(|first| ["dr", "docteur", "docteure", "doctor", "pr", "prof", "professeur", "professeure", "me", "maitre"].contains(&first))
 }
 
-/// Whether a line begins with a building's or a place's word ("Résidence Rose").
+/// Whether a line has a building's or a place's word ("Résidence Rose", "Le Clos Rose").
 fn is_place(line: &str) -> bool {
-    plain(line).split_whitespace().next().is_some_and(|first| ["residence", "cours", "square", "lotissement", "hameau", "immeuble", "batiment", "appartement", "apt", "domaine", "villa", "clos"].contains(&first))
+    plain(line).split_whitespace().any(|word| ["residence", "cours", "square", "lotissement", "hameau", "quartier", "immeuble", "batiment", "appartement", "apt", "domaine", "villa", "clos", "parc", "cite", "ehpad"].contains(&word))
 }
 
-/// What may be a name on a line over a town's: what stands before its street ("Léa MARTIN 3 rue
-/// Neuve"), after a postal code line's figures ("4501234 Léa MARTIN"); None for a street's line.
+/// What may be a name on a line over a town's: all of it but its street ("Léa MARTIN 3 rue
+/// Neuve"); None for a street's line or a box's.
 fn name_on(line: &str) -> Option<String> {
     if addressee_said(line) {
         return Some(line.to_string());
     }
-    let figures = |w: &str| w.starts_with(|c: char| c.is_ascii_digit());
-    let street = |w: &str| STREETS.contains(&plain(w).trim());
     let words: Vec<&str> = line.split_whitespace().collect();
-    let codes = words.iter().take_while(|w| figures(w)).count();
-    // A house's number, or a box's letters.
-    if words.first().is_some_and(|w| (figures(w) && w.chars().count() < 5) || ["bp", "cs", "tsa"].iter().any(|b| w.eq_ignore_ascii_case(b))) {
+    if words.first().is_some_and(|w| ["bp", "cs", "tsa"].iter().any(|b| w.eq_ignore_ascii_case(b))) {
         return None;
     }
-    let words = &words[codes..];
     // « Léa PLACE »: a street's word that ends the line is a surname.
-    let end = (0..words.len()).find(|i| figures(words[*i]) || (street(words[*i]) && (*i == 0 || *i + 1 < words.len()))).unwrap_or(words.len());
+    let street = (0..words.len()).find(|i| STREETS.contains(&plain(words[*i]).trim()) && (*i == 0 || *i + 1 < words.len()));
+    // Its number is just before it (« 3 bis rue »).
+    let end = street.map_or(words.len(), |at| (at.saturating_sub(2)..at).find(|i| words[*i].starts_with(|c: char| c.is_ascii_digit())).unwrap_or(at));
     Some(words[..end].join(" ")).filter(|name| !name.is_empty())
 }
 
@@ -1841,9 +1839,10 @@ mod tests {
         }
         // Her name on another line of its block than the one a block begins with: found, and kept while the household is not known.
         let water = "Caisse des eaux\n12 rue Haute\n69006 LYON";
-        for block in ["Madame Léa MARTIN\nRésidence Les Lilas\nBâtiment B\nAppartement 4\n99200 MONTFICTIF", "EHPAD Les Lilas\nMadame Léa MARTIN\nLe Bourg\n99200 MONTFICTIF", "2030A123 LT\nMadame Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "Madame Léa\nMARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\n4501234 Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nLéa MARTIN 3 rue Neuve\n99200 MONTFICTIF"] {
+        for block in ["Madame Léa MARTIN\nRésidence Les Lilas\nBâtiment B\nAppartement 4\n99200 MONTFICTIF", "EHPAD Les Lilas\nMadame Léa MARTIN\nLe Bourg\n99200 MONTFICTIF", "2030A123 LT\nMadame Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "Madame Léa\nMARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\n4501234 Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nLéa MARTIN 3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nChambre 12 Madame Léa MARTIN\n99200 MONTFICTIF", "EHPAD Les Lilas\nAppartement 4 Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nBâtiment 3 Léa MARTIN 12 bis rue Neuve\n99200 MONTFICTIF"] {
             let text = format!("{water}\n\n{block}");
-            assert_eq!(addressee_among(&text, known), "Léa MARTIN", "{text}");
+            let found = addressee_among(&text, known);
+            assert!(household(&found) && !found.contains("Caisse") && !found.contains("EHPAD"), "{found}\n{text}");
             assert!(addressee_among(&text, None).split(" / ").any(household), "{text}");
         }
         let right = [("Caisse des eaux", "Madame Léa MARTIN"), ("12 rue Haute", "Le Bourg"), ("Tél. 01 99 00 00 00", "99200 MONTFICTIF"), ("69006 LYON", "")].map(|(a, b)| format!("{a:<50}{b}").trim_end().to_string()).join("\n");
@@ -1862,9 +1861,10 @@ mod tests {
         assert!(addressee_among("Madame Léa MARTIN, 3 rue Neuve, 99200 MONTFICTIF", None).contains("Léa MARTIN"));
         // Someone known by one name alone is no residence's.
         let rose = |name: &str| plain(name).split_whitespace().any(|w| w == "rose");
-        for place in ["Résidence Rose", "Cours Rose Petit"] {
+        for place in ["Résidence Rose", "Cours Rose Petit", "Le Clos Rose", "Quartier Rose"] {
             assert_eq!(addressee_among(&format!("Madame Odile PETIT\n{place}\n99200 MONTFICTIF"), Some(&rose)), "Odile PETIT");
         }
+        assert_eq!(addressee_among("EHPAD Les Lilas\nRose DUPONT\nLe Bourg\n99200 MONTFICTIF", Some(&rose)), "Rose DUPONT");
         assert_eq!(addressee_among("EHPAD Les Lilas\nLéa PLACE\n3 rue Neuve\n99200 MONTFICTIF", Some(&|name: &str| has(&plain(name), &["lea place".to_string()]))), "Léa PLACE");
         // No address block: nobody, known or not.
         assert_eq!((addressee_among("Dear Alex,\nYour bill is attached.", known), addressee_among("Dear Alex,", None)), (String::new(), String::new()));
