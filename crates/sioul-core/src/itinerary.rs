@@ -457,6 +457,11 @@ impl Known {
         Some(blown.map_or(still, up_to_five))
     }
 
+    /// Whether a forecast says the wind.
+    pub fn windy(&self) -> bool {
+        self.winds != crate::ridewind::Winds::default()
+    }
+
     /// The same places with no wind: what a ride takes any day.
     pub fn still(&self) -> Known {
         Known { winds: crate::ridewind::Winds::default(), ..self.clone() }
@@ -473,8 +478,10 @@ impl Known {
         if a.after || b.before || a.spot == Spot::Base || b.spot == Spot::Base {
             return false;
         }
-        let home = |h: &Held| i64::from(self.from_home(h.point).unwrap_or(self.leg)) * 60;
-        (b.start - a.end).max(0) < home(a) + home(b)
+        // Each with the wind of its hour, as `bands` keeps them.
+        let away = self.minutes_at(a.point, self.base, Ride::Home(a.end)).unwrap_or(self.leg);
+        let back = self.minutes_at(self.base, b.point, Ride::By(b.start)).unwrap_or(self.leg);
+        (b.start - a.end).max(0) < i64::from(away + back) * 60
     }
 
     /// The rough time to keep before and after each thing of `held` (in the order of their hours),

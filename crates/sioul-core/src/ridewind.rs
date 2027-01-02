@@ -142,7 +142,7 @@ fn speed(ahead: f64) -> f64 {
     low
 }
 
-/// "head wind, 5 min more", "wind in your back, 5 min less"; "" for none.
+/// "head wind, 5 min more", "wind at your back, 5 min less"; "" for none.
 pub fn words(minutes: i32, tr: &crate::i18n::Translator) -> String {
     if minutes == 0 {
         return String::new();
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn the_wind_of_a_ride_in_words() {
         let (en, fr) = (crate::i18n::Translator::new("en"), crate::i18n::Translator::new("fr"));
-        assert_eq!((words(5, &en), words(-5, &en), words(0, &en)), ("head wind, 5 min more".into(), "wind in your back, 5 min less".into(), String::new()));
+        assert_eq!((words(5, &en), words(-5, &en), words(0, &en)), ("head wind, 5 min more".into(), "wind at your back, 5 min less".into(), String::new()));
         assert_eq!((words(5, &fr), words(-5, &fr)), ("vent de face, 5 min de plus".into(), "vent dans le dos, 5 min de moins".into()));
     }
 }

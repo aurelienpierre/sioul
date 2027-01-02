@@ -320,8 +320,10 @@ fn in_wind<'t, 'a>(known: &crate::itinerary::Known, stops: &[&'t Stop<'a>], ends
         ways = next;
         found = laid(&ways)?;
     }
+    // Moved to a calmer hour: the way there and the one back take no more than that hour asks.
+    let calmer = blown(found.0, &ways);
     // One the person has no need to go (there already) is none.
-    (ways[0], ways[last]) = (found.1, found.2);
+    (ways[0], ways[last]) = (found.1.min(calmer[0]), found.2.min(calmer[last]));
     Some((found.0, ways))
 }
 
@@ -743,12 +745,16 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let mut order: Vec<usize> = (0..places.len()).collect();
         order.sort_by_key(|&i| (places[i].start, places[i].end));
         let sorted: Vec<Held> = order.iter().map(|&i| places[i].clone()).collect();
-        let still = known.still().bands(&sorted);
+        let calm = known.still();
+        let still = calm.bands(&sorted);
         for (k, (&i, band)) in order.iter().zip(known.bands(&sorted)).enumerate().filter(|(_, (i, _))| **i >= from) {
             places[i].band = band;
             let there = || known.pair(known.comes_from(&sorted, k), places[i].point);
             let back = || known.pair(places[i].point, known.base);
-            for way in [(band.0 > 0).then(|| Way::new(i, false, (places[i].start - band.0, places[i].start), pause, there(), wind_in(band.0, still[k].0))), (band.1 > 0).then(|| Way::new(i, true, (places[i].end, places[i].end + band.1), pause, back(), wind_in(band.1, still[k].1)))].into_iter().flatten() {
+            // One that the wind sends straight on is another way: nothing is said of it.
+            let there_wind = if known.comes_from(&sorted, k) == calm.comes_from(&sorted, k) { wind_in(band.0, still[k].0) } else { 0 };
+            let back_wind = if still[k].1 > 0 { wind_in(band.1, still[k].1) } else { 0 };
+            for way in [(band.0 > 0).then(|| Way::new(i, false, (places[i].start - band.0, places[i].start), pause, there(), there_wind)), (band.1 > 0).then(|| Way::new(i, true, (places[i].end, places[i].end + band.1), pause, back(), back_wind))].into_iter().flatten() {
                 busy.push(way.kept);
                 ways.push(way);
             }
@@ -1394,7 +1400,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                         };
                         // Each way in its order, the one there and the one back around those between its stops.
                         let still: Vec<i64> = std::iter::once(legs.0).chain(stops.windows(2).map(|two| way(two[0].point, two[1].point))).chain([legs.1]).collect();
-                        let placed = in_wind(known, &stops, (from, to, homeward), &still, &|steps, legs| match &hook {
+                        let lay = |known: &crate::itinerary::Known| in_wind(known, &stops, (from, to, homeward), &still, &|steps, legs| match &hook {
                             Some(hook) => {
                                 let long = legs.0 + legs.1 + steps.iter().map(|(s, gap)| gap + i64::from(s.minutes) * 60).sum::<i64>();
                                 if room.is_some_and(|room| long > room) {
@@ -1404,6 +1410,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                             }
                             None => stop_at(steps, legs, &laid, &busy, &heavy_laid, &places),
                         });
+                        // A trip of its own that no hour holds with the wind: at the one it has any day.
+                        let placed = lay(known).or_else(|| if hook.is_none() && known.windy() { lay(&known.still()) } else { None });
                         if let Some((at, ways)) = placed {
                             best = Some(Trip { stops, at, ways, still, hook: None });
                             break;
@@ -1437,7 +1445,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     let known = known?;
                     let (there, back) = crate::itinerary::legs(step.task.margins, step.task.margins, (point, point), known);
                     let still = vec![i64::from(there) * 60, i64::from(back) * 60];
-                    let Some((at, ways)) = in_wind(known, &trip.stops, (known.base, known.base, true), &still, &|steps, legs| stop_at(steps, legs, &laid, &busy, &heavy_laid, &places)) else {
+                    // As above, with the wind, else as any day.
+                    let lay = |known: &crate::itinerary::Known| in_wind(known, &trip.stops, (known.base, known.base, true), &still, &|steps, legs| stop_at(steps, legs, &laid, &busy, &heavy_laid, &places));
+                    let Some((at, ways)) = lay(known).or_else(|| if known.windy() { lay(&known.still()) } else { None }) else {
                         view.more += 1;
                         view.unlaid.push(step.task.uid.clone());
                         return None;
@@ -2528,6 +2538,22 @@ mod tests {
         let (blocks, _, view) = laid(errand("north", 15, "North shop"), &blow);
         assert_eq!(blocks[..3], [block("margin", "north", 900, 910), block("task", "north", 910, 925), block("margin", "north", 925, 940)]);
         assert_eq!(leaves(&view)["north"].2, 0);
+        // Whatever the gap before a call: one that holds it with no wind holds it, as any day.
+        let mut held = 0;
+        for minutes in (30..60).step_by(5) {
+            let call = [Occurrence { location: String::new(), ..appointment(&format!("2026-10-05T16:{minutes}"), "2026-10-05T19:00", "Call") }];
+            let gap = |wind: Option<(f32, f32)>| in_the_wind("2026-10-05T15:00", ("15:00", "19:00"), &AROUND, &call, &[south.clone()], move |_| wind).2.unlaid;
+            if gap(None).is_empty() {
+                held += 1;
+                assert!(gap(Some((20.0, 180.0))).is_empty(), "{minutes}");
+            }
+        }
+        assert!(held > 1 && held < 6, "{held}");
+        // Moved by the wind from a short gap to a calm hour: its ways are those of that hour.
+        let call = [Occurrence { location: String::new(), ..appointment("2026-10-05T16:50", "2026-10-05T17:00", "Call") }];
+        let (blocks, _, view) = in_the_wind("2026-10-05T15:00", ("15:00", "21:00"), &AROUND, &call, &[south.clone()], |k| Some((if k < 17 { 32.0 } else { 0.0 }, 180.0)));
+        assert!(blocks.iter().any(|b| b.0 == "task" && b.2 > 17 * 60), "{blocks:?}");
+        assert!(view.blocks.iter().all(|b| b.wind == 0), "{blocks:?}");
     }
 
     /// Hung on an appointment, two stops in a row: each ride of the trip by its own way, nothing overlapping.

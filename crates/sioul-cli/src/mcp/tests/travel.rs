@@ -98,6 +98,6 @@ fn the_wind_of_a_ride_is_read_with_the_day() {
         let blocks = today["structuredContent"]["blocks"].as_array().cloned().unwrap_or_else(|| panic!("{today}"));
         blocks.iter().filter(|b| b["kind"] == "travel").map(|b| (b["wind"].as_i64().unwrap(), b["wind_said"].as_str().unwrap().to_string())).collect()
     };
-    assert_eq!(ways(stamp - 60), [(15, "head wind, 15 min more".to_string()), (-5, "wind in your back, 5 min less".to_string())]);
+    assert_eq!(ways(stamp - 60), [(15, "head wind, 15 min more".to_string()), (-5, "wind at your back, 5 min less".to_string())]);
     assert_eq!(ways(stamp - 13 * 3600), [(0, String::new()), (0, String::new())], "an old forecast counts for nothing");
 }

@@ -2085,7 +2085,7 @@ msgstr "**Des réglages qui ne peuvent pas être lus au démarrage de Sioul** ca
 
 #. item
 #: docs/guide/status.md:318
-msgid "**The wind counts in your bike rides**: the day's plan gives a ride more time with the wind in your face, a ride home a little less with it in your back, and says so; a time you said yourself is never changed ([Tasks](tasks.md#the-day)). Tried with stand-ins only."
+msgid "**The wind counts in your bike rides**: the day's plan gives a ride more time with the wind in your face, a ride home a little less with it at your back, and says so; a time you said yourself is never changed ([Tasks](tasks.md#the-day)). Tried with stand-ins only."
 msgstr "**Le vent compte dans vos trajets à vélo** : le plan de la journée donne plus de temps à un trajet quand vous avez le vent de face, un peu moins à un retour chez vous quand vous l’avez dans le dos, et il le dit ; un temps que vous avez dit vous-même n’est jamais changé ([Tâches](tasks.md#the-day)). Essayé avec des doublures seulement."
 
 #. heading
