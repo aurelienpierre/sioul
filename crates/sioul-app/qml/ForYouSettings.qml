@@ -188,32 +188,42 @@ ColumnLayout {
                 Repeater {
                     model: ["from", "to"]
 
-                    delegate: RowLayout {
+                    delegate: ColumnLayout {
                         id: bound
 
                         required property string modelData
 
-                        spacing: 6
+                        spacing: 2
 
-                        Label {
-                            text: section.sioul.text("for-you-" + bound.modelData)
-                            textFormat: Text.PlainText
-                            color: section.theme.muted
-                        }
-                        ClockField {
-                            id: hour
+                        RowLayout {
+                            spacing: 6
 
-                            objectName: bound.modelData === "from" ? "forYouFrom" : "forYouTo"
-                            theme: section.theme
-                            sioul: section.sioul
-                            end: bound.modelData === "to"
-                            inputMethodHints: Qt.ImhTime
-                            given: [editor.draft[bound.modelData] || ""]
-                            Accessible.name: section.sioul.text("for-you-" + bound.modelData)
-                            onEditingFinished: {
-                                if (hour.clock !== "" && hour.clock !== editor.draft[bound.modelData])
-                                    editor.change(one => one[bound.modelData] = hour.clock)
+                            Label {
+                                text: section.sioul.text("for-you-" + bound.modelData)
+                                textFormat: Text.PlainText
+                                color: section.theme.muted
                             }
+                            ClockField {
+                                id: hour
+
+                                objectName: bound.modelData === "from" ? "forYouFrom" : "forYouTo"
+                                theme: section.theme
+                                sioul: section.sioul
+                                end: bound.modelData === "to"
+                                midnight: false
+                                inputMethodHints: Qt.ImhTime
+                                given: [editor.draft[bound.modelData] || ""]
+                                Accessible.name: section.sioul.text("for-you-" + bound.modelData)
+                                onEditingFinished: {
+                                    if (hour.clock !== "" && hour.clock !== editor.draft[bound.modelData])
+                                        editor.change(one => one[bound.modelData] = hour.clock)
+                                }
+                            }
+                        }
+                        ClockWrong {
+                            Layout.maximumWidth: 240
+                            fields: [hour]
+                            theme: section.theme
                         }
                     }
                 }

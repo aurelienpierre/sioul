@@ -408,3 +408,74 @@ fn a_dose_more_than_a_day_old_still_has_its_notice_taken_away() {
         assert!(reminded_lately(&state, now).is_empty());
     }
 }
+
+/// An hourly medicine, closed on a phone: the 10:48 dose first reminded at 10:56, the 08:48 dose
+/// then said taken at 10:40. It is reminded again at 11:40, when it may be taken, and not at 11:41,
+/// the next quarter of an hour counted from 10:56; then it goes on until answered.
+#[test]
+fn a_dose_reminded_when_it_may_be_taken_is_not_reminded_again_a_minute_later() {
+    const SHOWN_EVERY: i64 = 15 * MIN;
+    let may = stamp(12, 11, 40);
+    // The same with half-hour repeats, every three hours: 10:38 reminded at 10:41, 07:38 taken at 08:40.
+    for (repeat, hours, early, due, first, next) in [
+        (15_u32, 1_u32, stamp(12, 8, 48), stamp(12, 10, 48), stamp(12, 10, 56), stamp(12, 11, 56)),
+        (30, 3, stamp(12, 7, 38), stamp(12, 10, 38), stamp(12, 10, 41), stamp(12, 12, 11)),
+    ] {
+        let mut lumiel = medicine("lumiel", "1 tablet", &["08:00"]);
+        lumiel.schedule = crate::health::Schedule::Hours { hours, from: early };
+        let mut extras = Extras::default();
+        extras.set_repeat(repeat);
+        let health = Health { medicines: vec![lumiel], extras: crate::dosemeals::Beside(extras), ..Health::default() };
+        let key = format!("lumiel@{due}");
+        let mut state = HealthState::default();
+        state.reminded.insert(key.clone(), first);
+        state.taken.insert(format!("lumiel@{early}"), may - i64::from(hours) * 3600);
+        // The phone's alarm alone, asked again when its answer says, as Android does.
+        let mut memory = Repeats::default();
+        let (mut now, mut rang) = (first + SHOWN_EVERY, Vec::new());
+        while now < first + 90 * MIN {
+            let at = jiff::Timestamp::from_second(now).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let look = of_key(&key, &health, &state, &DoseRecords::default(), None, &memory, &at).unwrap();
+            // Its next dose is another alarm's.
+            if look.decision == Decision::Over(Stop::NextDose) {
+                break;
+            }
+            if look.decision == Decision::Repeat {
+                rang.push(now); // shown, with its sound
+                memory.last.insert(key.clone(), now);
+            }
+            now = again_at(look.decision, look.first, look.every, now, SHOWN_EVERY).max(now + MIN);
+        }
+        assert_eq!(rang.first(), Some(&may), "every {repeat}: when it may be taken");
+        assert!(rang.windows(2).all(|two| two[1] - two[0] >= i64::from(repeat) * MIN / 2), "every {repeat}: {rang:?}");
+        // What a hand lists once it rang: the slot after the one too near.
+        let decision = decide(Some(first), repeat, may, may, None, false, true, may + MIN);
+        assert_eq!((decision, listed_at(decision, Some(first), repeat, may, may + MIN)), (Decision::Wait(next), Some(next)));
+        assert_eq!(decide(Some(first), repeat, may, may, None, false, true, next), Decision::Repeat, "never silent after it");
+    }
+}
+
+/// Whenever a repeat goes in its slot, the next one comes between half an interval and one and a
+/// half after it: neither on its heels nor forgotten; asked every minute, as a computer does.
+#[test]
+fn after_a_repeat_the_next_comes_neither_at_once_nor_never() {
+    for every in [15_u32, 30] {
+        let step = i64::from(every) * MIN;
+        for late in (0..step).step_by(20) {
+            let repeated = DUE + 2 * step + late;
+            let ask = |now: i64| decide(Some(DUE), every, repeated, DUE, None, false, true, now);
+            let Decision::Wait(next) = ask(repeated + 1) else { panic!("repeated at once, {late} s late") };
+            assert!((step / 2..=step + step / 2).contains(&(next - repeated)), "{late} s late: {} s on", next - repeated);
+            assert!((1..).map(|n| repeated + n * MIN).take_while(|now| *now < next).all(|now| ask(now) == Decision::Wait(next)), "{late} s late");
+            assert_eq!(ask(next), Decision::Repeat, "{late} s late");
+            assert_eq!(again_at(Decision::Repeat, Some(DUE), every, repeated, 2 * step), next, "the phone's alarm, the same");
+        }
+    }
+}
+
+/// A repeat noted by a clock three hours ahead, set right since: the dose goes on being reminded.
+#[test]
+fn a_clock_set_back_does_not_silence_a_dose() {
+    assert_eq!(open(DUE + 3 * 3600, DUE + 16 * MIN), Decision::Repeat);
+    assert_eq!(open(DUE + 16 * MIN, DUE + 17 * MIN), Decision::Wait(DUE + 30 * MIN), "then as usual");
+}

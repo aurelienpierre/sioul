@@ -4216,6 +4216,7 @@ download-refuse-site = Refuse every file from this site until it is closed
 download-place-client = A client's file
 download-client-about = An attachment of the client you pick, in the folder you pick.
 download-client-none = No client's file is kept on this device.
+download-client-large = A client's file takes files up to 1 GB; this one is larger.
 download-client-unset = Choose the client first.
 download-client-pick = Choose the client…
 download-client-picked = Client: { $name }

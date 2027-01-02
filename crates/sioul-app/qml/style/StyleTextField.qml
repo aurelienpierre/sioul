@@ -71,13 +71,37 @@ T.TextField {
         if (control.T.ContextMenu.menu === null)
             control.T.ContextMenu.menu = control.sioulTheme.fieldMenuFor(control)
     }
-    // The same menu at a long press on what covers the field while nobody types in it
+    // The same menu at a long press on a field nobody types in yet, here or on what covers it
     // (SuppliesTable.qml): Android asks for it only on a field that has the keyboard already.
     function showMenu(x, y) {
         if (!control.sioulTheme || !control.sioulTheme.fieldMenu)
             return
         control.makeMenu()
         control.T.ContextMenu.menu.popup(control, x, y)
+    }
+    TapHandler {
+        id: firstHold
+
+        // Whether the field had the keyboard as the finger came: Android then asks for the menu itself.
+        property bool typedIn: false
+
+        enabled: control.touchScreen && !control.readOnly
+        acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+        onPressedChanged: {
+            if (firstHold.pressed)
+                firstHold.typedIn = control.activeFocus
+        }
+        onLongPressed: {
+            const menu = control.T.ContextMenu.menu
+            if (firstHold.typedIn || (menu !== null && menu.visible))
+                return
+            const at = firstHold.point.position
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            // A word the system selected at the same press stays selected.
+            if (control.selectedText === "")
+                control.cursorPosition = control.positionAt(at.x - control.leftPadding, at.y - control.topPadding)
+            control.showMenu(at.x, at.y)
+        }
     }
 
     PlaceholderText {

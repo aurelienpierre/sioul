@@ -140,6 +140,7 @@ Item {
             popupWindow.visible = false
             downloads.shown = true
             downloads.closeAll()
+            downloads.entries = []
             downloads.refused = {}
             downloads.hadRefused = {}
             downloads.tooManySaid = {}
@@ -373,6 +374,19 @@ Item {
             downloads.undoable = [{ hold: later }]
             downloads.closeAll()
             compare(mock.called("drop").map(d => d.hold), [later])
+        }
+
+        // Saved, then Sioul quits at once: the file on its way to its place is left to end.
+        function test_a_file_on_its_way_is_not_dropped_at_quit() {
+            const file = offered("three.pdf")
+            file.state = 2
+            toAClient()
+            mouseClick(named("downloadClient"))
+            pick("marie")
+            mouseClick(named("downloadSave"))
+            mock.calls = []
+            downloads.closeAll()
+            compare(mock.called("drop").length, 0)
         }
 
         // A client's file that refuses it, or the page out of view: whose and where stay chosen.

@@ -847,6 +847,12 @@ SafeDialog {
                     Accessible.name: dialog.sioul.text("event-ends")
                     onTextEdited: dialog.measureLength()
                 }
+                ClockWrong {
+                    Layout.columnSpan: 3
+                    Layout.maximumWidth: 320
+                    fields: [startTime, endTime]
+                    theme: dialog.theme
+                }
             }
             // The clock its times are on: local time (the time zone shown), UTC,
             // or another zone found by its name; on another, its times here beside.

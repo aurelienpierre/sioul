@@ -198,6 +198,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only.
 - **The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate. **Settings ▸ Invoices** says which rate an empty field prints, and until when ([Time and invoices](time.md)).
 - **A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only.
+- **An hour that does not read**, as 2077 on a task, stays as typed with the reason under it: version 0.7.1 erases it. Tried with stand-ins only.
+- **On a phone, the first long press on a field** opens its menu, with Paste, above the keyboard. Tried with stand-ins only.
 
 ## Systems {#systems}
 

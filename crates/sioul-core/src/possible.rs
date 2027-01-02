@@ -287,8 +287,9 @@ pub fn of_tie(task: &Task, tie: &Tie, left: u32, moment: &Moment) -> Possible {
     if own.held.is_some() {
         return own;
     }
-    // Its place, before any hour and whatever its firmness: when the person gets there is not known.
-    if moment.offices.here.holds_back(&task.place) {
+    // Its place, before any hour: when the person gets there is not known. What is not negotiable
+    // stays in sight wherever they are: it may be what has them leave.
+    if !tie.firm && moment.offices.here.holds_back(&task.place) {
         return Possible { held: Some(Held::Elsewhere), back: None };
     }
     let minutes = doable(task, left);

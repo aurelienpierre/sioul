@@ -63,8 +63,36 @@ T.TextArea {
         target: control.sioulTheme && control.sioulTheme.fieldMenu ? control.T.ContextMenu : null
 
         function onRequested() {
-            if (control.T.ContextMenu.menu === null)
-                control.T.ContextMenu.menu = control.sioulTheme.fieldMenuFor(control)
+            control.makeMenu()
+        }
+    }
+    function makeMenu() {
+        if (control.T.ContextMenu.menu === null)
+            control.T.ContextMenu.menu = control.sioulTheme.fieldMenuFor(control)
+    }
+    // A long press before anyone types in it, as in a text field (StyleTextField.qml).
+    TapHandler {
+        id: firstHold
+
+        property bool typedIn: false
+
+        enabled: control.sioulTheme !== undefined && control.sioulTheme.touch === true && control.sioulTheme.fieldMenu === true && !control.readOnly
+        acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+        onPressedChanged: {
+            if (firstHold.pressed)
+                firstHold.typedIn = control.activeFocus
+        }
+        onLongPressed: {
+            const menu = control.T.ContextMenu.menu
+            if (firstHold.typedIn || (menu !== null && menu.visible))
+                return
+            const at = firstHold.point.position
+            control.forceActiveFocus(Qt.MouseFocusReason)
+            // A word the system selected at the same press stays selected.
+            if (control.selectedText === "")
+                control.cursorPosition = control.positionAt(at.x, at.y)
+            control.makeMenu()
+            control.T.ContextMenu.menu.popup(control, at.x, at.y)
         }
     }
 

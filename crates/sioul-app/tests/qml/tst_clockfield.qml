@@ -33,6 +33,9 @@ Item {
         function text(key) {
             return key === "qt-locale" ? "en_GB" : key
         }
+        function textWith(key, name, value) {
+            return key + ":" + value
+        }
         function textCounted(key, n) {
             return n + (key === "clock-hour-name" ? (n === 1 ? " hour" : " hours") : (n === 1 ? " minute" : " minutes"))
         }
