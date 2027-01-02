@@ -48,6 +48,7 @@ impl Day {
         let own = crate::blocks::without_blocks(self.events.clone(), &self.tasks);
         let mut settings = Settings::of_hours(&hours, TaskAreas::usual()).with_pins(blocks).with_events(&self.now, &own);
         settings.hand = self.today.by_hand();
+        settings.now = Some(self.now.timestamp().as_second());
         let plan = crate::plan::plan(&self.tasks, self.now.date(), &settings, &BTreeMap::new(), &self.today.aside);
         let mut view = crate::dayview::day(&self.now, &self.events, &plan, &self.tasks, &settings);
         view.of_the_day = crate::days::not_laid(self.now.date(), Some(&view), &self.tasks);
@@ -316,7 +317,8 @@ fn why_it_stays_is_true() {
     day.put("send", "before form").unwrap();
     assert_eq!(day.put("send", "earlier"), Err(Stays::HeldBy { other: "form".into(), sooner: true }), "{:?}", day.said());
     let mut day = Day::of(vec![task("a", 30), task("b", 30), waits(task("c", 30), "b"), waits(task("d", 30), "c")], vec![]);
-    day.put("b", "before a").unwrap();
+    // As it is laid already, or put there.
+    assert!(matches!(day.put("a", "after b"), Ok(Outcome::There) | Err(Stays::Same)));
     assert_eq!(day.said(), ["09:00 b", "09:35 a", "10:10 c", "10:45 d"]);
     assert_eq!(day.put("d", "before a"), Ok(Outcome::Waits("c".into())), "{:?}", day.said());
 }

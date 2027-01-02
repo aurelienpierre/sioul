@@ -401,7 +401,7 @@ pub fn addressee_among(text: &str, household: Option<&dyn Fn(&str) -> bool>) -> 
     let mut names: Vec<String> = Vec::new();
     let heads_names = heads.iter().map(|block| block.address.name.lines().map(str::to_string).collect::<Vec<_>>());
     for lines in heads_names.chain(stacks) {
-        // « Résidence Rose » is a place, not someone known as Rose; « Appartement 4 Léa MARTIN » is hers.
+        // « Résidence Rose » is a place, not someone known as Rose; « Appartement 4 Léa MARTIN » names Léa Martin.
         let place = |l: &String| !addressee_said(l) && is_place(l) && l.split_whitespace().any(theirs);
         let (found, rest): (Vec<String>, Vec<String>) = lines.into_iter().filter(|l| !place(l)).partition(|l| theirs(without_civility(l).unwrap_or(l)));
         names.extend(bare(&found));
@@ -1840,7 +1840,7 @@ mod tests {
                 }
             }
         }
-        // Her name on another line of its block than the one a block begins with: found, and kept while the household is not known.
+        // Léa Martin on another line of its block than the one a block begins with: found, and kept while the household is not known.
         let water = "Caisse des eaux\n12 rue Haute\n69006 LYON";
         for block in ["Madame Léa MARTIN\nRésidence Les Lilas\nBâtiment B\nAppartement 4\n99200 MONTFICTIF", "EHPAD Les Lilas\nMadame Léa MARTIN\nLe Bourg\n99200 MONTFICTIF", "2030A123 LT\nMadame Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "Madame Léa\nMARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\n4501234 Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nLéa MARTIN 3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nChambre 12 Madame Léa MARTIN\n99200 MONTFICTIF", "EHPAD Les Lilas\nAppartement 4 Léa MARTIN\n3 rue Neuve\n99200 MONTFICTIF", "EHPAD Les Lilas\nBâtiment 3 Léa MARTIN 12 bis rue Neuve\n99200 MONTFICTIF"] {
             let text = format!("{water}\n\n{block}");
