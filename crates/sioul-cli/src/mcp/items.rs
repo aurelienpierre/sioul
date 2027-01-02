@@ -114,8 +114,8 @@ fn event_json(found: &Found, edit: &EventEdit, s: &Session) -> Value {
         "end": edit.end,
         "all_day": edit.all_day,
         "location": edit.location,
-        // The free text and the checklist apart (`checklist`): notes written back never wipe the list.
-        "notes": checklist::free_text(&edit.notes),
+        // Whole, their lists where they are written; `checklist`, each item with the number check_item takes.
+        "notes": edit.notes,
         "checklist": checklist_json(&edit.notes),
         "repeat": edit.repeat,
         "every": edit.every.max(1),
@@ -271,9 +271,10 @@ fn refuse_marks(args: &Args, fields: &[&str]) -> Result<(), String> {
 
 /// The arguments, each of `names` an agent gave back as `record` reads it, or
 /// masked as it went out (`mask::json`), left out: the person's own text
-/// stays as it is (review 82). Any other of them holding a mask's mark is
+/// stays as it is (review 82). `notes`, the person's own, take back the
+/// lines given as read, masked (`notes_unmasked`). Any other of them holding a mask's mark is
 /// refused (`refuse_marks`), nothing written.
-fn named_as_read(args: &Args, names: &[&str], record: &serde_json::Map<String, Value>) -> Result<serde_json::Map<String, Value>, String> {
+fn named_as_read(s: &Session, args: &Args, names: &[&str], record: &serde_json::Map<String, Value>, notes: &str) -> Result<serde_json::Map<String, Value>, String> {
     let mut named = args.joined(serde_json::Map::new());
     for name in names {
         if let (Some(given), Some(read)) = (named.get(*name), record.get(*name))
@@ -282,7 +283,15 @@ fn named_as_read(args: &Args, names: &[&str], record: &serde_json::Map<String, V
             named.remove(*name);
         }
     }
-    refuse_marks(&Args::of(&named), names)?;
+    if let Some(given) = named.get("notes").and_then(Value::as_str) {
+        let given = super::tools::text_lines(given);
+        // The ticks of the items still there stay, looked for in the agent's own words alone.
+        let ticked = checklist::with_ticks(notes, given.trim_end(), &hidden_lines(s, notes));
+        let own = notes_unmasked(s, &ticked, notes)?;
+        named.insert("notes".into(), json!(own));
+    }
+    // The notes are checked already: a mark they still hold is the person's own words.
+    refuse_marks(&Args::of(&named), &names.iter().copied().filter(|n| *n != "notes").collect::<Vec<_>>())?;
     Ok(named)
 }
 
@@ -291,12 +300,16 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let found = find_event(&consent, &args.needed("event")?)?;
     may_change(&consent, &links::event_uri(&found.uid))?;
+    let notes = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.notes).unwrap_or_default();
+    let moved = notes_from_fields(s, args, &notes)?;
+    let args = &Args::of(&moved);
     // What the agent reads of it (`get_event`'s `fields`): a field given back as it reads changes nothing.
     let given = super::fields::given(args)?;
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
-    let named = named_as_read(args, &["title", "location", "notes"], &record)?;
+    let named = named_as_read(s, args, &["title", "location", "notes"], &record, &notes)?;
+    let lists = lists_said(s, args, &notes);
     let args = &Args::of(&named);
     // What it is for (16u): the person's own word, in their own file (`own_time`) for any
     // event, never the event's file. Checked first, written last: a call refused for the
@@ -351,7 +364,7 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
         _ => None,
     };
     if area.is_none() && meaning.is_none() && meaning_on.is_none() {
-        return update_event_rest(s, args, &loaded, &consent, found, &record, given);
+        return update_event_rest(s, args, &loaded, &consent, found, &record, given, lists);
     }
     let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
     let uid = found.uid.clone();
@@ -367,7 +380,7 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
             probe = probe.with_meaning(true, rid, word)?;
         }
     }
-    let rest = if more { Some(update_event_rest(s, args, &loaded, &consent, found, &record, given)?) } else { None };
+    let rest = if more { Some(update_event_rest(s, args, &loaded, &consent, found, &record, given, lists)?) } else { None };
     let was = crate::files::read_to_string(&path).ok();
     // The entry as the file holds it under its lock: the rest may have written the meeting's own
     // time there, the window another field (review 38 R38-9). Each time through `with_meaning`,
@@ -404,7 +417,8 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// `update_event` past what it is for: the tasks before it, a meeting's own
 /// time, categories in the person's own file, then the event's own fields.
-fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
+#[allow(clippy::too_many_arguments)]
+fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>, lists: Vec<String>) -> Result<Answer, String> {
     let mut given = given;
     // The tasks to do before it (« À faire avant », creation design §6): tied and untied at
     // the tasks' end (a meeting's file is never written), whatever its calendar. Checked
@@ -414,12 +428,12 @@ fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consen
         Some(value) if record.get("before") != Some(&value) => Some(super::fields::before_given(consent, &value)?),
         _ => None,
     };
-    let Some(before) = before else { return update_event_fields(s, args, loaded, consent, found, record, given) };
+    let Some(before) = before else { return update_event_fields(s, args, loaded, consent, found, record, given, lists) };
     before_checked(s, consent, &loaded.events, &found.uid, &before)?;
     let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
     let uid = found.uid.clone();
     let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-    let rest = if more { Some(update_event_fields(s, args, loaded, consent, found, record, given)?) } else { None };
+    let rest = if more { Some(update_event_fields(s, args, loaded, consent, found, record, given, lists)?) } else { None };
     let files = before_written(s, consent, &loaded.events, &uid, &before)?;
     let changed = !files.is_empty();
     if changed {
@@ -497,7 +511,8 @@ fn own_written(found: &Found, home: sioul_core::event_categories::Home, needs: O
 
 /// `update_event` past its area and its tasks before: a meeting's own time,
 /// categories in the person's own file, then the event's own fields.
-fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
+#[allow(clippy::too_many_arguments)]
+fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>, lists: Vec<String>) -> Result<Answer, String> {
     let mut given = given;
     // A meeting with others is never written nor moved here: only the person's own time around
     // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
@@ -593,7 +608,7 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
         }
     }
     if args.has("notes") {
-        edit.notes = free_text_given(args, &edit.notes)?;
+        edit.notes = args.body("notes")?;
     }
     if let Some(repeat) = args.text("repeat")? {
         if !matches!(repeat.as_str(), "none" | "daily" | "weekly" | "monthly" | "yearly") {
@@ -722,7 +737,8 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     }
     say_in_window(line.clone(), files);
     let calendar = pim_collection(&at).unwrap_or(found.calendar.clone());
-    Ok(Answer { text: format!("{line}{kept_line}"), data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "calendar": format!("{}/{}", calendar.account, calendar.id), "legs_moved": legs_moved, "legs_kept_back": kept_back, "sent": false }) })
+    let text = std::iter::once(format!("{line}{kept_line}")).chain(lists).collect::<Vec<_>>().join("\n");
+    Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "calendar": format!("{}/{}", calendar.account, calendar.id), "legs_moved": legs_moved, "legs_kept_back": kept_back, "sent": false }) })
 }
 
 /// A meeting with others asked to change: only the person's own time
@@ -1002,15 +1018,206 @@ fn checklist_lines(notes: &str) -> Vec<String> {
     checklist::items(notes).iter().map(checklist_line).collect()
 }
 
-/// The notes given (`notes`): their free text, the checklist they hold kept
-/// as it is (`checklist::with_free_text`). Lines of a checklist in them are
-/// refused: the list is set by set_checklist, ticked by check_item.
-fn free_text_given(args: &Args, notes: &str) -> Result<String, String> {
-    let given = args.body("notes")?;
-    if !checklist::items(&given).is_empty() {
-        return Err("“notes” is the free text: the checklist (its “- [ ]” lines) is kept as it is; set_checklist writes it, check_item ticks it.".into());
+/// Notes as an agent reads them in an answer (`masked_notes`, then every answer's own mask).
+fn read_as(s: &Session, notes: &str) -> String {
+    mask::json_as(json!(masked_notes(s, notes)), mask::of(s)).as_str().unwrap_or_default().to_string()
+}
+
+/// The lines of `notes` an agent reads otherwise than they are; all of them when the mask hides
+/// across lines (a password hides the whole text).
+fn hidden_lines(s: &Session, notes: &str) -> Vec<bool> {
+    let shown = read_as(s, notes);
+    let (real, read): (Vec<&str>, Vec<&str>) = (notes.split('\n').collect(), shown.split('\n').collect());
+    if real.len() != read.len() {
+        return vec![true; real.len()];
     }
-    Ok(checklist::with_free_text(notes, &given))
+    real.iter().zip(read).map(|(real, read)| *real != read).collect()
+}
+
+/// An item named by an agent: by its number; by its words, among those it reads alone (else a code
+/// is found by trying them all).
+fn item_named(s: &Session, notes: &str, wanted: &str) -> Result<checklist::Item, Vec<checklist::Item>> {
+    if wanted.trim().parse::<usize>().is_ok() {
+        return checklist::find(notes, wanted);
+    }
+    let hidden = hidden_lines(s, notes);
+    let all = checklist::items(notes);
+    let folded = sioul_core::words::folded(wanted.trim());
+    let found: Vec<&checklist::Item> = all.iter().filter(|i| !hidden.get(i.line).copied().unwrap_or(false) && sioul_core::words::folded(&i.text) == folded).collect();
+    match found.as_slice() {
+        [one] => Ok((*one).clone()),
+        _ => Err(all),
+    }
+}
+
+/// Whether notes hide anything from agents. Their items are then made tasks or steps, and a step
+/// made one of them, in the window alone: a line taken out or put in can part a code from the words
+/// that hide it, in more ways than can be counted.
+fn hides(s: &Session, notes: &str) -> bool {
+    read_as(s, notes) != notes
+}
+
+/// The numbers and words of a text that could be a code, by their letters and figures: four
+/// figures or more, together or apart as a code is printed (« 73 19 », one on each line), or
+/// capitals and figures. More than the mask takes for one: said of a right guess and a wrong one alike.
+fn like_codes(text: &str) -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut figures = String::new();
+    for c in text.chars().chain(std::iter::once('a')) {
+        if c.is_ascii_digit() {
+            figures.push(c);
+        } else if c.is_alphanumeric() || (c.is_ascii_punctuation() && !matches!(c, '-' | '.')) {
+            if figures.len() >= 4 {
+                found.insert(figures.clone());
+            }
+            figures.clear();
+        }
+    }
+    for word in text.split(|c: char| !(c.is_alphanumeric() || c == '-')) {
+        let bare: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
+        if bare.chars().count() >= 4 && bare.chars().any(|c| c.is_ascii_digit()) && bare.chars().any(char::is_uppercase) {
+            found.insert(bare);
+        }
+    }
+    // Capitals and figures printed apart (« K7Q 2M9 »).
+    let mut joined = String::new();
+    for word in text.split(|c: char| c.is_whitespace() || matches!(c, '-' | '.')).filter(|w| !w.is_empty()).chain(std::iter::once("a")) {
+        let bare = word.trim_matches(|c: char| !c.is_alphanumeric());
+        if !bare.is_empty() && bare.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
+            joined.push_str(bare);
+            continue;
+        }
+        let figures = joined.chars().filter(char::is_ascii_digit).count();
+        if figures >= 2 && joined.len() - figures >= 2 {
+            found.insert(std::mem::take(&mut joined));
+        }
+        joined.clear();
+    }
+    found
+}
+
+/// A task as agents find it by a query: its title and notes as they read them, else a hidden code is
+/// found by asking for its figures one after the other.
+pub(super) fn as_read(s: &Session, task: &Task) -> Task {
+    let title = mask::text_as(&task.title, mask::of(s));
+    Task { title, notes: read_as(s, &task.notes), ..task.clone() }
+}
+
+/// A task's past turns as agents read them. An item ticked in one is its words alone, out of the
+/// notes that may have hidden them: shown when the notes show it now, or when it can be no secret.
+pub(super) fn turns_read(s: &Session, task: &Task, mut turns: Vec<sioul_core::turns::Ended>) -> Vec<sioul_core::turns::Ended> {
+    let words = |notes: &str| -> std::collections::BTreeSet<String> { checklist::items(notes).iter().map(|i| sioul_core::words::folded(&i.text)).collect() };
+    let (real, read) = (words(&task.notes), words(&read_as(s, &task.notes)));
+    for item in turns.iter_mut().flat_map(|t| t.ticked.iter_mut()) {
+        let folded = sioul_core::words::folded(item);
+        let hidden = !read.contains(&folded) && (real.contains(&folded) || (mask::of(s).codes && !like_codes(item).is_empty()) || hides(s, item));
+        if hidden {
+            *item = mask::CODE.to_string();
+        }
+    }
+    turns
+}
+
+/// Said when a hidden part of the notes would be read, moved or taken out.
+const HIDDEN_STAYS: &str = "These notes hold what Sioul hides from agents. Give each of those lines back as it was read, in the same order, and add or change the other lines. What is hidden is changed in Sioul's window. Nothing was written.";
+
+/// Said when several of them read alike.
+const HIDDEN_ALIKE: &str = "These notes hold several parts that Sioul hides from agents and that read alike: nothing tells which is which. Give back every line as it was read, in the same order, and only add lines. The rest is changed in Sioul's window. Nothing was written.";
+
+/// Said when what hides a part of the notes would no longer, or would hide what was added: the same
+/// for any number, or a refusal would tell the right one from the others.
+const HIDDEN_AROUND: &str = "These notes hold what Sioul hides from agents. The words that say what it is stay beside it, and an agent adds no link there, no number of four figures or more (figures with only spaces, dots or hyphens between them, as in a date or 14:30-15:30, are one number), and no word of capitals and figures: leave those out, or say them to the person, to be written in Sioul's window. Nothing was written.";
+
+/// The notes an agent gives, each line it read masked taken back to the person's own. Those lines
+/// are all there, as read and in their order: never one erased, moved to other words (two codes
+/// read alike) or given twice. Hidden across lines, the whole text as read stands for it, once.
+/// Refused too when the notes written so would then be read otherwise: what hid a code taken out.
+fn notes_unmasked(s: &Session, given: &str, real: &str) -> Result<String, String> {
+    let shown = read_as(s, real);
+    if given == shown {
+        return Ok(real.to_string());
+    }
+    if shown.contains(mask::CODE) && !like_codes(given).is_subset(&like_codes(&shown)) {
+        return Err(HIDDEN_AROUND.into());
+    }
+    let (real_lines, shown_lines): (Vec<&str>, Vec<&str>) = (real.split('\n').collect(), shown.split('\n').collect());
+    let own = if real_lines.len() == shown_lines.len() {
+        // The marks the person's own words quote count as the others: they stay where they are.
+        let marked: Vec<(&str, &str)> = shown_lines.iter().zip(&real_lines).filter(|(shown, real)| shown != real || mask::mark_in(shown).is_some()).map(|(shown, real)| (*shown, *real)).collect();
+        let bare = |line: &str| line.strip_suffix('\r').unwrap_or(line).to_string();
+        // Two hidden parts read alike are told apart by the words around them: every line read stays in
+        // its order then, words only added, else a code would pass under another's label.
+        if marked.iter().enumerate().any(|(i, (shown, real))| marked[..i].iter().any(|(other, own)| other == shown && own != real)) {
+            let mut lines = given.split('\n');
+            if !shown_lines.iter().all(|line| line.trim().is_empty() || lines.any(|l| l == bare(line))) {
+                return Err(HIDDEN_ALIKE.into());
+            }
+        }
+        let mut waiting = marked.iter();
+        let mut out = Vec::new();
+        for line in given.split('\n') {
+            if mask::mark_in(line).is_none() && !marked.iter().any(|(shown, _)| bare(shown) == line) {
+                out.push(line.to_string());
+                continue;
+            }
+            match waiting.next() {
+                Some((shown, real)) if bare(shown) == line => out.push(bare(real)),
+                _ => return Err(HIDDEN_STAYS.into()),
+            }
+        }
+        if waiting.next().is_some() {
+            return Err(HIDDEN_STAYS.into());
+        }
+        out.join("\n")
+    } else {
+        if given.matches(shown.as_str()).count() != 1 || mask::mark_in(&given.replacen(&shown, "", 1)).is_some() {
+            return Err(HIDDEN_STAYS.into());
+        }
+        given.replacen(&shown, real, 1)
+    };
+    // What agents read next is what was given, or the same words hiding it all. New words the mask hides by themselves are the agent's own.
+    let read = read_as(s, &own);
+    if !hides(s, real) || read == given || read == shown { Ok(own) } else { Err(HIDDEN_AROUND.into()) }
+}
+
+/// What is said of the lists of notes written whole over `before`: the items taken out, those
+/// whose tick was kept though given to do. Both are looked for in the agent's own words (`given`,
+/// its marks in them), never in what is hidden from it: an answer would tell a code guessed.
+fn lists_said(s: &Session, args: &Args, before: &str) -> Vec<String> {
+    let Ok(Some(given)) = args.has("notes").then(|| args.body("notes")).transpose() else { return Vec::new() };
+    let named = |items: Vec<String>| items.iter().map(|i| format!("“{}”", one_line(i))).collect::<Vec<_>>().join(", ");
+    let hidden = hidden_lines(s, before);
+    let gone = checklist::gone(before, &given, &hidden);
+    let after = checklist::with_ticks(before, &given, &hidden);
+    let kept: Vec<String> = checklist::items(&given).into_iter().zip(checklist::items(&after)).filter(|(g, a)| g.mark != a.mark).map(|(_, a)| a.text).collect();
+    let mut said = Vec::new();
+    if !gone.is_empty() {
+        said.push(format!("Items no longer in the notes: {}. Say so to the person; Undo is in Sioul's window.", named(gone)));
+    }
+    if !kept.is_empty() {
+        said.push(format!("Ticks kept, though given to do: {}. check_item, with open, takes one away.", named(kept)));
+    }
+    said
+}
+
+/// The arguments with `notes` of `fields` as the named one: the same text, by one way; null is none.
+/// Given back there as read beside notes given by name, it says nothing.
+fn notes_from_fields(s: &Session, args: &Args, real: &str) -> Result<serde_json::Map<String, Value>, String> {
+    let mut out = args.joined(serde_json::Map::new());
+    let Some(Value::Object(fields)) = out.get_mut("fields") else { return Ok(out) };
+    if !fields.get("notes").is_some_and(|notes| notes.is_string() || notes.is_null()) {
+        return Ok(out);
+    }
+    if args.has("notes") {
+        if fields.get("notes").and_then(Value::as_str).is_some_and(|notes| notes == real || notes == read_as(s, real)) {
+            fields.remove("notes");
+            return Ok(out);
+        }
+        return Err("“notes” is given twice, in “fields” and as “notes”: give it once.".into());
+    }
+    let notes = fields.remove("notes").filter(Value::is_string).unwrap_or_else(|| json!(""));
+    out.insert("notes".into(), notes);
+    Ok(out)
 }
 
 /// Files changed twice in one call: the first before, the last after (Undo
@@ -1058,11 +1265,18 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
         "item" => {
             let step = find_open_task(s, &desk, &args.needed("step")?)?;
             may_change(&desk.consent, &links::task_uri(&step.uid))?;
+            if hides(s, &step.notes) {
+                return Err("This step's notes hold something Sioul hides from agents: it is made an item in Sioul's window. Nothing was written.".into());
+            }
             // The bigger task's list is written too: never one kept from agents.
             if let Some(whole) = step.parent() {
                 may_change(&desk.consent, &links::task_uri(whole))?;
             }
-            let whole = step.parent().and_then(|p| all.iter().find(|t| t.uid == p)).map(|t| t.title.clone()).unwrap_or_default();
+            let bigger = step.parent().and_then(|p| all.iter().find(|t| t.uid == p));
+            let whole = bigger.map(|t| t.title.clone()).unwrap_or_default();
+            if bigger.is_some_and(|t| hides(s, &t.notes)) {
+                return Err("The bigger task's notes hold something Sioul hides from agents: the step is made an item in Sioul's window. Nothing was written.".into());
+            }
             let chosen = s.config.tasks.blocks.clone().unwrap_or_default();
             let blocks = sioul_core::blocks::to_come_of(&step.uid, &chosen, now.timestamp().as_second(), &zone);
             let change = composed::step_to_item(&all, &step.uid, &blocks, args.flag("confirm")?, &now).map_err(|r| refused(s, r))?;
@@ -1072,7 +1286,10 @@ pub fn convert_item(s: &Session, args: &Args) -> Result<Answer, String> {
             let holder = holder(s, &desk, &args.needed("of")?)?;
             let notes = holder.notes();
             let wanted = args.needed("item")?;
-            let item = checklist::find(&notes, &wanted).map_err(|_| format!("No item “{}” alone in the list of “{}”: its items now: {}.", one_line(&wanted), one_line(&holder.title()), checklist_lines(&masked_notes(s, &notes)).join("; ")))?;
+            let item = item_named(s, &notes, &wanted).map_err(|_| format!("No item “{}” alone in the list of “{}”: its items now: {}.", one_line(&wanted), one_line(&holder.title()), checklist_lines(&masked_notes(s, &notes)).join("; ")))?;
+            if hides(s, &notes) {
+                return Err("These notes hold something Sioul hides from agents: an item of theirs is made a step or a task in Sioul's window. Nothing was written.".into());
+            }
             let said = s.say(if to == "step" { "agent-item-step" } else { "agent-item-task" }, &[("title", one_line(&item.text))]);
             let planned = match (&holder, to.as_str()) {
                 (Holder::Task(task), "step") => composed::item_to_step(&all, &task.uid, item.line, sioul_core::capabilities::one_level(&s.config, &task.list_id), &now),
@@ -1191,7 +1408,7 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     let notes = holder.notes();
     let wanted = args.needed("item")?;
     // Named by its words or its place in the list as it is now: never a guess on a stale reading.
-    let item = checklist::find(&notes, &wanted).map_err(|now| {
+    let item = item_named(s, &notes, &wanted).map_err(|now| {
         let listed = if now.is_empty() { "it has no list".to_string() } else { format!("its items now: {}", checklist_lines(&masked_notes(s, &notes)).join("; ")) };
         format!("No item “{}” alone in the list of “{}”: {listed}. Name one by its words or its number.", one_line(&wanted), one_line(&holder.title()))
     })?;
@@ -1223,74 +1440,6 @@ pub fn check_item(s: &Session, args: &Args) -> Result<Answer, String> {
     lines.push(line.clone());
     lines.push(format!("{open} of {} still open.", all.len()));
     Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "item": item.number, "state": mark.id(), "line": line, "open": open, "of": all.len(), "sent": false }) })
-}
-
-/// The groups asked: a name each ("" for none) and items, a text each or {text, state}.
-fn groups_asked(args: &Args) -> Result<Vec<checklist::Group>, String> {
-    let wrong = || "“groups” is a list of {name, items}: items a list of texts, or of {text, state}.".to_string();
-    let groups = args.raw("groups").and_then(Value::as_array).ok_or_else(wrong)?;
-    let mut out = Vec::new();
-    let mut count = 0;
-    for group in groups {
-        let fields = group.as_object().ok_or_else(wrong)?;
-        if let Some(other) = fields.keys().find(|k| !matches!(k.as_str(), "name" | "items")) {
-            return Err(format!("A group takes “name” and “items”, not “{}”.", one_line(other)));
-        }
-        let name = fields.get("name").and_then(Value::as_str).unwrap_or_default();
-        let mut entries = Vec::new();
-        for item in fields.get("items").and_then(Value::as_array).ok_or_else(wrong)? {
-            let entry = match item {
-                Value::String(text) => checklist::Entry { text: text.clone(), ..checklist::Entry::default() },
-                Value::Object(item) => {
-                    if let Some(other) = item.keys().find(|k| !matches!(k.as_str(), "text" | "state")) {
-                        return Err(format!("An item takes “text” and “state”, not “{}”.", one_line(other)));
-                    }
-                    let mark = match item.get("state").and_then(Value::as_str) {
-                        None => None,
-                        Some(word) => Some(Mark::parse(word).ok_or_else(|| format!("An item's “state” is done, open or skipped; not “{}”.", one_line(word)))?),
-                    };
-                    checklist::Entry { text: item.get("text").and_then(Value::as_str).ok_or_else(wrong)?.to_string(), mark, detail: Vec::new() }
-                }
-                _ => return Err(wrong()),
-            };
-            if one_line(&entry.text).trim().is_empty() {
-                return Err("An item has words.".into());
-            }
-            count += 1;
-            entries.push(entry);
-        }
-        out.push(checklist::Group { name: one_line(name), items: entries });
-    }
-    if count > MOST_ITEMS {
-        return Err(format!("A list holds {MOST_ITEMS} items at most: it is for scanning once."));
-    }
-    Ok(out)
-}
-
-/// The most items one list holds.
-pub const MOST_ITEMS: usize = 60;
-
-pub fn set_checklist(s: &Session, args: &Args) -> Result<Answer, String> {
-    refuse_marks(args, &["groups"])?;
-    let desk = Desk::read(s);
-    let holder = holder(s, &desk, &args.needed("of")?)?;
-    let groups = groups_asked(args)?;
-    let notes = holder.notes();
-    // Its free text kept; an item of the same words keeps its tick when no state is given.
-    let written = checklist::written(&checklist::free_text(&notes), &groups, &notes);
-    let title = holder.title();
-    let mut lines = Vec::new();
-    match holder.write_notes(s, &written)? {
-        Some(change) => {
-            let line = s.say("agent-list-written", &[("title", one_line(&title))]);
-            say_in_window(line.clone(), vec![change]);
-            lines.push(line);
-        }
-        None => lines.push("Nothing changed: the list says so already.".into()),
-    }
-    let written = masked_notes(s, &written);
-    lines.extend(checklist_lines(&written));
-    Ok(Answer { text: lines.join("\n"), data: json!({ "uri": holder.uri(), "checklist": checklist_json(&written), "sent": false }) })
 }
 
 fn find_open_task(s: &Session, desk: &Desk, wanted: &str) -> Result<Task, String> {
@@ -1371,7 +1520,7 @@ fn task_json(task: &Task) -> Value {
         "uri": links::task_uri(&task.uid),
         "uid": task.uid,
         "title": task.title,
-        "notes": checklist::free_text(&task.notes),
+        "notes": task.notes,
         "checklist": checklist_json(&task.notes),
         "location": task.location,
         "status": match task.status { Status::NeedsAction => "needs-action", Status::InProcess => "in-process", Status::Completed => "completed", Status::Cancelled => "cancelled" },
@@ -1417,6 +1566,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let (record, _) = super::fields::task_record(s, &desk.loaded, &desk.consent, &task);
     // Its notes as an agent reads any text: a code or a password in them masked.
     let (assigned_to, unnamed) = assignees_shown(&desk.loaded, &desk.consent, &task.assigned_to);
+    let whole = task.clone();
     let task = Task { notes: masked_notes(s, &task.notes), assigned_to, ..task };
     let mut data = task_json(&task);
     // Those kept from agents, counted and never named.
@@ -1449,7 +1599,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // instant (review 23: every turn readable, not only the last twenty).
     if let Some(before) = args.raw("turns_before").and_then(Value::as_i64) {
         let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid && t.at < before).collect();
-        record.insert("turns".into(), json!(all[all.len().saturating_sub(20)..]));
+        record.insert("turns".into(), json!(turns_read(s, &whole, all[all.len().saturating_sub(20)..].to_vec())));
     }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
@@ -1814,8 +1964,11 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let desk = Desk::read(s);
     let task = find_open_task(s, &desk, &args.needed("task")?)?;
     may_change(&desk.consent, &links::task_uri(&task.uid))?;
+    let moved = notes_from_fields(s, args, &task.notes)?;
+    let args = &Args::of(&moved);
     // Its title, place and notes given back as they were read, masked: as they are (review 82).
-    let named = named_as_read(args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0)?;
+    let named = named_as_read(s, args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0, &task.notes)?;
+    let lists = lists_said(s, args, &task.notes);
     let args = &Args::of(&named);
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
@@ -1873,7 +2026,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         edit.title = title;
     }
     if args.has("notes") {
-        edit.notes = free_text_given(args, &edit.notes)?;
+        edit.notes = args.body("notes")?;
     }
     if args.has("location") {
         let words = args.line("location")?.unwrap_or_default();
@@ -2138,7 +2291,8 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text: "Nothing changed: the task already says so.".into(), data: json!({ "uri": links::task_uri(&task.uid), "changed": false }) });
     }
     say_in_window(line.clone(), files);
-    Ok(Answer { text: line, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
+    let text = std::iter::once(line).chain(lists).collect::<Vec<_>>().join("\n");
+    Ok(Answer { text, data: json!({ "uri": links::task_uri(&task.uid), "changed": true, "sent": false, "planned": planned }) })
 }
 
 /// What `other_ends` and the task's own waits would refuse, checked before

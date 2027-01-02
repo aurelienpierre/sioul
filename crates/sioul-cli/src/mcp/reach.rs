@@ -149,7 +149,6 @@ pub const GATES: &[(&str, Gate)] = &[
     ("update_task", Gate::Type(&["tasks"])),
     ("move_step", Gate::Type(&["tasks"])),
     ("check_item", Gate::Type(&["tasks"])),
-    ("set_checklist", Gate::Type(&["tasks"])),
     ("convert_item", Gate::Type(&["tasks"])),
     ("delete_task", Gate::Type(&["tasks"])),
     ("task_to_event", Gate::Type(&["tasks", "agenda"])),

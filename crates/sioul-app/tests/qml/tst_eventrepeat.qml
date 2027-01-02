@@ -243,6 +243,12 @@ Item {
                 const caret = field.mapToItem(view, field.cursorRectangle.x, field.cursorRectangle.y)
                 verify(caret.y >= 0 && caret.y + field.cursorRectangle.height <= view.height + 0.5, "the cursor at " + caret.y + " in a view of " + view.height)
                 verify(view.contentY > 0, "the form scrolled with it")
+                // Its bar stays in sight over the long text; a press goes to the text.
+                const button = find("markdown-bold")
+                const top = button.mapToItem(view, 0, 0).y
+                verify(top >= 0 && top + button.height <= view.height, "the bar at " + top)
+                mouseClick(button)
+                compare(field.text.slice(-6), "\n**b**")
             } finally {
                 dialog.close()
                 root.width = 1344

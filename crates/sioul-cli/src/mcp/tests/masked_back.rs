@@ -123,7 +123,8 @@ fn a_contact_s_masked_link_and_notes_given_back_keep_what_they_hide() {
 
 /// A task's and an event's notes, with a code masked: given back as read
 /// in `notes` beside a change of another field, written with the code kept
-/// (they were refused before); changed around the mark, refused. Its titles
+/// (they were refused before); words added on other lines, written too; the mark's own line changed,
+/// or what hides it taken out, refused. Its titles
 /// hold no comma: iCalendar writes one as « \, », and the file is read as text.
 #[test]
 fn a_task_s_and_an_event_s_notes_given_back_as_read_keep_their_code() {
@@ -145,9 +146,22 @@ fn a_task_s_and_an_event_s_notes_given_back_as_read_keep_their_code() {
     assert_eq!(fielded["isError"], false, "{fielded}");
     assert!(ics().contains("Zz masked the keys") && ics().contains("7319"), "{}", ics());
     let before = ics();
-    let refused = call(&mut server, "update_task", json!({ "task": task_uri, "notes": format!("{read}\nBring a torch.") }));
+    let refused = call(&mut server, "update_task", json!({ "task": task_uri, "notes": read.replace("Code: [code hidden]", "For the door: [code hidden]") }));
     assert!(refused["isError"] == true && text(&refused).contains("what Sioul hides from agents"), "{refused}");
     assert_eq!(ics(), before, "nothing written");
+    // The line above the code taken out: still hidden by its own label. Its label alone on a line, taken out: refused.
+    let apart = "The door.\nYour access code:\n7319";
+    let file_as = |notes: &str| vdir::write_item(&task_file, &sioul_core::tasks::apply(&std::fs::read_to_string(&task_file).unwrap(), &sioul_core::tasks::TaskEdit { notes: notes.into(), ..sioul_core::tasks::TaskEdit::of(&sioul_core::tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| std::path::Path::new(&t.key) == task_file).unwrap()) }, &jiff::tz::TimeZone::system(), &sioul_core::zone::now()).unwrap()).unwrap();
+    file_as(apart);
+    let shown = call(&mut server, "get_task", json!({ "task": task_uri }))["structuredContent"]["notes"].as_str().unwrap().to_string();
+    assert!(!shown.contains("7319"), "precondition: {shown}");
+    let bared = call(&mut server, "update_task", json!({ "task": task_uri, "notes": shown.replace("Your access code:\n", "") }));
+    assert!(bared["isError"] == true && ics().contains("Your access code:"), "{bared}");
+    file_as(notes);
+    // Words added beside it: written, the code kept and still hidden.
+    let beside = call(&mut server, "update_task", json!({ "task": task_uri, "notes": format!("{read}\nBring a torch.") }));
+    assert_eq!(beside["isError"], false, "{beside}");
+    assert!(ics().contains("7319") && ics().contains("Bring a torch.") && !ics().contains("hidden"), "{}", ics());
     // An event: its notes given back as read beside a new place.
     let event = call(&mut server, "add_event", json!({ "title": "Zz masked keys", "start": "2026-12-03T09:30", "end": "2026-12-03T10:00", "notes": notes }));
     assert_eq!(event["isError"], false, "{event}");

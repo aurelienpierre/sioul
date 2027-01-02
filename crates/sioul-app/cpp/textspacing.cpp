@@ -53,8 +53,9 @@ void TextSpacing::replace(QObject *field, int start, int end, const QString &tex
         return;
     const int last = document->characterCount() - 1;
     QTextCursor cursor(document);
-    cursor.beginEditBlock();
+    // There before the step begins: Undo puts the cursor back where the step began.
     cursor.setPosition(qBound(0, start, last));
+    cursor.beginEditBlock();
     cursor.setPosition(qBound(0, end, last), QTextCursor::KeepAnchor);
     cursor.insertText(text);
     cursor.endEditBlock();

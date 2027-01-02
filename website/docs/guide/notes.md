@@ -72,6 +72,18 @@ A note's checklist (`- [ ] Bring the green folder`, `- [x] Call the office`) sho
 
 A line such as `- [ ] Ask for the certificate`, not ticked, is listed beside the note (under it on a narrow screen), under **Lines not ticked**, one click from becoming a task: **Make it a task**. The task stays tied to its note.
 
+### Formatting a text {#formatting-a-text}
+
+Above a text written in Markdown, one row of words formats it: **Bold**, **Italic**, **List**, **To tick**, **Link**, **Numbers**, **Strike through**, **Heading 1** to **Heading 3**. What the width leaves no room for is under **⋮**. The row is the same for a note, a task's or an event's notes, a mail, your signature, a written letter and the note of the day's review.
+
+- The text stays plain Markdown: each word writes the marks you could type yourself (`**bold**`, `- a list`), and you see them. **Read**, or **Preview**, shows the text formatted.
+- **With words selected**, the formatting goes on them; with nothing selected, on the word under the cursor. Pressed again, it is taken off. ++ctrl+b++ and ++ctrl+i++ do bold and italic.
+- **List**, **Numbers** and **To tick** turn each line selected into an item, and from one kind of list into another. Notes can hold as many lists as you like, with words between them.
+- **In a list**, ++enter++ begins the next item, and ends the list on an empty one; ++shift+enter++ goes on with the same item on a new line; ++tab++ and ++shift+tab++ move an item one level in or out.
+- **Link** puts the selected words between brackets, and the cursor where the address goes.
+- Each press is one step of **Undo** (++ctrl+z++).
+- **By the keyboard**, ++shift+tab++ goes from the text to the row, the arrows along it, ++enter++ presses a word and gives the keyboard back to the text.
+
 ## New notes
 
 **New ▾ ▸ A note ▸ A written note** opens a new note on its card, its title a field to type in: Enter makes it, as leaving the card with a title does; left empty, nothing is made (on the Notes page, the first line of **New**, so Ctrl+N then Enter). **Link to…** on it holds what you choose, tied once the note is made. Every new note goes into one folder of your notes, set in the Notes page's ⚙, under the notes folder: **New notes go into** (`notes` unless you change it). So do the notes you make from elsewhere:

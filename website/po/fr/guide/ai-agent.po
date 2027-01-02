@@ -637,8 +637,8 @@ msgstr "**vos signets et vos sites**, quand vous le demandez : un signet d’u
 
 #. item
 #: docs/guide/ai-agent.md:205
-msgid "**a task's steps and its list to tick**, when you ask for it: steps added in their order or moved, an item ticked or the list written, an item made a step or a task of its own, a task tied to the appointment it prepares (one time of a repeating one too), each said in the window with **Undo**;"
-msgstr "**les étapes d’une tâche et sa liste à cocher**, quand vous le demandez : des étapes ajoutées dans leur ordre ou déplacées, un élément coché ou la liste écrite, un élément fait étape ou tâche à part, une tâche liée au rendez-vous qu’elle prépare (une fois d’un rendez-vous qui se répète aussi), chacun dit dans la fenêtre avec **Annuler** ;"
+msgid "**a task's steps and its list to tick**, when you ask for it: steps added in their order or moved, an item ticked or the notes written with their lists (items it takes out are named to it, for it to tell you), an item made a step or a task of its own, a task tied to the appointment it prepares (one time of a repeating one too), each said in the window with **Undo**;"
+msgstr "**les étapes d’une tâche et sa liste à cocher**, quand vous le demandez : des étapes ajoutées dans leur ordre ou déplacées, un élément coché, ou les notes écrites avec leurs listes (les éléments qu’il en retire lui sont nommés, pour qu’il vous le dise), un élément fait étape ou tâche à part, une tâche liée au rendez-vous qu’elle prépare (une fois d’un rendez-vous qui se répète aussi), chacun dit dans la fenêtre avec **Annuler** ;"
 
 #. item
 #: docs/guide/ai-agent.md:206

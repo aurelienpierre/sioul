@@ -2729,7 +2729,18 @@ task-sort-due = By date asked
 task-title = Title
 task-steps = Steps
 task-add-step = A step, in one line
-checklist-add = Add a list to tick
+text-format-bold = Bold
+text-format-italic = Italic
+text-format-strike = Strike through
+text-format-list = List
+text-format-numbers = Numbers
+text-format-tick = To tick
+text-format-link = Link
+text-format-heading1 = Heading 1
+text-format-heading2 = Heading 2
+text-format-heading3 = Heading 3
+text-format-bar = Formatting of the text
+text-format-more = More formatting
 checklist-done = Done
 checklist-open = To do
 checklist-skipped = Not needed this time
@@ -10688,7 +10699,6 @@ agent-item-checked = An AI agent marked “{ $item }” { $state ->
         [skipped] not needed this time
        *[open] to do
     } in “{ $title }”.
-agent-list-written = An AI agent wrote the list of “{ $title }”.
 agent-step-moved = An AI agent moved the step “{ $title }” among the steps of “{ $whole }”.
 agent-task-to-event = An AI agent made the task “{ $title }” an appointment, in { $calendar }.
 agent-event-to-task = An AI agent made the event “{ $title }” a task, in { $list }.

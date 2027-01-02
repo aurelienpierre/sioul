@@ -1122,18 +1122,43 @@ SafeDialog {
                             }
                             onFailed: problem => editor.problem = problem
                         }
-                        TextArea {
+                        // What the page prints: neither boxes to tick nor words struck through.
+                        MarkdownBar {
+                            Layout.fillWidth: true
+                            sioul: editor.sioul
+                            theme: editor.theme
+                            field: letterBody
+                            without: ["tick", "strike"]
+                        }
+                        MarkdownField {
                             id: letterBody
 
+                            // The body as the editor holds it, when something else than this field changed it.
+                            function follow() {
+                                if (letterBody.written() !== editor.body)
+                                    letterBody.show(editor.body)
+                            }
+
                             objectName: "letterBody"
+                            theme: editor.theme
+                            finishes: false
                             Layout.fillWidth: true
+                            // Its own width, not its text's: it wraps on a phone.
+                            Layout.preferredWidth: 120
                             Layout.preferredHeight: Math.max(implicitHeight, 12 * font.pixelSize * 1.6)
                             enabled: !editor.frozen
-                            wrapMode: TextEdit.Wrap
                             placeholderText: editor.sioul.text("letter-editor-body-hint")
-                            text: editor.body
-                            onTextChanged: if (activeFocus)
-                                editor.setBody(text)
+                            onTextChanged: if (!letterBody.showing)
+                                editor.setBody(letterBody.written())
+                            Component.onCompleted: letterBody.follow()
+
+                            Connections {
+                                target: editor
+
+                                function onBodyChanged() {
+                                    letterBody.follow()
+                                }
+                            }
                         }
                     }
 
