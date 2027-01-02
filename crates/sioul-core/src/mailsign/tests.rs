@@ -232,6 +232,8 @@ fn a_message_written_for_you_is_signed_once() {
     own.signature_links = vec!["Site <https://example.org>".into()];
     assert_eq!(signed(&own, DraftKind::New, closed), (true, "Kind regards,".into()), "its link goes too");
     assert_eq!(signed(&own, DraftKind::New, "Hello.\n\n-- \nJane Doe\n"), (true, "Hello.".into()));
+    let list = "Present:\nPaul Roe\nJane Doe";
+    assert_eq!(signed(&own, DraftKind::New, list), (true, list.into()), "the last name of a list");
     let whole = "Hello.\n\n-- \nJane Doe\nSite <https://example.org>";
     assert_eq!(signed(&own, DraftKind::New, whole), (false, whole.into()));
     own.signature_logo = Some("0123456789abcdef.png".into());

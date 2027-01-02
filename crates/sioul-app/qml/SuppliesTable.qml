@@ -491,6 +491,9 @@ ColumnLayout {
     }
     onRowsChanged: {
         table.follow()
+        // The caret went elsewhere meanwhile: it stays there.
+        if (table.toTake !== null && (table.caret.key || "") !== "" && table.caret.key !== table.toTake.from)
+            table.toTake = null
         if (table.toTake !== null && table.placeOf(table.toTake.key) >= 0) {
             const to = table.toTake
             table.toTake = null
@@ -510,7 +513,7 @@ ColumnLayout {
             table.keep(id, Object.assign({}, other, { typed: typed }, table.ofLot(typed).length > 0 && other.lot === undefined ? { lot: begun, awaited: begun } : {}))
         }
         if (caret !== "")
-            table.toTake = { key: id, field: caret }
+            table.toTake = { key: id, field: caret, from: key }
         table.sentNew = table.sentNew.filter(r => r.sentAs !== key)
     }
     // A new supply refused, then emptied: its row goes once the caret left it.
