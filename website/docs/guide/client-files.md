@@ -71,7 +71,7 @@ A figure about your patients or your clients is for you. Publishing it, or using
 
 The arrow at the end of a field's row opens its settings:
 
-- what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;
+- what it holds, and a number's unit. Sioul offers only the changes that keep the meaning of what is already written: a line can become a number, an amount or a day, and one choice can become several. For anything else, add a new field. If something may not fit, Sioul says so first: it stays **as written before**, and nothing of it is lost. If you change a unit, your past records read in the new one, and Sioul says that first too;
 - **In the record's line, on the client's page**: what you read of each record before you open it. While you choose no field, Sioul shows the first three that are filled in;
 - **Move up** and **Move down**: its place in the form;
 - the choices of a list: rename one, or remove it. A record that holds a choice you removed keeps it.

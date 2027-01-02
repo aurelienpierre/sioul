@@ -213,17 +213,30 @@ SafeDialog {
         property bool lists: false
         property int at: 0
         property int count: 0
+        // Whether the record's line is made of fields chosen; else of the first filled ones.
+        property bool lineChosen: true
+        // Its unit is written otherwise, and what is written would read in it: kept until said so.
+        property bool unitAsks: false
         // The type chosen, "" none: kept until the field has it.
         property string wanted: ""
         readonly property string type: settings.entry.type
-        // Those offered, and its own when it is none of them, shown as it is.
-        readonly property var types: dialog.shown.types.some(t => t.id === settings.type) ? dialog.shown.types : [{ id: settings.type, name: settings.entry.type_words }].concat(dialog.shown.types)
+        // Those it can become, and its own when it is none of those offered, shown as it is.
+        readonly property var types: {
+            const can = dialog.shown.types.filter(t => t.id === settings.type || (settings.entry.types || []).indexOf(t.id) >= 0)
+            return can.some(t => t.id === settings.type) ? can : [{ id: settings.type, name: settings.entry.type_words }].concat(can)
+        }
         // Some of what is written may not read as the type chosen.
         readonly property bool warns: settings.wanted !== "" && settings.wanted !== settings.type && (settings.entry.keeps || []).indexOf(settings.wanted) < 0
 
         signal changed(string does, var more)
 
-        onTypeChanged: settings.wanted = ""
+        readonly property string unit: settings.entry.unit || ""
+
+        onTypeChanged: {
+            settings.wanted = ""
+            settings.unitAsks = false
+        }
+        onUnitChanged: settings.unitAsks = false
 
         Connections {
             target: dialog
@@ -245,6 +258,8 @@ SafeDialog {
 
                 objectName: "templateType"
                 Layout.fillWidth: true
+                // Alone, it says what the field holds.
+                enabled: settings.types.length > 1
                 model: settings.types.map(t => dialog.theme.plain(t.name))
                 currentIndex: settings.types.findIndex(t => t.id === (settings.wanted || settings.type))
                 Accessible.name: dialog.sioul.text("clients-field-type") + ": " + settings.entry.name
@@ -260,12 +275,13 @@ SafeDialog {
                 objectName: "templateUnit"
                 visible: settings.type === "number"
                 Layout.preferredWidth: 90
-                given: [settings.entry.unit || ""]
+                given: [settings.unit]
                 placeholderText: dialog.sioul.text("clients-field-unit")
                 Accessible.name: dialog.sioul.text("clients-field-unit") + ": " + settings.entry.name
                 onEditingFinished: {
                     const typed = unitField.text.trim()
-                    if (typed !== (settings.entry.unit || ""))
+                    settings.unitAsks = typed !== settings.unit && settings.unit !== ""
+                    if (typed !== settings.unit && !settings.unitAsks)
                         settings.changed("unit", { unit: typed })
                 }
             }
@@ -285,12 +301,36 @@ SafeDialog {
             text: dialog.sioul.text("clients-field-retype")
             onClicked: settings.changed("type", { type: settings.wanted })
         }
+        Label {
+            objectName: "templateUnitSays"
+            visible: settings.unitAsks && unitField.visible
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-field-unit-says")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.muted
+        }
+        Button {
+            objectName: "templateUnitChange"
+            visible: settings.unitAsks && unitField.visible
+            text: dialog.sioul.text("clients-field-unit-change")
+            onClicked: settings.changed("unit", { unit: unitField.text.trim() })
+        }
         WrapCheckBox {
             objectName: "templateShown"
             Layout.fillWidth: true
             text: dialog.sioul.text("clients-field-shown")
             checked: settings.entry.shown === true
             onToggled: settings.changed("shown", { on: checked })
+        }
+        Label {
+            objectName: "templateLineSays"
+            visible: !settings.lineChosen
+            Layout.fillWidth: true
+            text: dialog.sioul.text("clients-field-none-shown")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.muted
         }
         HealthBox {
             name: settings.entry.name
@@ -562,6 +602,7 @@ SafeDialog {
                                                 entry: field.modelData
                                                 kindId: kind.modelData.id
                                                 lists: field.lists
+                                                lineChosen: kind.modelData.line_chosen !== false
                                                 at: field.index
                                                 count: kind.modelData.fields.length
                                                 onChanged: (does, more) => field.change(does, more)

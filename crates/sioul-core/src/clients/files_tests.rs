@@ -493,6 +493,146 @@ fn the_default_kind_changes_hands_whole() {
     assert_eq!(default(), ("a".into(), "a".into()), "its Undo gives it back to the one that had it");
 }
 
+/// An Undo puts back what its change wrote and nothing else: what another device brought to the same
+/// folder or kind since stays, and what it changed there is not taken back.
+#[test]
+fn an_undo_puts_back_only_what_it_changed() {
+    let path = config_file("undo-keys");
+    let text = "# Mine.\n[clients.folder.consents]\nname = \"Consents\"\nplace = 1\n[clients.kind.visit]\nname = \"Visit\"\nplace = 1\n[clients.kind.visit.field.time]\nname = \"Time\" # How long.\ntype = \"number\"\nunit = \"min\"\nplace = 1\n[clients.kind.visit.field.skin]\nname = \"Skin\"\ntype = \"choice\"\nplace = 2\n[clients.kind.visit.field.skin.choice.dry]\nname = \"Dry\"\n";
+    let field = |f: &template::FieldChange| template::set_field(&path, "visit", "time", f).unwrap();
+    let kind = |k: &template::KindChange| template::set_kind(&path, "visit", k).unwrap();
+    type Change<'a> = Box<dyn Fn() -> template::Evolved + 'a>;
+    let changes: Vec<(&str, Change)> = vec![
+        ("unit", Box::new(|| field(&template::FieldChange { unit: Some("h".into()), ..Default::default() }))),
+        ("shown", Box::new(|| field(&template::FieldChange { shown: Some(true), ..Default::default() }))),
+        ("field health", Box::new(|| field(&template::FieldChange { health: Some(true), ..Default::default() }))),
+        ("type", Box::new(|| template::retype_field(&path, "visit", "time", "line").unwrap())),
+        ("field name", Box::new(|| template::rename_field(&path, "visit", "time", "Hours").unwrap())),
+        ("field removed", Box::new(|| template::remove_field(&path, "visit", "time").unwrap())),
+        ("field added", Box::new(|| template::add_field(&path, "visit", "More", "line").unwrap())),
+        ("choice name", Box::new(|| template::rename_choice(&path, "visit", "skin", "dry", "Very dry").unwrap())),
+        ("choice removed", Box::new(|| template::archive_choice(&path, "visit", "skin", "dry").unwrap())),
+        ("choice added", Box::new(|| template::add_choice(&path, "visit", "skin", "Calm").unwrap())),
+        ("kind name", Box::new(|| template::rename_kind(&path, "visit", "Call").unwrap())),
+        ("kind removed", Box::new(|| template::archive_kind(&path, "visit").unwrap())),
+        ("kind settings", Box::new(|| kind(&template::KindChange { health: Some(true), appointments: Some(true), line: Some("{time}".into()), ..Default::default() }))),
+        ("folder name", Box::new(|| template::rename_folder(&path, "consents", "Signed").unwrap())),
+        ("folder removed", Box::new(|| template::remove_folder(&path, "consents").unwrap())),
+        ("folder health", Box::new(|| template::mark_folder(&path, "consents", true).unwrap())),
+    ];
+    for (name, change) in &changes {
+        std::fs::write(&path, text).unwrap();
+        let was = settings(&path);
+        let done = change();
+        assert_ne!((&settings(&path).kind, &settings(&path).folder), (&was.kind, &was.folder), "{name}");
+        // What an exchange brings meanwhile: a field, a choice, another name for a field, another place.
+        let brought = std::fs::read_to_string(&path).unwrap() + "[clients.kind.visit.field.allergies]\nname = \"Allergies\"\n[clients.kind.visit.field.skin.choice.oily]\nname = \"Oily\"\n";
+        std::fs::write(&path, brought.replace("name = \"Skin\"", "name = \"Skin today\"").replace("name = \"Consents\"\nplace = 1", "name = \"Consents\"\nplace = 4")).unwrap();
+        let mut expected = was.clone();
+        let fields = &mut expected.kind.get_mut("visit").unwrap().field;
+        fields.insert("allergies".into(), template::FieldDef { name: "Allergies".into(), ..Default::default() });
+        let skin = fields.get_mut("skin").unwrap();
+        skin.name = "Skin today".into();
+        skin.choice.insert("oily".into(), template::ChoiceDef { name: "Oily".into(), ..Default::default() });
+        if *name != "folder name" {
+            expected.folder.get_mut("consents").unwrap().place = 4;
+        }
+        let redo = template::undo(&path, &done).unwrap();
+        let now = settings(&path);
+        assert_eq!((&now.kind, &now.folder), (&expected.kind, &expected.folder), "{name}");
+        assert!(std::fs::read_to_string(&path).unwrap().contains("# Mine."));
+        // And back again.
+        template::undo(&path, &redo).unwrap();
+        assert_ne!((&settings(&path).kind, &settings(&path).folder), (&expected.kind, &expected.folder), "{name}");
+    }
+    // What the change left was itself changed since: it stays, said so, nothing written.
+    std::fs::write(&path, text).unwrap();
+    let done = field(&template::FieldChange { unit: Some("h".into()), ..Default::default() });
+    let added = template::add_kind(&path, "Call").unwrap();
+    field(&template::FieldChange { unit: Some("s".into()), ..Default::default() });
+    template::add_field(&path, "call", "What", "line").unwrap();
+    let before = std::fs::read_to_string(&path).unwrap();
+    for done in [&done, &added] {
+        assert_eq!(template::undo(&path, done), Err(template::CHANGED_SINCE.to_string()));
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    // Two changed, one of them since: the other goes back.
+    std::fs::write(&path, text).unwrap();
+    let done = field(&template::FieldChange { unit: Some("h".into()), shown: Some(true), ..Default::default() });
+    field(&template::FieldChange { unit: Some("s".into()), ..Default::default() });
+    template::undo(&path, &done).unwrap();
+    let time = settings(&path).kind["visit"].field["time"].clone();
+    assert_eq!((time.unit.as_str(), time.shown), ("s", false));
+}
+
+/// Folders, kinds, fields and choices written inline by hand are changed as the others, lose nothing
+/// by it, and no Undo takes out what it did not add.
+#[test]
+fn parts_written_inline_change_like_the_others() {
+    let path = config_file("inline");
+    let inside = "[clients.kind.visit]\nname = \"Visit\"\n[clients.kind.visit.field]\nwhat = { name = \"What\", place = 1 } # Mine.\nskin = { name = \"Skin\", type = \"choice\", place = 2, choice = { dry = { name = \"Dry\", place = 1 } } }\n";
+    let whole = "[clients]\nfolder = { consents = { name = \"Consents\", place = 1 } }\nkind = { visit = { name = \"Visit\", place = 1, field = { what = { name = \"What\", place = 1 }, skin = { name = \"Skin\", type = \"choice\", place = 2, choice = { dry = { name = \"Dry\", place = 1 } } } } } }\n";
+    let top = "clients = { kind = { visit = { name = \"Visit\", field = { what = { name = \"What\", place = 1 }, skin = { name = \"Skin\", type = \"choice\", place = 2, choice = { dry = { name = \"Dry\", place = 1 } } } } } } }\n";
+    for text in [inside, whole, top] {
+        std::fs::write(&path, text).unwrap();
+        let was = settings(&path);
+        assert_eq!(was.kind["visit"].field["skin"].choice.len(), 1);
+        let order = || settings(&path).kind["visit"].fields().into_iter().map(|(id, _)| id.clone()).collect::<Vec<_>>().join(" ");
+        let moved = template::move_field(&path, "visit", "skin", true).unwrap().expect("moved");
+        assert_eq!(order(), "skin what");
+        template::undo(&path, &moved).unwrap();
+        assert_eq!(settings(&path).kind, was.kind, "{text}");
+        let done = [
+            template::add_field(&path, "visit", "Time", "number").unwrap(),
+            template::set_field(&path, "visit", "what", &template::FieldChange { shown: Some(true), ..Default::default() }).unwrap(),
+            template::add_choice(&path, "visit", "skin", "Calm").unwrap(),
+            template::add_kind(&path, "Call").unwrap(),
+            template::move_kind(&path, "call", true).unwrap().expect("moved"),
+            template::add_folder(&path, "Signed", "").unwrap(),
+        ];
+        let now = settings(&path);
+        let visit = &now.kind["visit"];
+        assert_eq!((now.kind.len(), visit.field.len(), visit.field["what"].shown, visit.field["skin"].choice.len(), now.folder.len()), (2, 3, true, 2, was.folder.len() + 1), "{text}");
+        for one in done.iter().rev() {
+            template::undo(&path, one).unwrap();
+        }
+        assert_eq!((settings(&path).kind, settings(&path).folder), (was.kind, was.folder), "{text}");
+        // A start by trade beside them.
+        template::start_from(&path, "beauty", "en").unwrap();
+        assert!(settings(&path).kind.contains_key("treatment") && settings(&path).kind["visit"].field.len() == 2);
+    }
+    // What is there and is no table is not written over.
+    let odd = "[clients.kind.visit]\nname = \"Visit\"\nfield = \"see my notebook\"\n";
+    std::fs::write(&path, odd).unwrap();
+    assert!(template::add_field(&path, "visit", "Time", "number").is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), odd);
+}
+
+/// A change of type that would make what is written say something else is refused, nothing written;
+/// an amount made a number keeps its euros.
+#[test]
+fn a_type_that_would_change_what_is_written_is_refused() {
+    let path = config_file("retype");
+    template::add_kind(&path, "Visit").unwrap();
+    for (name, kind) in [("Skin", "choice"), ("Said", "text"), ("Time", "duration"), ("Dose", "number"), ("Price", "amount")] {
+        template::add_field(&path, "visit", name, kind).unwrap();
+    }
+    template::set_field(&path, "visit", "dose", &template::FieldChange { unit: Some("µg".into()), ..Default::default() }).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    for (field, to) in [("skin", "line"), ("skin", "number"), ("said", "line"), ("said", "choice"), ("time", "amount"), ("time", "number"), ("dose", "amount"), ("dose", "duration"), ("price", "yes-no")] {
+        let why = template::retype_field(&path, "visit", field, to).unwrap_err();
+        assert!(why.contains("Add a new field instead"), "{field} to {to}: {why}");
+    }
+    assert!(template::retype_field(&path, "visit", "gone", "line").is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing written");
+    template::retype_field(&path, "visit", "skin", "choices").unwrap();
+    let done = template::retype_field(&path, "visit", "price", "number").unwrap();
+    let field = |id: &str| settings(&path).kind["visit"].field[id].clone();
+    assert_eq!((field("skin").kind, field("price").unit.as_str()), (template::FieldType::Choices, "€"));
+    template::undo(&path, &done).unwrap();
+    assert_eq!((field("price").kind, field("price").unit.as_str(), field("price").retyped), (template::FieldType::Amount, "", 0));
+}
+
 /// A field shown in a record's line or not: its mark, and the kind's own words for a line where it has some.
 #[test]
 fn a_field_is_shown_or_not_in_the_line() {

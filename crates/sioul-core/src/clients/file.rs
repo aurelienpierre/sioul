@@ -423,37 +423,111 @@ pub enum Value {
     Unknown(toml::Value),
 }
 
+/// The figure words say, when they say one only: digits, a sign, one mark
+/// before the decimals. None for what reads two ways ("1,500"), for a row of
+/// figures that is no quantity (a telephone's, "007") and for more digits
+/// than a number holds.
+fn figure(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let bare = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let (whole, part) = bare.split_once([',', '.']).unwrap_or((bare, "0"));
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let thousands = part.len() == 3 && whole.len() <= 3 && whole != "0";
+    if !digits(whole) || !digits(part) || thousands || whole.len() + part.len() > 15 || (whole.len() > 1 && whole.starts_with('0')) {
+        return None;
+    }
+    text.replace(',', ".").parse().ok()
+}
+
+/// A number of units as an amount, when its cents say it whole.
+fn cents(units: f64) -> Option<crate::money::Money> {
+    let read = crate::money::Money::from_units(units);
+    (read.cents() as f64 / 100.0 == units).then_some(read)
+}
+
+/// The whole minutes of a duration, in a field made a number or an amount
+/// since the row (of version `schema`) was written: a form writes a number as
+/// a decimal and an amount as a text, so that only a duration is a whole
+/// number there.
+fn minutes_left(def: &FieldDef, schema: u32, raw: &toml::Value) -> bool {
+    schema < def.retyped && raw.is_integer()
+}
+
 /// An amount as written: a number of units ("65.00", "65,5", 65).
-fn amount(raw: &toml::Value) -> Option<crate::money::Money> {
+fn amount(def: &FieldDef, schema: u32, raw: &toml::Value) -> Option<crate::money::Money> {
     match raw {
-        toml::Value::Integer(n) => Some(crate::money::Money(n.checked_mul(100)?)),
-        toml::Value::Float(f) if f.is_finite() => Some(crate::money::Money::from_units(*f)),
-        toml::Value::String(s) => s.trim().replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite()).map(crate::money::Money::from_units),
+        toml::Value::Integer(n) if !minutes_left(def, schema, raw) => Some(crate::money::Money(n.checked_mul(100)?)),
+        // A number of something else than euros, before the field became an amount, is none.
+        toml::Value::Float(f) if def.in_euros() => cents(*f),
+        toml::Value::String(s) if !names_another(def, s) => figure(s).and_then(cents),
         _ => None,
     }
 }
 
+/// Whether two words are the same, their case and accents aside.
+fn alike(a: &str, b: &str) -> bool {
+    crate::text::fold(a.trim()).into_iter().eq(crate::text::fold(b.trim()))
+}
+
+/// Whether `text` is the id of a choice of the field's that is named otherwise ("5", for "-5").
+fn names_another(def: &FieldDef, text: &str) -> bool {
+    def.choice.get(text).is_some_and(|c| !alike(&c.name, text))
+}
+
+/// The words of a text a row of version `schema` holds: a list's choice by
+/// its name; in a field of words, the text as it was typed. A field that was
+/// a list before words and lists were kept apart may hold a choice's id where
+/// a word typed would be: a row not written since says the choice, and the
+/// text as it is beside it where the two differ. Nothing is ever read for the other.
+pub fn kept_words(def: &FieldDef, schema: u32, text: &str) -> String {
+    let Some(choice) = def.choice.get(text) else { return text.to_string() };
+    match def.kind {
+        FieldType::Choice | FieldType::Choices => choice.name.clone(),
+        FieldType::Line | FieldType::Text if schema >= def.retyped => text.to_string(),
+        _ if alike(&choice.name, text) => choice.name.clone(),
+        _ => format!("{} ({text})", choice.name),
+    }
+}
+
+/// The day a text says, alone or with its hour; None with any other word beside it.
+fn day_alone(text: &str) -> Option<Date> {
+    let (day, rest) = text.trim().split_at_checked(10)?;
+    (rest.is_empty() || rest.starts_with(['T', ' ']) && rest[1..].starts_with(|c: char| c.is_ascii_digit())).then(|| day.parse().ok())?
+}
+
+/// A number in words, with its field's unit.
+fn with_unit(def: &FieldDef, number: f64) -> String {
+    format!("{number} {}", def.unit).trim().to_string()
+}
+
 /// A value as a text, a choice of its field's list by its name.
-fn as_text(def: &FieldDef, raw: &toml::Value) -> String {
+fn as_text(def: &FieldDef, schema: u32, raw: &toml::Value) -> String {
     match raw {
-        toml::Value::String(s) => def.choice_name(s).to_string(),
+        toml::Value::String(s) => kept_words(def, schema, s),
+        toml::Value::Float(f) => with_unit(def, *f),
         toml::Value::Array(a) if !a.is_empty() && a.iter().all(toml::Value::is_str) => a.iter().filter_map(toml::Value::as_str).map(|s| def.choice_name(s)).collect::<Vec<_>>().join(", "),
         other => other.to_string(),
     }
 }
 
+/// The choices a value names, one or several, however many its field takes now.
+fn chosen(raw: &toml::Value) -> Vec<&str> {
+    raw.as_array().map_or_else(|| raw.as_str().into_iter().collect(), |a| a.iter().filter_map(toml::Value::as_str).collect())
+}
+
 /// Whether a choice's value names a choice this device's list lacks: an id
-/// (as Sioul makes them), never free text. A field whose type changed may hold
-/// any word written before, which reads as an id: never taken for a choice.
+/// (as Sioul makes them), never free text. Whenever its field's type changed:
+/// a list takes the place of another list alone, so that an id is a choice's.
 fn newer_choice(def: &FieldDef, value: &str) -> bool {
-    def.retyped == 0 && super::address::valid_id(value) && !def.choice.contains_key(value)
+    super::address::valid_id(value) && !def.choice.contains_key(value)
 }
 
 /// Whether every value a field of type `from` was given still reads once it
-/// is of type `to`; else some may be left "as written before" (`Row::value`).
+/// is of type `to`, among those it can become (`FieldDef::becomes`); else
+/// some may be left "as written before" (`Row::value`).
 pub fn still_reads(from: &FieldType, to: &FieldType) -> bool {
-    use FieldType::{Amount, Choice, Choices, Day, Duration, Line, Number, Text};
-    from == to || matches!((from, to), (Line | Text | Amount | Day | Choice, Line | Text) | (Amount | Duration, Number) | (Number | Duration, Amount) | (Choice, Choices))
+    use FieldType::{Amount, Choice, Choices, Day, Line, Number, Text};
+    from == to || matches!((from, to), (Line, Text) | (Number | Amount | Day, Line | Text) | (Amount, Number) | (Choice, Choices))
 }
 
 impl Row {
@@ -461,18 +535,25 @@ impl Row {
     pub fn value(&self, kind: Option<&KindDef>, field: &str) -> Value {
         let Some(raw) = self.fields.get(field) else { return Value::Empty };
         let Some(def) = kind.and_then(|k| k.field.get(field)) else { return Value::Unknown(raw.clone()) };
-        let unfit = || Value::AsWrittenBefore(as_text(def, raw));
+        let unfit = || Value::AsWrittenBefore(as_text(def, self.schema, raw));
+        // In a field of words: a text, or the number or the day written before it was one.
+        let words = || match raw {
+            toml::Value::String(s) => Some(kept_words(def, self.schema, s)).filter(|words| alike(words, s)),
+            toml::Value::Float(f) => Some(with_unit(def, *f)),
+            toml::Value::Datetime(d) => Some(d.to_string()),
+            _ => None,
+        };
         match &def.kind {
-            FieldType::Line => raw.as_str().map_or_else(unfit, |s| Value::Line(def.choice_name(s).to_string())),
-            FieldType::Text => raw.as_str().map_or_else(unfit, |s| Value::Text(def.choice_name(s).to_string())),
+            FieldType::Line => words().map_or_else(unfit, Value::Line),
+            FieldType::Text => words().map_or_else(unfit, Value::Text),
             FieldType::Number => match raw {
-                toml::Value::Integer(n) => Value::Number { value: *n as f64, unit: def.unit.clone() },
+                toml::Value::Integer(n) if !minutes_left(def, self.schema, raw) => Value::Number { value: *n as f64, unit: def.unit.clone() },
                 toml::Value::Float(f) => Value::Number { value: *f, unit: def.unit.clone() },
-                toml::Value::String(s) => s.trim().replace(',', ".").parse::<f64>().ok().filter(|f| f.is_finite()).map_or_else(unfit, |value| Value::Number { value, unit: def.unit.clone() }),
+                toml::Value::String(s) if !names_another(def, s) => figure(s).map_or_else(unfit, |value| Value::Number { value, unit: def.unit.clone() }),
                 _ => unfit(),
             },
-            FieldType::Amount => amount(raw).map_or_else(unfit, Value::Amount),
-            FieldType::Day => raw.as_str().and_then(|s| s.trim().get(..10)?.parse().ok()).or_else(|| raw.as_datetime().and_then(|d| d.to_string().get(..10)?.parse().ok())).map_or_else(unfit, Value::Day),
+            FieldType::Amount => amount(def, self.schema, raw).map_or_else(unfit, Value::Amount),
+            FieldType::Day => raw.as_str().filter(|s| !names_another(def, s)).and_then(day_alone).or_else(|| raw.as_datetime().and_then(|d| d.to_string().get(..10)?.parse().ok())).map_or_else(unfit, Value::Day),
             FieldType::Duration => raw.as_integer().map_or_else(unfit, Value::Duration),
             // A text that names no choice of the list (a line before its type changed) reads as written before.
             // One choice reads as several, and a list of one as a choice: what a change between the two leaves.
@@ -501,11 +582,9 @@ impl Row {
             None => true,
             Some(def) => match &def.kind {
                 FieldType::Unknown(_) => true,
-                // A choice's id the list lacks: a newer template's. Free text (a line
-                // before the field became a choice) reads "as written before" and the
-                // row stays editable (the second review, E).
-                FieldType::Choice => raw.as_str().is_some_and(|c| newer_choice(def, c)),
-                FieldType::Choices => raw.as_array().is_some_and(|a| a.iter().any(|c| c.as_str().is_some_and(|c| newer_choice(def, c)))),
+                // A choice's id the list lacks: a newer template's. Free text reads
+                // "as written before", and the row stays editable.
+                FieldType::Choice | FieldType::Choices => chosen(raw).into_iter().any(|c| newer_choice(def, c)),
                 _ => false,
             },
         })
@@ -785,8 +864,20 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
             }
             doc["supplies"] = toml_edit::value(array);
         }
-        // Written now with this device's template.
-        doc["schema"] = toml_edit::value(i64::from(settings.kinds_version.max(row.schema)));
+        // Written now with this device's template, but for a value left as it was whose
+        // reading hangs on the version it was written with (`kept_words`, `minutes_left`).
+        let hangs = |(id, raw): (&String, &toml::Value)| {
+            let left = !change.fields.iter().any(|(changed, _)| changed == id);
+            let def = settings.kind.get(kind).and_then(|k| k.field.get(id)).filter(|def| left && row.schema < def.retyped);
+            def.is_some_and(|def| match def.kind {
+                FieldType::Line | FieldType::Text => raw.as_str().is_some_and(|text| names_another(def, text)),
+                FieldType::Number | FieldType::Amount => minutes_left(def, row.schema, raw),
+                _ => false,
+            })
+        };
+        if !row.fields.iter().any(hangs) {
+            doc["schema"] = toml_edit::value(i64::from(settings.kinds_version.max(row.schema)));
+        }
         Ok(Some(doc.to_string().into_bytes()))
     })?;
     if refused {

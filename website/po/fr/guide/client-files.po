@@ -230,8 +230,8 @@ msgstr "La flèche au bout de la ligne d’un champ ouvre ses réglages :"
 
 #. item
 #: docs/guide/client-files.md:74
-msgid "what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;"
-msgstr "ce qu’il contient, et l’unité d’un nombre. Quand vous changez ce qu’un champ contient, Sioul dit d’abord si quelque chose de déjà écrit peut ne plus convenir : cela reste **tel qu’écrit avant**, et rien n’en est perdu ;"
+msgid "what it holds, and a number's unit. Sioul offers only the changes that keep the meaning of what is already written: a line can become a number, an amount or a day, and one choice can become several. For anything else, add a new field. If something may not fit, Sioul says so first: it stays **as written before**, and nothing of it is lost. If you change a unit, your past records read in the new one, and Sioul says that first too;"
+msgstr "ce qu’il contient, et l’unité d’un nombre. Sioul ne propose que les changements qui gardent le sens de ce qui est déjà écrit : une ligne peut devenir un nombre, un montant ou un jour, et un choix peut en devenir plusieurs. Pour tout le reste, ajoutez un nouveau champ. Si quelque chose peut ne plus convenir, Sioul le dit d’abord : cela reste **tel qu’écrit avant**, et rien n’en est perdu. Si vous changez une unité, vos anciennes fiches se lisent dans la nouvelle, et Sioul le dit d’abord aussi ;"
 
 #. item
 #: docs/guide/client-files.md:75
@@ -292,6 +292,9 @@ msgstr "Pas encore là"
 #: docs/guide/client-files.md:95
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
+
+#~ msgid "what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;"
+#~ msgstr "ce qu’il contient, et l’unité d’un nombre. Quand vous changez ce qu’un champ contient, Sioul dit d’abord si quelque chose de déjà écrit peut ne plus convenir : cela reste **tel qu’écrit avant**, et rien n’en est perdu ;"
 
 #~ msgid "**New** ▸ **A client** makes one; so does a contact's card."
 #~ msgstr "**Nouveau** ▸ **Un client** en crée un ; la carte d’un contact aussi."

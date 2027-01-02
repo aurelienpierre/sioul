@@ -294,12 +294,15 @@ fn offered_types() -> impl Iterator<Item = template::FieldType> {
     template::FieldType::KNOWN.into_iter().filter(|t| !matches!(t, template::FieldType::Attachment | template::FieldType::Supply))
 }
 
-/// A field as its row and what opens under it show it. `keeps`: the types it can take with every
-/// value already written still read; any other may leave some "as written before".
+/// A field as its row and what opens under it show it. `types`: those it can become, its own among
+/// them where it is offered (`FieldDef::becomes`); `keeps`: those of them with every value already
+/// written still read; another may leave some "as written before".
 fn field_shown(kind: &template::KindDef, id: &str, f: &template::FieldDef) -> Value {
     let choices: Vec<Value> = f.choices().into_iter().map(|(id, c)| json!({ "id": id, "name": c.name, "removed": c.archived > 0 })).collect();
-    let keeps: Vec<String> = offered_types().filter(|t| file::still_reads(&f.kind, t)).map(|t| t.id().to_string()).collect();
-    json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "unit": f.unit, "shown": kind.shows(id), "health": f.health, "keeps": keeps, "removed": f.removed > 0, "choices": choices })
+    let types: Vec<template::FieldType> = offered_types().filter(|t| f.becomes(t)).collect();
+    let keeps: Vec<&str> = types.iter().filter(|t| file::still_reads(&f.kind, t)).map(template::FieldType::id).collect();
+    let types: Vec<&str> = types.iter().map(template::FieldType::id).collect();
+    json!({ "id": id, "name": f.name, "type": f.kind.id(), "type_words": type_words(f.kind.id()), "unit": f.unit, "shown": kind.shows(id), "health": f.health, "types": types, "keeps": keeps, "removed": f.removed > 0, "choices": choices })
 }
 
 fn templates_of(settings: &template::Settings) -> Value {
@@ -311,7 +314,7 @@ fn templates_of(settings: &template::Settings) -> Value {
         .into_iter()
         .map(|(id, k)| {
             let fields: Vec<Value> = k.fields().into_iter().map(|(id, f)| field_shown(k, id, f)).collect();
-            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "default": default == Some(id.as_str()), "health": k.health, "fields": fields })
+            json!({ "id": id, "name": k.name, "removed": k.archived > 0, "appointments": k.appointments, "default": default == Some(id.as_str()), "health": k.health, "line_chosen": k.line_chosen(), "fields": fields })
         })
         .collect();
     let starts: Vec<Value> = template::starts(tr().language()).into_iter().map(|s| json!({ "id": s.id, "name": s.name, "about": s.about })).collect();
@@ -932,7 +935,7 @@ fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     crate::mail::offer_back(qt, shared, tr().text("clients-said-template", None), move |_, _| {
         let undone = template::undo(&path, &done);
         sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-        undone.err().unwrap_or_default()
+        undone.err().map_or_else(String::new, |why| if why == template::CHANGED_SINCE { tr().text("person-undo-changed", None) } else { why })
     });
     Ok((made, Value::Null))
 }
@@ -1032,7 +1035,12 @@ mod tests {
         assert_eq!(fields.iter().map(|f| f["id"].as_str().unwrap()).collect::<Vec<_>>(), ["time", "what", "skin"]);
         assert_eq!((&fields[0]["unit"], &fields[0]["shown"], &fields[1]["shown"]), (&json!("min"), &json!(true), &json!(false)));
         assert_eq!(fields[2]["choices"], json!([{ "id": "oily", "name": "Oily", "removed": true }, { "id": "calm", "name": "Calm", "removed": false }, { "id": "dry", "name": "Very dry", "removed": false }]));
-        assert_eq!(fields[2]["keeps"], json!(["line", "text", "choice", "choices"]));
+        let types = |f: &Value| (f["types"].clone(), f["keeps"].clone());
+        assert_eq!(types(&fields[2]), (json!(["choice", "choices"]), json!(["choice", "choices"])), "a list stays one");
+        assert_eq!(types(&fields[1]), (json!(["line", "text", "number", "amount", "day"]), json!(["line", "text"])));
+        assert_eq!(types(&fields[0]), (json!(["line", "text", "number"]), json!(["line", "text", "number"])), "minutes are no amount");
+        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" })).is_err());
+        assert_eq!((&now["kinds"][0]["line_chosen"], &now["kinds"][1]["line_chosen"]), (&json!(false), &json!(true)));
         // The health marks: a folder's, which the folders in it say they have by it, a kind's, a field's; each taken off as well.
         act(json!({ "what": "folder", "does": "add", "name": "Consents" }));
         template::add_folder(&path, "Signed", "consents").unwrap();

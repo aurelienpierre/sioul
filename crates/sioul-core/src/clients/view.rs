@@ -592,7 +592,7 @@ pub(super) fn row_line(base: &Base, row: &file::Row, def: Option<&KindDef>, file
         return parts.join(" · ");
     }
     let used: Vec<(&String, &FieldDef)> = def.fields().into_iter().filter(|(_, f)| f.removed == 0).collect();
-    if used.iter().any(|(_, f)| f.shown) {
+    if def.line_chosen() {
         return used.iter().filter(|(_, f)| f.shown).map(|(id, _)| one(id)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
     }
     let (mut short, mut long) = (Vec::new(), None);
@@ -868,8 +868,12 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                 id: id.clone(),
                 name: f.name.clone(),
                 kind: f.kind.id().to_string(),
-                unit: f.unit.clone(),
-                value: held(&value),
+                unit: if f.kind == FieldType::Number || f.kind == FieldType::Amount && f.in_euros() { f.unit.clone() } else { String::new() },
+                value: match &value {
+                    // Of several choices with one that is none: the others, still ticked.
+                    file::Value::AsWrittenBefore(_) if f.kind == FieldType::Choices => serde_json::json!(row.fields[id].as_array().into_iter().flatten().filter_map(toml::Value::as_str).filter(|c| f.choice.contains_key(*c)).collect::<Vec<_>>()),
+                    value => held(value),
+                },
                 words: value_words(base, &value, Some(f), files),
                 says: match &value {
                     file::Value::AsWrittenBefore(_) => base.tr.text("clients-value-as-written", None),
@@ -1323,7 +1327,7 @@ mod tests {
         // Another field saved: this one stays to the letter, whatever its type is now.
         for kind in ["line", "text", "number", "amount", "day", "duration", "choice", "choices", "yes-no"] {
             let settings = of(&format!("type = \"{kind}\"\nretyped = 8"));
-            for value in [toml::Value::from("dry"), toml::Value::from("forty"), toml::Value::from(vec!["dry", "oily"]), toml::Value::from(45), toml::Value::from(true)] {
+            for value in [toml::Value::from("dry"), toml::Value::from("forty winks"), toml::Value::from(vec!["dry", "oily"]), toml::Value::from(45), toml::Value::from(true)] {
                 let row = file::add_row(&door, &marie.id, "visit", "2026-11-04", fields(value.clone()), &choice).unwrap();
                 let seen = form(&settings, &row.id);
                 assert!(!seen.read_only && !seen.fields[1].words.is_empty(), "{kind}: {value} shows and its record can be changed");
@@ -1333,44 +1337,170 @@ mod tests {
                 assert!(!form(&settings, &row.id).read_only, "{kind}: once saved too");
             }
         }
-        // A choice is read by its name in a field of words, one as several, and a list of one as a choice.
-        let read = |kind: &str, value: toml::Value| {
-            let settings = of(&format!("type = \"{kind}\"\nretyped = 8"));
-            file::Row { kind: "visit".into(), fields: fields(value), ..file::Row::default() }.value(settings.kind.get("visit"), "skin")
-        };
-        assert_eq!(read("line", "dry".into()), file::Value::Line("Very dry".into()));
+        // One choice reads as several, and a list of one as a choice; two keep their names.
+        let row = |schema: u32, value: toml::Value| file::Row { kind: "visit".into(), schema, fields: fields(value), ..file::Row::default() };
+        let read = |kind: &str, value: toml::Value| row(1, value).value(of(&format!("type = \"{kind}\"\nretyped = 8")).kind.get("visit"), "skin");
         assert_eq!(read("choices", "dry".into()), file::Value::Choices(vec!["dry".into()]));
         assert_eq!(read("choice", vec!["dry"].into()), file::Value::Choices(vec!["dry".into()]));
         assert_eq!(read("choice", vec!["dry", "oily"].into()), file::Value::AsWrittenBefore("Very dry, Oily".into()));
+        // A choice another device added is a newer template's whatever its field was before, in a list
+        // or alone; its record is read only, so that no tick drops it.
+        for kind in ["type = \"choices\"", "type = \"choices\"\nretyped = 8", "type = \"choice\"\nretyped = 8"] {
+            for value in [toml::Value::from("itchy"), toml::Value::from(vec!["dry", "itchy"])] {
+                for schema in [1, 8, 12] {
+                    assert!(row(schema, value.clone()).read_only(&of(kind)), "{kind}: {value} written at {schema}");
+                }
+            }
+        }
+        // Of several choices beside words that are none, those the list has stay ticked.
+        let odd = file::add_row(&door, &marie.id, "visit", "2026-11-05", fields(vec!["dry", "Not one"].into()), &choice).unwrap();
+        assert_eq!(form(&of("type = \"choices\""), &odd.id).fields[1].value, serde_json::json!(["dry"]));
     }
 
-    /// `file::still_reads` says of two types what reading each value typed in one as the other gives.
+    /// The types a field can become, written by hand: those where no value already written would
+    /// say something else. `keeps`: every one of its values still reads.
+    const BECOMES: [(FieldType, FieldType, bool); 15] = [
+        (FieldType::Line, FieldType::Text, true),
+        (FieldType::Line, FieldType::Number, false),
+        (FieldType::Line, FieldType::Amount, false),
+        (FieldType::Line, FieldType::Day, false),
+        (FieldType::Number, FieldType::Line, true),
+        (FieldType::Number, FieldType::Text, true),
+        (FieldType::Number, FieldType::Amount, false),
+        (FieldType::Amount, FieldType::Line, true),
+        (FieldType::Amount, FieldType::Text, true),
+        (FieldType::Amount, FieldType::Number, true),
+        (FieldType::Day, FieldType::Line, true),
+        (FieldType::Day, FieldType::Text, true),
+        (FieldType::Choice, FieldType::Choices, true),
+        (FieldType::Choices, FieldType::Choice, false),
+        (FieldType::YesNo, FieldType::YesNo, true),
+    ];
+
+    /// A field becomes another type only where its values keep what they say, and the window is told
+    /// whether some may be left as written before.
     #[test]
-    fn a_change_of_type_says_whether_all_still_reads() {
-        let json = |v: &str| serde_json::Value::String(v.into());
-        let samples = |kind: &FieldType| match kind {
-            FieldType::Line | FieldType::Text => vec![json("forty"), json("12.5")],
-            FieldType::Number => vec![json("45"), json("36.6")],
-            FieldType::Amount => vec![json("65"), json("-1.50")],
-            FieldType::Day => vec![json("2026-11-03")],
-            FieldType::Duration => vec![json("1h30")],
-            FieldType::Choice => vec![serde_json::json!(["dry"])],
-            FieldType::Choices => vec![serde_json::json!(["dry"]), serde_json::json!(["dry", "calm"])],
-            _ => vec![serde_json::json!(true), serde_json::json!(false)],
-        };
-        let of = |kind: &FieldType| {
-            let choice = ["dry", "calm"].map(|id| (id.to_string(), crate::clients::template::ChoiceDef { name: id.to_uppercase(), ..Default::default() }));
-            FieldDef { name: "F".into(), kind: kind.clone(), choice: choice.into(), ..FieldDef::default() }
-        };
-        let offered = || FieldType::KNOWN.into_iter().filter(|t| !matches!(t, FieldType::Supply | FieldType::Attachment));
-        for (from, to) in offered().flat_map(|from| offered().map(move |to| (from.clone(), to))) {
-            let def = KindDef { field: [("f".to_string(), of(&to))].into(), ..KindDef::default() };
-            let all = samples(&from).iter().all(|v| {
-                let value = typed(&of(&from), v, "en").unwrap().unwrap();
-                !matches!(file::Row { fields: [("f".to_string(), value)].into(), ..file::Row::default() }.value(Some(&def), "f"), file::Value::AsWrittenBefore(_))
-            });
-            assert_eq!(all, file::still_reads(&from, &to), "{from:?} to {to:?}");
+    fn a_field_changes_type_only_where_its_values_keep_their_meaning() {
+        for (from, to) in FieldType::KNOWN.into_iter().flat_map(|from| FieldType::KNOWN.into_iter().map(move |to| (from.clone(), to))) {
+            let listed = BECOMES.iter().find(|(f, t, _)| *f == from && *t == to);
+            let def = FieldDef { kind: from.clone(), ..FieldDef::default() };
+            assert_eq!(def.becomes(&to), from == to || listed.is_some(), "{from:?} to {to:?}");
+            if let Some((_, _, keeps)) = listed {
+                assert_eq!(file::still_reads(&from, &to), *keeps, "{from:?} to {to:?}");
+            }
         }
+        // A number of minutes is no amount; one of euros is.
+        for (unit, can) in [("min", false), ("$", false), ("€", true), (" EUR ", true)] {
+            for (from, to) in [(FieldType::Number, FieldType::Amount), (FieldType::Amount, FieldType::Number)] {
+                assert_eq!(FieldDef { kind: from, unit: unit.into(), ..FieldDef::default() }.becomes(&to), can, "{unit}");
+            }
+        }
+    }
+
+    /// Each value typed in a field reads, once the field is of each type it can become, as what was
+    /// typed, or as written before; never as another figure.
+    #[test]
+    fn a_value_reads_the_same_after_its_field_changed_type() {
+        use file::Value::{Amount, AsWrittenBefore, Day, Line, Number, Text};
+        let read = |from: FieldType, unit: &str, value: &str, to: FieldType| {
+            let def = |kind: FieldType| FieldDef { name: "F".into(), kind, unit: unit.into(), retyped: 4, ..FieldDef::default() };
+            assert!(def(from.clone()).becomes(&to));
+            let value = typed(&def(from), &serde_json::Value::String(value.into()), "en").unwrap().unwrap();
+            let kind = KindDef { field: [("f".to_string(), def(to))].into(), ..KindDef::default() };
+            file::Row { fields: [("f".to_string(), value)].into(), ..file::Row::default() }.value(Some(&kind), "f")
+        };
+        let number = |value: f64| Number { value, unit: String::new() };
+        let before = |words: &str| AsWrittenBefore(words.to_string());
+        use FieldType as T;
+        assert_eq!(read(T::Number, "min", "45", T::Line), Line("45 min".into()));
+        assert_eq!(read(T::Number, "", "36.6", T::Text), Text("36.6".into()));
+        assert_eq!(read(T::Number, "", "36.6", T::Amount), Amount(crate::money::Money(3660)));
+        assert_eq!(read(T::Number, "", "36.625", T::Amount), before("36.625"), "never rounded");
+        assert_eq!(read(T::Amount, "", "-1.50", T::Number), number(-1.5));
+        assert_eq!(read(T::Amount, "", "65", T::Line), Line("65.00".into()));
+        assert_eq!(read(T::Day, "", "2026-11-03", T::Line), Line("2026-11-03".into()));
+        for (words, said) in [("12.5", Some(12.5)), ("-5", Some(-5.0)), ("65,50", Some(65.5)), ("0", Some(0.0)), ("1,500", None), ("1.500", None), ("007", None), ("1e3", None), ("inf", None), ("45 min", None), ("12345678901234567", None)] {
+            assert_eq!(read(T::Line, "", words, T::Number), said.map_or_else(|| before(words), number), "{words}");
+            assert_eq!(read(T::Line, "", words, T::Amount), said.map_or_else(|| before(words), |n| Amount(crate::money::Money::from_units(n))), "{words}");
+        }
+        assert_eq!(read(T::Line, "", "0.125", T::Number), number(0.125));
+        assert_eq!(read(T::Line, "", "0.125", T::Amount), before("0.125"));
+        assert_eq!(read(T::Line, "", "2026-11-03", T::Day), Day("2026-11-03".parse().unwrap()));
+        assert_eq!(read(T::Line, "", "2026-11-03 put off", T::Day), before("2026-11-03 put off"));
+    }
+
+    /// A field whose type changed before words and lists were kept apart: a word typed is never
+    /// taken for a choice, a choice's id never for a figure, a duration never for an amount.
+    #[test]
+    fn a_field_retyped_before_the_rule_shows_no_other_figure() {
+        use file::Value::{Amount, AsWrittenBefore, Duration, Line, Number};
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |kind: &str, more: &str| {
+            let text = format!(
+                r#"
+                kinds_version = 9
+                [kind.visit]
+                name = "Visit"
+                [kind.visit.field]
+                what = {{ name = "What", type = "line", place = 1 }}
+                [kind.visit.field.fix]
+                name = "Correction"
+                type = "{kind}"
+                {more}
+                choice = {{ "5" = {{ name = "-5" }}, "7" = {{ name = "7" }}, calm = {{ name = "Calm" }} }}
+                "#
+            );
+            Settings::of(&toml::from_str(&text).unwrap())
+        };
+        let read = |kind: &str, schema: u32, value: toml::Value| {
+            let settings = of(kind, "retyped = 8");
+            file::Row { kind: "visit".into(), schema, fields: [("fix".to_string(), value)].into(), ..file::Row::default() }.value(settings.kind.get("visit"), "fix")
+        };
+        // Typed as words since.
+        assert_eq!(read("line", 8, "5".into()), Line("5".into()));
+        assert_eq!(read("line", 9, "calm".into()), Line("calm".into()));
+        // Left from before: the choice, and what is written where it is named otherwise.
+        assert_eq!(read("line", 3, "5".into()), AsWrittenBefore("-5 (5)".into()));
+        assert_eq!(read("line", 3, "calm".into()), Line("Calm".into()));
+        assert_eq!(read("line", 3, "Hedge".into()), Line("Hedge".into()));
+        for kind in ["number", "amount", "day", "yes-no", "duration"] {
+            for schema in [3, 9] {
+                assert_eq!(read(kind, schema, "5".into()), AsWrittenBefore("-5 (5)".into()), "{kind}");
+            }
+        }
+        assert_eq!(read("number", 3, "7".into()), Number { value: 7.0, unit: String::new() });
+        // A duration's minutes.
+        assert_eq!((read("amount", 3, 90.into()), read("number", 3, 90.into()), read("line", 3, 90.into())), (AsWrittenBefore("90".into()), AsWrittenBefore("90".into()), AsWrittenBefore("90".into())));
+        assert_eq!(read("duration", 3, 90.into()), Duration(90));
+        // A number of minutes made an amount.
+        let minutes = of("amount", "retyped = 8\nunit = \"min\"");
+        let value = |v: toml::Value| file::Row { kind: "visit".into(), fields: [("fix".to_string(), v)].into(), ..file::Row::default() }.value(minutes.kind.get("visit"), "fix");
+        assert_eq!((value(90.0.into()), value("90.00".into())), (AsWrittenBefore("90 min".into()), Amount(crate::money::Money(9000))));
+
+        // Another field saved: the one left alone still says so; that one typed again says what is typed.
+        let was = Settings { kinds_version: 3, ..of("choice", "") };
+        let now = of("line", "retyped = 8");
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", [("fix".to_string(), toml::Value::from("5")), ("what".to_string(), "Hedge".into())].into(), &was).unwrap();
+        let save = |field: &str, value: &str| {
+            let change = file::RowChange { fields: vec![(field.into(), Some(value.into()))], ..file::RowChange::default() };
+            file::change_row(&door, &marie.id, "visit", &row.id, &change, &now).unwrap().value(now.kind.get("visit"), "fix")
+        };
+        assert_eq!(save("what", "Path"), AsWrittenBefore("-5 (5)".into()));
+        assert_eq!(save("fix", "5"), Line("5".into()));
+        assert_eq!(save("what", "Hedge"), Line("5".into()));
+        let lasted = file::add_row(&door, &marie.id, "visit", "2026-11-04", [("fix".to_string(), toml::Value::from(90))].into(), &Settings { kinds_version: 3, ..of("duration", "") }).unwrap();
+        let amounts = of("amount", "retyped = 8");
+        let change = file::RowChange { fields: vec![("what".into(), Some("Path".into()))], ..file::RowChange::default() };
+        assert_eq!(file::change_row(&door, &marie.id, "visit", &lasted.id, &change, &amounts).unwrap().value(amounts.kind.get("visit"), "fix"), AsWrittenBefore("90".into()));
+        file::remove_row(&door, &marie.id, "visit", &lasted.id).unwrap();
+        // The search and the export say the same.
+        let clients = record::list(&door).unwrap().items;
+        let found = |words: &str| crate::clients::search::search(&door, &clients, &[], &now, words).unwrap().items.iter().filter(|h| matches!(h.place, crate::clients::search::Place::Row(..))).count();
+        assert_eq!((found("-5"), found("5")), (0, 1));
+        let out = crate::clients::keep::export(&door, &marie.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
+        let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+        assert_eq!(rows["rows"][0]["fields"]["Correction"], "5");
     }
 
     /// What a form holds, as a row keeps it: an amount typed in French, a duration, an emptied

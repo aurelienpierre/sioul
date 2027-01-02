@@ -89,7 +89,7 @@ pub fn search(door: &dyn Door, clients: &[Client], contacts: &[Contact], setting
                     for (field, value) in &row.fields {
                         // A choice by its name, as the row shows it; its id while the list lacks it.
                         let def = settings.kind.get(&row.kind).and_then(|k| k.field.get(field));
-                        let shown = |s: &str| def.and_then(|d| d.choice.get(s)).map_or_else(|| s.to_string(), |c| c.name.clone());
+                        let shown = |s: &str| def.map_or_else(|| s.to_string(), |d| file::kept_words(d, row.schema, s));
                         let text = match value {
                             toml::Value::String(s) => shown(s),
                             toml::Value::Array(a) => a.iter().filter_map(|v| v.as_str()).map(shown).collect::<Vec<_>>().join(", "),

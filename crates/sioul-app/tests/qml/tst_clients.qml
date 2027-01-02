@@ -58,9 +58,12 @@ Item {
         property var settingsNow: ({})
         property var written: []
 
+        // What a field of each type can become (`FieldDef::becomes`).
+        readonly property var can: ({ line: ["line", "number"], number: ["line", "number"], choice: ["choice", "choices"], choices: ["choice", "choices"] })
+
         function field(id, name, type, more) {
             const words = { line: "A line", number: "A number", choice: "One choice", choices: "Several choices", supply: "A supply" }
-            return Object.assign({ id: id, name: name, type: type, type_words: words[type], unit: "", shown: false, keeps: [type].concat(type === "choice" ? ["choices"] : []), removed: false, choices: [] }, more)
+            return Object.assign({ id: id, name: name, type: type, type_words: words[type], unit: "", shown: false, types: mock.can[type] || [type], keeps: [type].concat(type === "choice" ? ["choices"] : []), removed: false, choices: [] }, more)
         }
         function kinds() {
             const skin = mock.field("skin", "How the skin reacted to it", "choices", { choices: [{ id: "oily", name: "Oily", removed: false }, { id: "dry", name: "Dry", removed: true }, { id: "calm", name: "Calm", removed: false }] })
@@ -87,7 +90,7 @@ Item {
             else if (asked.does === "default")
                 kinds.forEach(k => k["default"] = k.id === asked.id)
             else if (asked.does === "type")
-                Object.assign(field, { type: asked.type, keeps: [asked.type] })
+                Object.assign(field, { type: asked.type, types: mock.can[asked.type], keeps: [asked.type] })
             else if (asked.does === "unit" || asked.does === "shown")
                 field[asked.does] = asked.does === "unit" ? asked.unit : asked.on
             else if (asked.what === "choice" && asked.choice)
@@ -791,8 +794,23 @@ Item {
             unit.forceActiveFocus()
             unit.selectAll()
             keyClick("h")
+            compare(all(time, "templateUnitSays").length, 0)
             keyClick(Qt.Key_Return)
+            // What is already written would read in it: said first, and done once confirmed.
+            one(time, "templateUnitSays")
+            compare(mock.calls.length, 0)
+            unit.selectAll()
+            for (const letter of "min")
+                keyClick(letter)
+            keyClick(Qt.Key_Return)
+            compare([all(time, "templateUnitSays").length, mock.calls.length], [0, 0], "its own again: nothing to say")
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Tab)
+            reach(one(time, "templateUnitChange"))
             compare(last(), JSON.stringify({ what: "field", does: "unit", "in": "treatment", id: "time", unit: "h" }))
+            tryVerify(() => all(time, "templateUnitSays").length === 0, 2000)
+            compare(unit.text, "h")
             const shown = one(time, "templateShown")
             verify(shown.checked)
             reach(shown)
@@ -804,6 +822,29 @@ Item {
             reach(shown)
             tryCompare(shown, "checked", false)
             compare(all(settingsOf(0), "templateUnit").length, 0, "a unit is a number's")
+        }
+
+        // A number that has no unit yet takes one at once: nothing reads otherwise.
+        function test_a_first_unit_asks_nothing() {
+            mock.made.kinds[0].fields[1].unit = ""
+            templates()
+            const unit = one(settingsOf(1), "templateUnit")
+            unit.forceActiveFocus()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            compare([mock.calls.length, mock.calls[0].args.unit], [1, "h"])
+        }
+
+        // While no field is chosen for the record's line, the panel says what shows instead.
+        function test_a_line_nobody_chose_is_said() {
+            mock.made.kinds[0].line_chosen = false
+            templates()
+            compare(one(settingsOf(1), "templateLineSays").text, "clients-field-none-shown")
+            const made = JSON.parse(JSON.stringify(mock.made))
+            made.kinds[0].line_chosen = true
+            mock.made = made
+            mock.clientsChanged()
+            tryVerify(() => all(overlay(), "templateLineSays").length === 0, 2000)
         }
 
         function test_a_type_that_leaves_values_is_said_first() {
@@ -840,12 +881,14 @@ Item {
             keyClick(Qt.Key_Down)
             compare(last(), JSON.stringify({ what: "field", does: "type", "in": "treatment", id: "skin", type: "choices" }))
         }
-        // A type not offered here is shown as it is, and stays until another is chosen.
+        // A type not offered here is shown as it is; each field is offered only what it can become.
         function test_a_type_not_offered_is_shown() {
             templates()
             const used = one(settingsOf(3), "templateType")
-            compare([used.currentText, used.count, mock.calls.length], ["A supply", 5, 0])
-            compare(one(settingsOf(0), "templateType").count, 4, "and offered to no other")
+            compare([used.currentText, used.count, used.enabled, mock.calls.length], ["A supply", 1, false, 0], "with nothing it can become")
+            // A line can become a number, never a list.
+            const line = one(settingsOf(0), "templateType")
+            compare([line.count, line.enabled, line.textAt(0), line.textAt(1)], [2, true, "A line", "A number"])
         }
 
         // By the keyboard alone: moved twice, the button keeps the keyboard, then hands it on at the end.
@@ -930,8 +973,14 @@ Item {
             box.forceActiveFocus()
             keyClick(Qt.Key_Up)
             one(skin, "templateTypeSays")
+            const unit = one(rows()[1], "templateUnit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            one(rows()[1], "templateUnitChange")
             wait(60)
-            for (const name of ["templateName", "templateRemove", "templateMore", "templateType", "templateUnit", "templateTypeSays", "templateRetype", "templateShown", "templateUp", "templateDown", "templateDefault", "templateAppointments", "templateHealth", "templateAdd"]) {
+            for (const name of ["templateName", "templateRemove", "templateMore", "templateType", "templateUnit", "templateTypeSays", "templateRetype", "templateUnitSays", "templateUnitChange", "templateShown", "templateUp", "templateDown", "templateDefault", "templateAppointments", "templateHealth", "templateAdd"]) {
                 for (const item of all(overlay(), name)) {
                     const from = item.mapToItem(null, 0, 0).x
                     verify(from >= 0 && from + item.width <= 412.5, name + " from " + from + " to " + (from + item.width))

@@ -134,6 +134,12 @@ impl KindDef {
         let Some(def) = self.field.get(field).filter(|f| f.removed == 0) else { return false };
         self.line_words().map_or(def.shown, |line| line.contains(&mark(field)))
     }
+
+    /// Whether the person's settings say what a row's line is made of; else
+    /// its first filled fields show (`view::row_line`).
+    pub fn line_chosen(&self) -> bool {
+        self.line_words().is_some() || self.field.values().any(|f| f.removed == 0 && f.shown)
+    }
 }
 
 /// A field in the words of a line: "{price}".
@@ -171,6 +177,26 @@ impl FieldDef {
         let mut out: Vec<_> = self.choice.iter().collect();
         out.sort_by(|a, b| a.1.place.cmp(&b.1.place).then(a.0.cmp(b.0)));
         out
+    }
+
+    /// Whether the field can become one of type `to`: only where no value
+    /// already written would say something else by it. Words never become a
+    /// list, nor a list words (a choice's id and a word typed are written
+    /// alike), a duration stays one (its minutes would read as units), and a
+    /// number of something else than euros never becomes an amount.
+    pub fn becomes(&self, to: &FieldType) -> bool {
+        use FieldType::{Amount, Choice, Choices, Day, Line, Number, Text};
+        match (&self.kind, to) {
+            (from, to) if from == to => true,
+            (Line, Text | Number | Amount | Day) | (Number | Amount | Day, Line | Text) | (Choice, Choices) | (Choices, Choice) => true,
+            (Number, Amount) | (Amount, Number) => self.in_euros(),
+            _ => false,
+        }
+    }
+
+    /// Whether its figures may be euros, as every amount is: no other unit is set.
+    pub(super) fn in_euros(&self) -> bool {
+        matches!(self.unit.trim().to_lowercase().as_str(), "" | "€" | "eur" | "euro" | "euros")
     }
 
     /// A choice's id by its name; any other text as it is.
@@ -258,30 +284,31 @@ pub(crate) fn lenient_map<'de, D: serde::Deserializer<'de>, T: serde::de::Deseri
 // ---------------------------------------------------------------- evolutions
 
 use std::path::Path;
-use toml_edit::{DocumentMut, Item, Table};
+use toml_edit::{DocumentMut, Item, Table, TableLike};
 
 /// What an evolution of a template changed: the id it made or changed, and
-/// the part as it was before, to undo it (`undo`).
+/// each key it wrote, to undo it (`undo`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Evolved {
     pub id: String,
     /// `"folder.<id>"`, or `"kind.<id>"` (a field or a choice changes its kind).
     pub part: String,
-    /// The part's text before (None: it was not there, or `keys` alone changed).
-    pub before: Option<String>,
-    /// The keys changed beside the part, or alone when `before` is None (a
-    /// place moved): each is put back by itself, never the part it is in.
+    /// The keys it changed, each put back by itself: never the folder or the kind they are in.
     pub keys: Vec<KeyWas>,
 }
 
-/// A key an evolution changed: where it is under `[clients]`, its value
-/// before and after, as TOML (None: no such key).
+/// A key an evolution changed: where it is under `[clients]`, what it held
+/// before and after, as TOML (None: no such key). A folder, a kind, a field
+/// or a choice added is one key, whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyWas {
     pub at: Vec<String>,
     pub before: Option<String>,
     pub after: Option<String>,
 }
+
+/// Why an Undo puts nothing back: every key it would is no longer as the change left it.
+pub const CHANGED_SINCE: &str = "it was changed since: nothing was put back";
 
 /// An id made of a name, free among `taken`: "Acte de soin" → "acte-de-soin".
 pub fn id_from(name: &str, fallback: &str, taken: &dyn Fn(&str) -> bool) -> String {
@@ -296,55 +323,128 @@ pub fn id_from(name: &str, fallback: &str, taken: &dyn Fn(&str) -> bool) -> Stri
     (2..).map(|n| format!("{base}-{n}")).find(|id| !taken(id)).expect("an id is free")
 }
 
-/// `[clients]` of the configuration at `path`, changed by `change` under the
-/// file's lock and written in place, comments kept.
-fn edit(path: &Path, change: impl FnOnce(&mut Table) -> Result<Evolved, String>) -> Result<Evolved, String> {
-    edit_when(path, |clients| change(clients).map(Some))?.ok_or_else(|| "nothing changed".to_string())
-}
-
-/// `edit`, nothing written when `change` finds nothing to change (None).
-fn edit_when(path: &Path, change: impl FnOnce(&mut Table) -> Result<Option<Evolved>, String>) -> Result<Option<Evolved>, String> {
-    crate::filelock::with_lock(path, || {
-        let mut doc = crate::config::read_document(path)?;
-        let clients = sub(doc.as_table_mut(), "clients");
-        let evolved = change(clients)?;
-        if evolved.is_some() {
-            crate::config::write_document(path, &doc)?;
-        }
-        Ok(evolved)
+/// The folders or the kinds (`which`: "folder", "kind") of the configuration
+/// at `path` changed by `change`, which is given their table and their new
+/// version and returns the id it made or changed and the part it is in.
+/// Under the file's lock, written in place, comments kept; nothing written
+/// where nothing changed.
+fn edit(path: &Path, which: &str, change: impl FnOnce(&mut dyn TableLike, u32) -> Result<(String, String), String>) -> Result<Evolved, String> {
+    with_clients(path, |clients| {
+        let before = clients.get(which).cloned();
+        let version = bump(clients, version_key(which));
+        let (id, part) = change(sub(clients, which)?, version)?;
+        let mut keys = Vec::new();
+        differs(&mut vec![which.to_string()], before.as_ref(), clients.get(which), &mut keys);
+        let wrote = !keys.is_empty();
+        Ok((Evolved { id, part: format!("{which}.{part}"), keys }, wrote))
     })
 }
 
-/// The key at `at` under `clients` set to `value` (None: taken out), when
-/// its table is there and it says something else. What it was.
-fn put(clients: &mut Table, at: &[&str], value: Option<toml_edit::Value>) -> Option<KeyWas> {
-    let (key, tables) = at.split_last()?;
-    let mut table = clients;
-    for name in tables {
-        table = table.get_mut(name)?.as_table_mut()?;
-    }
-    let text = |v: &toml_edit::Value| v.clone().decorated("", "").to_string();
-    let before = table.get(key).and_then(Item::as_value).map(text);
-    let after = value.as_ref().map(text);
-    if before == after {
-        return None;
-    }
-    match value {
-        Some(value) => {
-            table.insert(key, Item::Value(value));
+/// `[clients]` of the configuration at `path` changed under the file's lock,
+/// written when `change` says so.
+fn with_clients<T>(path: &Path, change: impl FnOnce(&mut dyn TableLike) -> Result<(T, bool), String>) -> Result<T, String> {
+    crate::filelock::with_lock(path, || {
+        let mut doc = crate::config::read_document(path)?;
+        let (out, wrote) = change(sub(doc.as_table_mut(), "clients")?)?;
+        if wrote {
+            crate::config::write_document(path, &doc)?;
         }
-        None => {
-            table.remove(key);
-        }
-    }
-    Some(KeyWas { at: at.iter().map(|s| s.to_string()).collect(), before, after })
+        Ok(out)
+    })
 }
 
-/// `[clients]` as the view reads it, from the table being changed.
-fn read(clients: &Table) -> Settings {
+/// The version raised at each change of the folders or of the kinds.
+fn version_key(which: &str) -> &'static str {
+    if which == "folder" { "folders_version" } else { "kinds_version" }
+}
+
+/// Whether `at` is a table of parts keyed by their ids (`kind`,
+/// `kind.<id>.field`, `kind.<id>.field.<id>.choice`), never a part itself.
+fn holds_parts(at: &[String]) -> bool {
+    at.len() % 2 == 1 && matches!(at.last().map(String::as_str), Some("folder" | "kind" | "field" | "choice"))
+}
+
+/// The keys that differ between two items at `at`, into `out`: a part there
+/// on one side alone is one key, whole.
+fn differs(at: &mut Vec<String>, before: Option<&Item>, after: Option<&Item>, out: &mut Vec<KeyWas>) {
+    let tables = (before.and_then(Item::as_table_like), after.and_then(Item::as_table_like));
+    let inside = match tables {
+        (Some(_), Some(_)) => true,
+        (Some(_), None) => after.is_none() && holds_parts(at),
+        (None, Some(_)) => before.is_none() && holds_parts(at),
+        (None, None) => false,
+    };
+    if inside {
+        let keys: std::collections::BTreeSet<String> = [tables.0, tables.1].into_iter().flatten().flat_map(|t| t.iter().map(|(k, _)| k.to_string())).collect();
+        for key in keys {
+            at.push(key.clone());
+            differs(at, tables.0.and_then(|t| t.get(&key)), tables.1.and_then(|t| t.get(&key)), out);
+            at.pop();
+        }
+        return;
+    }
+    let (before, after) = (before.map(written), after.map(written));
+    if !same(before.as_deref(), after.as_deref()) {
+        out.push(KeyWas { at: at.clone(), before, after });
+    }
+}
+
+/// An item as TOML, under the key `x`.
+fn written(item: &Item) -> String {
     let mut doc = DocumentMut::new();
-    doc.insert("clients", Item::Table(clients.clone()));
-    toml::from_str::<toml::Value>(&doc.to_string()).ok().and_then(|v| v.get("clients").map(Settings::of)).unwrap_or_default()
+    doc.insert("x", item.clone());
+    doc.to_string()
+}
+
+/// Whether two items as `written` say the same, however they are laid out; a
+/// table with nothing in it says nothing.
+fn same(a: Option<&str>, b: Option<&str>) -> bool {
+    fn bare(value: toml::Value) -> Option<toml::Value> {
+        match value {
+            toml::Value::Table(t) => Some(t.into_iter().filter_map(|(k, v)| Some((k, bare(v)?))).collect::<toml::Table>()).filter(|t| !t.is_empty()).map(toml::Value::Table),
+            other => Some(other),
+        }
+    }
+    let read = |text: Option<&str>| text.map(|t| toml::from_str::<toml::Table>(t).ok().and_then(|t| bare(toml::Value::Table(t))));
+    read(a) == read(b)
+}
+
+/// The key at `at` under `table` (`at[..from]` led there) set to `value`, or
+/// taken out (None). False when what it is in is no longer there.
+fn put(table: &mut dyn TableLike, at: &[String], from: usize, value: Option<Item>) -> Result<bool, String> {
+    let key = &at[from];
+    if from + 1 == at.len() {
+        match value {
+            Some(value) => table.insert(key, value),
+            None => table.remove(key),
+        };
+        return Ok(true);
+    }
+    if value.is_some() && !table.contains_key(key) && holds_parts(&at[..=from]) {
+        sub(table, key)?;
+    }
+    match table.get_mut(key).and_then(Item::as_table_like_mut) {
+        Some(inner) => put(inner, at, from + 1, value),
+        None => Ok(false),
+    }
+}
+
+/// The key at `at` under `table`, as `written`; None when it is not there.
+fn value_at(table: &dyn TableLike, at: &[String]) -> Option<String> {
+    let (first, rest) = at.split_first()?;
+    let item = table.get(first)?;
+    if rest.is_empty() { Some(written(item)) } else { value_at(item.as_table_like()?, rest) }
+}
+
+/// The folders or the kinds as the view reads them, from their table being changed.
+fn read(which: &str, parts: &dyn TableLike) -> Settings {
+    let mut table = Table::new();
+    for (id, part) in parts.iter() {
+        table.insert(id, part.clone());
+    }
+    let mut doc = DocumentMut::new();
+    doc.insert(which, Item::Table(table));
+    toml::from_str::<toml::Value>(&doc.to_string()).map(|v| Settings::of(&v)).unwrap_or_default()
 }
 
 /// The places of `ids` (in the order shown, each with its place) once `id`
@@ -362,37 +462,30 @@ fn moved(ids: &[(String, u32)], id: &str, up: bool) -> Result<Option<Vec<(String
     Ok(Some(order.into_iter().zip(places).filter(|((_, was), place)| was != place).map(|((i, _), place)| (i.clone(), place)).collect()))
 }
 
-/// The table `key` of `parent`, made (implicit) when absent.
-fn sub<'a>(parent: &'a mut Table, key: &str) -> &'a mut Table {
-    if !parent.get(key).is_some_and(Item::is_table) {
+/// The table `key` of `parent`, as a table of its own or written inline;
+/// made (implicit) when absent. Anything else there is refused, never written over.
+fn sub<'a>(parent: &'a mut dyn TableLike, key: &str) -> Result<&'a mut dyn TableLike, String> {
+    if parent.get(key).is_none_or(Item::is_none) {
         let mut t = Table::new();
         t.set_implicit(true);
         parent.insert(key, Item::Table(t));
     }
-    parent.get_mut(key).and_then(Item::as_table_mut).expect("a table")
+    parent.get_mut(key).and_then(Item::as_table_like_mut).ok_or_else(|| format!("{key} is no table in the configuration"))
 }
 
 /// The version `key` raised by one; the new one.
-fn bump(clients: &mut Table, key: &str) -> u32 {
+fn bump(clients: &mut dyn TableLike, key: &str) -> u32 {
     let now = clients.get(key).and_then(Item::as_integer).unwrap_or(0).max(0) as u32 + 1;
     clients.insert(key, toml_edit::value(i64::from(now)));
     now
 }
 
-/// A part's text, to put back.
-fn snapshot(table: &Table, id: &str) -> Option<String> {
-    let item = table.get(id)?;
-    let mut doc = DocumentMut::new();
-    doc.insert("x", item.clone());
-    Some(doc.to_string())
+fn largest_place(table: &dyn TableLike) -> i64 {
+    table.iter().filter_map(|(_, v)| v.as_table_like()?.get("place")?.as_integer()).max().unwrap_or(0)
 }
 
-fn largest_place(table: &Table) -> i64 {
-    table.iter().filter_map(|(_, v)| v.as_table()?.get("place")?.as_integer()).max().unwrap_or(0)
-}
-
-fn table_mut<'a>(parent: &'a mut Table, id: &str, what: &str) -> Result<&'a mut Table, String> {
-    parent.get_mut(id).and_then(Item::as_table_mut).ok_or_else(|| format!("no such {what}: {id}"))
+fn table_mut<'a>(parent: &'a mut dyn TableLike, id: &str, what: &str) -> Result<&'a mut dyn TableLike, String> {
+    parent.get_mut(id).and_then(Item::as_table_like_mut).ok_or_else(|| format!("no such {what}: {id}"))
 }
 
 fn kind_of_known(kind: &str) -> Result<FieldType, String> {
@@ -410,10 +503,8 @@ fn clean(name: &str) -> Result<String, String> {
 /// A folder added to the tree (a top folder, or under one): it appears in every file, empty.
 pub fn add_folder(path: &Path, name: &str, parent: &str) -> Result<Evolved, String> {
     let name = clean(name)?;
-    edit(path, |clients| {
-        let version = bump(clients, "folders_version");
-        let folders = sub(clients, "folder");
-        if !parent.is_empty() && !folders.get(parent).and_then(Item::as_table).is_some_and(|t| t.get("parent").and_then(Item::as_str).unwrap_or("").is_empty()) {
+    edit(path, "folder", |folders, _| {
+        if !parent.is_empty() && !folders.get(parent).and_then(Item::as_table_like).is_some_and(|t| t.get("parent").and_then(Item::as_str).unwrap_or("").is_empty()) {
             return Err("a folder goes under a top folder".into());
         }
         let id = id_from(&name, "folder", &|id| folders.contains_key(id));
@@ -423,9 +514,8 @@ pub fn add_folder(path: &Path, name: &str, parent: &str) -> Result<Evolved, Stri
             t.insert("parent", toml_edit::value(parent));
         }
         t.insert("place", toml_edit::value(largest_place(folders) + 1));
-        let _ = version;
         folders.insert(&id, Item::Table(t));
-        Ok(Evolved { part: format!("folder.{id}"), id, before: None, keys: Vec::new() })
+        Ok((id.clone(), id))
     })
 }
 
@@ -463,40 +553,29 @@ pub fn mark_folder(path: &Path, id: &str, health: bool) -> Result<Evolved, Strin
     })
 }
 
-fn change_folder(path: &Path, id: &str, change: impl FnOnce(&mut Table, u32)) -> Result<Evolved, String> {
-    edit(path, |clients| {
-        let version = bump(clients, "folders_version");
-        let folders = sub(clients, "folder");
-        let before = snapshot(folders, id);
+fn change_folder(path: &Path, id: &str, change: impl FnOnce(&mut dyn TableLike, u32)) -> Result<Evolved, String> {
+    edit(path, "folder", |folders, version| {
         change(table_mut(folders, id, "folder")?, version);
-        Ok(Evolved { id: id.to_string(), part: format!("folder.{id}"), before, keys: Vec::new() })
+        Ok((id.to_string(), id.to_string()))
     })
 }
 
 /// A kind of record added, with no field yet.
 pub fn add_kind(path: &Path, name: &str) -> Result<Evolved, String> {
     let name = clean(name)?;
-    edit(path, |clients| {
-        let version = bump(clients, "kinds_version");
-        let kinds = sub(clients, "kind");
+    edit(path, "kind", |kinds, version| {
         let id = id_from(&name, "kind", &|id| kinds.contains_key(id));
         let mut t = Table::new();
         t.insert("name", toml_edit::value(name.as_str()));
         t.insert("place", toml_edit::value(largest_place(kinds) + 1));
         t.insert("since", toml_edit::value(i64::from(version)));
         kinds.insert(&id, Item::Table(t));
-        Ok(Evolved { part: format!("kind.{id}"), id, before: None, keys: Vec::new() })
+        Ok((id.clone(), id))
     })
 }
 
-fn change_kind(path: &Path, kind: &str, change: impl FnOnce(&mut Table, u32) -> Result<String, String>) -> Result<Evolved, String> {
-    edit(path, |clients| {
-        let version = bump(clients, "kinds_version");
-        let kinds = sub(clients, "kind");
-        let before = snapshot(kinds, kind);
-        let id = change(table_mut(kinds, kind, "kind")?, version)?;
-        Ok(Evolved { id, part: format!("kind.{kind}"), before, keys: Vec::new() })
-    })
+fn change_kind(path: &Path, kind: &str, change: impl FnOnce(&mut dyn TableLike, u32) -> Result<String, String>) -> Result<Evolved, String> {
+    edit(path, "kind", |kinds, version| Ok((change(table_mut(kinds, kind, "kind")?, version)?, kind.to_string())))
 }
 
 pub fn rename_kind(path: &Path, kind: &str, name: &str) -> Result<Evolved, String> {
@@ -536,10 +615,7 @@ pub struct KindChange {
 
 /// A kind's settings, in one write: made the default, the others lose it there too.
 pub fn set_kind(path: &Path, kind: &str, change: &KindChange) -> Result<Evolved, String> {
-    edit(path, |clients| {
-        bump(clients, "kinds_version");
-        let kinds = sub(clients, "kind");
-        let before = snapshot(kinds, kind);
+    edit(path, "kind", |kinds, _| {
         let t = table_mut(kinds, kind, "kind")?;
         for (key, on) in [("health", change.health), ("appointments", change.appointments), ("default", change.default)] {
             flag(t, key, on);
@@ -550,17 +626,19 @@ pub fn set_kind(path: &Path, kind: &str, change: &KindChange) -> Result<Evolved,
         if let Some(place) = change.place {
             t.insert("place", toml_edit::value(i64::from(place)));
         }
-        let mut keys = Vec::new();
         if change.default == Some(true) {
-            let others: Vec<String> = kinds.iter().map(|(id, _)| id.to_string()).filter(|id| id != kind).collect();
-            keys = others.iter().filter_map(|id| put(clients, &["kind", id, "default"], None)).collect();
+            for (_, other) in kinds.iter_mut().filter(|(id, _)| id.get() != kind) {
+                if let Some(other) = other.as_table_like_mut() {
+                    other.remove("default");
+                }
+            }
         }
-        Ok(Evolved { id: kind.to_string(), part: format!("kind.{kind}"), before, keys })
+        Ok((kind.to_string(), kind.to_string()))
     })
 }
 
 /// A yes written, a no taken out, None left as it is.
-fn flag(t: &mut Table, key: &str, on: Option<bool>) {
+fn flag(t: &mut dyn TableLike, key: &str, on: Option<bool>) {
     match on {
         Some(true) => {
             t.insert(key, toml_edit::value(true));
@@ -578,26 +656,32 @@ fn flag(t: &mut Table, key: &str, on: Option<bool>) {
 /// both moves, and two places made equal so are told apart by the ids, alike
 /// on both, until the next move numbers them again.
 pub fn move_kind(path: &Path, kind: &str, up: bool) -> Result<Option<Evolved>, String> {
-    edit_when(path, |clients| {
-        let ids: Vec<(String, u32)> = read(clients).kinds().into_iter().map(|(id, k)| (id.clone(), k.place)).collect();
-        let Some(places) = moved(&ids, kind, up)? else { return Ok(None) };
-        bump(clients, "kinds_version");
-        let keys = places.iter().filter_map(|(id, place)| put(clients, &["kind", id, "place"], Some(i64::from(*place).into()))).collect();
-        Ok(Some(Evolved { id: kind.to_string(), part: format!("kind.{kind}"), before: None, keys }))
-    })
+    let done = edit(path, "kind", |kinds, _| {
+        let ids: Vec<(String, u32)> = read("kind", kinds).kinds().into_iter().map(|(id, k)| (id.clone(), k.place)).collect();
+        place_moved(kinds, &ids, kind, up)?;
+        Ok((kind.to_string(), kind.to_string()))
+    })?;
+    Ok((!done.keys.is_empty()).then_some(done))
 }
 
 /// A field moved by one among its kind's, as `move_kind`.
 pub fn move_field(path: &Path, kind: &str, field: &str, up: bool) -> Result<Option<Evolved>, String> {
-    edit_when(path, |clients| {
-        let settings = read(clients);
+    let done = edit(path, "kind", |kinds, _| {
+        let settings = read("kind", kinds);
         let def = settings.kind.get(kind).ok_or_else(|| format!("no such kind: {kind}"))?;
         let ids: Vec<(String, u32)> = def.fields().into_iter().map(|(id, f)| (id.clone(), f.place)).collect();
-        let Some(places) = moved(&ids, field, up)? else { return Ok(None) };
-        bump(clients, "kinds_version");
-        let keys = places.iter().filter_map(|(id, place)| put(clients, &["kind", kind, "field", id, "place"], Some(i64::from(*place).into()))).collect();
-        Ok(Some(Evolved { id: field.to_string(), part: format!("kind.{kind}"), before: None, keys }))
-    })
+        place_moved(sub(table_mut(kinds, kind, "kind")?, "field")?, &ids, field, up)?;
+        Ok((field.to_string(), kind.to_string()))
+    })?;
+    Ok((!done.keys.is_empty()).then_some(done))
+}
+
+/// The places `moved` changes among `ids`, written in `parts`.
+fn place_moved(parts: &mut dyn TableLike, ids: &[(String, u32)], id: &str, up: bool) -> Result<(), String> {
+    for (id, place) in moved(ids, id, up)?.into_iter().flatten() {
+        table_mut(parts, &id, "part")?.insert("place", toml_edit::value(i64::from(place)));
+    }
+    Ok(())
 }
 
 /// A field added to a kind: rows written before show it empty; **no
@@ -606,7 +690,7 @@ pub fn add_field(path: &Path, kind: &str, name: &str, field_type: &str) -> Resul
     let name = clean(name)?;
     let field_type = kind_of_known(field_type)?;
     change_kind(path, kind, |t, version| {
-        let fields = sub(t, "field");
+        let fields = sub(t, "field")?;
         let id = id_from(&name, "field", &|id| fields.contains_key(id));
         let mut f = Table::new();
         f.insert("name", toml_edit::value(name.as_str()));
@@ -618,9 +702,9 @@ pub fn add_field(path: &Path, kind: &str, name: &str, field_type: &str) -> Resul
     })
 }
 
-fn change_field(path: &Path, kind: &str, field: &str, change: impl FnOnce(&mut Table, u32) -> Result<(), String>) -> Result<Evolved, String> {
+fn change_field(path: &Path, kind: &str, field: &str, change: impl FnOnce(&mut dyn TableLike, u32) -> Result<(), String>) -> Result<Evolved, String> {
     change_kind(path, kind, |t, version| {
-        let fields = sub(t, "field");
+        let fields = sub(t, "field")?;
         change(table_mut(fields, field, "field")?, version)?;
         Ok(field.to_string())
     })
@@ -635,14 +719,28 @@ pub fn rename_field(path: &Path, kind: &str, field: &str, name: &str) -> Result<
     })
 }
 
-/// A field's type changed: values that no longer fit are kept as written
-/// and read "as written before" (`file::Value::AsWrittenBefore`).
+/// A field's type changed, where every value keeps what it says
+/// (`FieldDef::becomes`), else refused. What the new type can't read (words
+/// that are no number) is kept as written and reads "as written before"
+/// (`file::Value::AsWrittenBefore`). An amount made a number keeps its euros as its unit.
 pub fn retype_field(path: &Path, kind: &str, field: &str, field_type: &str) -> Result<Evolved, String> {
-    let field_type = kind_of_known(field_type)?;
-    change_field(path, kind, field, |t, version| {
-        t.insert("type", toml_edit::value(field_type.id()));
-        t.insert("retyped", toml_edit::value(i64::from(version)));
-        Ok(())
+    let to = kind_of_known(field_type)?;
+    edit(path, "kind", |kinds, version| {
+        let settings = read("kind", kinds);
+        let was = settings.kind.get(kind).ok_or_else(|| format!("no such kind: {kind}"))?.field.get(field).ok_or_else(|| format!("no such field: {field}"))?;
+        if !was.becomes(&to) {
+            let unit = if was.in_euros() { String::new() } else { format!(" in {}", was.unit.trim()) };
+            return Err(format!("a field of type {}{unit} can't become one of type {}: what is already written would say something else. Add a new field instead.", was.kind.id(), to.id()));
+        }
+        let t = table_mut(sub(table_mut(kinds, kind, "kind")?, "field")?, field, "field")?;
+        if was.kind != to {
+            t.insert("type", toml_edit::value(to.id()));
+            t.insert("retyped", toml_edit::value(i64::from(version)));
+            if was.kind == FieldType::Amount && to == FieldType::Number {
+                t.insert("unit", toml_edit::value("€"));
+            }
+        }
+        Ok((field.to_string(), kind.to_string()))
     })
 }
 
@@ -673,8 +771,9 @@ pub struct FieldChange {
 /// A field's settings. `shown` follows the kind's own words for a line, when
 /// it has some: the field is named at their end, or taken out of them.
 pub fn set_field(path: &Path, kind: &str, field: &str, change: &FieldChange) -> Result<Evolved, String> {
-    change_kind(path, kind, |k, _| {
-        let t = table_mut(sub(k, "field"), field, "field")?;
+    edit(path, "kind", |kinds, _| {
+        let k = table_mut(kinds, kind, "kind")?;
+        let t = table_mut(sub(k, "field")?, field, "field")?;
         flag(t, "health", change.health);
         flag(t, "shown", change.shown);
         if let Some(unit) = &change.unit {
@@ -686,20 +785,16 @@ pub fn set_field(path: &Path, kind: &str, field: &str, change: &FieldChange) -> 
         if let Some(shown) = change.shown
             && k.get("line").and_then(Item::as_str).is_some_and(|l| !l.trim().is_empty())
         {
-            let mut doc = DocumentMut::new();
-            doc.insert("x", Item::Table(k.clone()));
-            let def: Option<KindDef> = toml::from_str::<toml::Value>(&doc.to_string()).ok().and_then(|v| v.get("x")?.clone().try_into().ok());
-            match def.as_ref().and_then(|d| Some(line_with(d.line_words()?, field, shown))) {
-                Some(line) if !line.is_empty() => {
-                    k.insert("line", toml_edit::value(line));
-                }
+            let settings = read("kind", kinds);
+            let line = settings.kind.get(kind).and_then(|d| Some(line_with(d.line_words()?, field, shown))).filter(|line| !line.is_empty());
+            let k = table_mut(kinds, kind, "kind")?;
+            match line {
+                Some(line) => k.insert("line", toml_edit::value(line)),
                 // Words that say nothing any more: what is marked `shown` alone speaks.
-                _ => {
-                    k.remove("line");
-                }
-            }
+                None => k.remove("line"),
+            };
         }
-        Ok(field.to_string())
+        Ok((field.to_string(), kind.to_string()))
     })
 }
 
@@ -725,7 +820,7 @@ pub fn add_choice(path: &Path, kind: &str, field: &str, name: &str) -> Result<Ev
     let name = clean(name)?;
     let mut made = String::new();
     let evolved = change_field(path, kind, field, |t, _| {
-        let choices = sub(t, "choice");
+        let choices = sub(t, "choice")?;
         let id = id_from(&name, "choice", &|id| choices.contains_key(id));
         let mut c = Table::new();
         c.insert("name", toml_edit::value(name.as_str()));
@@ -740,7 +835,7 @@ pub fn add_choice(path: &Path, kind: &str, field: &str, name: &str) -> Result<Ev
 pub fn rename_choice(path: &Path, kind: &str, field: &str, choice: &str, name: &str) -> Result<Evolved, String> {
     let name = clean(name)?;
     change_field(path, kind, field, |t, _| {
-        table_mut(sub(t, "choice"), choice, "choice")?.insert("name", toml_edit::value(name.as_str()));
+        table_mut(sub(t, "choice")?, choice, "choice")?.insert("name", toml_edit::value(name.as_str()));
         Ok(())
     })
 }
@@ -748,14 +843,14 @@ pub fn rename_choice(path: &Path, kind: &str, field: &str, choice: &str, name: &
 /// A choice archived: rows that hold it keep it, shown; it is no longer offered.
 pub fn archive_choice(path: &Path, kind: &str, field: &str, choice: &str) -> Result<Evolved, String> {
     change_field(path, kind, field, |t, version| {
-        table_mut(sub(t, "choice"), choice, "choice")?.insert("archived", toml_edit::value(i64::from(version)));
+        table_mut(sub(t, "choice")?, choice, "choice")?.insert("archived", toml_edit::value(i64::from(version)));
         Ok(())
     })
 }
 
 pub fn bring_back_choice(path: &Path, kind: &str, field: &str, choice: &str) -> Result<Evolved, String> {
     change_field(path, kind, field, |t, _| {
-        table_mut(sub(t, "choice"), choice, "choice")?.remove("archived");
+        table_mut(sub(t, "choice")?, choice, "choice")?.remove("archived");
         Ok(())
     })
 }
@@ -765,12 +860,12 @@ pub fn bring_back_choice(path: &Path, kind: &str, field: &str, choice: &str) -> 
 /// The supplies' fields (`[supplies.field.<id>]`), the clients' records'
 /// field types reused (docs/supplies.md, "Fields"), under the configuration's
 /// lock, `fields_version` raised at each change; a removal is a version.
-fn change_supplies_fields(path: &Path, change: impl FnOnce(&mut Table, u32) -> Result<String, String>) -> Result<String, String> {
+fn change_supplies_fields(path: &Path, change: impl FnOnce(&mut dyn TableLike, u32) -> Result<String, String>) -> Result<String, String> {
     crate::filelock::with_lock(path, || {
         let mut doc = crate::config::read_document(path)?;
-        let supplies = sub(doc.as_table_mut(), "supplies");
+        let supplies = sub(doc.as_table_mut(), "supplies")?;
         let version = bump(supplies, "fields_version");
-        let fields = sub(supplies, "field");
+        let fields = sub(supplies, "field")?;
         let id = change(fields, version)?;
         crate::config::write_document(path, &doc)?;
         Ok(id)
@@ -822,7 +917,7 @@ pub fn remove_supply_field(path: &Path, field: &str, removed: bool) -> Result<St
 pub fn add_supply_choice(path: &Path, field: &str, name: &str) -> Result<String, String> {
     let name = clean(name)?;
     change_supplies_fields(path, |fields, _| {
-        let choices = sub(table_mut(fields, field, "field")?, "choice");
+        let choices = sub(table_mut(fields, field, "field")?, "choice")?;
         let id = id_from(&name, "choice", &|id| choices.contains_key(id));
         let mut c = Table::new();
         c.insert("name", toml_edit::value(name.as_str()));
@@ -832,54 +927,34 @@ pub fn add_supply_choice(path: &Path, field: &str, name: &str) -> Result<String,
     })
 }
 
-/// An evolution undone: the part put back as it was, and each key changed
-/// beside it while it is still as that change left it; the version raised
-/// again (a version never goes back: rows written meanwhile keep theirs).
+/// An evolution undone: each key it changed put back while it is still as
+/// that change left it, nothing else touched; the version raised again (a
+/// version never goes back: rows written meanwhile keep theirs). Refused
+/// (`CHANGED_SINCE`) when none is, nothing written.
 pub fn undo(path: &Path, evolved: &Evolved) -> Result<Evolved, String> {
-    let Some((which, id)) = evolved.part.split_once('.') else { return Err("nothing to undo".into()) };
-    let (key, version) = match which {
-        "folder" => ("folder", "folders_version"),
-        "kind" => ("kind", "kinds_version"),
+    let which = match evolved.part.split_once('.') {
+        Some(("folder", _)) => "folder",
+        Some(("kind", _)) => "kind",
         _ => return Err("nothing to undo".into()),
     };
-    edit(path, |clients| {
-        bump(clients, version);
-        let mut now = None;
-        // Keys alone changed: the parts they are in stay.
-        if evolved.before.is_some() || evolved.keys.is_empty() {
-            let parts = sub(clients, key);
-            now = snapshot(parts, id);
-            match &evolved.before {
-                Some(text) => {
-                    let doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
-                    let item = doc.get("x").cloned().ok_or("nothing to undo")?;
-                    parts.insert(id, item);
-                }
-                None => {
-                    parts.remove(id);
-                }
-            }
-        }
+    with_clients(path, |clients| {
         let mut keys = Vec::new();
         for was in &evolved.keys {
-            let at: Vec<&str> = was.at.iter().map(String::as_str).collect();
-            let value = was.before.as_ref().map(|t| t.parse::<toml_edit::Value>().map_err(|e| format!("{e}"))).transpose()?;
-            if value_at(clients, &at) == was.after {
-                keys.extend(put(clients, &at, value));
+            if !same(value_at(clients, &was.at).as_deref(), was.after.as_deref()) {
+                continue;
+            }
+            let value = was.before.as_ref().map(|t| t.parse::<DocumentMut>().map_err(|e| format!("{e}")).and_then(|d| d.get("x").cloned().ok_or_else(|| "nothing to undo".to_string()))).transpose()?;
+            if put(clients, &was.at, 0, value)? {
+                keys.push(KeyWas { at: was.at.clone(), before: was.after.clone(), after: was.before.clone() });
             }
         }
-        Ok(Evolved { id: evolved.id.clone(), part: evolved.part.clone(), before: now, keys })
+        if keys.is_empty() && !evolved.keys.is_empty() {
+            return Err(CHANGED_SINCE.into());
+        }
+        bump(clients, version_key(which));
+        let wrote = !keys.is_empty();
+        Ok((Evolved { id: evolved.id.clone(), part: evolved.part.clone(), keys }, wrote))
     })
-}
-
-/// The key at `at` under `clients`, as TOML; None when it is not there.
-fn value_at(clients: &Table, at: &[&str]) -> Option<String> {
-    let (key, tables) = at.split_last()?;
-    let mut table = clients;
-    for name in tables {
-        table = table.get(name)?.as_table()?;
-    }
-    Some(table.get(key)?.as_value()?.clone().decorated("", "").to_string())
 }
 
 // ---------------------------------------------------------------- starts by trade
@@ -939,13 +1014,13 @@ pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo
     let start = table.get(trade).and_then(toml::Value::as_table).ok_or_else(|| format!("no such start: {trade}"))?.clone();
     let info = starts(language).into_iter().find(|s| s.id == trade).ok_or("no such start")?;
     let mut written = Vec::new();
-    edit(path, |clients| {
+    with_clients(path, |clients| {
         let folders_version = bump(clients, "folders_version");
         let kinds_version = bump(clients, "kinds_version");
         let _ = folders_version;
         clients.insert("start", toml_edit::value(trade));
         if let Some(folders) = start.get("folder").and_then(toml::Value::as_table) {
-            let into = sub(clients, "folder");
+            let into = sub(clients, "folder")?;
             for (id, f) in folders {
                 if into.contains_key(id) || !super::address::valid_id(id) {
                     continue;
@@ -961,8 +1036,8 @@ pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo
             }
         }
         if let Some(kinds) = start.get("kind").and_then(toml::Value::as_table) {
-            let has_default = sub(clients, "kind").iter().any(|(_, k)| k.as_table().and_then(|t| t.get("default")).and_then(Item::as_bool) == Some(true));
-            let into = sub(clients, "kind");
+            let has_default = sub(clients, "kind")?.iter().any(|(_, k)| k.as_table_like().and_then(|t| t.get("default")).and_then(Item::as_bool) == Some(true));
+            let into = sub(clients, "kind")?;
             for (id, k) in kinds {
                 if into.contains_key(id) || !super::address::valid_id(id) {
                     continue;
@@ -1001,7 +1076,7 @@ pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo
                 written.push(format!("kind.{id}"));
             }
         }
-        Ok(Evolved { id: trade.to_string(), part: String::new(), before: None, keys: Vec::new() })
+        Ok(((), true))
     })?;
     Ok((info, written))
 }

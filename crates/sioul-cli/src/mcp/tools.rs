@@ -2873,7 +2873,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "client_template",
         title: "The clients' files' template",
-        description: "Reads (`list`) or changes the template of the clients' files as Settings ▸ Clients does: folders (add-folder with name and parent, rename-folder, remove-folder, bring-back-folder by id), kinds of record (add-kind, rename-kind, archive-kind, bring-back-kind, set-kind: appointments, default, line, place), their fields (add-field with name and type, rename-field, retype-field, remove-field, bring-back-field, set-field: shown, unit, place) and a list's choices (add-choice, rename-choice, archive-choice, bring-back-choice). Health marks are read only: what one marks is kept from agents with it. A change changes config.toml (its section clients) in the sealed store and is said with Undo. Only when the person asked; say the change first.",
+        description: "Reads (`list`) or changes the template of the clients' files as Settings ▸ Clients does: folders (add-folder with name and parent, rename-folder, remove-folder, bring-back-folder by id), kinds of record (add-kind, rename-kind, archive-kind, bring-back-kind, set-kind: appointments, default, line, place), their fields (add-field with name and type, rename-field, retype-field where values keep their meaning, remove-field, bring-back-field, set-field: shown, unit, place) and a list's choices (add-choice, rename-choice, archive-choice, bring-back-choice). Health marks are read only: what one marks is kept from agents with it. A change changes config.toml (its section clients) in the sealed store and is said with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: false,
         open_world: false,

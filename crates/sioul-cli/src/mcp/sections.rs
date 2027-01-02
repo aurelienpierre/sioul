@@ -304,6 +304,10 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
     if table::holds_access_switch(key) && !value.is_object() {
         return Some(format!("“{key}” holds the person's own switches for agents: give its other keys one by one (as {key}.<key>), never the table whole."));
     }
+    // A field's type changes only where what is written keeps its meaning, which its own tool checks.
+    if matches!(key.split('.').collect::<Vec<_>>().as_slice(), ["clients", "kind", _, "field", _, "type" | "retyped"]) {
+        return Some("The type of a field of the clients' records is changed by client_template (retype-field, add-field), which refuses what would change the meaning of what is already written. Nothing was changed.".to_string());
+    }
     // The table written whole would set it, or put it back to Sioul's default.
     if key == table::SCANS_FOLDER || (key == "letters" && !value.as_object().is_some_and(|map| !map.contains_key("inbox"))) {
         return Some(format!("“{}”: {} Nothing was changed.", table::SCANS_FOLDER, table::SCANS_FOLDER_KEPT));

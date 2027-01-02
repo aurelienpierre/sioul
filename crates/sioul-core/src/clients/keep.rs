@@ -353,7 +353,7 @@ pub struct Export {
 
 /// A field's value as an export says it: a choice, a supply and an attachment
 /// by their names, everything else as it is kept.
-fn json(def: Option<&FieldDef>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
+fn json(def: Option<&FieldDef>, schema: u32, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
     let choice = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         (Some(FieldType::Supply), toml::Value::Table(t)) => {
@@ -361,8 +361,7 @@ fn json(def: Option<&FieldDef>, value: &toml::Value, supply: &dyn Fn(&str) -> St
             serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
         }
         (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
-        // Whatever the field's type is now: a list's choice stays one by its name.
-        (_, toml::Value::String(id)) => choice(id).into(),
+        (Some(_), toml::Value::String(text)) => def.map_or_else(|| text.clone(), |d| file::kept_words(d, schema, text)).into(),
         (_, toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
     }
@@ -457,7 +456,7 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
             .items
             .iter()
             .map(|r| {
-                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), json(def.and_then(|k| k.field.get(f)), v, supply, &files))).collect();
+                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), json(def.and_then(|k| k.field.get(f)), r.schema, v, supply, &files))).collect();
                 let mut one = serde_json::json!({ "id": r.id, "when": r.when, "fields": fields });
                 if !r.supplies.is_empty() {
                     one["supplies"] = r.supplies.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect();
@@ -1014,11 +1013,12 @@ mod tests {
         let one = &rows["rows"][0];
         assert_eq!((&one["fields"]["Note"], &one["fields"]["Note (2)"], &one["fields"]["Touch"]), (&"After".into(), &"Before".into(), &"Very dry".into()));
         assert_eq!(one["supplies"], serde_json::json!([{ "name": "The cream", "quantity": 2.0 }]));
-        // The field became words: what it held is still said by the choice's name.
-        s.kind.get_mut("treatment").unwrap().field.get_mut("touch").unwrap().kind = FieldType::Line;
+        // The field became words before the two were kept apart: what it held is still said by the choice's name.
+        let touch = s.kind.get_mut("treatment").unwrap().field.get_mut("touch").unwrap();
+        (touch.kind, touch.retyped) = (FieldType::Line, s.kinds_version + 1);
         let out = export(&door, &c.id, &s, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
         let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
-        assert_eq!(rows["rows"][0]["fields"]["Touch"], "Very dry");
+        assert_eq!(rows["rows"][0]["fields"]["Touch"], "Very dry (dry)");
     }
 
     /// Erase goes through the purge and says what stays; refused within the

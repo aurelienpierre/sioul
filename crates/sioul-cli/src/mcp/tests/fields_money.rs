@@ -451,6 +451,17 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     template(json!({ "action": "set-field", "kind": kind, "field": field, "shown": true, "unit": "min" })).unwrap();
     template(json!({ "action": "add-folder", "name": "Letters" })).unwrap();
     assert!(sioul_core::config::Config::load(&path).unwrap().clients.folder.values().any(|f| f.name == "Letters"));
+    // A type that would make what is written say something else: refused, in words, here and by the setting itself.
+    template(json!({ "action": "add-field", "kind": kind, "name": "Skin", "type": "choice" })).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    let why = template(json!({ "action": "retype-field", "kind": kind, "field": "skin", "type": "line" })).err().expect("refused");
+    assert!(why.contains("Add a new field instead"), "{why}");
+    let set = |map: Value| super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map))).err().expect("refused");
+    for (key, value) in [(format!("clients.kind.{kind}.field.skin.type"), json!("line")), (format!("clients.kind.{kind}.field.skin.retyped"), json!(0)), (format!("clients.kind.{kind}.field.skin"), json!({ "type": "line" }))] {
+        let why = set(json!({ "key": key, "value": value }));
+        assert!(why.contains("client_template"), "{key}: {why}");
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
     let health = template(json!({ "action": "set-kind", "kind": kind, "health": false })).err().expect("refused");
     assert!(health.contains("read only"), "{health}");
     let before = std::fs::read_to_string(&path).unwrap();

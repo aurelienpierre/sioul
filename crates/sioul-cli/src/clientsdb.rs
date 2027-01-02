@@ -66,15 +66,14 @@ fn unique(taken: &mut BTreeSet<String>, name: &str, fallback: &str) -> String {
 
 /// A field's value as a cell: a choice by its name, a list of choices by
 /// their names, a date and a time as written, anything with parts as JSON.
-fn cell(def: Option<&FieldDef>, value: &toml::Value, names: &Names) -> rusqlite::types::Value {
+fn cell(def: Option<&FieldDef>, schema: u32, value: &toml::Value, names: &Names) -> rusqlite::types::Value {
     use rusqlite::types::Value as V;
     let choice_name = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         // A supply by its name and quantity; an attachment by its name and where the export put it.
         (Some(FieldType::Supply), toml::Value::Table(t)) => V::Text(used(names, t.get("id").and_then(toml::Value::as_str).unwrap_or_default(), t.get("quantity").and_then(|q| q.as_float().or_else(|| q.as_integer().map(|n| n as f64))).unwrap_or(0.0))),
         (Some(FieldType::Attachment), toml::Value::String(id)) => V::Text(names.attachments.get(id).cloned().unwrap_or_else(|| id.clone())),
-        // Whatever the field's type is now: a list's choice stays one by its name.
-        (_, toml::Value::String(id)) => V::Text(choice_name(id)),
+        (_, toml::Value::String(text)) => V::Text(def.map_or_else(|| text.clone(), |d| file::kept_words(d, schema, text))),
         (Some(d), toml::Value::Array(ids)) if *d == FieldType::Choices || ids.iter().all(toml::Value::is_str) => V::Text(ids.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), choice_name)).collect::<Vec<_>>().join(", ")),
         (_, toml::Value::Integer(n)) => V::Integer(*n),
         (_, toml::Value::Float(f)) => V::Real(*f),
@@ -107,7 +106,7 @@ fn table(kind: &str, def: Option<&KindDef>, rows: &[Row], taken: &mut BTreeSet<S
             // What the row used (a treatment's products), by their names: "Cream × 2; Mask × 1".
             let supplies = r.supplies.iter().map(|s| used(names, &s.id, s.quantity)).collect::<Vec<_>>().join("; ");
             let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(def, &r.fields).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
-            cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, v, names))));
+            cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, r.schema, v, names))));
             cells
         })
         .collect();
@@ -211,6 +210,10 @@ mod tests {
     use sioul_core::clients::door::Memory;
     use sioul_core::clients::template::ChoiceDef;
 
+    fn skin_named(settings: &mut Settings, name: &str) {
+        settings.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().choice.get_mut("dry").unwrap().name = name.into();
+    }
+
     /// An invented client's two kinds of records, written as a database
     /// that opens and holds each row's fields by their names and values, and
     /// as CSV tables.
@@ -261,11 +264,21 @@ mod tests {
         let again = std::env::temp_dir().join(format!("sioul-clientsdb-left-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&again);
         std::fs::create_dir_all(&again).unwrap();
-        // A list of choices that became words keeps their names.
-        settings.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().kind = FieldType::Line;
+        // A list of choices that became words before the two were kept apart keeps their names.
+        let skin = settings.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap();
+        (skin.kind, skin.retyped) = (FieldType::Line, 2);
         assert_eq!(write(&door, &again, &settings, &supplies).unwrap().left_out, 1);
         let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
         assert!(csv.contains("45,Dry,"), "{csv}");
+        // A word typed since is no choice, whatever it is the id of.
+        skin_named(&mut settings, "Very dry");
+        settings.kinds_version = 2;
+        file::add_row(&door, &client.id, "treatment", "2026-11-22", fields(&[("care", "Mask".into()), ("skin", "dry".into())]), &settings).unwrap();
+        std::fs::remove_dir_all(&again).unwrap();
+        std::fs::create_dir_all(&again).unwrap();
+        write(&door, &again, &settings, &supplies).unwrap();
+        let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
+        assert!(csv.contains("45,Very dry (dry),") && csv.contains("Mask,,dry,"), "{csv}");
         assert!(csv.contains("2026-11-20T10:00:00+01:00,0,"), "{csv}");
         // Its kind, or a field it fills, marked since as health: its rows say so.
         settings.kind.get_mut("treatment").unwrap().field.get_mut("care").unwrap().health = true;
