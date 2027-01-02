@@ -38,8 +38,7 @@ Item {
             return
         // Its days and project first, then its period: a period changed reads them once
         // (`onPeriodChanged`), the same period is read here, never twice.
-        if (state.at)
-            page.anchor = new Date(state.at)
+        page.anchor = state.at ? new Date(state.at) : page.wall(Date.now())
         page.project = state.project || ""
         const period = state.period || "week"
         if (period !== page.period)

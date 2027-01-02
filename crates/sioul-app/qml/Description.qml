@@ -4,10 +4,11 @@
 // The notes of a task or an event, read (docs/tasks.md): their Markdown
 // drawn in Rust (description::description_html), whoever wrote them, an
 // invitation's sender too. HTML in them shows as
-// words, no picture is drawn and nothing is fetched; a link opens in the
-// browser (an address, in a new message), never in Sioul. Where a link
-// leads is said under the notes before it opens: under the pointer on a
-// computer, after a first tap on a touch screen, as in a message.
+// words, no picture is drawn and nothing is fetched; a web link opens in the
+// browser, an address in a new message, a link to a thing of Sioul's in its
+// own view. A link whose words show where it leads opens at once; words that
+// hide it, and where it leads is said under the notes first: under the pointer
+// on a computer, after a first tap on a touch screen, with « Open » beside it.
 // Your own notes' checklist is ticked here (docs/tasks.md, "Checklists"): a
 // tap on a box, or anywhere on its item's words (BoxTap.qml), ticks it or
 // takes the tick away; its menu (a right click, a long press) says done, to
@@ -34,6 +35,8 @@ ColumnLayout {
     property var opener: url => Qt.openUrlExternally(url)
     // The link under the pointer, or the one tapped once: said before it opens.
     property string pointed: ""
+    // It was said by a tap, no pointer over it: « Open » shows beside it.
+    property bool told: false
     // What is drawn, for the window's tests.
     readonly property alias drawn: words.text
     // The notes are yours to tick: each box of their checklist a link (`sioul-check:<line>`).
@@ -56,8 +59,29 @@ ColumnLayout {
 
     spacing: 4
 
-    // A link of the notes: the web, an address or a number, and nothing else.
-    // The first activation of a link not yet said says it; the next opens it.
+    // Whether every link of the notes to this address shows it in its words: the address whole,
+    // or its host alone. Never with a name before the host ("site@elsewhere"), which misleads.
+    function shows(url) {
+        const bare = words => words.trim().replace(/^[a-z]+:(\/\/)?/i, "").replace(/^www\./i, "").replace(/\/$/, "").toLowerCase()
+        const plain = html => html.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&")
+        const host = /^https?:\/\/([^\/?#]*)/i.exec(url)
+        if (host && host[1].indexOf("@") >= 0)
+            return false
+        let found = false
+        const anchors = /<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g
+        for (let a = anchors.exec(notes.drawn); a !== null; a = anchors.exec(notes.drawn)) {
+            if (plain(a[1]) !== url)
+                continue
+            const words = bare(plain(a[2]))
+            if (words !== bare(url) && !(host && words === bare(host[1])))
+                return false
+            found = true
+        }
+        return found
+    }
+
+    // A link of the notes: a thing of Sioul's, the web, an address or a number, and nothing else.
+    // One whose words hide where it leads is said first; the next activation opens it.
     function follow(link) {
         const url = String(link)
         // A box: ticked at once, nothing opened.
@@ -65,16 +89,21 @@ ColumnLayout {
             notes.check(Number(url.slice("sioul-check:".length)), "toggle")
             return
         }
+        if (/^(sioul:[a-z-]+\/|mid:)/.test(url)) {
+            notes.window.openThing({ uri: url, kind: "", key: "", title: "" }, true)
+            return
+        }
         if (!/^(https?|mailto|tel):/i.test(url))
             return
-        if (notes.pointed !== url) {
+        if (notes.pointed !== url && !notes.shows(url)) {
             notes.pointed = url
+            notes.told = true
             return
         }
         if (/^mailto:/i.test(url))
             notes.window.writeTo(notes.address(url))
-        else
-            notes.opener(url)
+        else if (notes.opener(url) === false)
+            notes.sioul.status = notes.sioul.textWith("link-not-opened", "address", url)
     }
 
     // The address of a mailto: link, without what it asks to write.
@@ -123,7 +152,7 @@ ColumnLayout {
         wrapMode: TextEdit.Wrap
         // Links in the theme's colour: rich text would draw them pure blue. Lines get air.
         // Boxes in the words' colour, without a line under them; links in the theme's.
-        // rich on purpose: Markdown made HTML in Rust (description::description_html): HTML written in it shows as words, no picture, links to the web, an address or a number only, boxes that tick.
+        // rich on purpose: Markdown made HTML in Rust (description::description_html): HTML written in it shows as words, no picture, links to the web, an address, a number or a thing of Sioul's only, boxes that tick.
         text: notes.markdown.trim() === "" ? "" : notes.theme.spaced(notes.sioul.descriptionHtml(notes.markdown, notes.tickable).replace(/<a href="sioul-check:/g, '<a style="text-decoration:none; color:' + notes.theme.text + '" href="sioul-check:').replace(/<a href=/g, '<a style="color:' + notes.theme.accent + '" href='))
         color: notes.theme.text
         selectionColor: notes.theme.accent
@@ -131,7 +160,10 @@ ColumnLayout {
         font.family: notes.theme.readingFamily || notes.theme.windowFamily || Application.font.family
         font.pixelSize: notes.theme.readingSize
         onLinkActivated: link => notes.follow(link)
-        onLinkHovered: link => notes.pointed = link
+        onLinkHovered: link => {
+            notes.pointed = link
+            notes.told = false
+        }
 
         HoverHandler {
             cursorShape: words.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
@@ -203,14 +235,28 @@ ColumnLayout {
             onTriggered: notes.convert(notes.menuLine, "task")
         }
     }
-    Label {
-        objectName: "descriptionLink"
+    RowLayout {
         visible: notes.pointed !== ""
         Layout.fillWidth: true
-        text: notes.sioul.textWith("ui-link", "url", notes.pointed)
-        textFormat: Text.PlainText
-        elide: Text.ElideMiddle
-        font.pixelSize: 12
-        color: notes.theme.muted
+        spacing: 6
+
+        Label {
+            objectName: "descriptionLink"
+            visible: notes.pointed !== ""
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: notes.sioul.textWith("ui-link", "url", notes.pointed)
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            font.pixelSize: 12
+            color: notes.theme.muted
+        }
+        Button {
+            objectName: "descriptionLinkOpen"
+            visible: notes.told && notes.pointed !== ""
+            flat: true
+            text: notes.sioul.text("ui-open")
+            onClicked: notes.follow(notes.pointed)
+        }
     }
 }

@@ -68,6 +68,15 @@ FocusScope {
         page.forceActiveFocus()
     }
 
+    // Given back after a link of its own, or once let go (LinkTrail.qml, PageKeeper.qml).
+    function keptState() {
+        return { open: page.entry }
+    }
+    function restoreState(state) {
+        if (state && state.open && state.open !== page.entry)
+            page.show(state.open)
+    }
+
     function ask() {
         if (page.entry !== "")
             page.sioul.askChain(page.entry, JSON.stringify(page.opened), page.theme.touch)
@@ -151,10 +160,10 @@ FocusScope {
     // A thing opened where it lives: its card beside the page (over it on a phone).
     function openAt(place) {
         const t = page.at(place)
-        if (t === null || !t.found || t.busy)
+        if (t === null || t.busy)
             return
         page.current = place
-        page.window.openThing({ uri: t.uri, kind: t.kind, key: t.key, title: t.title, start: t.when }, false)
+        page.window.openThing({ uri: t.uri, kind: t.kind, key: t.key, title: t.title, start: t.when, found: t.found }, false)
     }
 
     // The chain from another thing of it.

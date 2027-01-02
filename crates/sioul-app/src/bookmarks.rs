@@ -87,6 +87,7 @@ fn answer(action: &str, args: &Value) -> String {
         "capture-end" => end(&text("run"), &text("by")),
         "capture-set" => capture_set(&text("bookmark"), &text("id"), &text("what")),
         "capture-text" => capture_text(&text("bookmark"), &text("id")),
+        "file-open" => file_open(&text("id")),
         "capture-drop" => {
             drop_held(&text("path"));
             String::new()
@@ -846,6 +847,21 @@ pub(crate) fn capture_text(bookmark: &str, id: &str) -> String {
     match outcome {
         Ok(text) => json(&json!({ "text": text, "problem": "" })),
         Err(e) => json(&json!({ "text": "", "problem": words(&e) })),
+    }
+}
+
+/// A bookmark's file in clear for the desktop's own application, as a paper's
+/// (`storegate::openable_bytes`). JSON {url, problem}.
+fn file_open(id: &str) -> String {
+    let outcome = door().and_then(|door| {
+        let name = bookmarks::get(door.as_ref(), id)?.file.ok_or(Error::NotFound)?;
+        let bytes = door.read(&bookmarks::file_path(id))?.ok_or(Error::NotFound)?;
+        Ok(crate::storegate::openable_bytes(id, &name, &bytes.bytes))
+    });
+    match outcome {
+        Ok(Some(copy)) => json(&json!({ "url": crate::backend::file_url(&copy), "problem": "" })),
+        Ok(None) => json(&json!({ "url": "", "problem": tr().text("bookmarks-file-not-copied", None) })),
+        Err(e) => json(&json!({ "url": "", "problem": words(&e) })),
     }
 }
 

@@ -20,6 +20,15 @@ Rectangle {
     property var keys: null
 
     focus: true
+    // A mouse's own back button: back after links (LinkTrail.qml).
+    TapHandler {
+        acceptedButtons: Qt.BackButton
+        acceptedDevices: PointerDevice.Mouse
+        onTapped: {
+            if (typeof frame.host.linkBack === "function")
+                frame.host.linkBack()
+        }
+    }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Back && frame.host.backTaken())
             event.accepted = true

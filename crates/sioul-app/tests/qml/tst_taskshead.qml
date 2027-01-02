@@ -243,6 +243,23 @@ Item {
         // The tab « Routines » (chores-routines R5): the search, its own État (« À faire » and « Au
         // repos » at rest, kept as the view "routines"), « Liste »'s Domaine and Catégorie; none of
         // the other filters; « Tout montrer » takes its states back to the usual two.
+        // Back after a link (LinkTrail.qml): the tab and the project as they were left.
+        function test_back_gives_the_tab_again() {
+            const page = open("now")
+            page.mode = "day"
+            const left = page.keptState()
+            page.showProject("home", "board")
+            tryCompare(page, "projectFilter", "home")
+            page.restoreState(left)
+            tryCompare(page, "projectFilter", "")
+            compare(page.mode, "day")
+            // A page just made, its filters not read yet: none is written over.
+            mock.calls = []
+            page.tasksText = ""
+            page.restoreState(Object.assign({}, left, { project: "home" }))
+            verify(!mock.calls.some(c => c.what === "display"))
+        }
+
         function test_the_routines_line() {
             const page = open("routines")
             verify(named(page, "viewSearch") !== null, "the search")

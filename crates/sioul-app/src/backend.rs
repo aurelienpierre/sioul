@@ -4371,6 +4371,8 @@ pub mod qobject {
         /// tasks and history for its side card's block: {id}, `supplies::card`).
         /// "contact-mail" ("Their list" for a contact's card, by its file: {key}; who they are,
         /// why, the choices, their addresses and numbers with lists of their own: `senders::person_json`).
+        /// "contact-texts" (a contact's conversations of texts by their card's numbers: {uid},
+        /// `texts::of_contact`).
         /// "contact-place" (where a contact lives: the first of {addresses} the map placed, as
         /// {address, lat, lon}, else null: `map::first_placed`).
         /// "contact-hours" (an office's hours on its card, by its file: {key}; "null" for a card
@@ -13742,6 +13744,16 @@ impl qobject::Sioul {
                 let (verb, asked) = (kind.trim_start_matches("texts-").to_string(), json.clone());
                 let hours_kept = self.shared().hours.clone();
                 Arc::new(move || crate::texts::call(&hours_kept, &verb, &asked).0)
+            }
+            // A contact's conversations, by the numbers of their card (ContactBlock.qml).
+            "contact-texts" => {
+                let asked = json.clone();
+                Arc::new(move || crate::texts::of_contact(&asked))
+            }
+            // The conversation a link's text is in (TextsDoor.qml).
+            "text-talk" => {
+                let asked = json.clone();
+                Arc::new(move || crate::texts::talk_of(&asked))
             }
             // What each text of the conversation open is tied to: every tie the things hold
             // walked, then the tie index, at each open and each change of ties (TextsPage.qml).

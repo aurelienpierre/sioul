@@ -701,8 +701,8 @@ Item {
     function restoreState(state) {
         if (!state)
             return
-        if (state.query)
-            page.searchFor(state.query)
+        if ((state.query || "") !== page.query)
+            page.searchFor(state.query || "")
         if (state.path) {
             if (!page.open(state.path))
                 return
@@ -847,6 +847,11 @@ Item {
         return out.join("/")
     }
 
+    // The note open kept for Back, before a link leaves it (LinkTrail.qml).
+    function linkLeaves() {
+        if (typeof page.window.linkLeaves === "function")
+            page.window.linkLeaves("")
+    }
     // A link of the note: another note, something of Sioul, a file of the notes
     // folder by its place from this note, or a page elsewhere. Elsewhere is web
     // pages, addresses, numbers and this computer's own files only: a link in a
@@ -872,6 +877,7 @@ Item {
         }
         if (href.startsWith("sioul:note/")) {
             const [path, anchor] = href.slice(11).split("#")
+            page.linkLeaves()
             page.openAt(decoded(path), decoded(anchor || ""))
             return
         }
@@ -882,13 +888,18 @@ Item {
             return
         }
         const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)
+        if (scheme === null && /^www\./i.test(href)) {
+            page.window.openOutside(href)
+            return
+        }
         if (scheme === null) {
             // Another note, a picture, a PDF, a sound: shown here when the notes folder has it.
             const path = page.resolve(href)
             const mark = href.indexOf("#")
-            if (path !== "" && page.sioul.note(path) !== "")
+            if (path !== "" && page.sioul.note(path) !== "") {
+                page.linkLeaves()
                 page.openAt(path, mark < 0 ? "" : decoded(href.slice(mark + 1)))
-            else
+            } else
                 page.sioul.status = page.sioul.textWith("note-link-not-found", "path", path)
             return
         }
@@ -897,8 +908,8 @@ Item {
         if (kind === "file" && href.toLowerCase().startsWith("file:///") && page.sioul.isProgram(href)) {
             Qt.openUrlExternally(href.slice(0, href.lastIndexOf("/") + 1))
             page.sioul.status = page.sioul.text("link-program")
-        } else if (["http", "https", "mailto", "tel"].indexOf(kind) >= 0 || (kind === "file" && href.toLowerCase().startsWith("file:///")))
-            Qt.openUrlExternally(href)
+        } else if (["http", "https", "mailto", "tel", "sms", "geo"].indexOf(kind) >= 0 || (kind === "file" && href.toLowerCase().startsWith("file:///")))
+            page.window.openOutside(href)
         else
             page.sioul.status = page.sioul.textWith("note-link-kept", "url", href)
     }
