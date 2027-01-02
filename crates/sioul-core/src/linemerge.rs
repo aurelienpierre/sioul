@@ -9,7 +9,7 @@
 //! The lines of one thing fall in four groups:
 //!
 //! - **facts**, each merged on its own: ties (`RELATED-TO`, Sioul's waits,
-//!   `LINK`), concepts, categories one by one, needs (`RESOURCES`), what each
+//!   `LINK`), concepts, a task's priority, categories one by one, needs (`RESOURCES`), what each
 //!   person has (`X-SIOUL-HAS`), stock lines, and a task's assignees. A line
 //!   added on one side is kept, a line removed on one side is removed. The
 //!   same fact changed on both: the newer side wins (its `LAST-MODIFIED`) and
@@ -155,6 +155,9 @@ fn role(kind: &str, line: &str) -> Role {
         "X-SIOUL-PAY" => Role::Fact(format!("PAY;{}", lower(&lines::param(line, "X-SIOUL-WORDS").unwrap_or_default()))),
         "X-SIOUL-HAS" => Role::Fact(format!("HAS;{};{}", lower(value), lower(&lines::param(line, "X-SIOUL-OF").unwrap_or_default()))),
         "X-SIOUL-SUPPLY" => Role::Fact(format!("SUPPLY;{};{}", lines::param(line, "X-SIOUL-ID").unwrap_or_default(), lower(&lines::param(line, "X-SIOUL-BY").unwrap_or_default()))),
+        // How important a task is, a word given alone by a quick gesture, is one fact: a title or a date
+        // changed on the other side meets it without either being set aside.
+        "PRIORITY" if kind == "VTODO" => Role::Fact("PRIORITY".into()),
         // A task's people are its assignees; an event's are guests, never merged (see `merge`).
         "ATTENDEE" if kind == "VTODO" => Role::Fact(format!("ATTENDEE;{}", lower(value))),
         _ => Role::Whole,
@@ -453,6 +456,23 @@ mod tests {
         a.sort();
         b.sort();
         assert_eq!(a, b);
+    }
+
+    /// Said important on one device, its title changed on another: both kept, in either order; said
+    /// on both, the newer word, one line.
+    #[test]
+    fn a_priority_meets_another_change() {
+        let base = task(&["SUMMARY:Courses", "LAST-MODIFIED:20261220T100000Z", "PRIORITY:3"]);
+        let word = task(&["SUMMARY:Courses", "LAST-MODIFIED:20261221T100000Z", "PRIORITY:9"]);
+        let title = task(&["SUMMARY:Courses du samedi", "LAST-MODIFIED:20261221T110000Z", "PRIORITY:3"]);
+        for (mine, theirs) in [(&word, &title), (&title, &word)] {
+            let (merged, lost) = merge(&base, mine, theirs, NOW).unwrap();
+            assert!(has(&merged, "SUMMARY:Courses du samedi") && has(&merged, "PRIORITY:9") && !has(&merged, "PRIORITY:3"), "{merged}");
+            assert_eq!(lost, Lost::Nothing);
+        }
+        let normal = task(&["SUMMARY:Courses", "LAST-MODIFIED:20261221T120000Z"]);
+        let (merged, _) = merge(&base, &word, &normal, NOW).unwrap();
+        assert!(!merged.contains("PRIORITY"), "the newer word, normal, is no line: {merged}");
     }
 
     /// One tie in the form written before 30 December 2026 (`VALUE=UID`) and in

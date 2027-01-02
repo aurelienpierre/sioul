@@ -2215,6 +2215,14 @@ task-why-unblocks = Elle libère { $n ->
        *[other] { $countf } autres étapes
     }.
 task-why-free = Rien ne passe avant elle.
+task-why-important = Elle est importante.
+task-why-important-after = Quelque chose d’important l’attend.
+task-why-can-wait = Elle peut attendre : rien d’autre n’est faisable maintenant.
+# L’importance d’une tâche : la pastille de sa fiche, le menu et la marque de sa ligne, plusieurs tâches à la fois.
+task-importance = Importance
+task-importance-important = Importante
+task-importance-normal = Normale
+task-importance-can-wait = Peut attendre
 task-why-step = { $n ->
     [1] Première étape de « { $whole } ».
     [2] Deuxième étape de « { $whole } ».
@@ -2640,6 +2648,8 @@ batch-left-read-only = vous ne faites que lire son agenda ou sa liste.
 batch-left-gone = il n’est plus là.
 batch-left-repeats = il se répète : déplacez-le depuis sa fiche, une fois ou toutes.
 batch-left-event-kind = un événement n’a pas de type.
+batch-left-event-importance = l’importance se dit d’une tâche seulement.
+batch-left-no-importance = sa liste ne garde pas d’importance.
 batch-area = Domaine
 batch-area-none = Comme le disent son projet et ses catégories
 batch-left-area = ce domaine ne se lit pas
@@ -4807,7 +4817,7 @@ loss-waits = ce qu’elle attend
 loss-start = son jour de début
 loss-due-time = l’heure de sa date
 loss-repeat = sa répétition
-loss-priority = son ordre
+loss-priority = son importance
 loss-kind = son type
 loss-estimate = sa durée
 loss-links = ses liens
@@ -5052,7 +5062,7 @@ sync-error-google-again = { $account } : Google demande de vous reconnecter.
 sync-error-google-testing = { $account } : Google a mis fin à la connexion au bout de sept jours, comme il le fait tant que votre projet Google est en test. Dans Google Cloud : Google Auth Platform ▸ Audience ▸ Publier l’application ; puis reconnectez-vous : elle dure ensuite.
 google-no-collections = Google ne crée pas de carnet d’adresses depuis un autre programme : créez-le sur les pages de Google. Un agenda se crée dans Agenda ⚙ ▸ Vos agendas.
 google-tasks-greyed = Google Tasks ne garde pas ceci.
-task-limited = Cette liste est sur Google Tasks : ce que Google ne garde pas est grisé (un jour de début, une durée, un projet, un type, les heures de bureau, des catégories, ce que ça demande, ce qu’il y a à payer, la répétition, l’attente d’une autre tâche, les étapes d’étapes). Il ne garde ni l’heure d’une date ni le lien à un événement : ils ne sont pas proposés ici.
+task-limited = Cette liste est sur Google Tasks : ce que Google ne garde pas est grisé (un jour de début, une durée, son importance, un projet, un type, les heures de bureau, des catégories, ce que ça demande, ce qu’il y a à payer, la répétition, l’attente d’une autre tâche, les étapes d’étapes). Il ne garde ni l’heure d’une date ni le lien à un événement : ils ne sont pas proposés ici.
 
 # GitHub, une fois demandé : tickets et pull requests en tâches.
 set-code-group = Code
@@ -10604,7 +10614,7 @@ event-move-with-others = Une réunion avec d’autres reste dans son agenda : 
 appointment-not-kept = Non gardé dans un rendez-vous : { $what }.
 task-not-kept = Non gardé dans une tâche : { $what }.
 conversion-lost-due = la date demandée
-conversion-lost-priority = son ordre parmi ses égales
+conversion-lost-priority = son importance
 conversion-lost-tags = ses étiquettes
 conversion-lost-contacts = les personnes qui y sont liées
 conversion-lost-kind = son type
@@ -16950,6 +16960,7 @@ task-pill-list = Liste : { $name }
 task-pill-area = Domaine : { $names }
 task-pill-category = Catégorie : { $name }
 task-pill-length = Durée : { $length }
+task-pill-importance = Importance : { $name }
 task-pill-when = Quand : { $when }
 task-pill-due = Pour { $date }
 task-length-other = Autre durée…

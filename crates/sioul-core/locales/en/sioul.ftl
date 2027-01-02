@@ -2195,6 +2195,14 @@ task-why-unblocks = It frees { $count } other { $n ->
        *[other] steps
     }.
 task-why-free = Nothing comes before it.
+task-why-important = It is important.
+task-why-important-after = Something important waits for it.
+task-why-can-wait = It can wait: nothing else can be done now.
+# How important a task is: its card's pill, its row's menu and mark, several tasks at once.
+task-importance = Importance
+task-importance-important = Important
+task-importance-normal = Normal
+task-importance-can-wait = Can wait
 task-why-step = { $n ->
     [1] First step of “{ $whole }”.
     [2] Second step of “{ $whole }”.
@@ -2611,6 +2619,8 @@ batch-left-read-only = you only read its calendar or its list.
 batch-left-gone = it is no longer there.
 batch-left-repeats = it repeats: move it from its card, one time or all.
 batch-left-event-kind = an event has no type.
+batch-left-event-importance = only a task's importance is said.
+batch-left-no-importance = its list keeps no importance.
 batch-area = Domain
 batch-area-none = As its project and categories say
 batch-left-area = that domain does not read
@@ -4780,7 +4790,7 @@ loss-waits = what it waits for
 loss-start = its day to start
 loss-due-time = the hour of its date
 loss-repeat = how it comes back
-loss-priority = its order
+loss-priority = its importance
 loss-kind = its kind
 loss-estimate = its length
 loss-links = its links
@@ -5025,7 +5035,7 @@ sync-error-google-again = { $account }: Google asks you to sign in again.
 sync-error-google-testing = { $account }: Google ended the sign-in after seven days, as it does while your Google project is in testing. In Google Cloud: Google Auth Platform ▸ Audience ▸ Publish app; then sign in again: it lasts after that.
 google-no-collections = Google makes no address book from another program: make it on Google's pages. A calendar is made in Agenda ⚙ ▸ Your agendas.
 google-tasks-greyed = Google Tasks does not keep this.
-task-limited = This list is on Google Tasks: what Google does not keep is greyed (a start day, a length, a project, a kind, office hours, categories, what it takes, what there is to pay, repeating, waiting for another task, steps of steps). It keeps no hour on a date and no tie to an event, so neither is offered here.
+task-limited = This list is on Google Tasks: what Google does not keep is greyed (a start day, a length, its importance, a project, a kind, office hours, categories, what it takes, what there is to pay, repeating, waiting for another task, steps of steps). It keeps no hour on a date and no tie to an event, so neither is offered here.
 
 # GitHub, once asked: issues and pull requests as tasks.
 set-code-group = Code
@@ -10547,7 +10557,7 @@ event-move-with-others = A meeting with others stays in its calendar: moving it 
 appointment-not-kept = Not kept as an appointment: { $what }.
 task-not-kept = Not kept as a task: { $what }.
 conversion-lost-due = the date asked
-conversion-lost-priority = its order among equals
+conversion-lost-priority = its importance
 conversion-lost-tags = its tags
 conversion-lost-contacts = the people tied to it
 conversion-lost-kind = its kind
@@ -16454,6 +16464,7 @@ task-pill-list = List: { $name }
 task-pill-area = Domain: { $names }
 task-pill-category = Category: { $name }
 task-pill-length = Length: { $length }
+task-pill-importance = Importance: { $name }
 task-pill-when = When: { $when }
 task-pill-due = By { $date }
 task-length-other = Another length…

@@ -398,7 +398,7 @@ fn print_card(card: &CardView, indent: usize) {
     };
     // Titles and UIDs come from shared lists and servers: one line, no escape sequences.
     println!("{pad}{mark} {}  [{}]", one_line(&card.title), one_line(&card.uid));
-    for line in [&card.due, &card.estimate, &card.waits, &card.unblocks, &card.steps, &card.stopped, &card.tight, &card.done_on] {
+    for line in [&card.importance_said, &card.due, &card.estimate, &card.waits, &card.unblocks, &card.steps, &card.stopped, &card.tight, &card.done_on] {
         if !line.is_empty() {
             println!("{pad}    {}", one_line(line));
         }

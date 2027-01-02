@@ -589,6 +589,69 @@ Item {
             verify(mock.status.indexOf("en lecture seule") > 0, "what was left out is said: " + mock.status)
         }
 
+        // A task's word in one gesture from its row's menu (a right click, a long press): the batch's
+        // act on it alone, so with its Undo; the word it has already writes nothing.
+        function test_a_row_s_menu_says_how_important_it_is() {
+            const page = open("list")
+            const choose = (rowName, word) => {
+                const row = root.all(page, i => i.task !== undefined && i.task !== null && i.task.uid === rowName && typeof i.menu === "function" && i.visible)[0]
+                verify(row !== undefined, "its row")
+                row.menu(row.task)
+                tryVerify(() => popup("taskImportanceMenu") !== null || root.all(win.Overlay.overlay, i => i.subMenu && i.subMenu.objectName === "taskImportanceMenu").length > 0)
+                const line = root.all(win.Overlay.overlay, i => i.subMenu && i.subMenu.objectName === "taskImportanceMenu")[0]
+                compare(line.text, "Importance")
+                line.subMenu.open()
+                tryVerify(() => popup("taskImportance:" + word) !== null)
+                const items = ["important", "normal", "can-wait"].map(w => popup("taskImportance:" + w))
+                compare(items.map(i => i.text), ["Importante", "Normale", "Peut attendre"])
+                const ticked = items.filter(i => i.checked).map(i => i.text)
+                popup("taskImportance:" + word).triggered()
+                line.subMenu.close()
+                line.menu.close()
+                wait(20)
+                return ticked
+            }
+            compare(choose("plumber", "can-wait"), ["Normale"])
+            compare(last("batch"), { what: "batch", things: ["plumber"], change: { importance: "can-wait" } })
+            mock.calls = []
+            choose("plumber", "normal")
+            compare(last("batch"), undefined, "its own word again: nothing written")
+        }
+
+        // Several picked: one word for them all.
+        function test_a_word_for_every_task_picked() {
+            const page = open("list")
+            page.selecting = true
+            page.pick("plumber", false)
+            page.pick("lease", false)
+            wait(30)
+            const button = named(page, "batchImportance")
+            verify(button !== null && button.enabled)
+            compare(button.text, "Importance ▾")
+            button.clicked()
+            tryVerify(() => popup("batchImportance:important") !== null)
+            popup("batchImportance:important").triggered()
+            compare(last("batch"), { what: "batch", things: ["plumber", "lease"], change: { importance: "important" } })
+        }
+
+        // A row's mark: a shape and its word, for « Importante » and « Peut attendre » alone.
+        function test_a_row_s_mark_has_a_word() {
+            const rows = mock.groups[0].rows, before = rows.map(r => Object.assign({}, r))
+            try {
+                Object.assign(rows[0], { importance: "important", importance_said: "Importante" })
+                Object.assign(rows[1], { importance: "can-wait", importance_said: "Peut attendre" })
+                Object.assign(rows[2], { importance: "important", importance_said: "" })
+                mock.tell()
+                const page = open("list")
+                const marks = root.all(page, i => i.objectName === "taskRowImportance" && i.visible)
+                compare(marks.map(m => [m.iconName, m.tip]), [["mail-flag", "Importante"], ["list-remove", "Peut attendre"]])
+                const said = root.all(page, i => i.task !== undefined && i.task !== null && i.Accessible.description === "Peut attendre").map(i => i.task.uid)
+                verify(said.indexOf("lease") >= 0, "screen readers have the word")
+            } finally {
+                rows.forEach((r, i) => { r.importance = before[i].importance || "normal"; r.importance_said = "" })
+            }
+        }
+
         // A phone: the search, « Filtres », + and ⋮; nothing wider than the screen, and the
         // selection's acts that do not fit in words behind ⋮.
         function test_on_a_phone() {
