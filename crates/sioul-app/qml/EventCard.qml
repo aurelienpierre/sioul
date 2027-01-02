@@ -447,6 +447,18 @@ CardFrame {
         card.change({ field: "edit", value: fields }, shown)
     }
 
+    // Its time's editor from a pill that shows it: a press that closes it (the popup's own, a press
+    // outside it) never opens it again, on the hours read before those it just saved.
+    property bool whenClosing: false
+    function askWhen(): void {
+        const closing = card.whenClosing
+        card.whenClosing = false
+        if (whenEditor.shown)
+            whenEditor.close()
+        else if (!closing)
+            whenEditor.now().ask(whenPill)
+    }
+
     // New hours: a repeating event asks which times first.
     function setTimes(times) {
         if (card.event.recurring && times.all_day === (card.event.all_day === true)) {
@@ -1115,7 +1127,8 @@ CardFrame {
                 chosen: whenEditor.shown
                 // A meeting you organize opens its form, where its guests are told; while it has a
                 // conflict, its time's editor first, which says it and leads to the form (review 39 R39-4).
-                onClicked: card.organized && whenPill.conflicts.length === 0 ? card.edit() : whenEditor.now().ask(whenPill)
+                onClicked: card.organized && whenPill.conflicts.length === 0 ? card.edit() : card.askWhen()
+                onPressed: card.whenClosing = whenEditor.closedJustNow()
             },
             // How it repeats, only when it does: in its time's editor.
             Pill {
@@ -1132,7 +1145,8 @@ CardFrame {
                 word: card.there ? card.event.repeats || card.sioul.text("agenda-repeats") : ""
                 Accessible.description: repeatPill.readOnly ? card.reason : ""
                 chosen: whyPopup.at(repeatPill)
-                onClicked: card.organized ? card.edit() : repeatPill.readOnly ? whyPopup.ask(repeatPill, repeatPill.word, card.reason) : whenEditor.now().ask(whenPill)
+                onClicked: card.organized ? card.edit() : repeatPill.readOnly ? whyPopup.ask(repeatPill, repeatPill.word, card.reason) : card.askWhen()
+                onPressed: card.whenClosing = whenEditor.closedJustNow()
             },
             // Its place.
             Pill {
@@ -2705,6 +2719,12 @@ CardFrame {
     Later {
         id: whenEditor
 
+        // When it last closed (ms): the press under way is the one that did, just before.
+        property real closedAt: 0
+        function closedJustNow(): bool {
+            return Date.now() - whenEditor.closedAt < 100
+        }
+
         sourceComponent: Component {
             EventWhenEditor {
                 sioul: card.sioul
@@ -2726,6 +2746,7 @@ CardFrame {
                 findPeople: card.findPeople
                 findForWork: card.findForWork
                 onTimesChanged: times => card.setTimes(times)
+                onAboutToHide: whenEditor.closedAt = Date.now()
                 onRepeatChanged: fields => card.edits(fields, null)
                 onRemindChosen: value => {
                     card.reminder = Object.assign({}, card.reminder, { remind: value })

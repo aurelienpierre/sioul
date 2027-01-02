@@ -916,8 +916,9 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
         }
         "agenda" => {
             // What each agenda is, then which of them are compared for conflicts (several agendas, 4 November 2026).
+            // Your agendas even while there is none: the first is made there, or subscribed to.
+            b.push("agendas", "agendas", Kind::Agendas, SettingValue::Text(String::new()));
             if !crate::vdir::collections(crate::vdir::Kind::Calendars).is_empty() {
-                b.push("agendas", "agendas", Kind::Agendas, SettingValue::Text(String::new()));
                 // Below your agendas, what you give of your time and to whom (design-availability-sharing §4).
                 if config.accounts.iter().any(crate::config::Account::is_dav) {
                     b.push("availability", "availability", Kind::Availability, SettingValue::Text(String::new()));
@@ -2500,6 +2501,16 @@ mod tests {
         apply(&file, &config, "agenda.time_zone", &SettingValue::Text(String::new())).unwrap();
         assert_eq!(Config::load(&file).unwrap().agenda.time_zone, None, "back to this device's");
         let _ = std::fs::remove_file(&file);
+    }
+
+    /// « New agenda… » is in Your agendas, which Agenda ⚙ holds from the first start, before any
+    /// account, agenda or task list; what compares or shares agendas waits for one.
+    #[test]
+    fn your_agendas_are_there_before_any_agenda() {
+        let rows = for_view("agenda", &Config::default(), &Translator::new("en"), &[], None);
+        assert_eq!(rows.first().map(|s| (s.key.as_str(), s.kind)), Some(("agendas", Kind::Agendas)));
+        let none = crate::vdir::collections(crate::vdir::Kind::Calendars).is_empty();
+        assert_eq!(rows.iter().any(|s| s.key == "conflicts"), !none);
     }
 
     /// Where new events go, in Agenda ⚙ (21 October 2026): written

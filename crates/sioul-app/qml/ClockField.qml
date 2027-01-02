@@ -95,7 +95,20 @@ TextField {
     property bool midnight: field.end
     // Why what was typed, and left, is not taken; "" once it is typed over, or reads.
     property string wrong: ""
-    onTextChanged: field.wrong = ""
+    onTextChanged: {
+        field.wrong = ""
+        field.unsay()
+    }
+    // Why, as the status line was last told it: taken back from there with the words it speaks of
+    // (right, typed over, emptied, let go), unless the line says something else by now.
+    property string told: ""
+    // Whether that reason showed under the field before it was hidden with its form.
+    property bool wrongSeen: false
+    function unsay(): void {
+        if (field.told !== "" && field.sioul && field.sioul.status === field.told)
+            field.sioul.status = ""
+        field.told = ""
+    }
 
     // What the text reads as, half typed or not ("14:30"); "" while it reads as no time.
     readonly property string clock: field.readClock(field.text)
@@ -169,7 +182,20 @@ TextField {
     // Said in the status line, for a form that has no place of its own for it.
     function refuse(): void {
         const why = field.refusal()
-        if (why !== "")
+        if (why !== "") {
+            field.sioul.status = why
+            field.told = why
+        }
+    }
+
+    // Its form lets go of words that do not read (closed, or on another thing): `back` puts what it
+    // holds in their place. Their reason goes with them; one never read yet is left in the status line,
+    // so that nothing typed goes without a word.
+    function letGo(back, read = field.wrong !== ""): void {
+        field.sayWrong()
+        const why = field.wrong
+        back()
+        if (why !== "" && !read && !field.exact)
             field.sioul.status = why
     }
 
@@ -198,9 +224,10 @@ TextField {
         // Its row may be gone by now (a list read again).
         if (typeof field.refusal !== "function" || field.activeFocus)
             return
-        field.sayWrong()
         if (field.clock === "" && Array.isArray(field.given) && field.given.length > 0 && (field.refusal() === "" || !field.visible))
-            kept.giveUp()
+            field.letGo(() => kept.giveUp(), field.wrongSeen)
+        else
+            field.sayWrong()
     }
 
     // An hour's cell: "14", or "2 PM" where the locale counts twelve.
@@ -429,6 +456,7 @@ TextField {
     // The form closed or the field hidden, the panel goes with it.
     onVisibleChanged: {
         if (!field.visible) {
+            field.wrongSeen = field.wrong !== ""
             field.closePanel()
             Qt.callLater(field.putBack)
         }

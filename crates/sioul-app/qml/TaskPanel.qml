@@ -3592,6 +3592,9 @@ CardFrame {
                     }
 
                     function save() {
+                        // Its reason goes from the status line too, unless it is said again below.
+                        if (officeTimes.wrong !== "" && panel.sioul.status === officeTimes.wrong)
+                            panel.sioul.status = ""
                         officeTimes.wrong = ""
                         // Beside one that does not read, the others are written with the hour kept for it.
                         const kept = officeTimes.parts || []
@@ -4611,15 +4614,30 @@ CardFrame {
             Popup {
                 id: whenForm
 
-                // Its fields as the task says them, each time it opens.
+                // Its fields as the task says them, each time it opens; an hour that does not read, left
+                // in this task's as it closed, is still there with why.
                 function ask(pill) {
                     whenForm.parent = pill
                     whenForm.y = pill.height
                     const e = panel.edit
                     dueField.date = e ? (e.due || "").slice(0, 10) : ""
-                    dueHour.text = e ? (e.due || "").slice(11, 16) : ""
+                    if (dueHour.refusal() === "" || dueField.date === "")
+                        dueHour.text = e ? (e.due || "").slice(11, 16) : ""
                     startField.date = e ? (e.start || "").slice(0, 10) : ""
                     whenForm.open()
+                }
+
+                readonly property Connections shownWith: Connections {
+                    target: panel
+
+                    // Another task, or the card closed: that hour goes, and its reason.
+                    function onUidChanged() {
+                        dueHour.letGo(() => dueHour.text = "")
+                    }
+                    function onVisibleChanged() {
+                        if (!panel.visible)
+                            dueHour.letGo(() => dueHour.text = "")
+                    }
                 }
 
                 // Its date asked and its hour on one line where the window has room (a computer's,
