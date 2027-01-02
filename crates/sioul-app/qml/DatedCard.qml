@@ -334,8 +334,9 @@ CardFrame {
             onClicked: card.window.openFile(card.theme.fileUrl(card.shown.file))
         },
         // A holder text that names nobody of your household: made a person, once, in place (docs/persons.md).
-        Button {
+        WrapButton {
             objectName: "datedMakePerson"
+            width: Math.min(implicitWidth, parent.width)
             visible: card.there && card.kind === "paper" && (card.shown.texts || []).length > 0
             flat: true
             text: card.there && (card.shown.texts || []).length > 0 ? card.theme.plain(card.sioul.textWith("person-make", "name", card.shown.texts[0])) : ""

@@ -358,6 +358,7 @@ impl Door for Memory {
 /// logical path the store's own, each call one of its calls; written as one
 /// copy while the part travels from here, twice otherwise (`travels`). Its
 /// errors keep no content: a path in them is made of ids alone.
+#[derive(Clone)]
 pub struct Sealed {
     store: std::sync::Arc<crate::sealed::Store>,
     /// Written twice always, whatever the clients' part does: for files no

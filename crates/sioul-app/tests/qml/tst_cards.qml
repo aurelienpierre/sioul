@@ -3606,6 +3606,24 @@ Item {
             verify(make.enabled && card.problem === "")
         }
 
+        // A long name in « Make a person of “…” », on a phone in a larger text: on two lines, whole,
+        // inside the card.
+        function test_a_paper_s_person_button_fits_a_phone() {
+            const host = makeHost()
+            verify(host.show({ kind: "dated", datedKind: "paper", srcKey: "pa-1" }))
+            wait(20)
+            const card = host.datedCard
+            const make = root.find(card, "datedMakePerson")
+            make.text = "Faire une personne de « Exemple-Deuxième-Exemple Noé-Camille »"
+            make.font.pixelSize = 24
+            waitForRendering(card)
+            wait(50)
+            verify(make.implicitWidth > make.parent.width, "wider than its room")
+            const end = make.mapToItem(card, make.width, 0).x
+            verify(end <= card.width + 1, "ends at " + end + " of " + card.width)
+            verify(make.contentItem.lineCount > 1 && make.contentItem.contentHeight <= make.contentItem.height + 1, "its words on more lines, whole")
+        }
+
         // A call's card: opened by its address; its head says what it was and when;
         // its first section the call, each label with its value standing out; its
         // second its ties (the person's card, the task it made), each opening; no

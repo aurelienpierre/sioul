@@ -547,17 +547,37 @@ pub fn change(door: &dyn Door, id: &str, edit: Edit) -> Result<Bookmark, Error> 
 /// their earlier versions for a while, as every removal).
 pub fn remove(door: &dyn Door, id: &str) -> Result<(), Error> {
     get(door, id)?;
-    say_taken_out(door, &[format!("marks/{id}.toml"), format!("files/{id}/"), format!("captures/{id}/")]);
-    for folder in std::iter::once(format!("{FOLDER}/files/{id}")).chain(door.folders(&format!("{FOLDER}/captures/{id}"))?).chain(std::iter::once(format!("{FOLDER}/captures/{id}"))) {
-        remove_in(door, &folder)?;
-    }
-    door.remove(&mark_path(id))?;
-    for copy in door.copies(&format!("{FOLDER}/marks"))? {
-        if crate::clients::copies::original(&copy).is_some_and(|(of, _)| of == mark_path(id)) {
-            door.remove_copy(&copy)?;
+    Removal::of(door, &[id])?.take(door, id)
+}
+
+/// Bookmarks taken out together: what each removal needs of the whole folder is read and noted
+/// once for all of them.
+struct Removal {
+    /// The other versions an earlier Sioul's sharing kept beside the bookmarks' files.
+    beside: Vec<String>,
+}
+
+impl Removal {
+    fn of(door: &dyn Door, ids: &[&str]) -> Result<Removal, Error> {
+        if ids.is_empty() {
+            return Ok(Removal { beside: Vec::new() });
         }
+        say_taken_out(door, &ids.iter().flat_map(|id| [format!("marks/{id}.toml"), format!("files/{id}/"), format!("captures/{id}/")]).collect::<Vec<_>>());
+        Ok(Removal { beside: door.copies(&format!("{FOLDER}/marks"))? })
     }
-    Ok(())
+
+    fn take(&self, door: &dyn Door, id: &str) -> Result<(), Error> {
+        for folder in std::iter::once(format!("{FOLDER}/files/{id}")).chain(door.folders(&format!("{FOLDER}/captures/{id}"))?).chain(std::iter::once(format!("{FOLDER}/captures/{id}"))) {
+            remove_in(door, &folder)?;
+        }
+        door.remove(&mark_path(id))?;
+        for copy in &self.beside {
+            if crate::clients::copies::original(copy).is_some_and(|(of, _)| of == mark_path(id)) {
+                door.remove_copy(copy)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Every file of a folder taken out, the other versions too that an earlier
@@ -595,9 +615,11 @@ fn say_taken_out(door: &dyn Door, paths: &[String]) {
     let mut kept: TakenOut = door.read_text(&file).ok().flatten().and_then(|(text, _)| toml::from_str(&text).ok()).unwrap_or_default();
     kept.paths.retain(|_, at| now - *at < TAKEN_OUT_KEPT);
     kept.paths.extend(paths.iter().map(|path| (path.clone(), now)));
-    while kept.paths.len() > TAKEN_OUT_MOST {
-        let Some(oldest) = kept.paths.iter().min_by_key(|(_, at)| **at).map(|(path, _)| path.clone()) else { break };
-        kept.paths.remove(&oldest);
+    if kept.paths.len() > TAKEN_OUT_MOST {
+        let mut all: Vec<(String, i64)> = std::mem::take(&mut kept.paths).into_iter().collect();
+        all.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+        all.truncate(TAKEN_OUT_MOST);
+        kept.paths.extend(all);
     }
     if let Ok(text) = toml::to_string(&kept) {
         let _ = door.write(&file, text.as_bytes(), Expect::Any);
@@ -685,8 +707,9 @@ pub fn remove_folder(door: &dyn Door, path: &str, with_bookmarks: bool) -> Resul
     if !inside.is_empty() && !with_bookmarks {
         return Err(Error::Refused("the folder holds bookmarks"));
     }
+    let removal = Removal::of(door, &inside.iter().map(|mark| mark.id.as_str()).collect::<Vec<_>>())?;
     for mark in &inside {
-        remove(door, &mark.id)?;
+        removal.take(door, &mark.id)?;
     }
     change_folders(door, &mut |kept| (kept.iter().map(|f| (!under(f, &path)).then(|| f.clone())).collect(), Vec::new()))?;
     Ok(inside.len())

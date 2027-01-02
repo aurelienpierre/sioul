@@ -10653,6 +10653,7 @@ agent-changes-title = What AI agents changed
 agent-changes-about = The last 30 days on this device, the latest first. Undo shows while everything a change wrote is still as it left it. Mail is undone in the ten seconds after it, or by hand.
 agent-changes-none = No AI agent changed anything on this device these 30 days.
 agent-changes-undone = Undone.
+agent-changes-letter-behind = Undone, but the draft letter’s PDF could not be made again: it still shows the change. Open the letter and save it before you print it.
 agent-changes-while-closed = While Sioul was closed, an AI agent made { $count } { $n ->
         [one] change. It is offered with Undo.
        *[other] changes. Each is offered with Undo, the last first.

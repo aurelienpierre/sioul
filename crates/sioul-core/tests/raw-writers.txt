@@ -40,7 +40,7 @@ sioul-cli/src/mcp/forms.rs	fill_pdf_form	1	crate::files::write(&copy, &filled)
 # sioul-core/src/agendaview.rs: the agenda's Show choices on this device, set one by one for agents (state, the window's agenda-view.toml): no item.
 sioul-core/src/agendaview.rs	set_in	1	crate::filelock::replace(path, written.as_bytes())
 # sioul-core/src/agentwrites.rs: an Undo takes away a file an agent made that is no text, or a draft message that no longer reads: no item.
-sioul-core/src/agentwrites.rs	put_back	2	crate::files::remove_file(&f.path)
+sioul-core/src/agentwrites.rs	undo	2	crate::files::remove_file(&f.path)
 # sioul-core/src/textpictures.rs: the pictures of a draft's text, kept beside it and removed with it (data/drafts): no item.
 sioul-core/src/textpictures.rs	keep	1	crate::filelock::replace(&path, &picture.bytes)
 sioul-core/src/textpictures.rs	remove_all	1	crate::files::remove_file(entry.path())

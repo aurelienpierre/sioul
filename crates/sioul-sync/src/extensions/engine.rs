@@ -43,7 +43,8 @@
 use serde_json::{Value, json};
 use sioul_core::extensions::manifest::Grants;
 use std::time::{Duration, Instant};
-use wasmi::{Caller, CompilationMode, Config, EnforcedLimits, Engine, Extern, ExternType, Func, Linker, Memory, Module, ResumableCall, Store, StoreLimits, StoreLimitsBuilder, Val};
+use wasmi::errors::{LimiterError, MemoryError, TableError};
+use wasmi::{Caller, CompilationMode, Config, EnforcedLimits, Engine, Extern, ExternType, Func, Linker, Memory, Module, ResourceLimiter, ResumableCall, Store, StoreLimits, StoreLimitsBuilder, Val};
 
 /// The interface's limits (docs/extensions.md, "Limits of a call").
 #[derive(Debug, Clone)]
@@ -418,7 +419,7 @@ struct Visit<S> {
     requests: u32,
     asks: u32,
     stop: Option<Stop>,
-    store_limits: StoreLimits,
+    store_limits: Room,
     /// The most bytes held at once for the log and the hidden values (`Outcome::held`).
     held: usize,
     /// When the last web answer came (`Outcome::answered`).
@@ -994,6 +995,35 @@ fn stop_of<S>(store: &mut Store<Visit<S>>, error: &wasmi::Error) -> Stop {
     }
 }
 
+/// The room a module has (`StoreLimits`: past it, the call ends). A growth
+/// that only waits for the next slice of steps is no failure: wasmi says it
+/// of a slice with too little left, and asks for the room again.
+struct Room(StoreLimits);
+
+impl ResourceLimiter for Room {
+    fn memory_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> Result<bool, LimiterError> {
+        self.0.memory_growing(current, desired, maximum)
+    }
+    fn table_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> Result<bool, LimiterError> {
+        self.0.table_growing(current, desired, maximum)
+    }
+    fn memory_grow_failed(&mut self, error: &MemoryError) -> Result<(), LimiterError> {
+        if matches!(error, MemoryError::OutOfFuel { .. }) { Ok(()) } else { self.0.memory_grow_failed(error) }
+    }
+    fn table_grow_failed(&mut self, error: &TableError) -> Result<(), LimiterError> {
+        if matches!(error, TableError::OutOfFuel { .. }) { Ok(()) } else { self.0.table_grow_failed(error) }
+    }
+    fn instances(&self) -> usize {
+        self.0.instances()
+    }
+    fn tables(&self) -> usize {
+        self.0.tables()
+    }
+    fn memories(&self) -> usize {
+        self.0.memories()
+    }
+}
+
 /// A function of the module run to its end, fuel given in slices, the steps
 /// and the time checked between them; its one result, an `i32`.
 fn run<S: Services>(store: &mut Store<Visit<S>>, func: &Func, params: &[Val]) -> Result<i32, Stop> {
@@ -1092,10 +1122,12 @@ pub fn call<S: Services + 'static>(file: &[u8], grants: &Grants, call: &str, ser
         held: 0,
         answered: None,
         paced: std::collections::VecDeque::new(),
-        store_limits: StoreLimitsBuilder::new().memory_size(limits.memory).memories(1).tables(1).table_elements(10_000).instances(1).trap_on_grow_failure(true).build(),
+        store_limits: Room(StoreLimitsBuilder::new().memory_size(limits.memory).memories(1).tables(1).table_elements(10_000).instances(1).trap_on_grow_failure(true).build()),
     };
     let mut config = Config::default();
-    config.consume_fuel(true).compilation_mode(CompilationMode::LazyTranslation).enforced_limits(EnforcedLimits::strict());
+    // Translated whole at once: a function translated at its first call is paid from the slice
+    // under way, and a slice with too little left for it ends the call for good (`run` could not go on).
+    config.consume_fuel(true).compilation_mode(CompilationMode::Eager).enforced_limits(EnforcedLimits::strict());
     let engine = Engine::new(&config);
     let mut store = Store::new(&engine, visit);
     store.limiter(|visit| &mut visit.store_limits);

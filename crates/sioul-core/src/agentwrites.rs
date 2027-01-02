@@ -126,34 +126,51 @@ pub struct Said {
     pub files: Vec<FileChange>,
 }
 
+/// What an Undo came to (`Said::undo`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Undone {
+    /// Something changed since, or could not be written: nothing is put back.
+    Not,
+    /// Put back whole.
+    Whole,
+    /// Put back, but a draft letter's PDF still shows the change undone: it
+    /// could not be made again from its source.
+    LetterBehind,
+}
+
 impl Said {
+    /// Put back as `undo` does: whether it was.
+    pub fn put_back(&self) -> bool {
+        self.undo() != Undone::Not
+    }
+
     /// Its files put back as they were, each only while it is as the agent
     /// left it (a sync, the person, changed none since): whether it was. Nothing
     /// is put back when one changed. The store of meetings' own lines
     /// (`meeting_lines`, a take or a kind on a child's meeting) is put back by
     /// its own writer, entry by entry, under its lock: another meeting's entry
     /// changed since stops nothing (third review of the organizer's door, R9).
-    pub fn put_back(&self) -> bool {
+    pub fn undo(&self) -> Undone {
         // A client's record lives in the store (`clients::record::undo_path`): put back through its door.
         let client = |f: &FileChange| crate::clients::record::undone_record(&f.path);
         let clients: Vec<&FileChange> = self.files.iter().filter(|f| client(f).is_some()).collect();
         if !clients.is_empty() {
-            let Ok(door) = crate::clients::door::opened() else { return false };
+            let Ok(door) = crate::clients::door::opened() else { return Undone::Not };
             // Every file looked at first, those that are no record too: undone whole or not at all.
             let as_left = self.undoable() && clients.iter().all(|f| client(f).is_some_and(|path| door.read_text(&path).ok().map(|now| now.map(|(text, _)| text)) == Some(f.after.clone())));
             if !as_left {
-                return false;
+                return Undone::Not;
             }
             for f in &clients {
                 let path = client(f).unwrap_or_default();
                 if !crate::clients::record::put_back(door.as_ref(), &path, f.before.as_deref(), f.after.as_deref()).unwrap_or(false) {
-                    return false;
+                    return Undone::Not;
                 }
             }
             if clients.len() == self.files.len() {
-                return true;
+                return Undone::Whole;
             }
-            return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
+            return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.undo();
         }
         // A collection this change made, by its explicit mark alone (`FileChange::made_collection`: the
         // bins' agenda, review 25 R25-12, review 26 R26-1): its items put back first, then the collection
@@ -162,15 +179,16 @@ impl Said {
         if self.files.iter().any(FileChange::marks_collection) {
             let made: Vec<crate::vdir::Collection> = self.files.iter().filter(|f| f.marks_collection()).filter_map(|f| crate::vdir::collection_of_state(&f.path)).filter(|c| c.account == crate::vdir::LOCAL).collect();
             let rest = Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| !f.marks_collection()).cloned().collect() };
-            if !rest.put_back() {
-                return false;
+            let undone = rest.undo();
+            if undone == Undone::Not {
+                return undone;
             }
             for collection in &made {
                 if !crate::vdir::holds_items(collection) {
                     let _ = crate::vdir::delete_collection(collection);
                 }
             }
-            return true;
+            return undone;
         }
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
         // A file of the bookmarks' store (`bookmarks::UNDO_MARK`): through its door, which must be open.
@@ -178,7 +196,7 @@ impl Said {
         let door = if self.files.iter().any(in_bookmarks) {
             match crate::bookmarks::opened() {
                 Ok(door) => Some(door),
-                Err(_) => return false,
+                Err(_) => return Undone::Not,
             }
         } else {
             None
@@ -192,16 +210,16 @@ impl Said {
             }
         };
         if self.files.iter().any(|f| if store(f) { !crate::meeting_lines::as_left(&f.path, f.before.as_deref(), f.after.as_deref()) } else { !as_left(f) }) {
-            return false;
+            return Undone::Not;
         }
         // An event among them through the one rule first (`agenda::guard`): one refused, none put back.
         if self.files.iter().filter(|f| !store(f) && !in_bookmarks(f)).any(|f| crate::agenda::guard(&f.path, f.before.as_deref().map_or(crate::agenda::Change::Delete, crate::agenda::Change::Write)).is_err()) {
-            return false;
+            return Undone::Not;
         }
         // The store first: changed meanwhile between the look and its lock, nothing else is put back.
         for f in self.files.iter().filter(|f| store(f)) {
             if !crate::meeting_lines::put_back(&f.path, f.before.as_deref(), f.after.as_deref()).unwrap_or(false) {
-                return false;
+                return Undone::Not;
             }
         }
         // The files moved, back where they were, before the list that names them there: one that
@@ -219,7 +237,7 @@ impl Said {
                     let _ = crate::filelock::move_whole(from, to);
                 }
                 store_again();
-                return false;
+                return Undone::Not;
             }
         }
         // One text that cannot be put back: those before it as the change left them again, and the
@@ -265,7 +283,7 @@ impl Said {
                     let _ = crate::filelock::move_whole(from, to);
                 }
                 store_again();
-                return false;
+                return Undone::Not;
             }
         }
         for f in self.files.iter().filter(|f| !store(f) && f.moved_from().is_none() && no_text(f)) {
@@ -275,14 +293,16 @@ impl Said {
         }
         // A draft letter's source put back: its PDF follows.
         let sources: Vec<&Path> = texts.iter().filter(|f| f.before.is_some()).map(|f| f.path.as_path()).collect();
+        let mut undone = Undone::Whole;
         if crate::letter::written::follow_sources(&sources).is_err() {
             eprintln!("sioul: agents: a draft letter put back could not be rendered again");
+            undone = Undone::LetterBehind;
         }
         // The rules' list put back (an agent's rule undone): every view of rules told, as its own writer does.
         if self.files.iter().any(|f| f.path == crate::wiring::store::path()) {
             crate::changes::said(crate::changes::Kind::Rules);
         }
-        true
+        undone
     }
 
     /// Whether Undo would put it back now, looked at and nothing written:

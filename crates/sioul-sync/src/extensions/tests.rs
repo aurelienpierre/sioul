@@ -700,6 +700,32 @@ fn a_call_removed_meanwhile_keeps_nothing() {
     assert_eq!(outcome.reply, Err(Stop::Removed));
 }
 
+/// Wherever a slice of steps ends, the call goes on: as the memory grows too.
+#[test]
+fn a_slice_that_ends_as_the_memory_grows_stops_nothing() {
+    let growing = module(&["answer", "reply"], &[], "(loop $more (br_if $more (i32.lt_u (memory.grow (i32.const 1)) (i32.const 24)))) (i32.store (i32.const 0) (i32.const 0x7d7b)) (call $reply (i32.const 0) (i32.const 2)) i32.const 0");
+    for slice in [1_100, 1_500, 2_500, 10_000_000] {
+        let (outcome, _) = engine::call(&growing, &grants(&[], None), "{}", Stand::default(), &Limits { slice, ..small() }, false);
+        assert_eq!(outcome.reply.as_deref(), Ok("{}"), "slices of {slice}");
+    }
+}
+
+/// At the first call of a long function, translated only then, too.
+#[test]
+fn a_slice_that_ends_at_a_function_s_first_call_stops_nothing() {
+    let (mut text, mut calls) = (String::from("(module (import \"sioul\" \"reply\" (func $reply (param i32 i32))) (memory (export \"memory\") 1) (data (i32.const 0) \"{}\") (global $sum (mut i32) (i32.const 0))"), String::new());
+    for n in 0..200 {
+        text += &format!("(func $f{n} {})", "(global.set $sum (i32.add (global.get $sum) (i32.const 1)))".repeat(50 + n % 7));
+        calls += &format!("call $f{n} ");
+    }
+    text += &format!("(func (export \"sioul_interface\") (result i32) i32.const 1) (func (export \"sioul_alloc\") (param i32) (result i32) i32.const 64) (func (export \"sioul_call\") (param i32 i32) (result i32) {calls} (call $reply (i32.const 0) (i32.const 2)) i32.const 0))");
+    let file = wat::parse_str(&text).unwrap();
+    for slice in [3_000, 5_000, 20_000] {
+        let (outcome, _) = engine::call(&file, &grants(&[], None), "{}", Stand::default(), &Limits { slice, ..small() }, false);
+        assert_eq!(outcome.reply.as_deref(), Ok("{}"), "slices of {slice}");
+    }
+}
+
 #[test]
 fn a_module_that_loops_grows_traps_or_says_nonsense_ends_calmly() {
     let none = grants(&[], None);
@@ -1337,6 +1363,152 @@ fn pennylane_s_file_through_the_engine() {
     // A token refused.
     let (outcome, _) = refresh(Some(&memo), r#"{"t":"a-token-pennylane-refuses"}"#);
     assert_eq!(reply::refresh_reply(&outcome.reply.unwrap()).unwrap().problem.map(|p| p.kind), Some(reply::ProblemKind::SignIn));
+}
+
+/// Planity answered in memory for `planity_s_file_through_the_engine`, in the
+/// shapes of its recorded answers: an invented salon's documents, in the
+/// order of their start, 300 a page, and its calendar's feed. The engine's
+/// turns (each ask, each slice of steps) are counted.
+#[derive(Default, Clone)]
+struct Salon {
+    /// Each document's start (its local wall clock) and its JSON.
+    documents: Vec<(String, String)>,
+    feed: String,
+    secret: Option<String>,
+    asked: usize,
+    turns: u64,
+}
+
+/// 22 November 2026, 10:00 UTC.
+const SALON_NOW: i64 = 1_795_341_600;
+const SALON_LINK: &str = "https://product.api.euwest1.prod.planityapp.com/getCalendarIcalEvents?calendarId=-Cinvented0000000000&businessId=-Binvented0000000000&key=KEYinvented000000000000000000000";
+
+impl Salon {
+    /// A salon whose `window` appointments fall from fifty-nine days back to
+    /// a year ahead and `past` before, back to two years, and whose feed also
+    /// holds the window's, `daily` breaks each day without end, begun three
+    /// years ago, and `cancelled` weekly series cancelled as a whole.
+    fn of(window: i64, past: i64, daily: u32, cancelled: u32) -> Self {
+        let day = 86_400;
+        let clock = |at: i64, form: &str| jiff::Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::get("Europe/Paris").unwrap()).strftime(form).to_string();
+        let mut salon = Self { secret: Some(serde_json::json!({ "r": "RT-invented", "b": "-Binvented0000000000", "l": SALON_LINK }).to_string()), ..Self::default() };
+        let mut events = String::new();
+        let spread = |i: i64, count: i64, from: i64, until: i64| SALON_NOW + from * day + (until - from) * day * i / count.max(1);
+        let all = (0..past).map(|i| (i, spread(i, past, -729, -61))).chain((0..window).map(|i| (past + i, spread(i, window, -59, 364))));
+        for (n, at) in all {
+            let (id, who, start) = (format!("-Vinvented{n:010}"), format!("clientinvented{:014}", n % 400), clock(at, "%Y-%m-%d %H:%M"));
+            let text = |t: &str| serde_json::json!({ "stringValue": t });
+            let whole = |t: &str| serde_json::json!({ "integerValue": t });
+            let document = serde_json::json!({ "document": { "name": format!("projects/planity-production/databases/(default)/documents/businesses/-Binvented0000000000/vevents/{id}"), "fields": {
+                "s": text(&start), "st": whole("840"), "d": whole("30"), "se": text("-Sinvented0000000001"), "p": whole("4500"),
+                "cu": { "mapValue": { "fields": { "id": text(&who), "name": text(&format!("Cliente Inventée {}", n % 400)), "email": text("cliente@example.org"), "phone": text(&format!("+331990{:05}", n % 400)) } } },
+                "ca": text("-Cinvented0000000000"), "sca": text("-Cinvented0000000000"), "cby": text("website"), "t": text("Cheveux longs"), "cat": whole("1794813600000"), "uat": whole("1794900000000"),
+            }, "createTime": "2026-11-01T09:00:00.000000Z", "updateTime": "2026-11-20T09:00:00.000000Z" }, "readTime": "2026-11-22T10:00:00.000000Z" });
+            salon.documents.push((start, document.to_string()));
+            if n >= past {
+                events += &format!("BEGIN:VEVENT\r\nUID:{id}\r\nSEQUENCE:0\r\nDTSTAMP:20261122T090000Z\r\nDTSTART;TZID=Europe/Paris:{}\r\nDTEND;TZID=Europe/Paris:{}\r\nSUMMARY:Institut Exemple - Coupe\r\nX-SERVICE-NAME:Coupe\r\nX-PLANITY-SERVICE-ID:-Sinvented0000000001\r\nX-PRICE:4500\r\nX-PREPAID:false\r\nX-BOOKED-ONLINE:true\r\nX-PLANITY-CALENDAR-ID:-Cinvented0000000000\r\nX-PLANITY-DATA:{{\"sq\":\"{id}\",\"id\":\"{id}\",\"ca\r\n \":\"-Cinvented0000000000\",\"uat\":1795000000000,\"cuId\":\"{who}\"}}\r\nEND:VEVENT\r\n", clock(at, "%Y%m%dT%H%M00"), clock(at + 1800, "%Y%m%dT%H%M00"));
+            }
+        }
+        for n in 0..daily + cancelled {
+            let id = format!("-Qinvented{n:010}");
+            let (rule, state) = if n < daily { ("FREQ=DAILY", "") } else { ("FREQ=DAILY;INTERVAL=7", "STATUS:CANCELLED\r\n") };
+            events += &format!("BEGIN:VEVENT\r\nUID:{id}\r\nDTSTAMP:20261122T090000Z\r\nDTSTART;TZID=Europe/Paris:202311{:02}T{:02}0000\r\nDTEND;TZID=Europe/Paris:202311{0:02}T{1:02}3000\r\nSUMMARY:Institut Exemple - Massage\r\nX-SERVICE-NAME:Massage\r\nX-PLANITY-SERVICE-ID:-Sinvented0000000002\r\nX-PRICE:6000\r\nRRULE:{rule}\r\n{state}X-PLANITY-CALENDAR-ID:-Cinvented0000000000\r\nX-PLANITY-DATA:{{\"sq\":\"{id}\",\"id\":\"{id}\",\"ca\":\"-Cinvented0000000000\",\"uat\":1717200000000}}\r\nEND:VEVENT\r\n", 1 + n % 28, 8 + n % 10);
+        }
+        salon.feed = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Planity//Planity appointments//EN\r\nX-WR-CALNAME:Institut Exemple\r\nX-WR-TIMEZONE:Europe/Paris\r\n{events}END:VCALENDAR\r\n");
+        salon.documents.sort();
+        salon
+    }
+}
+
+impl Services for Salon {
+    fn web(&mut self, request: &WebRequest, _: Duration, _: usize) -> Result<WebAnswer, &'static str> {
+        self.asked += 1;
+        let answer = |body: String| Ok(WebAnswer { status: 200, headers: vec![("content-type".into(), "application/json; charset=utf-8".into())], body: body.into_bytes() });
+        match request.host.as_str() {
+            "product.api.euwest1.prod.planityapp.com" if request.url == SALON_LINK => answer(self.feed.clone()),
+            "securetoken.googleapis.com" => answer(serde_json::json!({ "access_token": "AT-invented", "expires_in": "3600", "token_type": "Bearer", "refresh_token": "RT-invented", "id_token": "AT-invented", "user_id": "user-invented", "project_id": "0" }).to_string()),
+            "firestore.googleapis.com" => {
+                let query: serde_json::Value = serde_json::from_str(request.body.as_deref().unwrap_or_default()).unwrap();
+                let query = &query["structuredQuery"];
+                let from = query["where"]["fieldFilter"]["value"]["stringValue"].as_str().unwrap();
+                let after = query["startAt"]["values"].as_array().map(|v| (v[0]["stringValue"].as_str().unwrap(), v[1]["referenceValue"].as_str().unwrap()));
+                let name = |json: &str| json.split("\"name\":\"projects/").nth(1).and_then(|n| n.split('"').next()).map(|n| format!("projects/{n}")).unwrap();
+                let page: Vec<&str> = self.documents.iter().filter(|(s, json)| s.as_str() >= from && after.is_none_or(|(at, last)| (s.as_str(), name(json).as_str()) > (at, last))).take(query["limit"].as_u64().unwrap() as usize).map(|(_, json)| json.as_str()).collect();
+                answer(format!("[{}]", page.join(",")))
+            }
+            host => panic!("not a host of Planity's: {host}"),
+        }
+    }
+    fn secret(&mut self) -> Result<Option<String>, &'static str> {
+        Ok(self.secret.clone())
+    }
+    fn keep_secret(&mut self, secret: &str) -> Result<(), &'static str> {
+        self.secret = Some(secret.to_string());
+        Ok(())
+    }
+    fn forget_secret(&mut self) -> Result<(), &'static str> {
+        self.secret = None;
+        Ok(())
+    }
+    fn sign_in(&mut self, _: &str, _: &str, _: &str, _: Duration) -> Result<Option<String>, &'static str> {
+        panic!("Planity's extension signs in with a form, never a page")
+    }
+    fn now(&self) -> i64 {
+        SALON_NOW
+    }
+    fn removed(&mut self) -> bool {
+        self.turns += 1;
+        false
+    }
+}
+
+/// The real Planity extension's file, built in the extensions' repository
+/// (`tools/build.sh planity`), through this engine with its real limits,
+/// against a salon answered in memory (`Salon`): a full agenda, a long past
+/// and many series without end, those cancelled as a whole included. Every
+/// refresh ends well within the steps of a call, and the past is read whole
+/// after some of them. Never the real service. On demand, with the file's
+/// path in `SIOUL_EXTENSIONS_PLANITY`:
+/// `cargo test -p sioul-sync planity_s_file -- --ignored --nocapture`, which
+/// also says the steps of each refresh.
+#[test]
+#[ignore = "needs the built planity.wasm (SIOUL_EXTENSIONS_PLANITY)"]
+fn planity_s_file_through_the_engine() {
+    use sioul_core::extensions::reply;
+    let path = std::env::var("SIOUL_EXTENSIONS_PLANITY").expect("SIOUL_EXTENSIONS_PLANITY names the built file");
+    let file = std::fs::read(&path).unwrap();
+    let hosts = ["identitytoolkit.googleapis.com", "securetoken.googleapis.com", "firestore.googleapis.com", "product.api.euwest1.prod.planityapp.com"];
+    let given = Grants { hosts: hosts.iter().map(|h| h.to_string()).collect(), methods: ["GET".to_string(), "POST".to_string()].into(), sign_in: None, credentials: vec![CredField::Email, CredField::Password, CredField::WebAddress], acts: BTreeSet::new() };
+    // Its steps are measured, never its seconds: a busy machine stops no call here.
+    let limits = Limits { time: Duration::from_secs(600), ..Limits::default() };
+    for (window, past, daily, cancelled) in [(2_400, 1_500, 0, 0), (100, 300, 1, 0), (900, 5_000, 0, 0), (900, 5_000, 4, 30), (1_700, 1_500, 4, 30), (1_200, 2_000, 8, 60)] {
+        let mut salon = Salon::of(window, past, daily, cancelled);
+        let mut refreshes = 0;
+        loop {
+            refreshes += 1;
+            (salon.turns, salon.asked) = (0, 0);
+            let refresh = |salon: Salon, limits: &Limits| engine::call(&file, &given, &call_text(Call::Refresh { memo: None, brought: &[], wanted_files: &[], issues: &[], asked: Asked::Timer }, false), salon, limits, false);
+            // The same call in slices half as long: as many turns more as it took slices.
+            let (half, halves) = refresh(salon.clone(), &Limits { slice: limits.slice / 2, ..limits.clone() });
+            assert!(half.reply.is_ok(), "in half slices: {:?}", half.reply.err());
+            let (outcome, after) = refresh(salon, &limits);
+            salon = after;
+            let steps = (halves.turns - salon.turns) * limits.slice;
+            println!("{window} ahead, {past} past, {daily} daily, {cancelled} cancelled, refresh {refreshes}: {:.2} billion steps, {} requests", steps as f64 / 1e9, salon.asked);
+            let read = reply::refresh_reply(&outcome.reply.unwrap_or_else(|stop| panic!("{stop:?}: {:?}", outcome.log))).unwrap();
+            assert_eq!(read.problem, None, "{:?}", outcome.log);
+            assert!(steps < limits.steps / 10 * 9, "a margin left: {steps}");
+            if salon.secret.as_deref().is_some_and(|kept| kept.contains("\"h\":")) {
+                break;
+            }
+            // A window that fills a refresh by itself leaves nothing to the past.
+            if window == 2_400 {
+                assert!(outcome.log.iter().any(|l| l.contains("fill this refresh")), "{:?}", outcome.log);
+                break;
+            }
+            assert!(refreshes < 60, "the past comes to its end: {:?}", outcome.log);
+        }
+    }
 }
 
 /// What an extension files in a reply comes out without the values its call

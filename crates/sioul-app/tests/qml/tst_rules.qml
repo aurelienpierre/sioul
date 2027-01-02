@@ -1138,6 +1138,34 @@ Item {
         }
 
 
+        // The foot on a phone 360 points wide, in a larger text: « Put back », « Duplicate » and
+        // « Remove » on as many lines as they need, each whole, none past the card's edge.
+        function test_the_editor_s_foot_fits_a_phone() {
+            root.width = 360
+            try {
+                tab.openRow(tab.shown.find(r => r.id === "r5"))
+                const form = editor()
+                tryVerify(() => form.opened)
+                form.font.pixelSize = 22
+                const back = find(form.footer, "rulePutBack")
+                back.text = "Remettre comme le préréglage de Sioul"
+                waitForRendering(form.contentItem)
+                wait(50)
+                const seen = ["rulePutBack", "ruleDuplicate", "ruleRemove", "dialogMain", "dialogCancel"].map(name => find(form.footer, name)).filter(b => b.visible)
+                compare(seen.length, 5)
+                for (const button of seen) {
+                    const at = button.mapToItem(form.footer, 0, 0)
+                    verify(at.x >= 0 && at.x + button.width <= form.footer.width + 1, button.objectName + " ends at " + (at.x + button.width) + " of " + form.footer.width)
+                    verify(at.y >= 0 && at.y + button.height <= form.footer.height + 1, button.objectName + " down to " + (at.y + button.height))
+                }
+                verify(back.width < back.implicitWidth && back.contentItem.lineCount > 1, "its words on two lines")
+                verify(back.contentItem.contentHeight <= back.contentItem.height + 1 && !back.contentItem.truncated)
+                form.close()
+            } finally {
+                root.width = 412
+            }
+        }
+
         // A preset's details in its card; Save sends the preset's rule (its id `preset:<id>`).
         function test_a_preset_s_parameters_open_in_the_editor() {
             tab.openRow(tab.shown.find(r => r.id === "preset:payment-refused-task"))

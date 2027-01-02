@@ -452,11 +452,9 @@ pub(crate) fn client_to_agents(door: &dyn crate::clients::door::Door, id: &str, 
         SettingValue::Text(word) if word == "open" => false,
         _ => return Err(format!("client.{id}: closed or open expected")),
     };
-    // Those joined into it are the same person: closed with it, should one stand by itself again.
-    if kept {
-        for joined in crate::clients::record::joined_into(door, id).map_err(|e| e.to_string())?.iter().filter(|c| !c.kept_from_agents) {
-            crate::clients::record::change(door, &joined.id, &crate::clients::record::Change { kept_from_agents: Some(true), ..Default::default() }).map_err(|e| e.to_string())?;
-        }
+    // Those joined into it are the same person: closed or opened with it, should one stand by itself again.
+    for joined in crate::clients::record::joined_into(door, id).map_err(|e| e.to_string())?.iter().filter(|c| c.kept_from_agents != kept) {
+        crate::clients::record::change(door, &joined.id, &crate::clients::record::Change { kept_from_agents: Some(kept), ..Default::default() }).map_err(|e| e.to_string())?;
     }
     crate::clients::record::change(door, id, &crate::clients::record::Change { kept_from_agents: Some(kept), ..Default::default() }).map(|_| ()).map_err(|e| e.to_string())
 }

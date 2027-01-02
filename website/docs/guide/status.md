@@ -189,6 +189,11 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A new routine** offers no other routine under its title: Enter makes the one you typed. Tried with stand-ins only.
 - **A letter changed elsewhere while you write it**, by an AI agent or another device, is never written over: your text is kept as a new draft beside it, and Sioul says so. What an AI agent takes off a letter comes back whole with **Undo** ([Writing a letter](papers.md#writing-a-letter)). Tried with stand-ins only.
 - **Several boxes ticked in a row on the list card** of the phone's home screen are all kept. Tried with stand-ins only.
+- **Several boxes at once**: a code pasted in a box's field is asked about before anything is written, and a box that waited after a cut writes nothing over what you corrected since in the list. Tried with stand-ins only.
+- **AI agents and what you keep from them**: a task given to a contact kept from agents no longer names them in the lists nor in the task, a letter's file is told by its name alone, and a client opened to agents again opens those joined into it. Tried with stand-ins only.
+- **A bookmark changed while its removal arrives from another device** keeps its file and its captures, and a capture you took out stays out. Tried with stand-ins only.
+- **An invoice whose service gives no file** is asked for again after four weeks, or when it changes, no longer at every refresh. Tried with stand-ins only.
+- **An extension's refresh** no longer stops by chance, said too long or too large, when it reads much: it goes on where it was. Tried with stand-ins only.
 
 ## Systems {#systems}
 

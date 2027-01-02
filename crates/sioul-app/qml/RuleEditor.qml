@@ -1497,15 +1497,17 @@ SafeDialog {
         onRejected: form.close()
 
         // Back as its preset has it: shown once it was changed (☆).
-        Button {
+        WrapButton {
             objectName: "rulePutBack"
+            width: Math.min(implicitWidth, parent.width)
             visible: form.row !== null && form.row.mark === "changed" && !!form.row.presetRule && !form.viewOnly
             text: form.sioul.text("rules-put-back")
             onClicked: form.putBack()
         }
         // A copy to change: yours or a preset's.
-        Button {
+        WrapButton {
             objectName: "ruleDuplicate"
+            width: Math.min(implicitWidth, parent.width)
             visible: form.row !== null && form.row.kind !== "kept" && form.row.unknown !== true && !form.viewOnly
             text: form.sioul.text("rules-duplicate")
             onClicked: form.duplicate()

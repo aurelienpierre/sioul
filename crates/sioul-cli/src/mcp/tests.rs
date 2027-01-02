@@ -7560,7 +7560,7 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert_ne!(request["isError"], true, "{request}");
     let data = &request["structuredContent"];
     assert_eq!((data["state"].as_str(), data["status"].as_str(), data["deadline"].as_str(), data["project"].as_str()), (Some("received"), Some("new"), Some("2027-04-04"), Some("housing")), "{request}");
-    let file = data["file"].as_str().unwrap_or_else(|| panic!("{request}"));
+    let file = filed_letter(&data["file"]);
     assert!(file.starts_with("letters/received/Town Hall/2027/2027-03-04 town-hall"), "{file}");
     assert!(inbox.join("request.pdf").is_file(), "copied: the source stays");
     let again = call(&mut server, "add_letter", json!({ "file": inbox.join("request.pdf").display().to_string() }));
@@ -7569,15 +7569,17 @@ fn an_agent_files_letters_by_state_and_folder() {
     assert_ne!(answer["isError"], true, "{answer}");
     assert!(!inbox.join("answer.pdf").exists(), "moved: no copy left");
     let address = answer["structuredContent"]["letter"].as_str().unwrap_or_else(|| panic!("{answer}")).to_string();
-    assert!(answer["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{answer}")).starts_with("letters/draft/2027/"), "{answer}");
+    let as_draft = filed_letter(&answer["structuredContent"]["file"]);
+    assert!(as_draft.starts_with("letters/draft/2027/"), "{answer}");
     let sent = call(&mut server, "update_letter", json!({ "letter": address, "state": "sent", "folder": "Town Hall", "done": true }));
     // Its answer said whole when it is not a letter moved (14 December 2026: an error once on macOS, run 49191288921).
-    let now = sent["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("update_letter answered: {sent}")).to_string();
+    assert!(sent["structuredContent"]["file"].is_string(), "update_letter answered: {sent}");
+    let now = filed_letter(&sent["structuredContent"]["file"]);
     assert!(now.starts_with("letters/sent/Town Hall/2027/") && sent["structuredContent"]["status"] == "done", "{sent}");
     assert_eq!(std::fs::read(home.root.join("store").join(&now)).unwrap(), b"%PDF answer");
-    assert!(!home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap_or_default()).exists(), "no copy behind: {answer}");
+    let draft = home.root.join("store").join(&as_draft);
+    assert!(!draft.exists(), "no copy behind: {answer}");
     // Undo: the scan back where it was, with the list that names it there; then taken there again.
-    let draft = home.root.join("store").join(answer["structuredContent"]["file"].as_str().unwrap());
     assert!(said_about("Town Hall").put_back(), "as the agent left it");
     assert!(draft.is_file() && !home.root.join("store").join(&now).exists(), "its scan back: {now}");
     let back = call(&mut server, "get_letter", json!({ "letter": address }));
@@ -7586,7 +7588,7 @@ fn an_agent_files_letters_by_state_and_folder() {
     // A copy made by an agent goes with its Undo; what the person named stays.
     std::fs::write(inbox.join("flyer.pdf"), b"%PDF flyer").unwrap();
     let flyer = call(&mut server, "add_letter", json!({ "file": inbox.join("flyer.pdf").display().to_string(), "sender": "Zz Flyer" }));
-    let copy = home.root.join("store").join(flyer["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{flyer}")));
+    let copy = home.root.join("store").join(filed_letter(&flyer["structuredContent"]["file"]));
     assert!(copy.is_file() && said_about("Zz Flyer").put_back());
     assert!(!copy.exists() && inbox.join("flyer.pdf").is_file());
     assert_eq!(call(&mut server, "get_letter", json!({ "letter": flyer["structuredContent"]["letter"] }))["isError"], true);
@@ -7773,8 +7775,7 @@ fn an_agent_drafts_renders_and_checks_letters() {
     assert_ne!(drafted["isError"], true, "{drafted}");
     let data = &drafted["structuredContent"];
     assert_eq!((data["state"].as_str(), data["pages"].as_u64()), (Some("draft"), Some(1)), "{drafted}");
-    let source = data["source"].as_str().unwrap().to_string();
-    let pdf = data["pdf"].as_str().unwrap().to_string();
+    let (source, pdf) = (filed_letter(&data["source"]), filed_letter(&data["pdf"]));
     assert!(source.starts_with("letters/draft/Water/2026/2026-12-12 caisse-des-eaux-du-val") && source.ends_with(".md"), "{source}");
     assert_eq!(source.replace(".md", ".pdf"), pdf);
     let store = home.root.join("store");
@@ -7804,10 +7805,14 @@ fn an_agent_drafts_renders_and_checks_letters() {
     // Rendered on demand, with the blocks' places.
     let rendered = call(&mut server, "render_letter", json!({ "letter": address, "placed": true }));
     assert_ne!(rendered["isError"], true, "{rendered}");
-    // Its place in the person's documents, never on the disk.
-    assert_eq!(rendered["structuredContent"]["pdf"], pdf.as_str(), "{rendered}");
+    // Each file by its name alone, never its place.
+    assert_eq!(rendered["structuredContent"]["pdf"].as_str(), pdf.rsplit('/').next(), "{rendered}");
+    let read = call(&mut server, "get_letter", json!({ "letter": address }));
+    for answer in [&drafted, &changed, &rendered, &read] {
+        assert!(!answer.to_string().contains("letters/"), "{answer}");
+    }
     assert!(!rendered.to_string().contains(&home.root.display().to_string()), "{rendered}");
-    for (kept, said) in [("letters/received/2026/a.pdf", "letters/received/2026/a.pdf"), ("/somewhere/scans/a.pdf", "a.pdf"), ("~/scans/a.pdf", "a.pdf"), ("C:\\scans\\a.pdf", "a.pdf"), ("", "")] {
+    for (kept, said) in [("letters/received/2026/a.pdf", "a.pdf"), ("/somewhere/scans/a.pdf", "a.pdf"), ("~/scans/a.pdf", "a.pdf"), ("C:\\scans\\a.pdf", "a.pdf"), ("", "")] {
         assert_eq!(super::filed::letter_file(kept), said, "{kept}");
     }
     let placed = rendered["structuredContent"]["placed"].as_array().unwrap();
@@ -7816,7 +7821,7 @@ fn an_agent_drafts_renders_and_checks_letters() {
     // Sent through update_letter: frozen as the window freezes it, its source beside it under sent/.
     let sent = call(&mut server, "update_letter", json!({ "letter": address, "state": "sent" }));
     assert_ne!(sent["isError"], true, "{sent}");
-    let now = sent["structuredContent"]["file"].as_str().unwrap().to_string();
+    let now = filed_letter(&sent["structuredContent"]["file"]);
     assert!(now.starts_with("letters/sent/Water/2026/"), "{sent}");
     let frozen = std::fs::read_to_string(store.join(now.replace(".pdf", ".md"))).unwrap();
     assert!(frozen.contains("\nsent: "), "{frozen}");
@@ -7910,6 +7915,25 @@ fn tiny_png(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
+/// Where the letter's file an answer names lies among the letters, from the notes folder
+/// ("letters/draft/2026/…"): agents are given its name alone.
+pub(super) fn filed_letter(name: &Value) -> String {
+    let name = name.as_str().unwrap_or_else(|| panic!("no file named: {name}"));
+    assert!(!name.is_empty() && !name.contains(['/', '\\']), "a name alone: {name}");
+    let store = home().root.join("store");
+    let mut folders = vec![store.join("letters")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap().flatten() {
+            if entry.path().is_dir() {
+                folders.push(entry.path());
+            } else if entry.file_name().to_string_lossy() == name {
+                return entry.path().strip_prefix(&store).unwrap().to_string_lossy().replace('\\', "/");
+            }
+        }
+    }
+    panic!("{name} is not among the letters")
+}
+
 /// A draft letter changed by the agent, both undone: nothing of it stays, though its PDF was
 /// rendered again since.
 #[test]
@@ -7920,13 +7944,13 @@ fn a_draft_letter_rendered_again_is_undone_whole() {
     let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office of Undone Letters", "address": "1 rue A\n69001 Lyon" }], "subject": "One", "body": "First words.", "date": "2026-12-14" }));
     assert_ne!(drafted["isError"], true, "{drafted}");
     let data = &drafted["structuredContent"];
-    let first = std::fs::read(store.join(data["pdf"].as_str().unwrap())).unwrap();
+    let first = std::fs::read(store.join(filed_letter(&data["pdf"]))).unwrap();
     let made = said_about("Office of Undone Letters");
     let changed = call(&mut server, "update_letter_draft", json!({ "letter": data["letter"], "body": "Other words, in two lines.\n\nThe second." }));
     assert_ne!(changed["isError"], true, "{changed}");
     let change = said_about("Office of Undone Letters");
     assert_ne!(made.line, change.line);
-    let (pdf, source) = (store.join(data["pdf"].as_str().unwrap()), store.join(data["source"].as_str().unwrap()));
+    let (pdf, source) = (store.join(filed_letter(&data["pdf"])), store.join(filed_letter(&data["source"])));
     let words = store.join("letters").join(format!("{}.txt", sioul_core::links::id_of(data["letter"].as_str().unwrap())));
     let of_the_change = std::fs::read(&pdf).unwrap();
     assert!(of_the_change != first && std::fs::read_to_string(&words).unwrap().contains("Other words"));
@@ -7937,7 +7961,38 @@ fn a_draft_letter_rendered_again_is_undone_whole() {
     let found = std::fs::read_to_string(&words).unwrap();
     assert!(found.contains("First words.") && !found.contains("Other words"), "{found}");
     assert!(made.put_back(), "the draft");
-    assert!(!store.join(data["source"].as_str().unwrap()).exists() && !store.join(data["pdf"].as_str().unwrap()).exists());
+    assert!(!source.exists() && !pdf.exists());
+}
+
+/// An Undo that can't make a draft letter's PDF again puts the words back, and says that the PDF
+/// is behind.
+#[test]
+fn an_undo_says_when_a_draft_s_pdf_stays_behind() {
+    use sioul_core::agentwrites::Undone;
+    let _home = home_lock();
+    let store = home().root.join("store");
+    let mut server = server();
+    let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Office of Late Papers", "address": "1 rue A\n69001 Lyon" }], "subject": "One", "body": "First words.", "date": "2026-12-14" }));
+    assert_ne!(drafted["isError"], true, "{drafted}");
+    let data = &drafted["structuredContent"];
+    let made = said_about("Office of Late Papers");
+    let change = |server: &mut Server| {
+        let changed = call(server, "update_letter_draft", json!({ "letter": data["letter"], "body": "Other words." }));
+        assert_ne!(changed["isError"], true, "{changed}");
+        said_about("Office of Late Papers")
+    };
+    assert_eq!(change(&mut server).undo(), Undone::Whole);
+    let late = change(&mut server);
+    let (pdf, source) = (store.join(filed_letter(&data["pdf"])), store.join(filed_letter(&data["source"])));
+    let of_the_change = std::fs::read(&pdf).unwrap();
+    let config = sioul_core::config::default_path();
+    let settings = std::fs::read(&config).unwrap();
+    std::fs::write(&config, "not = [settings").unwrap();
+    let undone = late.undo();
+    std::fs::write(&config, settings).unwrap();
+    assert_eq!(undone, Undone::LetterBehind);
+    assert!(std::fs::read_to_string(&source).unwrap().contains("First words.") && std::fs::read(&pdf).unwrap() == of_the_change);
+    assert!(made.put_back(), "the draft");
 }
 
 /// A draft's attachments through `draft_letter`, `update_letter_draft` and
@@ -7976,7 +8031,7 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     assert_eq!(attached[1]["pixels"], json!([40, 60]), "turned a quarter: {drafted}");
     assert!(text(&drafted).contains("Attached: form.pdf (PDF, pages 2 of 2, resized to A4)"), "{}", text(&drafted));
     let address = data["letter"].as_str().unwrap().to_string();
-    let source = store.join(data["source"].as_str().unwrap());
+    let source = store.join(filed_letter(&data["source"]));
     let stem = source.file_stem().unwrap().to_string_lossy().to_string();
     let beside = |file: &str| source.with_file_name(format!("{stem}.attached.{file}"));
     assert!(beside("form.pdf").is_file() && beside("card.png").is_file());
@@ -8033,11 +8088,11 @@ fn an_agent_attaches_pdf_pages_and_pictures_to_a_draft() {
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before, "nothing written");
     // Undo of a draft: its copies go with it.
     let undone = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Bureau des Retours", "address": "2 rue B\n69002 Lyon" }], "attachments": [{ "add": form }] }));
-    let undone_source = store.join(undone["structuredContent"]["source"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    let undone_source = store.join(filed_letter(&undone["structuredContent"]["source"]));
     let undone_stem = undone_source.file_stem().unwrap().to_string_lossy().to_string();
     let copy = undone_source.with_file_name(format!("{undone_stem}.attached.form.pdf"));
     assert!(copy.is_file());
-    let undone_pdf = store.join(undone["structuredContent"]["pdf"].as_str().unwrap_or_else(|| panic!("{undone}")));
+    let undone_pdf = store.join(filed_letter(&undone["structuredContent"]["pdf"]));
     assert!(undone_pdf.is_file());
     assert!(said_about("Bureau des Retours").put_back(), "Undo");
     assert!(!copy.exists() && !undone_source.exists() && !undone_pdf.exists(), "the copy, the source and the PDF gone");
@@ -8057,7 +8112,7 @@ fn undo_brings_back_an_attachment_an_agent_took_off() {
     let drafted = call(&mut server, "draft_letter", json!({ "to": [{ "name": "Service des Cartes", "address": "3 rue C\n69003 Lyon" }], "body": "Ci-joint la carte.", "date": "2026-12-14", "attachments": [{ "add": card, "turn": 0 }] }));
     assert_ne!(drafted["isError"], true, "{drafted}");
     let data = &drafted["structuredContent"];
-    let (source, pdf) = (store.join(data["source"].as_str().unwrap()), store.join(data["pdf"].as_str().unwrap()));
+    let (source, pdf) = (store.join(filed_letter(&data["source"])), store.join(filed_letter(&data["pdf"])));
     let copy = source.with_file_name(format!("{}.attached.card.png", source.file_stem().unwrap().to_string_lossy()));
     let read = || [&source, &copy, &pdf].map(|p| std::fs::read(p).ok());
     let before = read();
@@ -8159,7 +8214,7 @@ fn an_agent_files_only_what_lies_in_plain_sight() {
     let paper = call(&mut server, "add_paper", json!({ "title": "Water bill", "file": downloads.join("bill.pdf").display().to_string() }));
     let paper_file = home.root.join("store").join(paper["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{paper}")));
     let letter = call(&mut server, "add_letter", json!({ "file": downloads.join("bill.pdf").display().to_string(), "sender": "Water Board" }));
-    let scan = home.root.join("store").join(letter["structuredContent"]["file"].as_str().unwrap_or_else(|| panic!("{letter}")));
+    let scan = home.root.join("store").join(filed_letter(&letter["structuredContent"]["file"]));
     for filed in [&paper_file, &scan] {
         for tool in ["add_paper", "add_letter"] {
             let arguments = if tool == "add_paper" { json!({ "title": "Again", "file": filed.display().to_string() }) } else { json!({ "file": filed.display().to_string(), "state": "sent" }) };

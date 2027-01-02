@@ -127,6 +127,8 @@ ColumnLayout {
             for (const id of Object.keys(typed))
                 if (!boxes.list.some(b => b.id === id))
                     delete typed[id]
+            if (boxes.doubt !== null && !boxes.list.some(b => b.id === boxes.doubt.id))
+                boxes.doubt = null
         }
         boxes.typed = typed
         boxes.problem = answer.problem || ""
@@ -185,6 +187,8 @@ ColumnLayout {
 
     // What a field shows: what is typed in it, else what the box says.
     function shownOf(row, field) {
+        if (boxes.asks(row.id, field))
+            return boxes.doubt.words
         const typed = boxes.typed[row.id]
         return typed && typed[field] !== undefined ? typed[field] : row[field] || ""
     }
@@ -201,10 +205,14 @@ ColumnLayout {
     // One box written, or all: what is typed first, and with the order too, for a word that could
     // not be kept a moment before: never written without it.
     function write(id) {
+        if (boxes.doubt !== null && boxes.doubt.id === id)
+            return boxes.toDoubt()
         boxes.flush()
         boxes.act("write", { box: id, typed: { [id]: boxes.typed[id] || {} } })
     }
     function writeAll() {
+        if (boxes.doubt !== null)
+            return boxes.toDoubt()
         boxes.flush()
         boxes.act("write-all", { typed: boxes.typed })
     }
@@ -235,39 +243,63 @@ ColumnLayout {
         }
         const read = codes.box(input.typing, code => boxes.owned(code))
         if (read !== "") {
-            boxes.type(id, field, input.typing.before)
+            if (boxes.asks(id, field))
+                boxes.doubt = null
+            else
+                boxes.type(id, field, input.typing.before)
             input.typing = null
             input.began = null
             boxes.addTyped(read)
             return
         }
-        const piece = codes.inOnePiece(input.typing)
-        if (piece !== "") {
-            boxes.doubt = { id: id, field: field, code: piece, before: input.typing.before }
+        if (boxes.doubt !== null && boxes.doubt.id === id)
             return
-        }
         const at = boxes.list.findIndex(b => b.id === id)
         boxes.write(id)
         boxes.focusRow(at + 1)
     }
-    // A code that came in one piece in a box's field, {id, field, code, before}: another box, or the
-    // field's own number. Asked, and nothing written before the answer; null for none.
+    // A code that came in one piece in a box's field, {id, field, code, words}: another box, or the
+    // field's own number. Asked as it comes; before the answer the field shows `words`, nothing of
+    // them is kept, and the box is not written. Null for none.
     property var doubt: null
+    function asks(id, field) {
+        return boxes.doubt !== null && boxes.doubt.id === id && boxes.doubt.field === field
+    }
+    // The caret to the field the question is about.
+    function toDoubt() {
+        const cell = boxes.cells[boxes.doubt.id + ":" + boxes.doubt.field]
+        if (cell)
+            cell.forceActiveFocus(Qt.TabFocusReason)
+    }
+    // What a field holds now: a code come in one piece is asked about, anything else kept.
+    function edited(id, field, input) {
+        const piece = codes.inOnePiece(input.typing)
+        const other = boxes.doubt
+        if (piece !== "")
+            boxes.doubt = { id: id, field: field, code: piece, words: input.text }
+        else if (boxes.asks(id, field))
+            boxes.doubt = null
+        // One question at a time: what another field held stays its own.
+        if (piece !== "" && other !== null && (other.id !== id || other.field !== field))
+            boxes.type(other.id, other.field, other.words)
+        if (piece === "")
+            boxes.type(id, field, input.text)
+    }
     function answerDoubt(another) {
         const asked = boxes.doubt
-        boxes.doubt = null
         if (asked === null)
             return
+        if (!another)
+            boxes.type(asked.id, asked.field, asked.words)
+        boxes.doubt = null
         const cell = boxes.cells[asked.id + ":" + asked.field]
         if (cell) {
             cell.typing = null
             cell.began = null
             cell.forceActiveFocus(Qt.TabFocusReason)
         }
-        if (another) {
-            boxes.type(asked.id, asked.field, asked.before)
+        if (another)
             boxes.addTyped(asked.code)
-        }
     }
     // Each field by "box:field".
     readonly property var cells: ({})
@@ -485,10 +517,9 @@ ColumnLayout {
                                             delete boxes.cells[box.row.id + ":" + slot.field]
                                     }
                                     onTextEdited: {
-                                        boxes.doubt = null
                                         input.began = codes.since(input.began, slot.shown, input.text, input.cursorPosition)
                                         input.typing = codes.after(input.typing, slot.shown, input.text, input.cursorPosition)
-                                        boxes.type(box.row.id, slot.field, input.text)
+                                        boxes.edited(box.row.id, slot.field, input)
                                     }
                                     onActiveFocusChanged: {
                                         input.typing = null

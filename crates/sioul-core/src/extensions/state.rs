@@ -300,6 +300,10 @@ pub struct Installed {
     /// (`reply::MOST_WANTED` at most): the next refresh asks for them again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wanted: Vec<String>,
+    /// Its invoices the service gives no file for, by the service's ids
+    /// (`invoice::external::no_files`): asked for again after some weeks only.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub no_file: std::collections::BTreeMap<String, crate::invoice::external::NoFile>,
     /// The refreshes in a row its replies asked for (`more`): while above
     /// zero, it runs again a minute after its last run, `reply::MOST_MORE`
     /// times in a row at most.
@@ -319,7 +323,7 @@ pub struct Installed {
 
 impl Installed {
     pub fn new(offer: Offer) -> Self {
-        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), more: 0, money: Vec::new(), list: String::new() }
+        Self { offer, enabled: true, waiting: None, signed_in: false, last_run: 0, last_brought: 0, agendas: Vec::new(), contacts: Vec::new(), tasks: Vec::new(), problem: None, detail: String::new(), leaving: false, invoices: None, wanted: Vec::new(), no_file: Default::default(), more: 0, money: Vec::new(), list: String::new() }
     }
 
     /// One enabled from the private list at `list` ("" the repository's).

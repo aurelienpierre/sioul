@@ -69,8 +69,13 @@ Pane {
     // points): Cancel goes on a line above the main action, both at the right, each at most as
     // wide as the foot, never past its left edge (review 96 R96-1).
     readonly property bool pairStacked: cancelButton.visible && mainButton.visible && foot.pairWidth > foot.availableWidth
+    // What is at the left side by side, as wide as its words.
+    readonly property real asideWide: {
+        const wides = Array.from(asideRow.children).filter(a => a.visible).map(a => a.implicitWidth > 0 ? a.implicitWidth : a.width).filter(w => w > 0)
+        return wides.reduce((sum, w) => sum + w, 0) + Math.max(0, wides.length - 1) * foot.theme.labelGap
+    }
     // Too narrow for one line: what is at the left goes above.
-    readonly property bool stacked: asideRow.implicitWidth > 0 && asideRow.implicitWidth + foot.theme.gap + rightRow.implicitWidth > foot.availableWidth
+    readonly property bool stacked: foot.asideWide > 0 && foot.asideWide + foot.theme.gap + rightRow.implicitWidth > foot.availableWidth
     // Where the buttons start: under what went wrong, when something did.
     readonly property real buttonsTop: problemLine.visible ? problemLine.height + foot.theme.rowGap : 0
 
@@ -114,7 +119,7 @@ Pane {
     }
 
     contentItem: Item {
-        implicitWidth: asideRow.implicitWidth + (asideRow.implicitWidth > 0 ? foot.theme.gap : 0) + rightRow.implicitWidth
+        implicitWidth: foot.asideWide + (foot.asideWide > 0 ? foot.theme.gap : 0) + rightRow.implicitWidth
         implicitHeight: foot.buttonsTop + (foot.stacked ? asideRow.implicitHeight + foot.theme.rowGap + rightRow.implicitHeight : Math.max(asideRow.implicitHeight, rightRow.implicitHeight))
 
         Label {
@@ -128,11 +133,14 @@ Pane {
             wrapMode: Text.Wrap
             color: foot.theme.warm
         }
-        Row {
+        // On as many lines as they need: none past the foot's edge. Words that may be longer than a
+        // phone's foot are a WrapButton's, `width: Math.min(implicitWidth, parent.width)`.
+        Flow {
             id: asideRow
 
             objectName: "dialogAside"
             x: 0
+            width: Math.min(Math.ceil(foot.asideWide), foot.availableWidth)
             y: foot.buttonsTop + (foot.stacked ? 0 : Math.round((parent.height - foot.buttonsTop - height) / 2))
             spacing: foot.theme.labelGap
         }

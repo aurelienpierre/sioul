@@ -122,10 +122,11 @@ fn accounts_of(said: &agentwrites::Said) -> std::collections::BTreeSet<String> {
 /// accounts asked to sync, and the kinds they hold told as if they came from
 /// elsewhere (`changes::arrived`: a setting's own values and pages too, a theme
 /// an agent set taken back; before, the agenda, contacts and tasks alone were
-/// made again); "" once done, else why not.
+/// made again); "" once done, else why not, or what is not done yet of a draft letter.
 fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accounts: &std::collections::BTreeSet<String>) -> String {
     let kinds = said.kinds();
-    if !said.put_back() {
+    let undone = said.undo();
+    if undone == agentwrites::Undone::Not {
         return tr().text("undo-too-late", None);
     }
     for account in accounts {
@@ -136,7 +137,7 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, said: &agentwrites::Said, accou
     if said.files.iter().any(|f| f.path == crate::backend::config_path()) {
         crate::backend::restart_cleared_watchers(qt, shared);
     }
-    String::new()
+    if undone == agentwrites::Undone::LetterBehind { tr().text("agent-changes-letter-behind", None) } else { String::new() }
 }
 
 /// What agents changed these 30 days, for Settings ▸ AI agents

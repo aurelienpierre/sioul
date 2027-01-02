@@ -1373,7 +1373,7 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
     // Each task's own dates, as data: its day to start and its date asked, local ("" for none).
     let dates: BTreeMap<&str, (&str, &str)> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), (t.start.as_str(), t.due.as_str()))).collect();
     // Whom each is assigned to (`tasks::Assignee`), and those assigned to others alone, which the plan never takes.
-    let assigned: BTreeMap<&str, &[sioul_core::tasks::Assignee]> = desk.loaded.tasks.iter().map(|t| (t.uid.as_str(), t.assigned_to.as_slice())).collect();
+    let assigned: BTreeMap<&str, (Vec<sioul_core::tasks::Assignee>, usize)> = desk.loaded.tasks.iter().filter(|t| !t.assigned_to.is_empty()).map(|t| (t.uid.as_str(), super::items::assignees_shown(&desk.loaded, &desk.consent, &t.assigned_to))).collect();
     let theirs: std::collections::BTreeSet<&str> = desk.loaded.tasks.iter().filter(|t| t.for_others).map(|t| t.uid.as_str()).collect();
     let mut lines = Vec::new();
     for group in &view.groups {
@@ -1382,7 +1382,7 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         for card in &group.rows {
             lines.extend(card_lines(card, card.depth + 1));
             let (start, due) = dates.get(card.uid.as_str()).copied().unwrap_or_default();
-            let people = assigned.get(card.uid.as_str()).copied().map(super::items::assignee_names).unwrap_or_default();
+            let people = assigned.get(card.uid.as_str()).map(|(shown, unnamed)| [super::items::assignee_names(shown), if *unnamed > 0 { format!("{unnamed} kept from agents") } else { String::new() }].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
             let said: Vec<String> = [(!card.list.is_empty()).then(|| format!("List: {}", card.list)), (!start.is_empty()).then(|| format!("Start: {start}")), (!due.is_empty()).then(|| format!("Asked: {due}")), (!people.is_empty()).then(|| format!("Assigned to: {people}")), theirs.contains(card.uid.as_str()).then(|| "Assigned to others alone: not in the person's plan".to_string())].into_iter().flatten().collect();
             if !said.is_empty() {
                 lines.push(format!("{}    {}", "  ".repeat(card.depth + 1), said.join("; ")));
@@ -1406,8 +1406,9 @@ pub(super) fn tasks_list_of(s: &Session, desk: &Desk, by: &str, done: bool, quer
         let (start, due) = row["uid"].as_str().and_then(|uid| dates.get(uid).copied()).unwrap_or_default();
         row["start_date"] = json!(start);
         row["due_date"] = json!(due);
-        let people = super::items::assignees_json(row["uid"].as_str().and_then(|uid| assigned.get(uid).copied()).unwrap_or_default());
-        row["assigned_to"] = people;
+        let (people, unnamed) = row["uid"].as_str().and_then(|uid| assigned.get(uid)).map(|(shown, unnamed)| (shown.as_slice(), *unnamed)).unwrap_or_default();
+        row["assigned_to"] = super::items::assignees_json(people);
+        row["assigned_kept_from_agents"] = json!(unnamed);
         row["why_not_today"] = json!(row["uid"].as_str().and_then(|uid| why_not_today(desk, uid)).unwrap_or(""));
         row["for_others"] = json!(row["uid"].as_str().is_some_and(|uid| theirs.contains(uid)));
     }

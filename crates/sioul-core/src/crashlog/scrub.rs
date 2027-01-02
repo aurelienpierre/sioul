@@ -190,6 +190,8 @@ fn word(word: &str) -> String {
 /// the rest of its name, to the last of its line that ends with ":" (a name
 /// may hold such a word: "Divorce: convention.pdf: Permission denied"), and
 /// to a file's name after it ("Divorce: convention.pdf", no message following).
+/// A name without an extension (a folder's, a note's) tells no end: all that
+/// follows its colon goes, but the system's own number of the error.
 fn whole_paths(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let words: Vec<&str> = text.split(' ').collect();
@@ -212,7 +214,14 @@ fn whole_paths(text: &str) -> String {
             continue;
         }
         // The colon may be the name's own, with no message after it: a file's name further on goes too.
-        at += colon + rest[colon..].iter().rposition(|rest| names_a_file(rest)).map_or(0, |last| last + 1);
+        let after = &rest[colon..];
+        let ends = if colon == 0 { w.rsplit(['/', '\\']).next().unwrap_or_default() } else { rest[colon - 1] };
+        at += colon
+            + match after.iter().rposition(|rest| names_a_file(rest)) {
+                Some(last) => last + 1,
+                None if names_a_file(ends) => 0,
+                None => after.iter().rposition(|rest| *rest == "(os").unwrap_or(after.len()),
+            };
         let named = out.last_mut().expect("just pushed");
         if !named.ends_with(':') {
             named.push(':');
@@ -483,6 +492,10 @@ mod tests {
             ("not read: /home/a/Papers/Accord de Divorce: convention Exemple.pdf", "not read: /home/…:"),
             ("not read: /home/jeanne/Divorce: convention Exemple.pdf (os error 2)", "not read: ~/…: (os error 2)"),
             ("not read: /home/a/Papers/Divorce: convention Exemple.pdf: Permission denied", "not read: /home/…: Permission denied"),
+            // No extension: nothing says where the name ends.
+            ("not read: /home/a/Papers/Divorce: convention Exemple (os error 2)", "not read: /home/…: (os error 2)"),
+            ("not read: /home/a/Papers/Accord de Divorce: convention Exemple", "not read: /home/…:"),
+            ("not read: /home/a/Papers/Divorce: Permission denied (os error 13)", "not read: /home/…: (os error 13)"),
             ("not read: /home/a/Papers/a.pdf: Permission denied (os error 13)", "not read: /home/…: Permission denied (os error 13)"),
             ("not read: /home/a/a.pdf: panicked at crates/sioul-core/src/files.rs", "not read: /home/…: panicked at crates/sioul-core/src/files.rs"),
         ] {

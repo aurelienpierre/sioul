@@ -1299,6 +1299,14 @@ fn find_open_task(s: &Session, desk: &Desk, wanted: &str) -> Result<Task, String
     read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), wanted, "This task").cloned()
 }
 
+/// Whom a task is assigned to, as agents read it: those whose card is kept from them left out
+/// (`fields::assignee_kept`), counted.
+pub(super) fn assignees_shown(loaded: &links::Loaded, consent: &Consent, people: &[tasks::Assignee]) -> (Vec<tasks::Assignee>, usize) {
+    let shown: Vec<tasks::Assignee> = people.iter().filter(|a| !super::fields::assignee_kept(consent, &loaded.contacts, a)).cloned().collect();
+    let kept = people.len() - shown.len();
+    (shown, kept)
+}
+
 /// Whom a task is assigned to, as data: `[{name, address, contact}]`, the
 /// card as Sioul's own address (`sioul:contact/<UID>`) when it names one.
 pub(super) fn assignees_json(people: &[tasks::Assignee]) -> Value {
@@ -1408,8 +1416,11 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Every field of the task, as update_task and add_task take them (the standing rule of 12 December 2026).
     let (record, _) = super::fields::task_record(s, &desk.loaded, &desk.consent, &task);
     // Its notes as an agent reads any text: a code or a password in them masked.
-    let task = Task { notes: masked_notes(s, &task.notes), ..task };
+    let (assigned_to, unnamed) = assignees_shown(&desk.loaded, &desk.consent, &task.assigned_to);
+    let task = Task { notes: masked_notes(s, &task.notes), assigned_to, ..task };
     let mut data = task_json(&task);
+    // Those kept from agents, counted and never named.
+    data["assigned_kept_from_agents"] = json!(unnamed);
     // A card kept from agents: its words neither (review 33 R33-4).
     data["location"] = record.get("location").cloned().unwrap_or_default();
     data["steps"] = steps;
@@ -1886,7 +1897,10 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         edit.categories = args.list("tags")?.iter().map(|tag| one_line(tag)).filter(|tag| !tag.is_empty()).collect();
     }
     if args.has("assigned_to") {
+        // Those kept from agents, which they read as nobody, stay assigned.
+        let kept: Vec<tasks::Assignee> = edit.assigned_to.iter().filter(|a| super::fields::assignee_kept(&desk.consent, &desk.loaded.contacts, a)).cloned().collect();
         edit.assigned_to = assignees(&desk.loaded.contacts, &|uri| desk.consent.allows(uri), &args.list("assigned_to")?)?;
+        edit.assigned_to.extend(kept);
     }
     if let Some(m) = minutes(args, "before")? {
         edit.margins.before = m;

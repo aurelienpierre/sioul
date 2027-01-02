@@ -10713,6 +10713,7 @@ agent-changes-title = Ce que les agents d’IA ont changé
 agent-changes-about = Les 30 derniers jours sur cet appareil, le plus récent d’abord. Annuler s’affiche tant que tout ce qu’un changement a écrit est resté tel quel. Les courriels s’annulent dans les dix secondes qui suivent, ou à la main.
 agent-changes-none = Aucun agent d’IA n’a rien changé sur cet appareil ces 30 derniers jours.
 agent-changes-undone = Annulé.
+agent-changes-letter-behind = Annulé, mais le PDF du brouillon de lettre n’a pas pu être refait : il montre encore le changement. Ouvrez la lettre et enregistrez-la avant de l’imprimer.
 agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a fait { $count } { $n ->
         [one] changement. Il est proposé avec Annuler.
        *[other] changements. Chacun est proposé avec Annuler, le dernier d’abord.

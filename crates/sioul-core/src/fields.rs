@@ -515,7 +515,7 @@ const LETTER_FORM: &[FormRule] = &[
 
 const LETTER_FACTS: &[Fact] = &[
     ("id", ReadOnly, "String", "Its id; its address is sioul:letter/<id>.", "Made once from its scan when it is filed.", ""),
-    ("file", ReadOnly, "String", "Its scan or PDF, named from the letters' folder.", "Filed by Sioul under its state, folder and year: state and folder move it.", ""),
+    ("file", ReadOnly, "String", "The name of its scan or PDF, never its place.", "Filed by Sioul under its state, folder and year: state and folder move it.", ""),
     ("source", Internal, "String", "Its scan as it was when read: its name, size and time.", "Sioul's own mark, so that a scan is read once.", ""),
     ("received", ReadWrite, "Option<Date>", "The day it came.", "", ""),
     ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee.", ""),
@@ -528,7 +528,7 @@ const LETTER_FACTS: &[Fact] = &[
     ("tags", ReadWrite, "Vec<String>", "Its tags, the person's own words, each once.", "", ""),
     ("state", ReadWrite, "String", "received, sent or draft.", "", "Its scan moved under the state's folder. A written draft made sent is frozen as the window's Mark as sent… freezes it, with sent_on, sent_how and tracking; a written letter sent made a draft again goes back as the window's Back to draft."),
     ("extra", ReadOnly, "Vec<(String, String)>", "The keys of its entry a newer Sioul wrote, each with its value as written.", "Kept as they are, for that newer Sioul.", ""),
-    ("markdown", ReadOnly, "String", "The editable source of a letter written in Sioul, named from the letters' folder; \"\" for a scan.", "update_letter_draft changes a draft's source; it moves with the letter.", ""),
+    ("markdown", ReadOnly, "String", "The name of the editable source of a letter written in Sioul, never its place; \"\" for a scan.", "update_letter_draft changes a draft's source; it moves with the letter.", ""),
     ("folder", ReadWrite, "String", "The person's own folder its scan is in, as a/b; \"\" for none.", "", "Its scan moved there, never copied; a scan linked from elsewhere stays where it is."),
     ("sent_on", ReadWrite, "String", "The day a written letter went, as its header says; \"\" until then.", "", "With state sent, for a written draft, as the window's Mark as sent…: today when unsaid. A sent letter stays as it left."),
     ("sent_how", ReadWrite, "String", "How a written letter went: post, registered, hand, email or online.", "", "With state sent, for a written draft, as sent_on."),

@@ -393,6 +393,58 @@ pub fn without_file(dir: &Path, extension: &str) -> Vec<String> {
     ids
 }
 
+/// How long an invoice the service hands without a link to its file is asked
+/// for at each refresh: a service may still be making the PDF of an invoice
+/// it has just numbered.
+pub const NO_FILE_SETTLES: i64 = 2 * 86_400;
+/// Then how long until its file is asked for again.
+pub const NO_FILE_AGAIN: i64 = 28 * 86_400;
+/// The most invoices remembered so, the service's oldest first; the others
+/// are asked for as any invoice without its file.
+pub const MOST_NO_FILE: usize = 2_000;
+
+/// An invoice the service handed without a link to its file (`no_files`):
+/// kept in the extension's record on this device (`state::Installed`), never
+/// in the invoice's own, which every device shares.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoFile {
+    /// The change of the service's it was said of (seconds since 1970), when the service dates them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated: Option<i64>,
+    /// When it was first handed so for that change, and last (seconds since 1970).
+    pub since: i64,
+    pub asked: i64,
+}
+
+impl NoFile {
+    /// Whether its file is not asked for at `now`. A time to come, after a
+    /// clock set back, rests nothing.
+    pub fn rests(&self, now: i64) -> bool {
+        self.since <= self.asked && self.asked <= now && self.asked - self.since >= NO_FILE_SETTLES && now - self.asked < NO_FILE_AGAIN
+    }
+}
+
+/// The invoices the service gives no file for, once `set` is taken in at
+/// `now`: one handed without a link is noted, one handed with a link, or no
+/// longer `missing` (`without_file`), is forgotten, and one the service
+/// changed begins again.
+pub fn no_files(before: &BTreeMap<String, NoFile>, set: &InvoiceSet, missing: &[String], now: i64) -> BTreeMap<String, NoFile> {
+    let handed: BTreeMap<&str, &InvoiceItem> = set.items.iter().map(|i| (i.id.as_str(), i)).collect();
+    missing
+        .iter()
+        .filter_map(|id| {
+            let known = before.get(id);
+            let noted = match handed.get(id.as_str()) {
+                None => known.cloned()?,
+                Some(item) if item.file.is_some() => return None,
+                Some(item) => NoFile { updated: item.updated, since: known.filter(|k| k.updated == item.updated && k.since <= now).map_or(now, |k| k.since), asked: now },
+            };
+            Some((id.clone(), noted))
+        })
+        .take(MOST_NO_FILE)
+        .collect()
+}
+
 /// Two ids of a service in order: a shorter one first, so that numbers read as numbers.
 pub fn id_order(a: &str, b: &str) -> std::cmp::Ordering {
     a.len().cmp(&b.len()).then_with(|| a.cmp(b))

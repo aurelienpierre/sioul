@@ -4,7 +4,6 @@
 //! Tests of boxes read to come in together (`boxes`), in invented folders, with made codes.
 
 use super::*;
-use std::collections::BTreeMap;
 
 const BALM: &str = "9520123456788";
 const RICE: &str = "9520123456795";
@@ -97,6 +96,7 @@ fn a_matrix_typed_is_checked_only_where_its_lot_may_run_on() {
         ("count", "1728103110K7A3724", "K7A3724", "", &["batch"]),
         ("counted", "172810313724", "", "24", none),
         ("counted-on", "17281031372410123", "", "2410123", &["quantity"]),
+        ("count-unread", "17281031301210AB67", "", "", &["quantity"]),
         ("parted", "1728103110K7A21<GS>21X9", "K7A21", "", none),
     ] {
         let text = format!("010{RICE}{after}");
@@ -251,6 +251,12 @@ fn one_box_s_lot_never_takes_another_s_date() {
     assert_eq!(now_is(), is("A11", "05/2028", "24", 1), "the same lot's date is its own");
 }
 
+/// A box written, and Sioul cut off before the box left its file.
+fn cut_after(path: &Path, root: &Path, id: &str) {
+    let done = write(path, root, "desk", id, 200, &[], &[]).unwrap();
+    put_back(path, &done.was).unwrap();
+}
+
 /// Written, cut off before it left the file, then corrected and written again: its lot says what
 /// was corrected, and there is one.
 #[test]
@@ -259,9 +265,7 @@ fn a_box_corrected_after_a_cut_corrects_its_lot() {
     let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
     let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
     typed(&path, &id, &[("name", "Tea"), ("batch", "T1"), ("expiry", "02/2028"), ("keeps_months", "3")]);
-    let waiting = std::fs::read_to_string(&path).unwrap();
-    write(&path, &root, "desk", &id, 200, &[], &[]).unwrap();
-    std::fs::write(&path, waiting).unwrap();
+    cut_after(&path, &root, &id);
     typed(&path, &id, &[("expiry", "31/03/2028"), ("quantity", "4"), ("place", "drawer"), ("keeps_months", "6")]);
     // Its code put in the health list since: its lot is in this one already.
     let done = write(&path, &root, "desk", &id, 300, &[], &[TEA.to_string()]).unwrap();
@@ -270,6 +274,25 @@ fn a_box_corrected_after_a_cut_corrects_its_lot() {
     let list = List::load(&root).unwrap();
     let tea = list.get("tea").unwrap();
     assert_eq!((list.supplies.len(), tea.place.as_str(), tea.keeps_months, tea.items[0].keeps_months), (1, "drawer", Some(3), Some(6)));
+}
+
+/// Written, cut off before it left the file, then corrected in the list: the box that waits writes
+/// none of its old words over it, and takes along what was typed in it since.
+#[test]
+fn a_lot_corrected_in_the_list_after_a_cut_stays_so() {
+    let dir = folder("corrected-there");
+    let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
+    let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
+    typed(&path, &id, &[("name", "Tea"), ("batch", "T1"), ("expiry", "02/2028"), ("place", "drawer"), ("area", "household")]);
+    cut_after(&path, &root, &id);
+    supplies::change_item(&root, "tea", &id, &ItemChange { expiry: Some("2029-05-31".into()), ..ItemChange::default() }).unwrap();
+    supplies::change(&root, "tea", &Change { place: Some("cellar".into()), ..Change::default() }).unwrap();
+    set(&path, &id, "batch", "").unwrap();
+    write(&path, &root, "desk", &id, 300, &[], &[]).unwrap();
+    assert_eq!(held(&root, "tea"), [(String::new(), "2029-05-31".into(), "1".into())]);
+    let list = List::load(&root).unwrap();
+    let tea = list.get("tea").unwrap();
+    assert_eq!((tea.place.as_str(), tea.area.as_str(), read(&path).unwrap().len()), ("cellar", "household", 0));
 }
 
 /// A code the health list has by the time its box is written goes in no plain list.

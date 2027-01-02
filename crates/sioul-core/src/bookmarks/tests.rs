@@ -168,3 +168,57 @@ fn a_later_version_s_fields_stay() {
     let text = text_now(&door, &file_of(&mark.id)).unwrap().unwrap();
     assert!(text.contains("colour = \"red\"") && text.contains("Read"), "{text}");
 }
+
+/// A large import taken back, a folder removed with all it holds: the folder of the bookmarks is
+/// looked at once for the other versions beside them, and what went is noted once.
+#[test]
+fn many_bookmarks_removed_list_the_folder_once() {
+    use std::cell::RefCell;
+    thread_local! {
+        static ASKED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+    struct Counting(Memory);
+    impl Door for Counting {
+        fn read(&self, path: &str) -> Result<Option<crate::clients::door::Opened>, crate::clients::Error> {
+            self.0.read(path)
+        }
+        fn write(&self, path: &str, bytes: &[u8], expect: Expect) -> Result<u64, crate::clients::Error> {
+            if path.ends_with(TAKEN_OUT) {
+                ASKED.with_borrow_mut(|asked| asked.push(TAKEN_OUT.into()));
+            }
+            self.0.write(path, bytes, expect)
+        }
+        fn remove(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.remove(path)
+        }
+        fn list(&self, folder: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.list(folder)
+        }
+        fn folders(&self, under: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.folders(under)
+        }
+        fn purge(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.purge(path)
+        }
+        fn purge_under(&self, folder: &str) -> Result<usize, crate::clients::Error> {
+            self.0.purge_under(folder)
+        }
+        fn copies(&self, under: &str) -> Result<Vec<String>, crate::clients::Error> {
+            if under.ends_with("/marks") {
+                ASKED.with_borrow_mut(|asked| asked.push("marks".into()));
+            }
+            Ok(Vec::new())
+        }
+    }
+    let door = Counting(Memory::new());
+    let page: String = (0..20).map(|n| format!("<DT><A HREF=\"https://site{n}.example.org/\">Site {n}</A>")).collect();
+    let imported = browser::import(&door, &format!("<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>{page}</DL><p>")).unwrap();
+    assert_eq!((imported.added.len(), browser::take_back(&door, &imported).unwrap()), (20, 0));
+    assert_eq!(ASKED.take(), [TAKEN_OUT, "marks"]);
+    for n in 0..3 {
+        add(&door, New { address: Some(format!("https://site{n}.example.org/")), folder: "Town".into(), ..New::default() }).unwrap();
+    }
+    assert_eq!(remove_folder(&door, "Town", true).unwrap(), 3);
+    assert_eq!(ASKED.take(), [TAKEN_OUT, "marks"]);
+    assert!(list(&door).unwrap().bookmarks.is_empty());
+}

@@ -368,11 +368,10 @@ fn name_alone(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
 }
 
-/// A letter's file as an agent reads it: its place among the letters Sioul files, or, for a scan
-/// left elsewhere on the disk, its name alone.
+/// A letter's file as an agent reads it: its name alone, never its place among the letters nor on
+/// the disk. Every tool takes a letter by its address.
 pub(super) fn letter_file(file: &str) -> String {
-    let elsewhere = std::path::Path::new(file).is_absolute() || file.starts_with(['/', '~', '\\']) || file.get(1..3).is_some_and(|c| c == ":\\" || c == ":/");
-    if elsewhere { name_alone(file) } else { file.to_string() }
+    name_alone(file)
 }
 
 /// A written letter's attachments as its header lists them, in the order

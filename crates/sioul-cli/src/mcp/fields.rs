@@ -301,6 +301,17 @@ pub(super) fn shows_contact(consent: &Consent, uri: &str) -> bool {
     uri.trim().is_empty() || consent.allows(&super::items::contact_address(uri))
 }
 
+/// Whether someone a task is assigned to is kept from agents: the card the task names, else the
+/// one that holds their mail address when no card agents may see holds it too.
+pub(super) fn assignee_kept(consent: &Consent, contacts: &[sioul_core::contacts::Contact], who: &tasks::Assignee) -> bool {
+    if !who.contact.trim().is_empty() {
+        return !shows_contact(consent, &who.contact);
+    }
+    let holds = |c: &&sioul_core::contacts::Contact| !who.address.trim().is_empty() && c.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(who.address.trim()));
+    let mut cards = contacts.iter().filter(holds).peekable();
+    cards.peek().is_some() && !cards.any(|c| consent.allows(&links::contact_uri(&c.uid)))
+}
+
 /// A place whose card is kept from agents (review 33 R33-2, R33-4).
 pub(super) fn place_kept(consent: &Consent, place: Option<&sioul_core::location::Place>) -> bool {
     place.is_some_and(|p| !shows_contact(consent, &p.contact))
@@ -330,6 +341,7 @@ pub(super) struct Hidden {
     waits: Vec<String>,
     links: Vec<Link>,
     contacts: Vec<ContactRef>,
+    assigned: Vec<tasks::Assignee>,
 }
 
 /// A task's whole record, as agents read it (`get_task`'s `fields`): its
@@ -346,6 +358,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     (edit.links, hidden.links) = (links_shown, links_kept);
     let (contacts_shown, contacts_kept): (Vec<ContactRef>, Vec<ContactRef>) = edit.contacts.drain(..).partition(|c| shows_contact(consent, &c.uri));
     (edit.contacts, hidden.contacts) = (contacts_shown, contacts_kept);
+    (hidden.assigned, edit.assigned_to) = edit.assigned_to.drain(..).partition(|a| assignee_kept(consent, &loaded.contacts, a));
     let (waits, gaps, months) = tasks::waits_of(&loaded.tasks, &task.uid);
     let (shown, kept): (Vec<String>, Vec<String>) = waits.into_iter().partition(|uid| allows(uid));
     hidden.waits = kept;
@@ -1084,6 +1097,9 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
                 // Each address tied to the card that holds it, as the window's field does: only cards agents may see.
                 let open: Vec<sioul_core::contacts::Contact> = loaded.contacts.iter().filter(|c| consent.allows(&links::contact_uri(&c.uid))).cloned().collect();
                 next.assigned_to = tasks::assignees_with_cards(&next.assigned_to, &open);
+                if let Some(hidden) = hidden {
+                    next.assigned_to.extend(hidden.assigned.iter().filter(|a| !next.assigned_to.contains(a)).cloned().collect::<Vec<_>>());
+                }
             }
             _ => {}
         }

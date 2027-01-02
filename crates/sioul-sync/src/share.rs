@@ -6534,9 +6534,12 @@ const TAKEN_TOGETHER: i64 = 10 * MINUTE;
 /// Whether `key`, a file or a capture another device takes out, went there
 /// with its bookmark (`Memory::bookmarks_taken`) while the bookmark stays: a
 /// change to it, made here or elsewhere, is later than its take-out. None
-/// while this device cannot say (the bookmark's own file is not read yet). A
-/// capture taken out by itself, its bookmark left, went on purpose.
-fn bookmark_back(memory: &Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, found: &Found, key: &str) -> Option<bool> {
+/// while this device cannot say: the bookmark's own take-out is not written
+/// here yet (`mark_out`), and a change made meanwhile may still keep it. A
+/// capture taken out by itself, its bookmark left, went on purpose; so did one
+/// taken out after the change that kept the bookmark (`changes`: when each
+/// was changed, as the records read say).
+fn bookmark_back(memory: &Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, changes: &BTreeMap<String, Vec<u64>>, mark_out: &dyn Fn(&str) -> bool, key: &str) -> Option<bool> {
     let Some(id) = file_of(key).strip_prefix(BOOKMARKS_STORE).and_then(sioul_core::bookmarks::merging::held_by) else { return Some(false) };
     let (Some((taken, by)), Some((_, clock, writer))) = (memory.bookmarks_taken.get(id), winners.get(key)) else { return Some(false) };
     let apart = (taken >> 16).abs_diff(clock >> 16) as i64;
@@ -6545,10 +6548,16 @@ fn bookmark_back(memory: &Memory, winners: &BTreeMap<String, (Option<String>, u6
     }
     let mark = format!("{BOOKMARKS_STORE}marks/{id}.toml#");
     match winners.get(&mark) {
-        Some((None, ..)) => (!found.is_unknown(&mark)).then_some(false),
-        Some((Some(_), ..)) => Some(true),
-        None => Some(memory.entries.get(&mark).is_some_and(|known| !known.h.is_empty())),
+        Some((None, ..)) => return mark_out(&mark).then_some(false),
+        Some((Some(_), ..)) => {}
+        None if memory.entries.get(&mark).is_some_and(|known| !known.h.is_empty()) => {}
+        None => return Some(false),
     }
+    // A bookmark's file never goes without it: only a capture does.
+    let alone = file_of(key).strip_prefix(BOOKMARKS_STORE).is_some_and(|inside| inside.starts_with("captures/"));
+    let known = winners.get(&mark).map(|(_, c, _)| *c).into_iter().chain(memory.entries.get(&mark).map(|known| known.c));
+    let kept = changes.get(id).into_iter().flatten().copied().chain(known).filter(|c| c > taken).min();
+    Some(!(alone && kept.is_some_and(|kept| kept < *clock)))
 }
 
 /// The run of contents of a file that merges, before a change made here (`Known::r`): what
@@ -10641,6 +10650,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         named.entry(key).or_default().insert(h);
     }
     // What each version of a file that merges replaced, as the records read here say (`agreed`).
+    // When each bookmark was changed, as the records read say (`bookmark_back`).
+    let mut bookmark_changes: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     let mut replaced: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
     for (key, (value, _, _)) in winners.iter().filter(|(key, _)| merges(key)) {
         if let Some((version, base)) = value.as_deref().map(|v| value_hash(key, v)).zip(bases.get(key).cloned()) {
@@ -11031,6 +11042,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     continue;
                 }
                 if change.k.starts_with(FILES) {
+                    if change.v.is_some()
+                        && let Some(id) = bookmark_of(&change.k)
+                    {
+                        bookmark_changes.entry(id.to_string()).or_default().push(record.c);
+                    }
                     if change.v.is_none()
                         && let Some(id) = bookmark_of(&change.k)
                         && memory.bookmarks_taken.get(id).is_none_or(|(c, _)| *c < record.c)
@@ -11161,7 +11177,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         by_file.entry(file_of(key).to_string()).or_default().push((key.clone(), value.clone()));
     }
     let mut order: Vec<&String> = by_file.keys().collect();
-    order.sort_by_key(|file| !(file.starts_with(FILES) && by_file[*file].first().is_some_and(|(_, value)| value.is_none())));
+    // A bookmark before its file and its captures: they go once it is gone (`bookmark_back`).
+    order.sort_by_key(|file| (!(file.starts_with(FILES) && by_file[*file].first().is_some_and(|(_, value)| value.is_none())), bookmark_of(file).is_none()));
     let mut written_keys: BTreeSet<String> = BTreeSet::new();
     // Those left as they are here, changed since the look (`AtTheLook`).
     let mut left_keys: BTreeSet<String> = BTreeSet::new();
@@ -11265,7 +11282,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             // What another device took out with a bookmark that stays, changed since here or
             // elsewhere: its file and its captures stay with it, and go to every device again.
             if value.is_none() && reads(store) && !found.is_unknown(file) && path.present_file() {
-                match bookmark_back(&memory, &winners, &found, key) {
+                match bookmark_back(&memory, &winners, &bookmark_changes, &|mark| settled.contains(mark) || written_keys.contains(mark), key) {
                     Some(true) => {
                         settled.insert(key.clone());
                         memory.sealed.missing.remove(key);
@@ -11273,7 +11290,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                         sent_back.push(key.clone());
                         continue;
                     }
-                    // Whether it stays is not known yet: its own file is being written here.
+                    // Whether it stays is not known yet: its own take-out waits.
                     None => {
                         *outcome.waits.entry("unknown".into()).or_default() += 1;
                         continue;

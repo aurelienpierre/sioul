@@ -18,6 +18,7 @@
 use crate::barcodes::{self, Reading};
 use crate::supplies::{self, Change, ItemChange, Kind, List, Move, Qty, Refused, Supply};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// One box read, and what is typed of it, each word as typed.
@@ -51,6 +52,10 @@ pub struct BoxRead {
     /// The fields read from print on a photo that the person has not checked yet (`propose`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unchecked: Vec<String>,
+    /// Its fields' words as they were when it was last sent to the list: cut off before it left
+    /// this file, only what changed since goes over what the list says of it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sent: BTreeMap<String, String>,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -226,11 +231,12 @@ pub fn set(path: &Path, id: &str, field: &str, words: &str) -> Result<(), Refuse
 }
 
 /// The fields of a code typed by hand, or by a hand scanner, that are to be checked: its lot and
-/// its count when either may have taken what follows it (`barcodes::may_run_on`). Its product and
-/// its expiry have a check digit and a length of their own.
+/// its count when either may have taken what follows it (`barcodes::may_run_on`), and a count that
+/// took so much that it reads as none. Its product and its expiry have a check digit and a length
+/// of their own.
 pub fn to_check_of_typed(typed: &str, reading: &Reading) -> Vec<&'static str> {
     let count = reading.count.map(|count| count.text()).unwrap_or_default();
-    [("batch", &reading.batch), ("quantity", &count)].into_iter().filter(|(_, value)| barcodes::may_run_on(typed, value)).map(|(field, _)| field).collect()
+    [("batch", &reading.batch), ("quantity", &count)].into_iter().filter(|(field, value)| barcodes::may_run_on(typed, value) || (*field == "quantity" && reading.count_unread)).map(|(field, _)| field).collect()
 }
 
 /// What is marked to check for a box is right, as the person says it.
@@ -361,7 +367,7 @@ pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhe
 }
 
 fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhere: &[String], of_health: &[String]) -> Result<Written, Refused> {
-    let was = read(path)?.into_iter().find(|b| b.id == id).ok_or_else(|| Refused::new("boxes-gone", id))?;
+    let mut was = read(path)?.into_iter().find(|b| b.id == id).ok_or_else(|| Refused::new("boxes-gone", id))?;
     let named = if was.name.trim().is_empty() { was.code.clone() } else { was.name.trim().to_string() };
     if was.again > 0 {
         return Err(Refused::new("boxes-again-first", named));
@@ -370,8 +376,6 @@ fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewh
         return Err(Refused::new("boxes-check-first", named));
     }
     let quantity = Qty::parse(was.quantity.trim()).filter(|q| *q > Qty::ZERO).ok_or_else(|| Refused::new("supplies-number-unreadable", was.quantity.trim()))?;
-    let said = |words: &str| Some(words.trim().to_string()).filter(|w| !w.is_empty());
-    let mut lot = supplies::lot_change_read(&ItemChange { expiry: said(&was.expiry), batch: said(&was.batch), keeps_months: said(&was.keeps_months), ..ItemChange::default() })?;
     let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
     let moves = supplies::read_moves(root, device);
     // Written before, and cut off before it left the file.
@@ -385,22 +389,40 @@ fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewh
     if written.is_none() && of_health.iter().any(|code| barcodes::same_gtin(code, &was.code)) {
         return Err(Refused::new("boxes-of-health", named));
     }
+    // What the box says, as typed: of one whose lot is in the list, only what changed in the box
+    // since, as the list may have been corrected meanwhile.
+    let now_says: BTreeMap<String, String> = FIELDS.iter().map(|f| (f.to_string(), was.field(f).trim().to_string())).filter(|(_, words)| !words.is_empty()).collect();
+    let sent = std::mem::take(&mut was.sent);
+    let changed = |field: &str| !sent.is_empty() && sent.get(field) != now_says.get(field);
+    let said = |field: &str| match now_says.get(field) {
+        words if written.is_none() => words.cloned(),
+        words => changed(field).then(|| words.cloned().unwrap_or_default()),
+    };
+    let mut lot = supplies::lot_change_read(&ItemChange { expiry: said("expiry"), batch: said("batch"), keeps_months: said("keeps_months"), ..ItemChange::default() })?;
     // This device's movements do not read: known before a supply is made for nothing.
     if moves.own_unreadable {
         return Err(Refused::new("supplies-moves-unreadable", supplies::device_file(device)));
     }
+    if written.is_none() && sent != now_says {
+        edit(path, |boxes| {
+            if let Some(one) = boxes.iter_mut().find(|b| b.id == id) {
+                one.sent = now_says.clone();
+            }
+        })?;
+    }
     let known = written.map_or_else(|| supply_of(&list, &was.code), |line| list.get(&line.supply));
+    was.sent.clone_from(&now_says);
     let mut done = Written { was: was.clone(), made: known.is_none(), ..Written::default() };
     let mut change = Change::default();
     match known {
         None => {
-            change = Change { name: Some(was.name.trim().to_string()), ean: Some(was.code.clone()), area: said(&was.area), place: said(&was.place), category: said(&was.category), keeps_months: lot.keeps_months.take(), ..change };
+            change = Change { name: Some(was.name.trim().to_string()), ean: Some(was.code.clone()), area: said("area"), place: said("place"), category: said("category"), keeps_months: lot.keeps_months.take(), ..change };
         }
         Some(supply) => {
-            let other = |typed: &str, now: &str| said(typed).filter(|typed| typed != now);
-            change.area = other(&was.area, &supply.area);
-            change.place = other(&was.place, &supply.place);
-            change.category = other(&was.category, &supply.category);
+            let other = |field: &str, now: &str| said(field).filter(|typed| !typed.is_empty() && typed != now);
+            change.area = other("area", &supply.area);
+            change.place = other("place", &supply.place);
+            change.category = other("category", &supply.category);
             // The months its box says: the supply's usual when it says none, else this lot's own.
             match supply.keeps_months {
                 // A medicine's box goes by its printed expiry alone.
@@ -409,7 +431,7 @@ fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewh
                 Some(usual) if lot.keeps_months == Some(usual.to_string()) => lot.keeps_months = None,
                 Some(_) => {}
             }
-            change.archived = supply.archived.then_some(false);
+            change.archived = (supply.archived && written.is_none()).then_some(false);
             let was = |changed: &Option<String>, before: &str| changed.as_ref().map(|_| before.to_string());
             done.before = Change {
                 area: was(&change.area, &supply.area),
@@ -430,7 +452,7 @@ fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewh
         if lot != ItemChange::default() {
             supplies::change_item(root, &done.supply, &was.id, &lot)?;
         }
-        if line.quantity != quantity {
+        if changed("quantity") && line.quantity != quantity {
             supplies::record(root, device, &[Move { quantity, ..line.clone() }], &[]).map_err(|e| Refused::new("supplies-moves-unreadable", e))?;
         }
         leave(path, id)?;

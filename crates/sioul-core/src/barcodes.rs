@@ -72,6 +72,8 @@ pub struct Reading {
     pub batch: String,
     /// How many items (AI 37 or 30).
     pub count: Option<Qty>,
+    /// The code said a count that does not read as one.
+    pub count_unread: bool,
     /// The net weight in kilograms (AI 310n).
     pub kilograms: Option<Qty>,
     /// A web address (a QR code's, a Digital Link's own).
@@ -403,7 +405,10 @@ fn of_pairs(pairs: &[(String, String)], today: jiff::civil::Date, link: String) 
             }
             "10" => reading.batch = value.trim().to_string(),
             "21" => serial = value.trim().to_string(),
-            "37" | "30" => reading.count = value.parse::<i64>().ok().filter(|n| *n > 0).map(Qty::whole),
+            "37" | "30" => {
+                reading.count = value.parse::<i64>().ok().filter(|n| *n > 0).map(Qty::whole);
+                reading.count_unread = reading.count.is_none();
+            }
             weight if weight.len() == 4 && weight.starts_with("310") => {
                 let decimals = weight[3..].parse::<u32>().unwrap_or(0).min(5);
                 if let Ok(raw) = value.parse::<i64>() {

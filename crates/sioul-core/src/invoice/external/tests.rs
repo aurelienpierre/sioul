@@ -302,3 +302,36 @@ fn the_invoices_without_their_file_are_named_in_order() {
     assert!(without_file(&d, "books").is_empty());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// An invoice the service gives no file for: asked for while the service may
+/// still be making it, then once every four weeks, at once when the service
+/// changes it, and no more remembered once a link comes.
+#[test]
+fn an_invoice_the_service_gives_no_file_for_is_asked_for_rarely() {
+    let d = dir("no-file");
+    let (day, start) = (86_400, 1_795_000_000);
+    let mut notes: BTreeMap<String, NoFile> = BTreeMap::new();
+    let hand = |items: Vec<serde_json::Value>, now: i64, notes: &mut BTreeMap<String, NoFile>| {
+        let handed = set(items, json!({}));
+        take_in(&d, "ledger", &handed, &BTreeMap::new()).unwrap();
+        *notes = no_files(notes, &handed, &without_file(&d, "ledger"), now);
+    };
+    let bare = |updated: &str| item("1001", json!({ "file": null, "updated": updated }));
+    let first = "2026-11-10T09:00:00Z";
+    hand(vec![bare(first), item("1002", json!({})), item("d-1", json!({ "draft": true, "number": null, "file": null }))], start, &mut notes);
+    assert_eq!(notes.keys().collect::<Vec<_>>(), ["1001"], "one with a link is only not fetched, and a draft keeps no file");
+    assert!(!notes["1001"].rests(start + 3600), "its PDF may still be in the making");
+    hand(vec![bare(first)], start + 2 * day, &mut notes);
+    assert!(notes["1001"].rests(start + 2 * day + 3600), "asked at each refresh no longer");
+    hand(vec![], start + 20 * day, &mut notes);
+    assert!(notes["1001"].rests(start + 29 * day), "not handed: as it was");
+    assert!(!notes["1001"].rests(start + 30 * day), "four weeks later: asked");
+    hand(vec![bare(first)], start + 30 * day, &mut notes);
+    assert!(notes["1001"].rests(start + 31 * day), "answered the same: four weeks more");
+    assert!(!notes["1001"].rests(start), "a clock set back");
+    hand(vec![bare("2026-12-20T09:00:00Z")], start + 32 * day, &mut notes);
+    assert!(!notes["1001"].rests(start + 32 * day + 3600), "changed at the service: from the beginning");
+    hand(vec![item("1001", json!({}))], start + 33 * day, &mut notes);
+    assert!(notes.is_empty(), "a link came: an invoice as any other");
+    let _ = std::fs::remove_dir_all(&d);
+}

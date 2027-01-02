@@ -545,6 +545,15 @@ impl InvoicesDoor for Door {
     }
 }
 
+/// The invoices the service gives no file for, by its ids (`state::Installed::no_file`).
+type NoFiles = BTreeMap<String, sioul_core::invoice::external::NoFile>;
+
+/// The invoices kept here without their file (`missing`) but those the
+/// service gives none for, while they rest (`external::NoFile::rests`).
+fn to_ask(missing: Vec<String>, no_file: &NoFiles, now: i64) -> Vec<String> {
+    missing.into_iter().filter(|id| !no_file.get(id).is_some_and(|n| n.rests(now))).collect()
+}
+
 /// What taking a refresh's invoices in came to: the set as last seen here,
 /// the ids whose files are still wanted, whether to ask for them a minute
 /// later (`more`), and the log's lines (fixed words, counts and the
@@ -552,6 +561,8 @@ impl InvoicesDoor for Door {
 pub(crate) struct InvoicesTaken {
     pub brought: Option<BroughtInvoices>,
     pub wanted: Vec<String>,
+    /// The invoices the service gives no file for (`external::no_files`), which rest some weeks.
+    pub no_file: NoFiles,
     /// Files were kept now and others are still wanted: a long history's
     /// come one refresh after the other. Never when none was kept, so that
     /// files the service refuses wait for the ordinary rhythm.
@@ -629,19 +640,20 @@ fn wanted_next(mut changed: Vec<String>, mut missing: Vec<String>, before: &[Str
 /// host under the accepted `grants`' hosts while they give GET, `MOST_FILES`
 /// at most; then the set kept as external invoices. The files still wanted:
 /// every invoice kept here without its file, `reply::MOST_WANTED` at a time
-/// in turn (`wanted_next`), so that a long history's all come. Without
-/// invoices in the reply, what was wanted stays wanted, or what is still
-/// without its file when nothing was.
-pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
+/// in turn (`wanted_next`), so that a long history's all come, but those the
+/// service gives no file for (`no_file_before`), asked again after some
+/// weeks. Without invoices in the reply, what was wanted stays wanted, or
+/// what is still without its file when nothing was.
+pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String], no_file_before: &NoFiles) -> InvoicesTaken {
     let Some(set) = &reply.invoices else {
-        let wanted = if wanted_before.is_empty() { wanted_next(Vec::new(), door.without_file(extension), &[], &BTreeSet::new()) } else { wanted_before.to_vec() };
-        return InvoicesTaken { brought: None, wanted, more: false, log: Vec::new() };
+        let wanted = if wanted_before.is_empty() { wanted_next(Vec::new(), to_ask(door.without_file(extension), no_file_before, fetched), &[], &BTreeSet::new()) } else { wanted_before.to_vec() };
+        return InvoicesTaken { brought: None, wanted, no_file: no_file_before.clone(), more: false, log: Vec::new() };
     };
     let mut log = Vec::new();
     let mut brought = BroughtInvoices { id: set.id.clone(), name: set.name.clone(), kept: door.kept(extension), ..BroughtInvoices::default() };
     if !write {
         log.push(format!("invoices {}: {} handed, not written: another device's fetch is fresher", set.id, set.items.len()));
-        return InvoicesTaken { brought: Some(brought), wanted: wanted_before.to_vec(), more: false, log };
+        return InvoicesTaken { brought: Some(brought), wanted: wanted_before.to_vec(), no_file: no_file_before.clone(), more: false, log };
     }
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut refused: BTreeMap<String, usize> = BTreeMap::new();
@@ -671,11 +683,14 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
     }
     let wanted;
     let mut more = false;
+    let mut no_file = no_file_before.clone();
     match door.take_invoices(extension, set, &files) {
         Ok(taken) => {
             brought.read = fetched;
             brought.kept = door.kept(extension);
             let missing = door.without_file(extension);
+            no_file = sioul_core::invoice::external::no_files(no_file_before, set, &missing, fetched);
+            let missing = to_ask(missing, &no_file, fetched);
             let without = missing.len();
             let known: BTreeSet<&str> = missing.iter().map(String::as_str).collect();
             let changed: Vec<String> = taken.wanted.iter().filter(|id| !known.contains(id.as_str())).cloned().collect();
@@ -710,7 +725,7 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
     for (why, count) in refused {
         log.push(format!("invoices {}: {count} files not fetched: {why}", set.id));
     }
-    InvoicesTaken { brought: Some(brought), wanted, more, log }
+    InvoicesTaken { brought: Some(brought), wanted, no_file, more, log }
 }
 
 /// How many refreshes in a row an extension's replies asked for, once this
@@ -3444,7 +3459,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
                     let (task_sets, task_lines) = take_in_tasks(&door(), id, &reply, write, &lists, fetched);
                     lines.extend(task_lines);
                     // The invoices after the sets: a customer's card is written before its invoices are read.
-                    let invoices = take_in_invoices(&door(), id, &installed.offer.grants(), &reply, write, fetched, &installed.wanted);
+                    let invoices = take_in_invoices(&door(), id, &installed.offer.grants(), &reply, write, fetched, &installed.wanted, &installed.no_file);
                     lines.extend(invoices.log.iter().cloned());
                     // The readings of the body's charge, and the morning weighed on the day (preset J.4).
                     lines.extend(take_in_readings(&sioul_core::readings::folder(), &sioul_core::today::Today::default_path(), id, &reply, write, crate::backend::config_read().map(|c| sioul_core::readings::preset_of(&c)), &sioul_core::zone::now()));
@@ -3512,6 +3527,7 @@ fn refresh_since(qt: Option<&QtThread>, id: &str, seen: Option<i64>, asked: Aske
                     i.invoices = Some(BroughtInvoices { read, ..now.clone() });
                 }
                 i.wanted = invoices.wanted.clone();
+                i.no_file = invoices.no_file.clone();
             }
             // A reply read (with or without a problem) says whether more is to hand; a stop says nothing more.
             i.more = if brought_invoices.is_some() || brought_tasks.is_some() { more_after(i.more, more) } else { 0 };
@@ -4557,7 +4573,7 @@ mod tests {
         ]));
         let door = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), held: RefCell::new(["0".to_string(), "9".to_string()].into()), ..Default::default() };
         let hosts = Grants { hosts: ["app.example.org".to_string()].into(), methods: sioul_core::extensions::manifest::every_method(), ..Grants::default() };
-        let taken = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_000, &["0".to_string(), "9".to_string()]);
+        let taken = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_000, &["0".to_string(), "9".to_string()], &NoFiles::new());
         let brought = taken.brought.unwrap();
         assert_eq!((brought.read, brought.kept, brought.problem), (1_795_000_000, 3, None));
         assert_eq!(door.asked.borrow().len(), 2, "the draft's file is never asked");
@@ -4568,33 +4584,33 @@ mod tests {
         // Kept since: no longer wanted, never asked again.
         door.kept_files.borrow_mut().insert("0".into());
         door.asked.borrow_mut().clear();
-        let again = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_100, &taken.wanted);
+        let again = take_in_invoices(&door, "ledger", &hosts, &reply, true, 1_795_000_100, &taken.wanted, &NoFiles::new());
         assert_eq!(again.wanted, vec!["2".to_string(), "9".to_string()]);
         assert!(!again.more, "nothing came: the ordinary rhythm");
         assert_eq!(door.asked.borrow().as_slice(), ["https://app.example.org/2.pdf"], "only the one still wanted");
         // Another device's fetch is fresher: nothing fetched nor written, the wanted kept.
         door.asked.borrow_mut().clear();
-        let later = take_in_invoices(&door, "ledger", &hosts, &reply, false, 1_795_000_200, &again.wanted);
+        let later = take_in_invoices(&door, "ledger", &hosts, &reply, false, 1_795_000_200, &again.wanted, &NoFiles::new());
         assert!(door.asked.borrow().is_empty());
         assert_eq!((later.brought.unwrap().read, later.wanted), (0, again.wanted.clone()));
         // No invoices in the reply: what was wanted stays wanted.
-        let none = take_in_invoices(&door, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_300, &again.wanted);
+        let none = take_in_invoices(&door, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_300, &again.wanted, &NoFiles::new());
         assert_eq!((none.brought, none.wanted), (None, again.wanted.clone()));
         // The folder refused: said, every file of the reply wanted again.
         let refusing = MemoryInvoices { refuse: true, ..Default::default() };
-        let refused = take_in_invoices(&refusing, "ledger", &hosts, &reply, true, 1_795_000_400, &[]);
+        let refused = take_in_invoices(&refusing, "ledger", &hosts, &reply, true, 1_795_000_400, &[], &NoFiles::new());
         assert_eq!(refused.brought.unwrap().problem.as_deref(), Some("written"));
         assert_eq!(refused.wanted, vec!["1".to_string(), "2".to_string()]);
         // Accepted methods without GET (the review of 15 December 2026, B1): the host fetches nothing, each file wanted again.
         let posting = MemoryInvoices::default();
         let no_get = Grants { methods: ["POST".to_string()].into(), ..hosts.clone() };
-        let held = take_in_invoices(&posting, "ledger", &no_get, &reply, true, 1_795_000_500, &[]);
+        let held = take_in_invoices(&posting, "ledger", &no_get, &reply, true, 1_795_000_500, &[], &NoFiles::new());
         assert!(posting.asked.borrow().is_empty(), "nothing fetched");
         assert_eq!(held.wanted, vec!["1".to_string(), "2".to_string()]);
         assert!(held.log.iter().any(|l| l.contains("2 files not fetched: the methods accepted leave GET out")), "{:?}", held.log);
         let reading = Grants { methods: ["GET".to_string()].into(), ..hosts.clone() };
         let fetched = MemoryInvoices { files: [("https://app.example.org/1.pdf".to_string(), Ok(b"%PDF-1.7".to_vec()))].into(), ..Default::default() };
-        take_in_invoices(&fetched, "ledger", &reading, &reply, true, 1_795_000_600, &[]);
+        take_in_invoices(&fetched, "ledger", &reading, &reply, true, 1_795_000_600, &[], &NoFiles::new());
         assert_eq!(fetched.asked.borrow().len(), 2, "reading alone: the files are fetched");
     }
 
@@ -4608,13 +4624,13 @@ mod tests {
         let handed = |ids: &[String]| with_invoices(ids.iter().map(|id| json!({ "id": id, "number": format!("F-{id}"), "file": { "url": format!("https://app.example.org/{id}.pdf") } })).collect());
         let all: Vec<String> = (1..=450).map(|n| n.to_string()).collect();
         let door = MemoryInvoices { files: all.iter().map(|id| (format!("https://app.example.org/{id}.pdf"), Ok(b"%PDF-1.7".to_vec()))).collect(), ..Default::default() };
-        let mut taken = take_in_invoices(&door, "ledger", &hosts, &handed(&all), true, 1_795_000_000, &[]);
+        let mut taken = take_in_invoices(&door, "ledger", &hosts, &handed(&all), true, 1_795_000_000, &[], &NoFiles::new());
         assert_eq!((door.kept_files.borrow().len(), taken.wanted.len(), taken.more), (100, reply::MOST_WANTED, true));
         assert!(taken.log.iter().any(|l| l.contains("350 still wanted")), "{:?}", taken.log);
         let mut runs = 1;
         while taken.more {
             assert!(runs < 10, "it ends");
-            taken = take_in_invoices(&door, "ledger", &hosts, &handed(&taken.wanted.clone()), true, 1_795_000_000 + runs * 60, &taken.wanted);
+            taken = take_in_invoices(&door, "ledger", &hosts, &handed(&taken.wanted.clone()), true, 1_795_000_000 + runs * 60, &taken.wanted, &NoFiles::new());
             runs += 1;
         }
         assert_eq!((door.kept_files.borrow().len(), taken.wanted.len(), door.asked.borrow().len()), (450, 0, 450), "each file once");
@@ -4623,7 +4639,7 @@ mod tests {
         let mut wanted: Vec<String> = Vec::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
         for _ in 0..6 {
-            let turn = take_in_invoices(&refusing, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted);
+            let turn = take_in_invoices(&refusing, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted, &NoFiles::new());
             assert!(!turn.more && turn.wanted.len() == reply::MOST_WANTED);
             seen.extend(turn.wanted.iter().cloned());
             wanted = turn.wanted;
@@ -4636,12 +4652,23 @@ mod tests {
             let door = MemoryInvoices { held: RefCell::new(all[..held].iter().cloned().collect()), files, ..Default::default() };
             let mut wanted: Vec<String> = Vec::new();
             for _ in 0..12 {
-                wanted = take_in_invoices(&door, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted).wanted;
+                wanted = take_in_invoices(&door, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted, &NoFiles::new()).wanted;
             }
             assert_eq!(door.kept_files.borrow().len(), held - refused, "{held} without their file, {refused} refused");
         }
+        // Those the service hands without a link are asked for no more once two days passed, the others still are.
+        let door = MemoryInvoices { held: RefCell::new(all[..3].iter().cloned().collect()), ..Default::default() };
+        let bare = with_invoices(json!([{ "id": "1", "number": "F-1" }, { "id": "2", "number": "F-2", "file": { "url": "https://app.example.org/2.pdf" } }]));
+        let (start, mut taken) = (1_795_000_000, take_in_invoices(&door, "ledger", &hosts, &bare, true, 1_795_000_000, &[], &NoFiles::new()));
+        assert_eq!(taken.wanted, ["1", "2", "3"]);
+        taken = take_in_invoices(&door, "ledger", &hosts, &bare, true, start + 2 * 86_400, &taken.wanted, &taken.no_file);
+        assert_eq!(taken.wanted, ["2", "3"], "{:?}", taken.no_file);
+        let quiet = take_in_invoices(&door, "ledger", &hosts, &RefreshReply::default(), true, start + 3 * 86_400, &[], &taken.no_file);
+        assert_eq!((quiet.wanted, quiet.no_file), (vec!["2".to_string(), "3".to_string()], taken.no_file.clone()), "nor by a refresh without invoices");
+        taken = take_in_invoices(&door, "ledger", &hosts, &with_invoices(json!([])), true, start + 31 * 86_400, &taken.wanted, &taken.no_file);
+        assert!(taken.wanted.contains(&"1".to_string()), "four weeks later: {:?}", taken.wanted);
         // Nothing handed and nothing wanted, invoices without their file all the same: asked at the next.
-        let first = take_in_invoices(&refusing, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_000, &[]);
+        let first = take_in_invoices(&refusing, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_000, &[], &NoFiles::new());
         assert_eq!((first.wanted.first().map(String::as_str), first.wanted.len(), first.more), (Some("1"), reply::MOST_WANTED, false));
     }
 

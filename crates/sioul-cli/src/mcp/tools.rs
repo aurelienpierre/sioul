@@ -2527,7 +2527,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "render_letter",
         title: "Render a letter's PDF",
-        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's place in the person's documents, its pages, its paper, its attachments (each: its file beside the letter, where it came from, pdf or picture, its pages and their sizes, the pages kept, those of another size, filled fields that will not print, pages, fit, layout, turn, and a line saying it) and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF, the record of what left, is never rendered again: its place comes back. It changes the draft's PDF alone and sends nothing.",
+        description: "Renders a written draft letter's PDF again from its source and answers with the PDF's name, its pages, its paper, its attachments (each: its file beside the letter, where it came from, pdf or picture, its pages and their sizes, the pages kept, those of another size, filled fields that will not print, pages, fit, layout, turn, and a line saying it) and the remarks; with placed, where each block went on the page, in millimetres. A sent letter's PDF, the record of what left, is never rendered again: its name comes back. It changes the draft's PDF alone and sends nothing.",
         writes: true,
         idempotent: true,
         open_world: false,

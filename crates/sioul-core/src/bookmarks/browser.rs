@@ -10,7 +10,7 @@
 
 use super::capture;
 use super::dom::{Data, Dom};
-use super::{Bookmark, Error, FORMAT, Listed, New, add_folders, add_made, change_folders, clean_folder, get, list, remove, web_address};
+use super::{Bookmark, Error, FORMAT, Listed, New, Removal, add_folders, add_made, change_folders, clean_folder, get, list, web_address};
 
 use crate::clients::door::Door;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -197,10 +197,13 @@ pub fn import(door: &dyn Door, html: &str) -> Result<Imported, Error> {
 /// folders it made that hold nothing any more. How many bookmarks stayed, changed since.
 pub fn take_back(door: &dyn Door, imported: &Imported) -> Result<usize, Error> {
     let mut stayed = 0;
+    // As it was made, and no page of it captured since.
+    let as_made = |mark: &Bookmark, made: &Bookmark| mark == made && capture::list(door, &made.id).is_ok_and(|found| found.is_empty());
+    let goes: Vec<&str> = imported.added.iter().filter(|made| get(door, &made.id).is_ok_and(|mark| as_made(&mark, made))).map(|made| made.id.as_str()).collect();
+    let removal = Removal::of(door, &goes)?;
     for made in &imported.added {
         match get(door, &made.id) {
-            // As it was made, and no page of it captured since.
-            Ok(mark) if mark == *made && capture::list(door, &made.id).is_ok_and(|found| found.is_empty()) => remove(door, &made.id)?,
+            Ok(mark) if as_made(&mark, made) => removal.take(door, &made.id)?,
             Ok(_) => stayed += 1,
             // Removed meanwhile.
             Err(Error::NotFound) => {}

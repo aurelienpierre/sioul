@@ -1376,6 +1376,26 @@ mod tests {
         }
     }
 
+    /// Opened again, a client opens those joined into it: none stands again closed by a mark taken off.
+    #[test]
+    fn a_client_opened_again_opens_those_joined_into_it() {
+        let door = Memory::new();
+        let ids = made(&door, 3);
+        let [gone, middle, stays] = [&ids[0], &ids[1], &ids[2]];
+        let say = |word: &str| crate::settings::client_to_agents(&door, gone, &crate::config::SettingValue::Text(word.into())).unwrap();
+        same_as(&door, middle, stays).unwrap();
+        same_as(&door, gone, middle).unwrap();
+        say("closed");
+        say("open");
+        assert!(ids.iter().all(|id| !record::read(&door, id).unwrap().unwrap().kept_from_agents));
+        for id in [gone, middle] {
+            erased_elsewhere(&door, id);
+        }
+        apply_erased(&door).unwrap();
+        let back = record::read(&door, stays).unwrap().unwrap();
+        assert!(back.listed() && !back.kept_from_agents, "{back:?}");
+    }
+
     /// A part not there yet when the erase is carried out is given back when it comes, never
     /// purged as the erased one's; the client says meanwhile that it waits for it.
     #[test]

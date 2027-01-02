@@ -1847,6 +1847,43 @@ fn an_event_s_own_reminders_are_written_through_mcp_and_ringing_asks_its_permiss
     let _ = std::fs::remove_file(file);
 }
 
+/// Someone a task is assigned to whose card is kept from agents: counted, never named, in the
+/// task, in its record and in the list; and still assigned once an agent changed the others.
+#[test]
+fn a_task_assigned_to_a_kept_contact_never_names_them() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    // The kept card, with an address for this test.
+    let file = vdir::collections(Kind::Contacts).into_iter().map(|c| c.dir.join("zeugma.vcf")).find(|f| f.exists()).expect("the kept card");
+    let card = std::fs::read_to_string(&file).unwrap();
+    let mail = "office@kept.example".to_string();
+    std::fs::write(&file, card.replace("END:VCARD", &format!("EMAIL:{mail}\r\nEND:VCARD"))).unwrap();
+    let uid = "zz-kept-assignee-task";
+    let kept = |contact: &str, name: &str| Assignee { name: name.into(), address: mail.clone(), contact: contact.into() };
+    let path = tasks::default_list().expect("a list for tasks").dir.join(format!("{uid}.ics"));
+    for who in [kept("sioul:contact/zeugma-ltd", "Zeugma Ltd"), kept("", "Zeugma Ltd"), kept("", "")] {
+        let edit = TaskEdit { title: "Zz prune the medlar".into(), assigned_to: vec![Assignee { name: String::new(), address: "sam@example.net".into(), contact: String::new() }, who], ..TaskEdit::default() };
+        vdir::write_item(&path, &tasks::new_task(&edit, uid, &sioul_core::zone::current(), &sioul_core::zone::now()).unwrap()).unwrap();
+        let got = call(&mut server, "get_task", json!({ "task": uid }));
+        let listed = call(&mut server, "list_tasks", json!({ "query": "Zz prune the medlar" }));
+        for read in [&got, &listed] {
+            assert!(read["isError"] == false && !read.to_string().contains("Zeugma") && !read.to_string().contains(&mail), "{read}");
+        }
+        assert_eq!((got["structuredContent"]["assigned_to"].as_array().map(Vec::len), got["structuredContent"]["assigned_kept_from_agents"].as_u64()), (Some(1), Some(1)), "{got}");
+        assert!(text(&listed).contains("Assigned to: sam@example.net, 1 kept from agents"), "{}", text(&listed));
+        assert_eq!(record(&got, "task")["assigned_to"].as_array().map(Vec::len), Some(1));
+        for arguments in [json!({ "task": uid, "assigned_to": ["lou@example.net"] }), json!({ "task": uid, "fields": { "assigned_to": [{ "name": "", "address": "kim@example.net", "contact": "" }] } })] {
+            let changed = call(&mut server, "update_task", arguments);
+            assert!(changed["isError"] == false && !changed.to_string().contains("Zeugma"), "{changed}");
+            let written = std::fs::read_to_string(&path).unwrap().replace("\r\n ", "");
+            assert!(written.contains(&format!("mailto:{mail}")) && !written.contains("sam@example.net"), "still assigned: {written}");
+        }
+    }
+    std::fs::remove_file(&path).unwrap();
+    std::fs::write(&file, card).unwrap();
+}
+
 /// Review 33 R33-2, R33-4: a task whose place is a card kept from agents. They read no place
 /// and no words (the card's name and address, written as its words); setting a place or words
 /// over it is refused, nothing written; given back as read, nothing changes.

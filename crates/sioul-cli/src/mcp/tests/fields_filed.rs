@@ -273,7 +273,7 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     let first = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
     let expected = json!({
         "sender": "Zz Office", "kind": "bill", "amount": 42.5, "dated": "2030-01-14", "deadline": "2030-02-14", "why": "Pay the bill.", "appointment": "2030-02-01T09:30",
-        "registered": true, "reference": "REF-7", "addressee": "Jane Example", "id": "zz-fields-letter", "file": scan, "received": "2030-01-15", "project": "zz-fields",
+        "registered": true, "reference": "REF-7", "addressee": "Jane Example", "id": "zz-fields-letter", "file": "2030-01-14 zz-office bill.pdf", "received": "2030-01-15", "project": "zz-fields",
         "status": "new", "task": format!("sioul:task/{first_task}"), "problem": "The second page did not read.", "linked": false, "tags": ["bills"], "state": "received",
         "extra": [["zz_newer", "\"kept\""]], "markdown": "", "folder": "", "sent_on": "", "sent_how": "", "tracking": "", "attachments": [], "text": "The Zz Office bill.",
     });
@@ -305,7 +305,7 @@ fn every_field_of_a_letter_is_read_and_written_through_mcp() {
     assert_ne!(answer["isError"], true, "{answer}");
     let second = record(&call(&mut server, "get_letter", json!({ "letter": letter })), "letter");
     reads_as_written(&second, &changed, &[], "the letter");
-    let moved = second["file"].as_str().unwrap().to_string();
+    let moved = super::filed_letter(&second["file"]);
     assert!(moved.starts_with("letters/sent/Zz Office/2030/"), "moved under its state and folder: {moved}");
     assert_eq!(std::fs::read(store.join(&moved)).unwrap(), b"%PDF scan");
     assert!(!store.join(scan).exists(), "moved, no copy left");
@@ -430,7 +430,7 @@ fn a_written_letter_is_marked_as_sent_with_its_day_way_and_tracking() {
     assert_ne!(sent["isError"], true, "{sent}");
     let read = get(&mut server);
     assert_eq!((read["state"].as_str(), read["sent_on"].as_str(), read["sent_how"].as_str(), read["tracking"].as_str(), read["status"].as_str()), (Some("sent"), Some("2026-12-13"), Some("registered"), Some("1A23"), Some("done")), "{read:?}");
-    assert!(read["file"].as_str().unwrap().starts_with("letters/sent/Zz Water/2026/"), "{read:?}");
+    assert!(super::filed_letter(&read["file"]).starts_with("letters/sent/Zz Water/2026/"), "{read:?}");
     // A sent letter stays as it left.
     let again = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "tracking": "9Z99" } }));
     assert!(again["isError"] == true && text(&again).contains("stays as it left"), "{again}");
@@ -439,7 +439,7 @@ fn a_written_letter_is_marked_as_sent_with_its_day_way_and_tracking() {
     assert_ne!(back["isError"], true, "{back}");
     let draft = get(&mut server);
     assert_eq!((draft["state"].as_str(), draft["status"].as_str()), (Some("draft"), Some("new")), "{draft:?}");
-    assert!(draft["file"].as_str().unwrap().starts_with("letters/draft/Zz Water/2026/"), "{draft:?}");
+    assert!(super::filed_letter(&draft["file"]).starts_with("letters/draft/Zz Water/2026/"), "{draft:?}");
     // Sent again through fields: today when no day is given.
     let resent = call(&mut server, "update_letter", json!({ "letter": letter, "fields": { "state": "sent", "sent_how": "hand", "tracking": "" } }));
     assert_ne!(resent["isError"], true, "{resent}");
