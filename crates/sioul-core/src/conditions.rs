@@ -327,7 +327,7 @@ mod tests {
             Day { date: "2026-12-27".parse().unwrap(), code: 3, low: 2.0, high: 7.0, rain: Some(10), rain_sum: Some(0.0), gusts: Some(20.0) },
             Day { date: "2026-12-28".parse().unwrap(), code: 61, low: 2.0, high: 7.0, rain: Some(70), rain_sum: Some(4.0), gusts: Some(20.0) },
         ];
-        let forecast = Forecast { fetched: first, hours, days };
+        let forecast = Forecast { fetched: first, hours, days, rides: Vec::new() };
         let limits = DryLimits::default();
         let at = |h: i64| first + h * 3600;
         let dry = |start: i64, end: i64, after: i64| dry_between(Some(&forecast), start, end, after, first + 600, &limits, &zone);
@@ -365,7 +365,7 @@ mod tests {
         let first = utc("2026-12-23", 0, 0);
         let at = |h: i64| first + h * 3600;
         let hours: Vec<Hour> = (0..72).map(|i| if i == 16 || i == 17 { hour(at(i), 80, 1.0, 8.0, 10.0) } else { hour(at(i), 10, 0.0, 8.0, 10.0) }).collect();
-        let sky = Sky { forecast: Some(Forecast { fetched: first, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: DryLimits::default(), now: first };
+        let sky = Sky { forecast: Some(Forecast { fetched: first, hours, days: Vec::new(), rides: Vec::new() }), point: Some((48.8566, 2.3522)), limits: DryLimits::default(), now: first };
         let windows = crate::tasks::Task { daylight: true, dry: true, dry_after: 120, ..crate::tasks::Task::default() };
         let (dry, light) = holds_until(&windows, at(10), &sky, &zone);
         assert_eq!(dry, Some(at(15)), "dry until the rain from 15:00");
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(holds_until(&crate::tasks::Task::default(), at(10), &sky, &zone), (None, None), "none asked");
         // Review 20, R20-7: the forecast's hours end at 20:00 with no rain: what comes after cannot be
         // told, holds nothing back, and no time is said; wet now, nothing either.
-        let short = Sky { forecast: Some(Forecast { fetched: first, hours: (0..21).map(|i| hour(at(i), 10, 0.0, 8.0, 10.0)).collect(), days: Vec::new() }), ..sky.clone() };
+        let short = Sky { forecast: Some(Forecast { fetched: first, hours: (0..21).map(|i| hour(at(i), 10, 0.0, 8.0, 10.0)).collect(), days: Vec::new(), rides: Vec::new() }), ..sky.clone() };
         assert_eq!(holds_until(&windows, at(10), &short, &zone).0, None, "unknown is no end of the dry run");
         assert_eq!(holds_until(&windows, at(15), &sky, &zone).0, None, "wet now: no « dry until »");
     }
@@ -396,7 +396,7 @@ mod tests {
         let at = |h: i64| first + h * 3600;
         let wet_at = |stamp: i64| {
             let hours: Vec<Hour> = (0..72).map(|i| if first + i * 3600 == stamp { hour(first + i * 3600, 90, 2.0, 8.0, 10.0) } else { hour(first + i * 3600, 10, 0.0, 8.0, 10.0) }).collect();
-            Forecast { fetched: first, hours, days: Vec::new() }
+            Forecast { fetched: first, hours, days: Vec::new(), rides: Vec::new() }
         };
         let limits = DryLimits::default();
         let rain_at_end = wet_at(at(15));

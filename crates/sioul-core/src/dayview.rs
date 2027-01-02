@@ -72,6 +72,13 @@ pub struct Block {
     /// A way between two places Sioul knows: which (`ways::pair`), so that the person says its own time.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub pair: String,
+    /// The minutes of that way that the wind of the hour adds, or takes off under zero (`ridewind`).
+    #[serde(skip_serializing_if = "none_i32")]
+    pub wind: i32,
+}
+
+pub(crate) fn none_i32(minutes: &i32) -> bool {
+    *minutes == 0
 }
 
 /// A stretch of the day's hours and what it is for: "work", "admin",
@@ -227,11 +234,18 @@ struct Way {
     pair: String,
     /// The same as held, its pause with it.
     kept: (i64, i64),
+    /// What the wind changes in it, minutes (`Block::wind`).
+    wind: i32,
+}
+
+/// What the wind changes in a way, in minutes: kept for `seconds`, `still` with none.
+fn wind_in(seconds: i64, still: i64) -> i32 {
+    i32::try_from((seconds - still) / 60).unwrap_or(0)
 }
 
 impl Way {
-    fn new(of: usize, after: bool, span: (i64, i64), pause: i64, pair: Option<String>) -> Way {
-        Way { of, after, span, pair: pair.unwrap_or_default(), kept: if after { (span.0, span.1 + pause) } else { (span.0 - pause, span.1) } }
+    fn new(of: usize, after: bool, span: (i64, i64), pause: i64, pair: Option<String>, wind: i32) -> Way {
+        Way { of, after, span, wind, pair: pair.unwrap_or_default(), kept: if after { (span.0, span.1 + pause) } else { (span.0 - pause, span.1) } }
     }
 }
 
@@ -250,6 +264,65 @@ struct Hook {
     after: bool,
     /// The minutes the stop adds there.
     added: f64,
+}
+
+/// A trip laid: its stops in order, the first step's start, its ways in order in seconds (the one
+/// there, those between its stops, the one back), the same with no wind, and what it hangs on.
+struct Trip<'t, 'a> {
+    stops: Vec<&'t Stop<'a>>,
+    at: i64,
+    ways: Vec<i64>,
+    still: Vec<i64>,
+    hook: Option<Hook>,
+}
+
+/// Where `lay` puts a trip (its steps, each with the seconds of way before it inside the trip, and
+/// its first and last ways; the first step's start, and both ways as gone), and its ways, each with
+/// the wind of the hour it is then ridden in (`itinerary::Known::minutes_at`). Laid first with no wind
+/// (`still`), then again while a way takes longer at the hour found: never shorter than that hour's.
+/// `ends`: where it comes from, where it goes, and whether that is home.
+fn in_wind<'t, 'a>(known: &crate::itinerary::Known, stops: &[&'t Stop<'a>], ends: (Option<Point>, Option<Point>, bool), still: &[i64], lay: &dyn Fn(&[(&'t Step<'a>, i64)], (i64, i64)) -> Option<(i64, i64, i64)>) -> Option<(i64, Vec<i64>)> {
+    use crate::itinerary::Ride;
+    let (from, to, homeward) = ends;
+    let last = stops.len();
+    let laid = |ways: &[i64]| {
+        let steps: Vec<(&'t Step<'a>, i64)> = stops.iter().enumerate().flat_map(|(k, stop)| stop.steps.iter().enumerate().map(move |(i, step)| (step, if k > 0 && i == 0 { k } else { 0 }))).map(|(step, k)| (step, if k == 0 { 0 } else { ways[k] })).collect();
+        lay(&steps, (ways[0], ways[last]))
+    };
+    let blown = |at: i64, ways: &[i64]| -> Vec<i64> {
+        let mut clock = at;
+        let mut out = Vec::with_capacity(ways.len());
+        for k in 0..=last {
+            let (one, other, ride) = match k {
+                0 => (from, stops[0].point, Ride::By(at)),
+                k if k == last => (stops[k - 1].point, to, if homeward { Ride::Home(clock) } else { Ride::From(clock) }),
+                k => (stops[k - 1].point, stops[k].point, Ride::From(clock)),
+            };
+            // One typed, or kept flat, stays as it is.
+            let way = if still[k] == 0 { None } else { known.minutes_at(one, other, ride) };
+            out.push(way.map_or(still[k], |minutes| i64::from(minutes) * 60));
+            clock += if k == 0 { 0 } else { ways[k] };
+            clock += stops.get(k).map_or(0, |stop| stop.steps.iter().map(|s| i64::from(s.minutes) * 60).sum());
+        }
+        out
+    };
+    let mut ways = still.to_vec();
+    let mut found = laid(&ways)?;
+    let mut first = true;
+    loop {
+        let then = blown(found.0, &ways);
+        // Each time longer or the same, under `ridewind::CEILING`: it ends.
+        let next: Vec<i64> = if first { then } else { ways.iter().zip(then).map(|(was, now)| now.max(*was)).collect() };
+        first = false;
+        if next == ways {
+            break;
+        }
+        ways = next;
+        found = laid(&ways)?;
+    }
+    // One the person has no need to go (there already) is none.
+    (ways[0], ways[last]) = (found.1, found.2);
+    Some((found.0, ways))
 }
 
 /// When a trip's steps, in their order, may start: the starts of the first that put each in its
@@ -314,11 +387,11 @@ pub fn errand_hours(date: Date, view: &DayView, plan: &Plan) -> Option<(Date, BT
     (!hours.is_empty() || plan.ready.iter().any(|uid| errand(uid))).then_some((date, hours))
 }
 
-/// When to leave for each errand the day lays after a rough way, and the minutes of that way
-/// (`Plan::leaves`).
-pub fn leaves(view: &DayView) -> BTreeMap<String, (i64, u32)> {
+/// When to leave for each errand the day lays after a rough way, the minutes of that way, and what
+/// the wind changes in them (`Plan::leaves`).
+pub fn leaves(view: &DayView) -> BTreeMap<String, (i64, u32, i32)> {
     let there = |b: &&Block| b.kind == "margin" && b.travel == "rough" && view.blocks.iter().any(|t| t.kind == "task" && t.key == b.key && t.start == b.end);
-    view.blocks.iter().filter(there).map(|b| (b.key.clone(), (b.start, u32::try_from((b.end - b.start) / 60).unwrap_or(0)))).collect()
+    view.blocks.iter().filter(there).map(|b| (b.key.clone(), (b.start, u32::try_from((b.end - b.start) / 60).unwrap_or(0), b.wind))).collect()
 }
 
 /// `plan` told the hours today's layout gives its errands (`errand_hours`), for a program that shows
@@ -469,9 +542,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     for event in &timed {
         // An event from the evening before, or of several days, shows its part of that day.
         let (start, end) = (event.start.max(midnight), event.end.max(event.start + 15 * 60).min(day_end));
-        view.blocks.push(Block { start, end, kind: "event", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: event.location.clone(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0, pair: String::new() });
+        view.blocks.push(Block { start, end, kind: "event", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: event.location.clone(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0, pair: String::new(), wind: 0 });
         // Its margins, shown apart: getting there and back is not the event, nor a pause.
-        let margin = |from: i64, to: i64| Block { start: from.max(midnight), end: to.min(day_end), kind: "margin", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0, pair: String::new() };
+        let margin = |from: i64, to: i64| Block { start: from.max(midnight), end: to.min(day_end), kind: "margin", title: event.summary.clone(), key: event.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: event.read_only, recurring: event.recurring, with_others: event.with_others, travel: "", trip: 0, pair: String::new(), wind: 0 };
         for block in [margin(start - i64::from(event.margins.before) * 60, start), margin(end, end + i64::from(event.margins.after) * 60)] {
             if block.end > block.start {
                 view.blocks.push(block);
@@ -487,7 +560,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             Some(&(from, to)) => (from.max(midnight), to.min(day_end).max(from.max(midnight) + 15 * 60)),
             None => ((done - length).max(midnight), done.max(midnight + 15 * 60)),
         };
-        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() });
+        view.blocks.push(Block { start, end, kind: "done", title: task.title.clone(), key: task.uid.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
     }
     // Meals and naps, kept free (`needs`), as that day has them (its own
     // changes): shown, a step never laid over them. Today's moved past its
@@ -501,7 +574,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         for kept in settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().filter(|k| k.kind != "sleep") {
             let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
             if end > start {
-                view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() });
+                view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
             }
         }
         // Each time for you, as that day has it (docs/areas.md, "Time for you"): a soft
@@ -510,7 +583,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         for kept in settings.for_you_on(date, &zone) {
             let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
             if end > start {
-                view.blocks.push(Block { start, end, kind: crate::for_you::KIND, title: String::new(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: kept.name.clone(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() });
+                view.blocks.push(Block { start, end, kind: crate::for_you::KIND, title: String::new(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: kept.name.clone(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
             }
         }
     }
@@ -569,6 +642,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         travel: "",
         trip: 0,
         pair: String::new(),
+        wind: 0,
     };
     // A step laid: its margins at both ends, shown apart (getting there and back is not the step, nor a pause).
     let lay = |view: &mut DayView, step: &Step, from: i64, to: i64, part: u32, pinned: bool| {
@@ -669,11 +743,12 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let mut order: Vec<usize> = (0..places.len()).collect();
         order.sort_by_key(|&i| (places[i].start, places[i].end));
         let sorted: Vec<Held> = order.iter().map(|&i| places[i].clone()).collect();
+        let still = known.still().bands(&sorted);
         for (k, (&i, band)) in order.iter().zip(known.bands(&sorted)).enumerate().filter(|(_, (i, _))| **i >= from) {
             places[i].band = band;
             let there = || known.pair(known.comes_from(&sorted, k), places[i].point);
             let back = || known.pair(places[i].point, known.base);
-            for way in [(band.0 > 0).then(|| Way::new(i, false, (places[i].start - band.0, places[i].start), pause, there())), (band.1 > 0).then(|| Way::new(i, true, (places[i].end, places[i].end + band.1), pause, back()))].into_iter().flatten() {
+            for way in [(band.0 > 0).then(|| Way::new(i, false, (places[i].start - band.0, places[i].start), pause, there(), wind_in(band.0, still[k].0))), (band.1 > 0).then(|| Way::new(i, true, (places[i].end, places[i].end + band.1), pause, back(), wind_in(band.1, still[k].1)))].into_iter().flatten() {
                 busy.push(way.kept);
                 ways.push(way);
             }
@@ -1093,9 +1168,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         for after in [false, true] {
             let outer = placed.iter().filter(|p| (p.1 >= anchor.span.1) == after).max_by_key(|p| if after { p.2 } else { -p.1 });
             let (Some(&(i, from, to)), Some(w)) = (outer, ways.iter().position(|w| Some(w.of) == anchor.place && w.after == after)) else { continue };
-            let length = ways[w].span.1 - ways[w].span.0;
+            let (length, wind) = (ways[w].span.1 - ways[w].span.0, ways[w].wind);
             let Some(of) = owners.iter().rposition(|(owner, _)| matches!(owner, Owner::Step(t) if t.uid == list[i].task.uid)) else { continue };
-            let was = std::mem::replace(&mut ways[w], Way::new(of, after, if after { (to, to + length) } else { (from - length, from) }, pause, None));
+            let was = std::mem::replace(&mut ways[w], Way::new(of, after, if after { (to, to + length) } else { (from - length, from) }, pause, None, wind));
             if let Some(at) = busy.iter().position(|span| *span == was.kept) {
                 busy[at] = ways[w].kept;
             }
@@ -1267,11 +1342,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 found.sort_by(|a, b| a.added.total_cmp(&b.added).then(places[a.of].start.cmp(&places[b.of].start)).then(a.after.cmp(&b.after)));
                 hooks = found.into_iter().map(Some).chain([None]).collect();
             }
-            // (Its stops in order, the first step's start, its legs, its hook.)
-            let mut best: Option<(Vec<&Stop>, i64, (i64, i64), Option<Hook>)> = None;
+            let mut best: Option<Trip> = None;
             for hook in hooks {
                 let Some(known) = known else { break };
                 let end = |i: Option<usize>| i.map_or(known.base, |i| places[i].point);
+                let homeward = hook.as_ref().is_none_or(|h| h.after && h.other.is_none());
                 let (from, to) = hook.as_ref().map_or((known.base, known.base), |h| if h.after { (places[h.of].point, end(h.other)) } else { (end(h.other), places[h.of].point) });
                 // The free time around it: what it stands between gives its pauses and its rough ways.
                 let mut around = busy.clone();
@@ -1308,29 +1383,29 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     for order in orders.into_iter().take(TRIP_ORDERS) {
                         let stops: Vec<&Stop> = order.iter().map(|&i| trip[i]).collect();
                         let way = |a: Option<Point>, b: Option<Point>| i64::from(known.minutes(a, b).unwrap_or(known.leg)) * 60;
-                        let mut steps: Vec<(&Step, i64)> = Vec::new();
-                        for (k, stop) in stops.iter().enumerate() {
-                            let gap = if k == 0 { 0 } else { way(stops[k - 1].point, stop.point) };
-                            steps.extend(stop.steps.iter().enumerate().map(|(i, s)| (s, if i == 0 { gap } else { 0 })));
-                        }
                         let (Some(one), Some(last)) = (stops.first(), stops.last()) else { continue };
                         let (Some(one_step), Some(last_step)) = (one.steps.first(), last.steps.last()) else { continue };
-                        let placed = match &hook {
-                            Some(hook) => {
-                                let legs = (way(from, one.point), way(last.point, to));
-                                let long = legs.0 + legs.1 + steps.iter().map(|(s, gap)| gap + i64::from(s.minutes) * 60).sum::<i64>();
-                                if room.is_some_and(|room| long > room) {
-                                    continue;
-                                }
-                                hung_at(&steps, legs, (&places[hook.of], hook.after), &laid, &around, &heavy_laid).map(|at| (at, legs))
-                            }
+                        let legs = match &hook {
+                            Some(_) => (way(from, one.point), way(last.point, to)),
                             None => {
                                 let (there, back) = crate::itinerary::legs(one_step.task.margins, last_step.task.margins, (one.point, last.point), known);
-                                stop_at(&steps, (i64::from(there) * 60, i64::from(back) * 60), &laid, &busy, &heavy_laid, &places).map(|(at, there, back)| (at, (there, back)))
+                                (i64::from(there) * 60, i64::from(back) * 60)
                             }
                         };
-                        if let Some((at, legs)) = placed {
-                            best = Some((stops, at, legs, None));
+                        // Each way in its order, the one there and the one back around those between its stops.
+                        let still: Vec<i64> = std::iter::once(legs.0).chain(stops.windows(2).map(|two| way(two[0].point, two[1].point))).chain([legs.1]).collect();
+                        let placed = in_wind(known, &stops, (from, to, homeward), &still, &|steps, legs| match &hook {
+                            Some(hook) => {
+                                let long = legs.0 + legs.1 + steps.iter().map(|(s, gap)| gap + i64::from(s.minutes) * 60).sum::<i64>();
+                                if room.is_some_and(|room| long > room) {
+                                    return None;
+                                }
+                                hung_at(steps, legs, (&places[hook.of], hook.after), &laid, &around, &heavy_laid).map(|at| (at, legs.0, legs.1))
+                            }
+                            None => stop_at(steps, legs, &laid, &busy, &heavy_laid, &places),
+                        });
+                        if let Some((at, ways)) = placed {
+                            best = Some(Trip { stops, at, ways, still, hook: None });
                             break;
                         }
                     }
@@ -1339,36 +1414,40 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     }
                 }
                 if let Some(best) = &mut best {
-                    best.3 = hook;
+                    best.hook = hook;
                     break;
                 }
             }
             // Whole; else one step after the other, each a stop of its own.
             let singles: Vec<Stop> = if best.is_none() && first.steps.len() > 1 { first.steps.iter().map(|s| Stop { steps: vec![s.clone()], point }).collect() } else { Vec::new() };
-            let mut found: Vec<Option<(Vec<&Stop>, i64, (i64, i64), Option<Hook>)>> = Vec::new();
+            let mut found: Vec<Option<Trip>> = Vec::new();
             if best.is_some() || singles.is_empty() {
                 found.push(best);
             } else {
-                found.extend(singles.iter().map(|stop| Some((vec![stop], 0, (0, 0), None))));
+                found.extend(singles.iter().map(|stop| Some(Trip { stops: vec![stop], at: 0, ways: Vec::new(), still: Vec::new(), hook: None })));
             }
             let single = !singles.is_empty();
             let mut taken: BTreeSet<&str> = BTreeSet::new();
             for one in found {
-                let placed = one.and_then(|(stops, at, legs, hook)| {
+                let placed = one.and_then(|trip| {
                     if !single {
-                        return Some((stops, at, legs, hook));
+                        return Some(trip);
                     }
-                    let step = stops.first()?.steps.first()?;
+                    let step = trip.stops.first()?.steps.first()?;
                     let known = known?;
                     let (there, back) = crate::itinerary::legs(step.task.margins, step.task.margins, (point, point), known);
-                    let Some((at, there, back)) = stop_at(&[(step, 0)], (i64::from(there) * 60, i64::from(back) * 60), &laid, &busy, &heavy_laid, &places) else {
+                    let still = vec![i64::from(there) * 60, i64::from(back) * 60];
+                    let Some((at, ways)) = in_wind(known, &trip.stops, (known.base, known.base, true), &still, &|steps, legs| stop_at(steps, legs, &laid, &busy, &heavy_laid, &places)) else {
                         view.more += 1;
                         view.unlaid.push(step.task.uid.clone());
                         return None;
                     };
-                    Some((stops, at, (there, back), None))
+                    Some(Trip { at, ways, still, ..trip })
                 });
-                let Some((stops, at, (there, back), hook)) = placed else { continue };
+                let Some(Trip { stops, at, ways: kept, still, hook }) = placed else { continue };
+                let (there, back) = (kept.first().copied().unwrap_or(0), kept.last().copied().unwrap_or(0));
+                // What the wind changes in each: nothing in one not gone.
+                let wind = |k: usize| if kept[k] == 0 { 0 } else { wind_in(kept[k], still[k]) };
                 trips += 1;
                 // Where the trip comes from, and goes to: home, else what it hangs on and the thing beside it.
                 let beside = |of: Option<usize>| of.map_or(known.and_then(|k| k.base), |i| places[i].point);
@@ -1398,14 +1477,14 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 let mut before = (there, stops.first().map_or("flat", |s| known_way(s.point)));
                 for (k, stop) in stops.iter().enumerate() {
                     if k > 0 {
-                        let way = known.and_then(|known| known.minutes(stops[k - 1].point, stop.point).map(|m| (m, "rough")).or(Some((known.leg, "flat")))).unwrap_or((0, "flat"));
-                        before = (i64::from(way.0) * 60, way.1);
+                        let measured = known.is_some_and(|known| known.minutes(stops[k - 1].point, stop.point).is_some());
+                        before = (kept[k], if measured { "rough" } else { "flat" });
                         end += before.0;
                     }
                     let (Some(one), Some(last)) = (stop.steps.first(), stop.steps.last()) else { continue };
                     if before.0 > 0 {
                         let pair = paired(if k == 0 { from } else { stops[k - 1].point }, stop.point);
-                        view.blocks.push(Block { travel: before.1, trip: trips, pair, ..block_of(one.task, one.level, end - before.0, end, "margin", 0, false) });
+                        view.blocks.push(Block { travel: before.1, trip: trips, pair, wind: wind(k), ..block_of(one.task, one.level, end - before.0, end, "margin", 0, false) });
                     }
                     let start = end;
                     for step in &stop.steps {
@@ -1422,7 +1501,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     }
                     let (opens, closes) = (k == 0, k + 1 == stops.len());
                     if closes && back > 0 {
-                        view.blocks.push(Block { travel: known_way(stop.point), trip: trips, pair: paired(stop.point, to), ..block_of(last.task, last.level, end, end + back, "margin", 0, false) });
+                        view.blocks.push(Block { travel: known_way(stop.point), trip: trips, pair: paired(stop.point, to), wind: wind(k + 1), ..block_of(last.task, last.level, end, end + back, "margin", 0, false) });
                     }
                     let spot = settings.spot(one.task).unwrap_or(Spot::Somewhere);
                     // Outside, the way home; towards what it hangs on, none.
@@ -1538,8 +1617,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             continue;
         }
         view.blocks.push(match owners[way.of].0 {
-            Owner::Event(i) => Block { start, end, kind: "travel", title: timed[i].summary.clone(), key: timed[i].key.clone(), columns: 1, read_only: timed[i].read_only, recurring: timed[i].recurring, with_others: timed[i].with_others, travel: "rough", pair: way.pair.clone(), ..Block::default() },
-            Owner::Step(task) => Block { travel: "rough", pair: way.pair.clone(), ..block_of(task, capacity.rates_of(task).level(), start, end, "margin", 0, view.blocks.iter().any(|b| b.kind == "task" && b.key == task.uid && b.pinned)) },
+            Owner::Event(i) => Block { start, end, kind: "travel", title: timed[i].summary.clone(), key: timed[i].key.clone(), columns: 1, read_only: timed[i].read_only, recurring: timed[i].recurring, with_others: timed[i].with_others, travel: "rough", pair: way.pair.clone(), wind: way.wind, ..Block::default() },
+            Owner::Step(task) => Block { travel: "rough", pair: way.pair.clone(), wind: way.wind, ..block_of(task, capacity.rates_of(task).level(), start, end, "margin", 0, view.blocks.iter().any(|b| b.kind == "task" && b.key == task.uid && b.pinned)) },
         });
     }
     // Free time kept for steps running long, after the last one laid, within the
@@ -1549,7 +1628,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let wanted = i64::from(slack) * 60;
         let in_hours: Vec<(i64, i64)> = crate::plan::less(&hours, &busy).into_iter().map(|(a, b, _)| (a, b)).collect();
         if let Some((from, to)) = first_gap(&in_hours, last + pause, SLACK_SHOWN * 60, wanted).filter(|_| wanted >= SLACK_SHOWN * 60) {
-            view.blocks.push(Block { start: from, end: to, kind: "slack", title: String::new(), key: "slack".into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() });
+            view.blocks.push(Block { start: from, end: to, kind: "slack", title: String::new(), key: "slack".into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
             busy.push((from, to));
         }
     }
@@ -1567,7 +1646,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
     }
     for (from, to, key) in gains {
-        view.blocks.push(Block { start: from, end: to, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new() });
+        view.blocks.push(Block { start: from, end: to, kind: "gain", title: String::new(), key: key.into(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false, travel: "", trip: 0, pair: String::new(), wind: 0 });
     }
     finished(view, opening, closing, midnight, day_end, is_today.then_some(stamp), &zone)
 }
@@ -2304,7 +2383,7 @@ mod tests {
                 let wet = k <= 24;
                 crate::weather::Hour { at: monday + k * 3600, temperature: 12.0, rain: Some(if wet { 80 } else { 5 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }
             });
-            s.sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: monday, hours: hours.collect(), days: Vec::new() }), now: monday, ..Default::default() };
+            s.sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: monday, hours: hours.collect(), days: Vec::new(), rides: Vec::new() }), now: monday, ..Default::default() };
             s.trips_dry = true;
         };
         let start = |task: Task| week_of(&AROUND, &[], &[task], dry).items["north"].start.map(|d| d.to_string());
@@ -2327,8 +2406,18 @@ mod tests {
     /// `with_places` on a bicycle, each place so many kilometres north of home (south under zero): in
     /// a straight line six minutes each. "" where nothing is known; each block's trip too.
     fn with_ways(now: &str, hours: (&str, &str), points: &[(&str, f64)], events: &[Occurrence], tasks: &[Task]) -> (Vec<Shown>, Vec<u32>, DayView) {
+        in_the_wind(now, hours, points, events, tasks, |_| None)
+    }
+
+    /// The same under a forecast whose wind, at each hour of that day, is so many km/h from so many
+    /// degrees (180: from the south); None: unsaid.
+    fn in_the_wind(now: &str, hours: (&str, &str), points: &[(&str, f64)], events: &[Occurrence], tasks: &[Task], wind: impl Fn(i64) -> Option<(f32, f32)>) -> (Vec<Shown>, Vec<u32>, DayView) {
         let now = at(now);
-        let known = known_by_bike(points);
+        let midnight = at("2026-10-05T00:00").timestamp().as_second();
+        let hour = |k: i64| crate::weather::Hour { at: midnight + k * 3600, temperature: 12.0, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: wind(k).map(|w| w.0), wind_from: wind(k).map(|w| w.1) };
+        let forecast = crate::weather::Forecast { fetched: now.timestamp().as_second(), hours: (0..24).map(hour).collect(), ..Default::default() };
+        let mut known = known_by_bike(points);
+        known.winds = crate::ridewind::Winds::of(Some(&forecast), Some((45.0, 6.0)), now.timestamp().as_second());
         let blocks = crate::blocks::Blocks::of(events, tasks, now.timestamp().as_second(), now.time_zone());
         let own = crate::blocks::without_blocks(events.to_vec(), tasks);
         let settings = Settings { places: Some(known), ..Settings::of_hours(&[window("monday", hours.0, hours.1, "work")], TaskAreas::usual()).with_pins(blocks) }.with_events(&now, &own);
@@ -2368,7 +2457,7 @@ mod tests {
         assert_eq!(trips[0], trips[2]);
         assert!(trips[0] > 0 && trips[4] > 0 && trips[0] != trips[4] && trips[3] == 0, "{trips:?}");
         assert!(view.blocks.iter().all(|b| b.travel.is_empty() == matches!(b.kind, "task" | "event")), "each way says it is rough");
-        assert_eq!(leaves(&view)["south"], (at("2026-10-05T17:50").timestamp().as_second(), 40));
+        assert_eq!(leaves(&view)["south"], (at("2026-10-05T17:50").timestamp().as_second(), 40, 0));
         let turned: Vec<Task> = tasks.iter().rev().cloned().collect();
         assert_eq!(with_ways("2026-10-05T14:00", ("14:00", "19:00"), &AROUND, &dinner, &turned).0, blocks, "read in another order");
     }
@@ -2386,6 +2475,74 @@ mod tests {
         // A place nobody can locate: nothing worked out.
         let (blocks, ..) = laid(Occurrence { location: "Somewhere else".into(), ..dinner });
         assert!(!blocks.iter().any(|b| b.0 == "travel"), "{blocks:?}");
+    }
+
+    /// The way to an appointment is longer with the wind in the face, at the hour of that ride, and
+    /// the way home shorter, half as much as it gains; what it changes is said on each.
+    #[test]
+    fn the_wind_counts_in_the_ways_around_an_appointment() {
+        let dinner = appointment("2026-10-05T19:00", "2026-10-05T21:00", "Dinner");
+        let ways = |event: &Occurrence, wind: &dyn Fn(i64) -> Option<(f32, f32)>| -> Vec<(i64, i64, i32)> {
+            let (shown, _, view) = in_the_wind("2026-10-05T17:00", ("17:00", "20:00"), &AROUND, std::slice::from_ref(event), &[], wind);
+            let minutes = shown.iter().filter(|b| b.0 == "travel").map(|b| (b.2, b.3));
+            let mut winds: Vec<&Block> = view.blocks.iter().filter(|b| b.kind == "travel").collect();
+            winds.sort_by_key(|b| b.start);
+            minutes.zip(winds).map(|((from, to), b)| (from, to, b.wind)).collect()
+        };
+        let still = [(1090, 1140, 0), (1260, 1310, 0)];
+        assert_eq!(ways(&dinner, &|_| None), still);
+        // Eight kilometres south: a wind from the south is in the face going, in the back coming home.
+        assert_eq!(ways(&dinner, &|_| Some((20.0, 180.0))), [(1075, 1140, 15), (1260, 1305, -5)]);
+        // From the north: nothing taken off before the appointment, the way home longer.
+        assert_eq!(ways(&dinner, &|_| Some((20.0, 0.0))), [(1090, 1140, 0), (1260, 1325, 15)]);
+        // Each at its own hour: the wind that rises at 20:00 is on the way home alone.
+        assert_eq!(ways(&dinner, &|k| (k >= 20).then_some((20.0, 0.0))), [(1090, 1140, 0), (1260, 1325, 15)]);
+        assert_eq!(ways(&dinner, &|k| (k >= 20).then_some((20.0, 180.0)))[0], still[0]);
+        // Across the way, or hardly a wind: nothing.
+        assert_eq!(ways(&dinner, &|_| Some((20.0, 90.0))), still);
+        assert_eq!(ways(&dinner, &|_| Some((2.0, 180.0))), still);
+        // A time the person typed on that side is theirs.
+        let typed = Occurrence { margins: crate::demands::Margins { before: 30, after: 0 }, ..dinner };
+        assert_eq!(ways(&typed, &|_| Some((20.0, 180.0))), [(1260, 1305, -5)]);
+    }
+
+    /// An errand's trip takes longer at the hour it is laid, and says when to leave by it; one made
+    /// by car and a place nobody knows are as they were.
+    #[test]
+    fn the_wind_counts_in_an_errand_s_trip() {
+        let laid = |task: Task, wind: &dyn Fn(i64) -> Option<(f32, f32)>| in_the_wind("2026-10-05T15:00", ("15:00", "19:00"), &AROUND, &[], &[task], wind);
+        let south = errand("south", 15, "South shop");
+        let (blocks, _, view) = laid(south.clone(), &|_| Some((20.0, 180.0)));
+        assert_eq!(blocks[..3], [block("margin", "south", 900, 950), block("task", "south", 950, 965), block("margin", "south", 965, 1000)]);
+        assert_eq!(leaves(&view)["south"], (at("2026-10-05T15:00").timestamp().as_second(), 50, 10));
+        // The wind of the hour found, not of the first look: it falls at 16:00, on the way home.
+        let (blocks, ..) = laid(south.clone(), &|k| Some((if k < 16 { 20.0 } else { 0.0 }, 180.0)));
+        assert_eq!(blocks[..3], [block("margin", "south", 900, 950), block("task", "south", 950, 965), block("margin", "south", 965, 1005)]);
+        let blow = |_| Some((30.0, 180.0));
+        for task in [Task { way: Some(crate::anchors::Way::Car), ..south.clone() }, errand("lost", 15, "Nowhere known")] {
+            let (with, _, view) = laid(task.clone(), &blow);
+            assert_eq!(with, laid(task, &|_| None).0);
+            assert!(view.blocks.iter().all(|b| b.wind == 0), "{with:?}");
+        }
+        // North with that wind in the back: nothing off the way there; home, against it.
+        let (blocks, _, view) = laid(errand("north", 15, "North shop"), &blow);
+        assert_eq!(blocks[..3], [block("margin", "north", 900, 910), block("task", "north", 910, 925), block("margin", "north", 925, 940)]);
+        assert_eq!(leaves(&view)["north"].2, 0);
+    }
+
+    /// Hung on an appointment, two stops in a row: each ride of the trip by its own way, nothing overlapping.
+    #[test]
+    fn the_wind_counts_in_a_trip_hung_on_an_appointment() {
+        let dinner = [appointment("2026-10-05T19:00", "2026-10-05T21:00", "Dinner")];
+        let (blocks, _, view) = in_the_wind("2026-10-05T14:00", ("14:00", "19:00"), &AROUND, &dinner, &[errand("south", 15, "South shop")], |_| Some((20.0, 180.0)));
+        assert_eq!(blocks, [block("margin", "south", 1055, 1105), block("task", "south", 1105, 1120), block("margin", "south", 1120, 1140), block("event", "seen", 1140, 1260), block("travel", "seen", 1260, 1305)]);
+        assert_eq!(leaves(&view)["south"], (at("2026-10-05T17:35").timestamp().as_second(), 50, 10));
+        let far = [("Near", -3.0), ("Far", -8.0)];
+        let (blocks, trips, view) = in_the_wind("2026-10-05T14:00", ("14:00", "19:00"), &far, &[], &[errand("near", 15, "Near"), errand("far", 15, "Far")], |_| Some((30.0, 180.0)));
+        assert!(trips.iter().all(|t| *t == trips[0] && *t > 0) && blocks.windows(2).all(|two| two[0].3 <= two[1].2), "{blocks:?}");
+        let mut winds: Vec<(i64, i32)> = view.blocks.iter().filter(|b| b.kind == "margin").map(|b| (b.start, b.wind)).collect();
+        winds.sort_unstable();
+        assert!(winds.len() == 3 && winds[0].1 > 0 && winds[1].1 > 0 && winds[2].1 <= 0, "{winds:?} {blocks:?}");
     }
 
     /// Not hung where its hours do not hold it, nor when nobody knows where it is: a trip of its own.

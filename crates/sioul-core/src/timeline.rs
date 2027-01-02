@@ -108,15 +108,18 @@ pub struct Item {
 pub struct WayKept {
     /// Its two places (`ways::pair`).
     pub pair: String,
-    /// The minutes kept for it.
+    /// The minutes kept for it, the wind of that day aside: what the person may say for every day.
     pub minutes: i64,
+    /// The minutes that the wind of that ride adds, or takes off under zero (`ridewind`).
+    #[serde(skip_serializing_if = "crate::dayview::none_i32")]
+    pub wind: i32,
     /// How the person goes there (`anchors::Way::id`); "": as they usually go.
     pub by: &'static str,
 }
 
 /// The way a block of the plan keeps (`Block::pair`); None: none, or its places are not known.
 fn way_kept(block: &crate::dayview::Block, by: &'static str) -> Option<WayKept> {
-    (!block.pair.is_empty()).then(|| WayKept { pair: block.pair.clone(), minutes: (block.end - block.start) / 60, by })
+    (!block.pair.is_empty()).then(|| WayKept { pair: block.pair.clone(), minutes: (block.end - block.start) / 60 - i64::from(block.wind), wind: block.wind, by })
 }
 
 /// What a thing is.
@@ -1777,7 +1780,7 @@ mod tests {
         assert_eq!(items[0].way, None, "its two places are not known");
         let mut known = view.clone();
         known.blocks[0].pair = "home | words:clinic".into();
-        assert_eq!(from_day(&known, date, &[])[0].way, Some(WayKept { pair: "home | words:clinic".into(), minutes: 30, by: "" }));
+        assert_eq!(from_day(&known, date, &[])[0].way, Some(WayKept { pair: "home | words:clinic".into(), minutes: 30, wind: 0, by: "" }));
         assert_eq!(serde_json::to_value(&items[0]).unwrap()["kind"], "travel");
         assert!(ForAgents::of(items, true, |_| true).0.items().is_empty());
     }

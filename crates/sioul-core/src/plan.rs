@@ -1002,7 +1002,8 @@ pub fn settings_from(inputs: Inputs) -> Settings {
         .chain(others.iter().map(|(place, words)| crate::itinerary::Met { place, words, point: None }))
         .chain(events.iter().map(|e| crate::itinerary::Met { place: e.place.as_ref().unwrap_or(&nowhere), words: &e.location, point: e.point }))
         .collect();
-    let known = known.located(&ways.paced(&config.travel), own_way, &mine, &met, &crate::itinerary::Sources { cards: &situation.offices.cards, located: &located, ways: &ways, weather: home_point(config) });
+    let mut known = known.located(&ways.paced(&config.travel), own_way, &mine, &met, &crate::itinerary::Sources { cards: &situation.offices.cards, located: &located, ways: &ways, weather: home_point(config) });
+    known.winds = crate::ridewind::Winds::of(forecast.as_ref(), home_point(config), now.timestamp().as_second());
     settings.pinned_at = tasks
         .iter()
         .filter_map(|t| {
@@ -1273,10 +1274,10 @@ pub struct Plan {
     /// is no errand to wait for. Set by who lays the day, after the plan.
     #[serde(skip)]
     pub errand_hours: Option<(Date, BTreeMap<String, i64>)>,
-    /// When to leave for each errand that day, and the rough minutes there (`dayview::leaves`):
-    /// Now says it. Set with `errand_hours`.
+    /// When to leave for each errand that day, the rough minutes there, and those the wind makes of
+    /// them, more or less (`dayview::leaves`): Now says it. Set with `errand_hours`.
     #[serde(skip)]
-    pub leaves: BTreeMap<String, (i64, u32)>,
+    pub leaves: BTreeMap<String, (i64, u32, i32)>,
     /// How the person usually goes, when the ways are worked out (`itinerary::Pace`).
     #[serde(skip)]
     pub way: Option<crate::anchors::Way>,
@@ -4672,7 +4673,7 @@ mod tests {
                 crate::weather::Hour { at, temperature: 8.0, rain: Some(if wet { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }
             })
             .collect();
-        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: midnight, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: midnight };
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: midnight, hours, days: Vec::new(), rides: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: midnight };
         let settings = Settings { now: Some(midnight), sky: sky.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
         let made = plan(std::slice::from_ref(&windows_task), today, &settings, &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["windows"].start, Some(day("2026-12-22")), "the rain today, dry tomorrow");
@@ -4707,7 +4708,7 @@ mod tests {
         let start = 1_798_000_000 / 3600 * 3600;
         let rain = [80, 60, 20, 20, 50, 90];
         let hours: Vec<crate::weather::Hour> = rain.iter().enumerate().map(|(k, r)| crate::weather::Hour { at: start + k as i64 * 3600, temperature: 8.0, rain: Some(*r), code: 61, day: true, precipitation: Some(1.0), gusts: Some(10.0), wind: None, wind_from: None }).collect();
-        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: start, hours, days: Vec::new() }), ..crate::conditions::Sky::default() };
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: start, hours, days: Vec::new(), rides: Vec::new() }), ..crate::conditions::Sky::default() };
         let task = Task { dry: true, ..task("laundry", 45) };
         let free = [(start, start + 6 * 3600)];
         // Each stamp is the hour before it (review 19, R19-3): 01:00 to 01:45 is stamped 02:00, 20 %.

@@ -1974,7 +1974,7 @@ fn laid_items(plan: &work::PlanShown, occurrences: &[Occurrence], from: jiff::ci
     if let Some(way) = plan.plan().way {
         for item in out.iter_mut().filter(|item| item.kind == timeline::Kind::Travel) {
             let (start, end) = item.time.proper(zone);
-            let about = sioul_core::itinerary::about(u32::try_from((end - start) / 60).unwrap_or(0), way, tr());
+            let about = sioul_core::itinerary::about_in_wind(u32::try_from((end - start) / 60).unwrap_or(0), way, item.way.as_ref().map_or(0, |w| w.wind), tr());
             let mut args = sioul_core::i18n::args();
             args.set("about", about);
             item.title = tr().text("travel-band", Some(&args));

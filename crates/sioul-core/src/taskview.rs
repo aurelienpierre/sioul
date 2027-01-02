@@ -1153,10 +1153,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             }
         }
         // An errand the day lays after a rough way: when to leave, and that way (docs/tasks.md, "Trips").
-        if let (Some(&(at, minutes)), Some(way), Some(now)) = (cx.plan.leaves.get(&first.uid), first.way.or(cx.plan.way), cx.offices.now.as_ref())
+        if let (Some(&(at, minutes, wind)), Some(way), Some(now)) = (cx.plan.leaves.get(&first.uid), first.way.or(cx.plan.way), cx.offices.now.as_ref())
             && at >= now.timestamp().as_second()
         {
-            let about = crate::itinerary::about(minutes, way, cx.tr);
+            let about = crate::itinerary::about_in_wind(minutes, way, wind, cx.tr);
             why.push(cx.say("task-why-leave", &[("time", crate::timeline::clock(at, now.time_zone())), ("about", about)]));
         }
         // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
@@ -2646,7 +2646,7 @@ mod tests {
         let today = "2026-11-23".parse().unwrap();
         let tasks = [Task { location: "Exemple Market".into(), ..task("shop", "Buy bread") }];
         let mut plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
-        plan.leaves = [("shop".to_string(), (at("2026-11-23T17:35").timestamp().as_second(), 40))].into();
+        plan.leaves = [("shop".to_string(), (at("2026-11-23T17:35").timestamp().as_second(), 40, 0))].into();
         let why = |when: &str, plan: &Plan, language: &str| {
             let tr = Translator::new(language);
             let offices = Offices { now: Some(at(when)), ..Offices::always() };
@@ -2658,6 +2658,10 @@ mod tests {
         assert!(why("2026-11-23T17:30", &plan, "en").contains("Leave around 17:35, about 40 min by bike."), "{}", why("2026-11-23T17:30", &plan, "en"));
         assert!(why("2026-11-23T17:30", &plan, "fr").contains("Partir vers 17:35, environ 40 min à vélo."));
         assert!(!why("2026-11-23T17:40", &plan, "en").contains("Leave"));
+        // What the wind makes of it, said beside.
+        plan.leaves = [("shop".to_string(), (at("2026-11-23T17:30").timestamp().as_second(), 45, 5))].into();
+        assert!(why("2026-11-23T17:30", &plan, "en").contains("Leave around 17:30, about 45 min by bike (head wind, 5 min more)."), "{}", why("2026-11-23T17:30", &plan, "en"));
+        assert!(why("2026-11-23T17:30", &plan, "fr").contains("Partir vers 17:30, environ 45 min à vélo (vent de face, 5 min de plus)."));
     }
 
     /// Conditions §3: Now offers a step in daylight and dry weather with until when they hold,
@@ -2667,7 +2671,7 @@ mod tests {
         let first: i64 = "2026-12-23T00:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
         let at = |h: i64| first + h * 3600;
         let hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 16 || i == 17 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 16 || i == 17 { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }).collect();
-        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: first };
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours, days: Vec::new(), rides: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: first };
         let windows = Task { daylight: true, dry: true, estimate: 45, ..task("windows", "Clean the windows") };
         let tasks = vec![windows];
         let tr = Translator::new("en");
@@ -2688,7 +2692,7 @@ mod tests {
         assert!(wet.now.is_none() && wet.sky_note.starts_with("Steps in daylight or dry weather wait for it: "), "{wet:?}");
         // Review 20, R20-7: rain only tomorrow from 15:00: the day is said.
         let tomorrow_hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 40 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 40 { 1.0 } else { 0.0 }), gusts: Some(10.0), wind: None, wind_from: None }).collect();
-        let later_sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours: tomorrow_hours, days: Vec::new() }), ..sky.clone() };
+        let later_sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours: tomorrow_hours, days: Vec::new(), rides: Vec::new() }), ..sky.clone() };
         let later = {
             let moment = jiff::Timestamp::from_second(at(10)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
             let cx = Context { filter: &filter, offices: Offices { now: Some(moment), sky: later_sky, ..Offices::always() }, tasks: &tasks, plan: &plan, today: "2026-12-23".parse().unwrap(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };

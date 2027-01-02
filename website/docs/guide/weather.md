@@ -28,7 +28,7 @@ The forecast is fetched again when it is half an hour old, while Sioul runs; the
 
 ## The wind {#the-wind}
 
-"22 km/h, from the west": the wind's speed, ten metres above the ground, and where it **comes from**, in words. The arrow beside it shows where it **goes**, the north being up: a wind from the west pushes the arrow to the right. Riding west, you have it in the face; coming back, behind you. Every row says its own, so the hours of a ride out and of the way back compare.
+"22 km/h, from the west": the wind's speed, ten metres above the ground, and where it **comes from**, in words. The arrow beside it shows where it **goes**, the north being up: a wind from the west pushes the arrow to the right. Riding west, you have it in the face; coming back, behind you. Every row says its own, so the hours of a ride out and of the way back compare. When you go by bike, the day's plan counts this wind in your rides ([The day](tasks.md#the-day)).
 
 - **Calm wind**: under 6 km/h, no direction is given.
 - **Gusts** are said only when they matter: from 40 km/h, and at least 10 km/h above the wind itself.

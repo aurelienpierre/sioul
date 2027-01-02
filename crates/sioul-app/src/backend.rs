@@ -6452,7 +6452,11 @@ fn weather_round(qt: &QtThread, shared: &Arc<Shared>) {
             let _ = crate::files::write(path, text);
         }
     };
-    let fetched = sioul_sync::weather::forecast(latitude, longitude, stamp).ok();
+    let fetched = sioul_sync::weather::forecast(latitude, longitude, stamp).ok().map(|mut new| {
+        // What the plan times rides by stays as it was for a little wind (docs/tasks.md, "The wind on a ride").
+        new.rides = sioul_core::ridewind::steady(kept.as_ref(), &new);
+        new
+    });
     if let Some(forecast) = fetched.as_ref() {
         write(weather_cache(), serde_json::to_string(forecast));
     }

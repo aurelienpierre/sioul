@@ -76,6 +76,22 @@ Item {
             tryCompare(form, "visible", false)
         }
 
+        // The wind of that day is said apart: what is offered to keep is the time with none.
+        function test_the_wind_of_that_day_is_said_apart_data() {
+            return [{ tag: "head", wind: 10, said: "travel-wind-that-day:travel-wind-head:10" }, { tag: "back", wind: -5, said: "travel-wind-that-day:travel-wind-back:5" }, { tag: "none", wind: undefined, said: "" }]
+        }
+        function test_the_wind_of_that_day_is_said_apart(data) {
+            const form = createTemporaryObject(formComponent, root)
+            form.ask({ pair: "home | words:shop", minutes: 25, wind: data.wind, by: "bike" })
+            tryCompare(form, "opened", true)
+            waitForRendering(form.contentItem)
+            compare(findChild(form.contentItem, "wayTimeMinutes").text, "25")
+            const line = findChild(form.contentItem, "wayTimeWind")
+            compare(line.visible, data.said !== "")
+            if (line.visible)
+                compare(line.text, data.said)
+        }
+
         function test_the_rough_time_comes_back() {
             mock.known = { own: 40, planned: 30 }
             const form = opened()

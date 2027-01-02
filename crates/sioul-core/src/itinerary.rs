@@ -62,6 +62,28 @@ impl Point {
         let h = (dlat / 2.0).sin().powi(2) + a.cos() * b.cos() * (dlon / 2.0).sin().powi(2);
         2.0 * 6_371_000.0 * h.sqrt().min(1.0).asin()
     }
+
+    /// The straight way to `other`, by how much of it goes east and north (one long); None to itself.
+    pub fn towards(self, other: Point) -> Option<(f64, f64)> {
+        let middle = (f64::from(self.lat) + f64::from(other.lat)) / 2e6;
+        // The short way around the Earth.
+        let apart = (f64::from(other.lon) - f64::from(self.lon)) / 1e6;
+        let east = ((apart + 540.0).rem_euclid(360.0) - 180.0) * middle.to_radians().cos();
+        let north = (f64::from(other.lat) - f64::from(self.lat)) / 1e6;
+        let length = east.hypot(north);
+        (length > 0.0).then(|| (east / length, north / length))
+    }
+}
+
+/// Which hour a ride's wind is read at (`Known::minutes_at`), Unix seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ride {
+    /// It arrives then.
+    By(i64),
+    /// It leaves then, for something else elsewhere.
+    From(i64),
+    /// It leaves then, for home: the one that a wind in the back makes shorter.
+    Home(i64),
 }
 
 /// How the person usually goes, said once (`[travel] way`), and what a way costs then.
@@ -100,6 +122,19 @@ pub fn about(minutes: u32, way: Way, tr: &crate::i18n::Translator) -> String {
     let mut args = fluent_bundle::FluentArgs::new();
     args.set("minutes", minutes);
     tr.text(&format!("travel-about-{}", if way.when_wanted() { way.id() } else { "other" }), Some(&args))
+}
+
+/// The same, with what the wind of that ride changes in it (`wind`, minutes; 0: nothing):
+/// "about 45 min by bike (head wind, 5 min more)".
+pub fn about_in_wind(minutes: u32, way: Way, wind: i32, tr: &crate::i18n::Translator) -> String {
+    let about = about(minutes, way, tr);
+    if wind == 0 {
+        return about;
+    }
+    let mut args = crate::i18n::args();
+    args.set("about", about);
+    args.set("wind", crate::ridewind::words(wind, tr));
+    tr.text("travel-in-wind", Some(&args))
 }
 
 /// What is the person's own among places: how words may name them, where home is.
@@ -160,6 +195,8 @@ pub struct Known {
     pub points: BTreeMap<String, Point>,
     /// The person's own times (`ways::Ways`), by way and the ids of both points, the lesser first.
     pub own_times: BTreeMap<(&'static str, u32, u32), u32>,
+    /// The wind of the coming hours, for the rides by bicycle (`minutes_at`).
+    pub winds: crate::ridewind::Winds,
 }
 
 /// Where a step or an event happens, as places are compared.
@@ -399,8 +436,30 @@ impl Known {
         if let Some(own) = from.zip(to).and_then(|(a, b)| self.own_time(a, b)) {
             return Some(own);
         }
-        // A hair over five minutes is five: the points are rounded themselves.
-        self.rough(from, to).map(|m| ((m - 0.05).max(0.0) / 5.0).ceil() as u32 * 5)
+        self.rough(from, to).map(up_to_five)
+    }
+
+    /// The same at the hour of that ride: by bicycle, with the wind it meets (`ridewind`), up to the
+    /// next five too. The person's own time, a short ride and every other way: `minutes`.
+    pub fn minutes_at(&self, from: Option<Point>, to: Option<Point>, ride: Ride) -> Option<u32> {
+        let still = self.minutes(from, to)?;
+        let (one, other) = (from?, to?);
+        if self.pace?.way != Way::Bike || still < crate::ridewind::SHORTEST_RIDE || self.own_time(one, other).is_some() {
+            return Some(still);
+        }
+        let half = i64::from(still) * 30;
+        let (at, gains) = match ride {
+            Ride::By(at) => (at - half, false),
+            Ride::From(at) => (at + half, false),
+            Ride::Home(at) => (at + half, true),
+        };
+        let blown = self.winds.minutes(self.rough(from, to)?, one, other, at, gains);
+        Some(blown.map_or(still, up_to_five))
+    }
+
+    /// The same places with no wind: what a ride takes any day.
+    pub fn still(&self) -> Known {
+        Known { winds: crate::ridewind::Winds::default(), ..self.clone() }
     }
 
     /// The same, from home.
@@ -421,7 +480,7 @@ impl Known {
     /// The rough time to keep before and after each thing of `held` (in the order of their hours),
     /// seconds: from home and back, or straight from the thing before when no time holds going home
     /// between them; none on a side whose way is said, at the person's own places, or where it
-    /// cannot be told.
+    /// cannot be told. Each with the wind of its hour, when it is ridden (`minutes_at`).
     pub fn bands(&self, held: &[Held]) -> Vec<(i64, i64)> {
         let mut out = vec![(0, 0); held.len()];
         if self.pace.is_none() {
@@ -431,17 +490,17 @@ impl Known {
             if one.spot == Spot::Base {
                 continue;
             }
-            let home = i64::from(self.from_home(one.point).unwrap_or(0)) * 60;
+            let way = |from: Option<Point>, to: Option<Point>, ride: Ride| i64::from(self.minutes_at(from, to, ride).unwrap_or(0)) * 60;
             let before = before_it(held, i);
             let after = held.get(i + 1);
             if !one.before {
                 out[i].0 = match before {
-                    Some(h) if self.straight(h, one) => (i64::from(self.minutes(h.point, one.point).unwrap_or(0)) * 60).min((one.start - h.end).max(0)),
-                    _ => home,
+                    Some(h) if self.straight(h, one) => way(h.point, one.point, Ride::By(one.start)).min((one.start - h.end).max(0)),
+                    _ => way(self.base, one.point, Ride::By(one.start)),
                 };
             }
             if !one.after {
-                out[i].1 = if after.is_some_and(|h| self.straight(one, h)) { 0 } else { home };
+                out[i].1 = if after.is_some_and(|h| self.straight(one, h)) { 0 } else { way(one.point, self.base, Ride::Home(one.end)) };
             }
         }
         out
@@ -484,6 +543,11 @@ impl Known {
         measured.sort_by_key(|(length, _)| *length);
         measured.into_iter().map(|(_, order)| order).collect()
     }
+}
+
+/// Rough minutes up to the next five; a hair over five is five: the points are rounded themselves.
+fn up_to_five(minutes: f64) -> u32 {
+    ((minutes - 0.05).max(0.0) / 5.0).ceil() as u32 * 5
 }
 
 /// What comes before `held[i]`: what overlaps it counts as right beside it.
@@ -750,6 +814,31 @@ mod tests {
         let pace = |way: &str, bike: Option<u32>| Pace::of(&crate::config::TravelSettings { way: Some(way.into()), speed: crate::config::SpeedSettings { bike, ..Default::default() }, ..Default::default() });
         assert_eq!((Pace::of(&crate::config::TravelSettings::default()), pace("train", None), pace("boat", None)), (None, None, None));
         assert_eq!(Known { pace: pace("bike", Some(30)), ..by_bike() }.from_home(at_km(6.0, false)), Some(20));
+    }
+
+    /// The wind is counted by bicycle alone, on a ride long enough, and never in the person's own time.
+    #[test]
+    fn the_wind_leaves_the_person_s_own_time() {
+        let blow = crate::weather::Hour { at: 0, temperature: 8.0, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: Some(30.0), wind_from: Some(0.0) };
+        let forecast = crate::weather::Forecast { hours: vec![blow], ..Default::default() };
+        let windy = |known: Known| Known { winds: crate::ridewind::Winds::of(Some(&forecast), Some((45.0, 6.0)), 0), ..known };
+        let known = windy(by_bike());
+        let (home, far, near) = (known.base, at_km(5.0, false), at_km(0.5, false));
+        let ride = |known: &Known, to| (known.minutes(home, to), known.minutes_at(home, to, Ride::From(0)));
+        assert_eq!(ride(&known, far), (Some(30), Some(50)));
+        assert_eq!(known.minutes_at(far, home, Ride::Home(0)), Some(30), "26 minutes, up to the next five");
+        assert_eq!(ride(&known, near), (Some(5), Some(5)));
+        assert_eq!(ride(&known.still(), far), (Some(30), Some(30)));
+        assert_eq!(known.minutes_at(home, None, Ride::From(0)), None);
+        let pace = |way: &str| Pace::of(&crate::config::TravelSettings { way: Some(way.into()), ..Default::default() });
+        for way in ["walk", "car"] {
+            let (rough, blown) = ride(&Known { pace: pace(way), ..known.clone() }, far);
+            assert!(rough.is_some() && rough == blown, "{way}");
+        }
+        // Said by the person, or learnt from the journeys they planned.
+        let (one, other) = (Point { id: 1, ..home.unwrap() }, Point { id: 2, ..far.unwrap() });
+        let own = Known { own_times: [(("bike", 1, 2), 33)].into(), ..known };
+        assert_eq!(own.minutes_at(Some(one), Some(other), Ride::From(0)), Some(33));
     }
 
     /// A stop joins a trip where it adds least, under half of its own way there and back and a

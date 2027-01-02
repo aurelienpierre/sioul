@@ -16,7 +16,8 @@ Popup {
 
     required property var sioul
     required property var theme
-    // The way as the plan keeps it (`timeline::WayKept`): its pair, its minutes, how one goes.
+    // The way as the plan keeps it (`timeline::WayKept`): its pair, its minutes with no wind, what the
+    // wind of that day changes in them (`wind`), how one goes.
     property var way: ({})
     // What is known of it (`wayKnown`): the minutes you said, and those of the journeys you planned.
     property var known: ({})
@@ -87,6 +88,18 @@ Popup {
         Label {
             Layout.fillWidth: true
             text: form.sioul.text("way-time-help")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: form.theme.muted
+        }
+        Label {
+            // What the plan adds or takes off that day: never part of the time kept here.
+            readonly property int wind: form.way.wind || 0
+
+            objectName: "wayTimeWind"
+            visible: wind !== 0
+            Layout.fillWidth: true
+            text: form.sioul.textWith("travel-wind-that-day", "wind", form.sioul.textWith(wind > 0 ? "travel-wind-head" : "travel-wind-back", "minutes", String(Math.abs(wind))))
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: form.theme.muted

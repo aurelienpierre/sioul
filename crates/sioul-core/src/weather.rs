@@ -88,6 +88,10 @@ pub struct Forecast {
     /// None in a forecast kept before the days were asked for.
     #[serde(default)]
     pub days: Vec<Day>,
+    /// The wind rides are timed by, hour by hour (`ridewind::steady`); empty in a forecast kept
+    /// before them: the hours' own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rides: Vec<crate::ridewind::Blow>,
 }
 
 #[derive(Deserialize)]
@@ -170,7 +174,7 @@ pub fn parse(json: &str, now: i64) -> Result<Forecast, String> {
             })
         })
         .collect();
-    Ok(Forecast { fetched: now, hours, days })
+    Ok(Forecast { fetched: now, hours, days, rides: Vec::new() })
 }
 
 /// The days of the answer, each dated as the place counts: its midnight
@@ -651,7 +655,7 @@ mod tests {
         let now: Zoned = "2026-12-14T10:50[Asia/Kolkata]".parse().unwrap();
         let first = "2026-12-14T09:00[Asia/Kolkata]".parse::<Zoned>().unwrap().timestamp().as_second();
         let hour = |i: i64| Hour { at: first + i * 3600, temperature: i as f32, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: Some(10.0 + i as f32), wind_from: Some(270.0) };
-        let forecast = Forecast { fetched: first, hours: (0..30).map(hour).collect(), days: Vec::new() };
+        let forecast = Forecast { fetched: first, hours: (0..30).map(hour).collect(), days: Vec::new(), rides: Vec::new() };
         let tr = Translator::new("en");
         let shown = view(&forecast, None, &now, &tr);
         assert_eq!((shown.now.as_ref().unwrap().temperature.as_str(), shown.hours[0].label.as_str()), ("1°", "11:00"));
@@ -665,7 +669,7 @@ mod tests {
         let now: Zoned = "2026-12-17T18:20[Europe/Paris]".parse().unwrap();
         let stamp = now.timestamp().as_second();
         let hour = |i: i64| Hour { at: stamp - 1200 + i * 3600, temperature: 6.0, rain: None, code: 3, day: true, precipitation: None, gusts: None, wind: Some(38.0), wind_from: Some(225.0) };
-        let shown = |age: i64, language: &str| view(&Forecast { fetched: stamp - age, hours: (0..10).map(hour).collect(), days: Vec::new() }, None, &now, &Translator::new(language));
+        let shown = |age: i64, language: &str| view(&Forecast { fetched: stamp - age, hours: (0..10).map(hour).collect(), days: Vec::new(), rides: Vec::new() }, None, &now, &Translator::new(language));
         assert_eq!((shown(1800, "en").fetched, shown(1800, "en").aged), (String::new(), false));
         let few = shown(4 * 3600, "en");
         assert!(few.fetched.contains("14:20") && !few.aged, "{}", few.fetched);

@@ -36,7 +36,7 @@ The coordinates go rounded to two decimals (about a kilometre), as the forecast'
 - **An old forecast's wind is not now's**: past 24 hours, as the phone's card leaves such a forecast, the status line says no wind (`WeatherView::aged`); the pop-up's rows keep it, under when it was fetched.
 - **Unknown is not calm**: an hour with no wind in the answer, or a forecast kept before the wind was asked for, says nothing. A speed with no direction is said alone.
 
-It plans nothing by itself: the plan's travel times do not read it.
+The day's plan reads the same wind for its rides by bicycle ([tasks.md](tasks.md#the-wind-on-a-ride)).
 
 ## The index, its bands and its words
 

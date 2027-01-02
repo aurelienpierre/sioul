@@ -464,6 +464,7 @@ pub mod replies;
 pub mod projects;
 pub mod projectview;
 // Routes that make a task of each message they take (docs/notes-folder.md, "Routes that make tasks").
+pub mod ridewind;
 pub mod rotation;
 pub mod routetasks;
 pub mod reading;

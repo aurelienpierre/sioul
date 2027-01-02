@@ -1209,6 +1209,8 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
         if let Some(item) = seen {
             let mut shown = row("travel", item, way.start, way.end, "", "", "");
             shown["source"] = json!(way.travel);
+            shown["wind"] = json!(way.wind);
+            shown["wind_said"] = json!(sioul_core::ridewind::words(way.wind, &s.tr));
             blocks.push((way.start, shown, String::new()));
         }
     }
@@ -1256,6 +1258,9 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
             json!({
                 "uid": of.uid, "title": title,
                 "trip": steps.first().map_or(0, |b| b.trip), "travel_before": minutes_of(before), "travel_after": minutes_of(after), "travel_way": way,
+                // What the wind of each changes in its minutes ("The wind on a ride"), and in words.
+                "wind_before": before.map_or(0, |b| b.wind), "wind_after": after.map_or(0, |b| b.wind),
+                "wind_before_said": before.map_or(String::new(), |b| sioul_core::ridewind::words(b.wind, &s.tr)), "wind_after_said": after.map_or(String::new(), |b| sioul_core::ridewind::words(b.wind, &s.tr)),
                 "at": if of.at > 0 { instant(of.at) } else { String::new() },
                 "until": if of.end > 0 { instant(of.end) } else { String::new() },
                 "by": if of.by > 0 { instant(of.by) } else { String::new() },

@@ -718,7 +718,9 @@ mod tests {
     /// block's `travel`, `trip` and `pair` (a way's band, docs/tasks.md,
     /// "Trips") and each occurrence's `point` (where its place is), and its `to_pay` (what
     /// there is to pay for it, `pay`), none here; 31 December each
-    /// occurrence's `care`, false here; every value recorded is as it was.
+    /// occurrence's `care`, false here; 2 January each block's `wind` (what the
+    /// wind changes in a ride, "The wind on a ride"), 0 here; every value
+    /// recorded is as it was.
     #[test]
     fn the_plan_the_warning_and_the_reminders_read_the_events_as_they_are() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ongoing-unchanged.txt");
