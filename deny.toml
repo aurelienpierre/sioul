@@ -56,6 +56,11 @@ deny = [
     { crate = "crypto-bigint:<0.7", wrappers = ["cx448", "elliptic-curve"], reason = "the exception RUSTSEC-2026-0387 holds for sequoia-openpgp alone" },
     { crate = "p256:<0.14", wrappers = ["sequoia-openpgp"], reason = "the same" },
     { crate = "p384:<0.14", wrappers = ["sequoia-openpgp"], reason = "the same" },
+    { crate = "p521:<0.14", wrappers = ["sequoia-openpgp"], reason = "the same" },
+    { crate = "cx448", wrappers = ["sequoia-openpgp"], reason = "the same" },
+    { crate = "elliptic-curve:<0.14", wrappers = ["cx448", "ecdsa", "p256", "p384", "p521", "primeorder"], reason = "the same" },
+    { crate = "ecdsa:<0.17", wrappers = ["p256", "p384", "p521", "sequoia-openpgp"], reason = "the same" },
+    { crate = "primeorder:<0.14", wrappers = ["p256", "p384", "p521"], reason = "the same" },
 ]
 
 [sources]
