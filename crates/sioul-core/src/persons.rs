@@ -928,11 +928,6 @@ fn words_of(text: &str) -> BTreeSet<String> {
     key(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
-/// The words of each name of a letter's addressee (`letters::NAMES_APART` between them).
-fn names_apart(addressee: &str) -> Vec<BTreeSet<String>> {
-    addressee.split(crate::letters::NAMES_APART).map(words_of).filter(|words| !words.is_empty()).collect()
-}
-
 /// A name as compared: case and accents aside, spaces made one.
 pub fn key(text: &str) -> String {
     crate::words::folded(text).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -1436,8 +1431,8 @@ impl Persons {
     /// from agents, as `addressed` read the block while they were here
     /// (`Gone::named_in`). Someone here again is read by their own record.
     fn names_gone_kept(&self, addressee: &str) -> bool {
-        let names = names_apart(addressee);
-        self.gone_records.iter().any(|(id, gone)| !gone.agents && self.get(id).is_none() && names.iter().any(|words| gone.named_in(words)))
+        let words = words_of(addressee);
+        !words.is_empty() && self.gone_records.iter().any(|(id, gone)| !gone.agents && self.get(id).is_none() && gone.named_in(&words))
     }
 
     /// Whether someone of the household's health reaches AI agents: open to
@@ -1521,13 +1516,14 @@ impl Persons {
     /// (`letters::Reading::addressee`): you by your names, and each person of
     /// the household whose full name (or name, when none is said) is in it,
     /// its words in any order ("Léa MARTIN", "MARTIN Léa"), case and accents
-    /// aside; of several names ("Anne DURAND / Léa MARTIN"), each on its own.
-    /// A block naming nobody here gives nobody.
+    /// aside. Of several names ("Anne DURAND / Léa MARTIN"), the words together: a
+    /// scanned name may hold the stroke itself, and one kept too many is
+    /// better than one missed. A block naming nobody here gives nobody.
     pub fn addressed(&self, addressee: &str, own: &[String]) -> Vec<String> {
-        let names = names_apart(addressee);
+        let words = words_of(addressee);
         let within = |name: &str| {
             let wanted = words_of(name);
-            !wanted.is_empty() && names.iter().any(|words| wanted.is_subset(words))
+            !wanted.is_empty() && wanted.is_subset(&words)
         };
         let mut out: Vec<String> = Vec::new();
         if own.iter().any(|name| within(name)) {
@@ -1971,6 +1967,12 @@ pub fn own_names(config: &crate::config::Config, store: &Persons) -> Vec<String>
     out
 }
 
+/// Whether the household's store at `path` does not read now, or was lost: whom a letter names
+/// can't be told then.
+pub fn household_unread(path: &Path) -> bool {
+    Persons::read(path).map_or(true, |store| store.lost)
+}
+
 /// Whom a letter just read is addressed to (`letters::addressee_among`), the household as the
 /// store at `path` has it now: you, those here, and those gone whose record keeps them from
 /// agents. A store that does not read, or was lost, knows nobody: every name stays.
@@ -2395,7 +2397,7 @@ mod tests {
         assert_eq!(persons.addressed("Alex et Odile Durand", &own), [ME.to_string(), odile.clone()]);
         assert!(persons.addressed("Banque des Berges", &own).is_empty());
         assert_eq!(persons.addressed("Anne PETIT / Léa MARTIN", &own), [lea.clone()]);
-        assert!(persons.addressed("Anne MARTIN / Léa PETIT", &own).is_empty(), "two names make no third");
+        assert_eq!(persons.addressed("MARTIN / Léa", &own), [lea.clone()], "a stroke in the scanned name itself");
         let mut local = LocalLinks::default();
         assert_eq!(persons.letter_for("l1", "Léa MARTIN", &local, &own), [lea.clone()]);
         assert!(tie_letter(&mut local, "l1", &[odile.clone()]));
@@ -2805,7 +2807,9 @@ mod tests {
         assert_eq!(addressee(), "Léa MARTIN");
         assert!(kept(&gone, &addressee()));
         // The store does not read: both names, kept all the same.
+        assert!(!household_unread(&path) && !household_unread(&dir.join("never-written.toml")));
         std::fs::write(&path, "persons = [broken").unwrap();
+        assert!(household_unread(&path), "add_letter and update_letter refuse then");
         let both = addressee();
         assert!(both.contains("Anne DURAND") && both.contains("Léa MARTIN"), "{both}");
         assert!(kept(&store, &both));

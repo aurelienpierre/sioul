@@ -791,7 +791,9 @@ fn event_there(letters: &Letters, letter: &Letter, events: &[sioul_core::agenda:
         Some(at) => (at.timestamp().as_second() - 3_600, at.timestamp().as_second() + 3_601),
         None => (from, to),
     };
-    let Some(event) = sioul_core::dated::event_made(letters, letter, events, Some(near), gone) else { return String::new() };
+    // One that lasts the whole day has no hour to compare: the day's own.
+    let whole_day: Vec<sioul_core::agenda::EventRef> = events.iter().filter(|e| e.all_day).cloned().collect();
+    let Some(event) = sioul_core::dated::event_made(letters, letter, events, Some(near), gone).or_else(|| sioul_core::dated::event_made(letters, letter, &whole_day, Some((from, to)), gone)) else { return String::new() };
     let start = jiff::Timestamp::from_second(event.start).map(|t| t.to_zoned(zone)).ok();
     let on = start.as_ref().map_or(date, |t| t.date());
     let at = start.filter(|_| !event.all_day).map(|t| (t.hour(), t.minute()));
@@ -1154,12 +1156,13 @@ mod tests {
         assert_eq!(there("l1", "2026-12-02", Some((9, 0)), false), words("letter-event-there"));
         assert_eq!(there("l1", "2026-12-02", Some((14, 30)), false), words("letter-event-other-time"), "its hour alone moved");
         // Tied by hand, that day: the appointment's only within an hour of it.
-        let by_hand = |at: (i8, i8)| {
+        let by_hand = |at: (i8, i8), all_day: bool| {
             let reading = sioul_core::letters::Reading { appointment: Some((day("2026-12-02"), Some(at))), ..Default::default() };
-            let train = sioul_core::agenda::EventRef { links: vec![link("sioul:letter/l1")], ..event.clone() };
+            let train = sioul_core::agenda::EventRef { links: vec![link("sioul:letter/l1")], all_day, ..event.clone() };
             event_there(&letters, &Letter { id: "l1".into(), file: "letters/a.pdf".into(), reading, ..Letter::default() }, &[train], &|_| false)
         };
-        assert_eq!((by_hand((14, 30)), by_hand((9, 0))), (String::new(), words("letter-event-there")));
+        assert_eq!((by_hand((14, 30), false), by_hand((9, 0), false)), (String::new(), words("letter-event-there")));
+        assert!(!by_hand((14, 30), true).is_empty(), "the whole day: no second event");
         assert_eq!(there("l1", "2026-12-02", None, false), words("letter-event-there"), "no hour in the letter");
         assert_eq!((there("l1", "2026-12-03", None, true), there("l2", "2026-12-03", None, false)), (String::new(), String::new()));
     }

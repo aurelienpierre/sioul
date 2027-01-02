@@ -490,6 +490,9 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.push(letter.project.clone());
     }
     write::may_write(&consent, &projects)?;
+    if !named.is_empty() && sioul_core::persons::household_unread(&sioul_core::persons::Persons::default_path()) {
+        return Err("The household's list can't be read now, so whom this letter names can't be told from those the person keeps from agents. Nothing was written: try again later.".into());
+    }
     if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), named), (id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
         return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
@@ -614,6 +617,9 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         changed.task = links::id_of(task);
     } else if args.raw("task").is_some_and(|v| v.as_str().is_some_and(|t| t.trim().is_empty() || t.trim() == "none")) {
         changed.task = String::new();
+    }
+    if changed.reading.addressee != old.reading.addressee && sioul_core::persons::household_unread(&sioul_core::persons::Persons::default_path()) {
+        return Err("The household's list can't be read now, so a letter's addressee can't be changed: it may be someone the person keeps from agents. Nothing was written: try again later.".into());
     }
     // A new addressee who is someone of the household kept from agents: the letter would be kept.
     if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
