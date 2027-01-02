@@ -17,6 +17,9 @@
 # form: a form it opens rather than being taken alone: "collections" (the
 #   bins, `bins.rs`: the collection days make an agenda, two routines « quand
 #   je veux » and the two rules that call them for each collection day).
+# The list shows each group under its heading, in the order of this file.
+# An id no longer offered goes to `routines::RETIRED` and is never used again:
+#   tasks taken from it keep it.
 
 [[routine]]
 id = "laundry"
@@ -27,6 +30,15 @@ minutes = 25
 home = true
 area = "household"
 steps = [[5, 90, 0], [10, 1440, 0], [10, 0, 0]]
+
+[[routine]]
+id = "hand-laundry"
+group = "linen"
+rhythm = "when-wanted"
+minutes = 25
+home = true
+area = "household"
+steps = [[5, 30, 0], [5, 0, 0], [5, 0, 0], [5, 1440, 0], [5, 0, 0]]
 
 [[routine]]
 id = "bedsheets"
@@ -65,17 +77,19 @@ home = true
 area = "household"
 
 [[routine]]
-id = "hand-wash"
-group = "linen"
-rhythm = "when-wanted"
-minutes = 15
+id = "daily-clean"
+group = "everyday"
+rhythm = "daily"
+every = 1
+tight = "skips"
+minutes = 10
+long = 20
 home = true
 area = "household"
-steps = [[5, 30, 0], [10, 0, 0]]
 
 [[routine]]
 id = "dishes"
-group = "house"
+group = "everyday"
 rhythm = "daily"
 every = 1
 tight = "adds"
@@ -86,7 +100,7 @@ area = "household"
 
 [[routine]]
 id = "dishwasher"
-group = "house"
+group = "everyday"
 rhythm = "when-wanted"
 minutes = 10
 home = true
@@ -95,7 +109,7 @@ steps = [[5, 120, 0], [5, 0, 0]]
 
 [[routine]]
 id = "tidy-up"
-group = "house"
+group = "everyday"
 rhythm = "when-wanted"
 minutes = 10
 long = 30
@@ -103,42 +117,8 @@ home = true
 area = "household"
 
 [[routine]]
-id = "clean-house"
-group = "house"
-rhythm = "daily"
-every = 7
-since_done = true
-minutes = 30
-long = 90
-home = true
-area = "household"
-items = 5
-
-[[routine]]
-id = "vacuum"
-group = "house"
-rhythm = "daily"
-every = 7
-since_done = true
-minutes = 15
-long = 30
-home = true
-area = "household"
-
-[[routine]]
-id = "clean-bathroom"
-group = "house"
-rhythm = "daily"
-every = 7
-since_done = true
-minutes = 15
-long = 30
-home = true
-area = "household"
-
-[[routine]]
 id = "bins"
-group = "house"
+group = "everyday"
 rhythm = "when-wanted"
 form = "collections"
 tight = "skips"
@@ -147,8 +127,84 @@ home = true
 area = "household"
 
 [[routine]]
+id = "cat-litter"
+group = "everyday"
+rhythm = "daily"
+every = 2
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-toilet"
+group = "deep"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 5
+long = 10
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-kitchen"
+group = "deep"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 15
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "wash-floors"
+group = "deep"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 20
+long = 40
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-shower"
+group = "deep"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 10
+long = 20
+home = true
+area = "household"
+
+[[routine]]
+id = "bathroom-sink"
+group = "deep"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 15
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "dusting"
+group = "deep"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 10
+long = 20
+home = true
+area = "household"
+
+[[routine]]
 id = "clean-fridge"
-group = "house"
+group = "deep"
 rhythm = "daily"
 every = 30
 since_done = true
@@ -158,8 +214,68 @@ home = true
 area = "household"
 
 [[routine]]
+id = "descale-kettle"
+group = "deep"
+rhythm = "daily"
+every = 60
+since_done = true
+minutes = 5
+home = true
+area = "household"
+steps = [[2, 30, 0], [3, 0, 0]]
+
+# The usual rhythm makers give: Senseo, every 3 months; Nespresso, at least 3
+# times a year. The machine's own light comes first.
+[[routine]]
+id = "descale-coffee-machine"
+group = "deep"
+rhythm = "daily"
+every = 90
+since_done = true
+minutes = 10
+home = true
+area = "household"
+steps = [[5, 30, 0], [5, 0, 0]]
+
+# The usual rhythm makers give: Bosch, every 3 months; Siemens, every 3 to 6.
+[[routine]]
+id = "descale-washing-machine"
+group = "deep"
+rhythm = "daily"
+every = 90
+since_done = true
+minutes = 10
+home = true
+area = "household"
+steps = [[5, 120, 0], [5, 0, 0]]
+
+# The usual rhythm makers give: Bosch, at least once a year; IKEA, once or
+# twice a year, every 3 months with hard water.
+[[routine]]
+id = "descale-dishwasher"
+group = "deep"
+rhythm = "daily"
+every = 180
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+# The usual rhythm makers give: AEG and Bosch, every month. The lint filter,
+# emptied after each load, is not this chore.
+[[routine]]
+id = "clean-dryer"
+group = "deep"
+rhythm = "daily"
+every = 30
+since_done = true
+minutes = 10
+home = true
+area = "household"
+
+[[routine]]
 id = "windows"
-group = "house"
+group = "deep"
 rhythm = "daily"
 every = 90
 since_done = true
@@ -170,19 +286,8 @@ area = "household"
 daylight = true
 
 [[routine]]
-id = "descale-kettle"
-group = "house"
-rhythm = "daily"
-every = 60
-since_done = true
-minutes = 5
-home = true
-area = "household"
-steps = [[2, 30, 0], [3, 0, 0]]
-
-[[routine]]
 id = "defrost-freezer"
-group = "house"
+group = "deep"
 rhythm = "daily"
 every = 180
 since_done = true
@@ -193,7 +298,7 @@ steps = [[10, 180, 0], [15, 0, 0]]
 
 [[routine]]
 id = "clean-oven"
-group = "house"
+group = "deep"
 rhythm = "when-wanted"
 minutes = 20
 home = true
@@ -251,16 +356,6 @@ long = 60
 home = true
 area = "household"
 daylight = true
-
-[[routine]]
-id = "cat-litter"
-group = "house"
-rhythm = "daily"
-every = 2
-since_done = true
-minutes = 5
-home = true
-area = "household"
 
 [[routine]]
 id = "cook"
