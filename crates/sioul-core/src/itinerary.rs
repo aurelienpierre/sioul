@@ -457,6 +457,11 @@ impl Known {
         Some(blown.map_or(still, up_to_five))
     }
 
+    /// Whether a forecast says the wind.
+    pub fn windy(&self) -> bool {
+        self.winds != crate::ridewind::Winds::default()
+    }
+
     /// The same places with no wind: what a ride takes any day.
     pub fn still(&self) -> Known {
         Known { winds: crate::ridewind::Winds::default(), ..self.clone() }

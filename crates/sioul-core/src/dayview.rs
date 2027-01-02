@@ -320,16 +320,10 @@ fn in_wind<'t, 'a>(known: &crate::itinerary::Known, stops: &[&'t Stop<'a>], ends
         ways = next;
         found = laid(&ways)?;
     }
-    // Moved to a calmer hour: no more than that hour asks, where it is still laid there.
+    // Moved to a calmer hour: the way there and the one back take no more than that hour asks.
     let calmer = blown(found.0, &ways);
-    if calmer != ways
-        && let Some(again) = laid(&calmer)
-        && blown(again.0, &calmer) == calmer
-    {
-        (ways, found) = (calmer, again);
-    }
     // One the person has no need to go (there already) is none.
-    (ways[0], ways[last]) = (found.1, found.2);
+    (ways[0], ways[last]) = (found.1.min(calmer[0]), found.2.min(calmer[last]));
     Some((found.0, ways))
 }
 
@@ -1417,7 +1411,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                             None => stop_at(steps, legs, &laid, &busy, &heavy_laid, &places),
                         });
                         // A trip of its own that no hour holds with the wind: at the one it has any day.
-                        let placed = lay(known).or_else(|| if hook.is_none() { lay(&known.still()) } else { None });
+                        let placed = lay(known).or_else(|| if hook.is_none() && known.windy() { lay(&known.still()) } else { None });
                         if let Some((at, ways)) = placed {
                             best = Some(Trip { stops, at, ways, still, hook: None });
                             break;
@@ -1453,7 +1447,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     let still = vec![i64::from(there) * 60, i64::from(back) * 60];
                     // As above, with the wind, else as any day.
                     let lay = |known: &crate::itinerary::Known| in_wind(known, &trip.stops, (known.base, known.base, true), &still, &|steps, legs| stop_at(steps, legs, &laid, &busy, &heavy_laid, &places));
-                    let Some((at, ways)) = lay(known).or_else(|| lay(&known.still())) else {
+                    let Some((at, ways)) = lay(known).or_else(|| if known.windy() { lay(&known.still()) } else { None }) else {
                         view.more += 1;
                         view.unlaid.push(step.task.uid.clone());
                         return None;
@@ -2555,6 +2549,11 @@ mod tests {
             }
         }
         assert!(held > 1 && held < 6, "{held}");
+        // Moved by the wind from a short gap to a calm hour: its ways are those of that hour.
+        let call = [Occurrence { location: String::new(), ..appointment("2026-10-05T16:50", "2026-10-05T17:00", "Call") }];
+        let (blocks, _, view) = in_the_wind("2026-10-05T15:00", ("15:00", "21:00"), &AROUND, &call, &[south.clone()], |k| Some((if k < 17 { 32.0 } else { 0.0 }, 180.0)));
+        assert!(blocks.iter().any(|b| b.0 == "task" && b.2 > 17 * 60), "{blocks:?}");
+        assert!(view.blocks.iter().all(|b| b.wind == 0), "{blocks:?}");
     }
 
     /// Hung on an appointment, two stops in a row: each ride of the trip by its own way, nothing overlapping.
