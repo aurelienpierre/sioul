@@ -442,14 +442,21 @@ ColumnLayout {
             delegate: Link {
                 required property var modelData
 
+                // Where it leads; "" for words that are no address, shown as words.
+                readonly property string address: block.window.webAddress(modelData)
+                // The site it leads to, after any "name@" put before it to mislead.
+                readonly property string misled: (/^https?:\/\/[^\/?#]*@([^\/?#]*)/i.exec(address) || ["", ""])[1]
+
                 objectName: "contactWebsite"
+                enabled: address !== ""
+                font.underline: enabled
                 width: Math.min(implicitWidth, block.width)
                 theme: block.theme
-                text: String(modelData)
+                text: misled !== "" ? misled : String(modelData)
                 font.pixelSize: 13
                 wrapMode: Text.NoWrap
                 elide: Text.ElideMiddle
-                onActivated: block.window.openOutside(String(modelData))
+                onActivated: block.window.openOutside(address)
             }
         }
     }

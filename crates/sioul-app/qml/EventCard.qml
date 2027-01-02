@@ -113,7 +113,7 @@ CardFrame {
 
     // Its point as known now; `ask`: asked of the geocoder when it is not.
     function readPoint(ask) {
-        const found = JSON.parse(card.sioul.eventPoint(card.event.geo || "", card.event.location) || "{}")
+        const found = JSON.parse(card.sioul.eventPoint(card.event.geo || "", card.placeWords) || "{}")
         if (found.lat !== undefined) {
             card.point = { lat: found.lat, lon: found.lon }
             card.mapState = "found"
@@ -121,7 +121,7 @@ CardFrame {
             card.mapState = "missing"
         } else if (ask) {
             card.mapState = "asking"
-            card.said(card.sioul.locatePlace(card.event.location))
+            card.said(card.sioul.locatePlace(card.placeWords))
         }
     }
 
@@ -142,7 +142,15 @@ CardFrame {
 
     // The web address its place holds (a video call's), "" for none; `placeOnline`: it holds
     // nothing else, so that no map is asked for it.
-    readonly property string placeLink: card.there ? ((/https?:\/\/[^\s<>"]+/i.exec(card.event.location || "") || [""])[0]).replace(/[.,;:!?)\]]+$/, "") : ""
+    readonly property string placeLink: {
+        let link = card.there ? (/https?:\/\/[^\s<>"]+/i.exec(card.event.location || "") || [""])[0] : ""
+        // Without what ends its sentence; a bracket is its own when it opens in it.
+        while (/[.,;:!?\]]$/.test(link) || link.endsWith(")") && link.split(")").length > link.split("(").length)
+            link = link.slice(0, -1)
+        return link
+    }
+    // The place without that address: what a map is asked for.
+    readonly property string placeWords: !card.there ? "" : card.placeLink === "" ? card.event.location : card.event.location.replace(card.placeLink, "").replace(/\(\s*\)|<\s*>|\[\s*\]/g, "").replace(/^[\s.,;:–-]+|[\s.,;:–-]+$/g, "")
     readonly property bool placeOnline: card.placeLink !== "" && card.event.location.replace(card.placeLink, "").replace(/[\s.,;:!?()\[\]<>-]+/g, "") === ""
     // Where that address leads, after any "name@" put before it to mislead.
     readonly property string placeHost: (/^https?:\/\/(?:[^\/?#]*@)?([^\/?#:]*)/i.exec(card.placeLink) || ["", ""])[1]
@@ -155,7 +163,7 @@ CardFrame {
             card.window.openOutside(card.placeLink)
             return
         }
-        card.way.open(card.point || JSON.parse(card.sioul.eventPoint(card.event.geo || "", card.event.location) || "{}"), card.event.location)
+        card.way.open(card.point || JSON.parse(card.sioul.eventPoint(card.event.geo || "", card.placeWords) || "{}"), card.placeWords)
     }
 
     // Its own status set ("confirmed", "tentative", "cancelled"), by its own writer; for a

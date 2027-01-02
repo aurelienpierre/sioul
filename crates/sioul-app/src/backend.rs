@@ -13724,6 +13724,11 @@ impl qobject::Sioul {
                 let asked = json.clone();
                 Arc::new(move || crate::texts::of_contact(&asked))
             }
+            // The conversation a link's text is in (TextsDoor.qml).
+            "text-talk" => {
+                let asked = json.clone();
+                Arc::new(move || crate::texts::talk_of(&asked))
+            }
             // What each text of the conversation open is tied to: every tie the things hold
             // walked, then the tie index, at each open and each change of ties (TextsPage.qml).
             "text-ties" => {

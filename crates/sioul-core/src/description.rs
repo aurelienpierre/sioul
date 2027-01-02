@@ -239,21 +239,14 @@ fn names_a_thing(address: &str) -> bool {
 /// bracket or a quote, without the stop that ends its sentence.
 fn bare_links<'a>(text: &str, events: &mut Vec<Event<'a>>) {
     let mut rest = text;
-    while let Some(at) = crate::reading::next_link(rest) {
-        let length = rest[at..].find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | ')' | ']')).unwrap_or(rest.len() - at);
-        let address = rest[at..at + length].trim_end_matches(['.', ',', ';', ':', '!', '?']);
-        if address.len() <= "https://".len() {
-            events.push(Event::Text(CowStr::from(rest[..at + address.len()].to_string())));
-        } else {
-            if at > 0 {
-                events.push(Event::Text(CowStr::from(rest[..at].to_string())));
-            }
-            let dest = CowStr::from(address.to_string());
-            events.push(Event::Start(Tag::Link { link_type: LinkType::Autolink, dest_url: dest.clone(), title: CowStr::from(""), id: CowStr::from("") }));
-            events.push(Event::Text(dest));
-            events.push(Event::End(TagEnd::Link));
+    while let Some((at, length, address)) = crate::reading::next_link(rest) {
+        if at > 0 {
+            events.push(Event::Text(CowStr::from(rest[..at].to_string())));
         }
-        rest = &rest[at + address.len()..];
+        events.push(Event::Start(Tag::Link { link_type: LinkType::Autolink, dest_url: CowStr::from(address.to_string()), title: CowStr::from(""), id: CowStr::from("") }));
+        events.push(Event::Text(CowStr::from(rest[at..at + length].to_string())));
+        events.push(Event::End(TagEnd::Link));
+        rest = &rest[at + length..];
     }
     if !rest.is_empty() {
         events.push(Event::Text(CowStr::from(rest.to_string())));

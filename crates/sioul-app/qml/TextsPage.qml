@@ -119,13 +119,13 @@ Item {
     // hides, `onVisibleChanged`.
     readonly property bool keepMade: draft.text !== "" || page.attaching || page.writing > 0 || Object.keys(page.unsent).length > 0 || Object.keys(page.unsentFiles).length > 0
     function keptState() {
-        return { open: page.openId, list: listScroll.place() }
+        return { open: page.openId, text: page.reachedText, list: listScroll.place() }
     }
     function restoreState(state) {
         if (!state)
             return
         if (state.open)
-            page.select(state.open, "")
+            page.select(state.open, state.text || "")
         listScroll.restore(state.list)
     }
     // The place in the list of conversations, given back as above (in memory only); the thread
@@ -431,6 +431,13 @@ Item {
             page.unsentFiles = Object.assign({}, page.unsentFiles, { [page.openId]: page.attachSources })
     }
 
+    // Archived, deleted: the list, and where a link opened the conversation from forgotten.
+    function closeHere() {
+        if (page.window.textsFrom)
+            page.window.textsFrom = null
+        page.close()
+    }
+
     // Back to the list alone.
     function close() {
         page.wantedText = ""
@@ -570,7 +577,7 @@ Item {
         if (page.archivedView === on)
             return
         page.archivedView = on
-        page.close()
+        page.closeHere()
         page.reload()
     }
 
@@ -1019,7 +1026,7 @@ Item {
                     text: page.archivedView ? page.sioul.text("texts-restore") : page.sioul.text("texts-archive")
                     onClicked: {
                         page.actOff(page.archivedView ? "restore" : "archive", { id: page.openId }, page.settled)
-                        page.close()
+                        page.closeHere()
                     }
                 }
                 // Deleted in Sioul: Sioul is not the phone's SMS app, so its texts
@@ -1775,7 +1782,7 @@ Item {
                 theme: page.theme
                 onConfirmed: {
                     page.actOff("delete", { id: page.openId }, page.settled)
-                    page.close()
+                    page.closeHere()
                 }
             }
         }

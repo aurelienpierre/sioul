@@ -3637,6 +3637,7 @@ link-is-guest = Cette personne est invitée à l’événement : cela se chang
 link-not-found = Ce lien n’existe plus.
 link-kept-in-meeting = Ce lien est écrit dans une réunion avec d’autres : il y reste, car ses invités seraient prévenus de tout changement de l’événement.
 link-not-made = Cela n’a pas pu être fait.
+link-back-to = Revenir à : { $title }
 link-gone = Ce à quoi mène ce lien n’est plus ici.
 link-gone-named = « { $title } » n’est plus ici.
 link-not-opened = Rien sur cet appareil n’a pu ouvrir { $address }.
@@ -15658,6 +15659,7 @@ clients-said-archived-itself = { $count ->
 ## Signets (docs/bookmarks.md) : les phrases du coffre, des agents et de la ligne de commande.
 bookmarks-error-not-open = Ce que Sioul garde sur cet appareil n’est pas encore ouvert : il s’ouvre avec votre session.
 bookmarks-error-no-store = Les signets vivent dans le coffre scellé de Sioul, que cet appareil ne garde pas encore.
+bookmarks-file-not-copied = Ce fichier n’a pas pu être copié pour qu’un autre programme l’ouvre. Reste-t-il de la place sur cet appareil ?
 bookmarks-error-not-found = Ce signet n’est plus là.
 bookmarks-error-damaged = Un fichier de ce signet ne s’ouvre pas : { $why }
 bookmarks-error-refused = Cela a été refusé : { $why }

@@ -69,6 +69,7 @@ TestCase {
         id: fakeWindow
 
         property int page: 0
+        function linkLeaves() {}
         property var parametersPage: QtObject {
             property var asked: []
 

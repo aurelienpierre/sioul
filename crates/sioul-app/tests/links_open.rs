@@ -57,7 +57,10 @@ fn links_go_through_the_one_opener() {
     let main = qml("main.qml");
     let door = main.split_once("function openThing(item, fromCard) {").expect("the door").1;
     assert!(door.trim_start().starts_with("thingOpener.open(item, fromCard)"), "openThing opens through ThingOpener.qml");
-    for file in ["RelatedList.qml", "TextCard.qml", "Description.qml", "ContactBlock.qml"] {
-        assert!(!qml(file).contains("Qt.openUrlExternally(item"), "{file}");
+    for file in ["RelatedList.qml", "ChainPage.qml", "TextCard.qml", "NotesPage.qml", "ContactBlock.qml"] {
+        for line in qml(file).lines().filter(|line| line.contains("Qt.openUrlExternally(")) {
+            // A number called, a program's folder, a note's own page on its server.
+            assert!(["\"tel:\" + number", "href.slice(0, href.lastIndexOf(\"/\") + 1)", "page.note.url"].iter().any(|known| line.contains(known)), "{file} hands a link to the system: {line}");
+        }
     }
 }

@@ -3307,11 +3307,20 @@ pub(crate) fn object(address: &str) -> Option<Object> {
     object_among(&texts, address, &senders, sioul_core::reach::region(&config))
 }
 
+/// Which conversation a text is in, for a link to it (`ask`'s "text-talk",
+/// TextsDoor.qml): {address} → {there, conversation, address}.
+pub(crate) fn talk_of(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let found = object(asked["address"].as_str().unwrap_or_default());
+    found.map_or_else(|| json!({ "there": false }), |o| json!({ "there": true, "conversation": o.conversation, "address": o.text.address() })).to_string()
+}
+
 /// `object`, among `texts` (oldest first, each once).
 fn object_among(texts: &[Text], address: &str, senders: &Senders, region: Option<&'static phones::Region>) -> Option<Object> {
     let address = address.trim();
     let text = match address.strip_prefix("sioul:text/") {
-        Some(id) if !id.is_empty() => texts.iter().rev().find(|t| !t.print.is_empty() && t.print.starts_with(id))?,
+        // Its whole fingerprint (`links::text_uri`): a shorter one, in an address someone wrote, would name any text.
+        Some(id) if id.len() >= 32 => texts.iter().rev().find(|t| t.print.starts_with(id))?,
         Some(_) => return None,
         None => {
             let talk: Vec<&Text> = texts.iter().filter(|t| rules::conversation_id(&t.with) == address).collect();
@@ -4807,6 +4816,8 @@ mod tests {
         // An address nothing here holds, or none at all: nothing.
         assert!(object_among(&texts, "sioul:text/ffffffffffffffffffffffffffffffff", &senders, france).is_none());
         assert!(object_among(&texts, "sioul:text/", &senders, france).is_none());
+        let whole = texts[2].address();
+        assert!(object_among(&texts, &whole[..whole.len() - 1], &senders, france).is_none(), "a part of a fingerprint names no text");
     }
 
     /// A conversation and its contact, each from the other, by the number

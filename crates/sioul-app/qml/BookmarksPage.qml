@@ -234,6 +234,7 @@ Item {
         const mark = page.shown.bookmarks.find(b => b.id === id)
         // A file's, or one no longer kept: its card, which opens the file or says it is gone.
         if (!mark || mark.address === "") {
+            page.viewing = null
             page.window.openCard({ kind: "bookmark", itemId: id })
             return
         }

@@ -1489,6 +1489,29 @@ Item {
             }
         }
 
+        // Cards opened one from another: Back gives each of them, the last first, then closes.
+        function test_back_through_every_card() {
+            const host = makeHost()
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            const first = host.ref
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            host.follow({ kind: "text", srcKey: "sioul:text/c", title: "C" })
+            compare(host.previous.title, "B")
+            host.back()
+            compare([host.ref.title, host.previous.title], ["B", "A"])
+            host.back()
+            compare(host.ref.title, "A")
+            host.back()
+            compare(host.ref.srcKey, first.srcKey)
+            compare(host.previous, null)
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.show({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            compare([host.previous, host.older.length], [null, 0], "opened by hand: nothing behind")
+            host.back()
+            verify(!host.open)
+        }
+
         // Review 41 R41-3: a card opened from another card shows « ‹ previous title », which fills
         // as the actions do. With a long title Qt shrank both in proportion and cut ⋮, Put off and
         // Done off a computer's card. The actions keep their room; « ‹ » gives way first, its title

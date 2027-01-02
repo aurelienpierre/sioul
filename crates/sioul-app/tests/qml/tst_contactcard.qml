@@ -354,6 +354,7 @@ Item {
         function openThing(item) {}
         property var outside: []
         function openOutside(url) { shell.outside = shell.outside.concat([url]) }
+        function webAddress(words) { return opener.webAddress(words) }
         property var talks: []
         function openTalk(id, text) { shell.talks = shell.talks.concat([id]) }
         function writeTo(address) {}
@@ -434,6 +435,13 @@ Item {
 
     function named(item, name) {
         return root.all(item, c => c.objectName === name)[0]
+    }
+
+    ThingOpener {
+        id: opener
+
+        window: shell
+        sioul: mock
     }
 
     TestCase {
@@ -1166,7 +1174,7 @@ Item {
             mock.talks = ({ "jeanne-1": [
                 { id: "+33199001234", title: "01 99 00 12 34", last: "See you\nat nine", when: "09:06", group: false },
                 { id: "+33199001234,+33465710042", title: "Jeanne, Noa", last: "Dinner?", when: "Yesterday", group: true }] })
-            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "www.example.org/b"] }), root.shared]
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "example.org/b", "ask at the desk", "https://www.bank.example@elsewhere.example.org/a"] }), root.shared]
             const card = createTemporaryObject(bareCard, root)
             card.show("contact", root.jeanne.key)
             const talks = () => root.all(card.contactPart, c => c.objectName === "contactTalk" && c.visible)
@@ -1176,9 +1184,10 @@ Item {
             talks()[1].activated()
             compare(shell.talks, ["+33199001234,+33465710042"])
             const sites = root.all(card.contactPart, c => c.objectName === "contactWebsite")
-            compare(sites.map(s => s.text), ["https://a.example.org", "www.example.org/b"])
+            compare(sites.map(s => s.text), ["https://a.example.org", "example.org/b", "ask at the desk", "elsewhere.example.org"], "a name put before the site is not shown as it")
+            compare(sites.map(s => s.enabled), [true, true, false, true])
             sites[1].activated()
-            compare(shell.outside, ["www.example.org/b"])
+            compare(shell.outside, ["https://example.org/b"])
             // Their number on another card now: none left here.
             mock.talks = ({})
             const asks = mock.asked.length

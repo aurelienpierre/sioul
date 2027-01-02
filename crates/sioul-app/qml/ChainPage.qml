@@ -68,6 +68,15 @@ FocusScope {
         page.forceActiveFocus()
     }
 
+    // Given back after a link of its own, or once let go (LinkTrail.qml, PageKeeper.qml).
+    function keptState() {
+        return { open: page.entry }
+    }
+    function restoreState(state) {
+        if (state && state.open && state.open !== page.entry)
+            page.show(state.open)
+    }
+
     function ask() {
         if (page.entry !== "")
             page.sioul.askChain(page.entry, JSON.stringify(page.opened), page.theme.touch)

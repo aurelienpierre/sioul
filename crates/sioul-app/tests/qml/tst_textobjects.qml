@@ -284,6 +284,10 @@ Item {
             compare(stand.textsFrom, null)
             page.back()
             compare(stand.wentBack, 1, "to the list")
+            // Archived from a link: where it was is forgotten.
+            stand.textsFrom = { page: 4, card: null }
+            page.closeHere()
+            compare(stand.textsFrom, null)
         }
 
         // The cards holding the number are links under the name, each of them when several do;

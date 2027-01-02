@@ -28,9 +28,23 @@ QtObject {
     readonly property var alias: ({ "case": "project", "external-invoice": "invoice", "filed-invoice": "invoice" })
     // The kinds looked up by their address when no key came with it: whether they are still
     // here, their file, and what they became (a task made an appointment keeps its UID).
-    readonly property var looked: ["task", "event", "contact", "draft", "project", "site"]
+    readonly property var looked: ["task", "event", "contact", "draft", "project", "site", "budget"]
     // The kinds whose own view says what is not here.
     readonly property var saysItself: ["mail", "text", "call", "client", "person", "paper", "contract", "letter", "invoice", "movement", "supply", "bookmark", "web", "file", "other"]
+
+    // An item named before Sioul has read its lists (a reminder tapped as Sioul starts, a thing
+    // just made): {item, fromCard}, asked again until they are, the last one alone.
+    property var waiting: null
+    property int asks: 0
+    readonly property Timer again: Timer {
+        interval: 300
+        onTriggered: {
+            const item = opener.waiting
+            opener.waiting = null
+            if (item !== null)
+                opener.tryOpen(item.item, item.fromCard)
+        }
+    }
 
     function decoded(words) {
         try {
@@ -66,15 +80,22 @@ QtObject {
 
     // The item whole: its kind, its address and its key, each "" when nothing gives it.
     function whole(item) {
-        const uri = item.uri || ""
+        // What follows "#" in a notice's address says what the notice is of, never which thing
+        // (`notice::address::keyed`); a note's is its heading.
+        const uri = /^sioul:(?!note\/)/.test(item.uri || "") ? item.uri.split("#")[0] : item.uri || ""
         const given = item.kind || ""
         const known = opener.routes[given] !== undefined || /^(mail-settings|settings):/.test(given)
         const it = Object.assign({}, item, { uri: uri, key: item.key || "", kind: known ? given : opener.kindOf(uri) })
-        if (it.key === "" && uri !== "" && opener.looked.indexOf(it.kind) >= 0) {
+        // A budget's line is its payment's card, else its budget.
+        const line = it.kind === "budget" && (/\/\d+$/.test(uri) || opener.idIn(uri) === "")
+        if (it.key === "" && uri !== "" && !line && opener.looked.indexOf(it.kind) >= 0) {
             const found = JSON.parse(opener.sioul.linkTarget("", uri) || "null")
+            // Its lists not read yet.
             if (found === null)
-                return it
-            return Object.assign(it, { kind: found.kind || it.kind, uri: found.uri || uri, key: found.key || "", found: found.found, title: it.title || found.title || "" })
+                return Object.assign(it, { unread: true })
+            // A thing not found has its id for a title.
+            const title = found.found === false && found.title === opener.idIn(uri) ? "" : found.title || ""
+            return Object.assign(it, { kind: found.kind || it.kind, uri: found.uri || uri, key: found.key || "", found: found.found, title: it.title || title })
         }
         return it
     }
@@ -86,12 +107,36 @@ QtObject {
     }
 
     function open(item, fromCard) {
-        const it = opener.whole(item || ({}))
+        opener.again.stop()
+        opener.waiting = null
+        opener.asks = 0
+        // A person named by words alone (`links::NAME_SCHEME`): nothing to open.
+        if (item && /^name:/.test(item.uri || ""))
+            return
+        opener.tryOpen(item || ({}), fromCard)
+    }
+
+    function tryOpen(item, fromCard) {
+        const it = opener.whole(item)
+        // A task's card reads it by its UID, and says itself what is not here.
+        if (it.kind === "task")
+            it.found = true
+        else if (it.unread === true && opener.asks >= 50)
+            it.found = false
+        else if (it.unread === true) {
+            opener.asks += 1
+            opener.waiting = { item: item, fromCard: fromCard }
+            opener.again.restart()
+            return
+        }
         const unnamed = it.key === "" && ["event", "contact", "draft"].indexOf(it.kind) >= 0
         if (it.kind === "" || unnamed || it.found === false && opener.saysItself.indexOf(it.kind) < 0) {
             opener.gone(it)
             return
         }
+        // The place left kept for Back (LinkTrail.qml).
+        if (["web", "file", "other", "dose", "need", "stopped", "review"].indexOf(it.kind) < 0)
+            opener.window.linkLeaves(it.title || "")
         // A place (a message, a note, a contact, a project, a page): on a phone the card over
         // the page closes first, so that the place shows, even the page already shown. A task
         // and an appointment open their card, as a call and a supply; a dose and a meal answer a
@@ -113,11 +158,21 @@ QtObject {
 
     // Whether a file's address is on this computer: no host, or this one's, or a drive's letter.
     function onThisComputer(url) {
-        const rest = url.slice("file:".length).replace(/\\/g, "/")
+        // As Qt reads it: its slashes may be written "%2F".
+        const rest = url.slice("file:".length).replace(/%2f|%5c|\\/gi, "/")
         if (!rest.startsWith("//"))
             return true
-        const host = rest.slice(2).split("/")[0].toLowerCase()
-        return !rest.startsWith("////") && (host === "" || host === "localhost" || /^[a-z]:$/.test(host))
+        const [host, ...path] = rest.slice(2).split("/")
+        return !(path.length > 1 && path[0] === "") && /^(localhost|[a-z]:)?$/i.test(host)
+    }
+
+    // The web address of words as an address book holds them: as they are, or with the "https://"
+    // they lack; "" when they are no address.
+    function webAddress(words) {
+        const url = String(words || "").trim()
+        if (/^https?:\/\/[^\s\/]/i.test(url))
+            return url
+        return /^[^\s:\/?#@.]+(\.[^\s:\/?#@.]+)*\.[^\s:\/?#@.\d]{2,}(:\d+)?([\/?#]\S*)?$/.test(url) ? "https://" + url : ""
     }
 
     // An address outside Sioul: the web, a file, a number, and nothing that starts a program.
@@ -141,9 +196,8 @@ QtObject {
         } else if (/^(https?:\/\/|tel:|sms:|geo:)/i.test(url)) {
             if (opener.outside(url) === false)
                 opener.sioul.status = opener.sioul.textWith("link-not-opened", "address", url)
-        // Written without its "https://", as address books often hold it.
-        } else if (/^www\.[^\s:\/?#@]+\.[a-z]{2,}(\/\S*)?$/i.test(url)) {
-            opener.openOutside("https://" + url)
+        } else if (/^www\./i.test(url) && opener.webAddress(url) !== "") {
+            opener.openOutside(opener.webAddress(url))
         } else
             opener.sioul.status = url !== "" ? opener.sioul.textWith("link-not-openable", "address", url) : opener.sioul.text("link-gone")
     }
@@ -200,7 +254,8 @@ QtObject {
             else if (!opener.window.openDated(it, fromCard))
                 opener.window.openInvoice(it.key || opener.idIn(it.uri))
         },
-        // A budget's line: its payment's card, else its budget; a budget whole: its details.
+        // A budget's line: its payment's card, else its budget; a budget whole: its details; none
+        // named (a notice of the money): the overview.
         "budget": (it, fromCard) => {
             if (opener.window.openDated(it, fromCard))
                 return

@@ -1182,14 +1182,13 @@ pub fn linkify(text: &str) -> String {
             out.push_str("<br>");
         }
         let mut rest = line;
-        while let Some(at) = next_link(rest) {
+        while let Some((at, length, url)) = next_link(rest) {
             out.push_str(&escape(&rest[..at]));
-            let url_len = rest[at..].find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | ')' | ']')).unwrap_or(rest.len() - at);
-            let url = rest[at..at + url_len].trim_end_matches(['.', ',', ';', ':', '!', '?']);
+            let url = url.as_ref();
             let site = url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or(url);
             let shown = if url.trim_end_matches('/').ends_with(site) { site.to_string() } else { format!("{site}/…") };
             out.push_str(&format!("<a href=\"{}\">{}</a>", escape(url), escape(&shown)));
-            rest = &rest[at + url.len()..];
+            rest = &rest[at + length..];
         }
         out.push_str(&escape(rest));
     }
@@ -1233,30 +1232,49 @@ pub fn linkify_whole(text: &str) -> String {
             out.push_str("<br>");
         }
         let mut rest = line;
-        while let Some(at) = next_link(rest) {
+        while let Some((at, length, url)) = next_link(rest) {
             out.push_str(&escape(&rest[..at]));
-            let url_len = rest[at..].find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | ')' | ']')).unwrap_or(rest.len() - at);
-            let url = rest[at..at + url_len].trim_end_matches(['.', ',', ';', ':', '!', '?']);
-            if url.len() <= "https://".len() {
-                out.push_str(&escape(url));
-            } else {
-                out.push_str(&format!("<a href=\"{}\">{}</a>", escape(url), escape(url)));
-            }
-            rest = &rest[at + url.len()..];
+            out.push_str(&format!("<a href=\"{}\">{}</a>", escape(&url), escape(&rest[at..at + length])));
+            rest = &rest[at + length..];
         }
         out.push_str(&escape(rest));
     }
     out
 }
 
-/// Where the next web address starts: "http://" or "https://". One search
-/// for both: searched apart, a line of a thousand "https://" links had its
+/// The next web address of a text: where it starts, how long its words are
+/// (up to a space, a bracket or a quote, without the stop that ends its
+/// sentence), and where it leads: "http://…" or "https://…", capitals aside,
+/// and a word that starts by "www.", to which "https://" is given. One search
+/// for all: searched apart, a line of a thousand "https://" links had its
 /// whole rest read again for an "http://" before each of them.
-pub(crate) fn next_link(text: &str) -> Option<usize> {
-    text.match_indices("http").map(|(at, _)| at).find(|&at| {
-        let after = &text[at + "http".len()..];
-        after.starts_with("://") || after.starts_with("s://")
-    })
+pub(crate) fn next_link(text: &str) -> Option<(usize, usize, std::borrow::Cow<'_, str>)> {
+    let starts = |at: usize, word: &str| text.as_bytes().get(at..at + word.len()).is_some_and(|found| found.eq_ignore_ascii_case(word.as_bytes()));
+    let mut before = None;
+    for (at, c) in text.char_indices() {
+        let inside = before.is_some_and(|b: char| b.is_alphanumeric() || matches!(b, '.' | '/' | '@' | '-' | '_' | ':'));
+        before = Some(c);
+        let scheme = match c {
+            'h' | 'H' => ["https://", "http://"].into_iter().find(|scheme| starts(at, scheme)).map_or(0, str::len),
+            _ => 0,
+        };
+        let bare = matches!(c, 'w' | 'W') && !inside && starts(at, "www.");
+        if scheme == 0 && !bare {
+            continue;
+        }
+        let rest = &text[at..];
+        let length = rest.find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | ')' | ']')).unwrap_or(rest.len());
+        let words = rest[..length].trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        if scheme > 0 && words.len() > scheme {
+            return Some((at, words.len(), words.into()));
+        }
+        // "www." then a name and its ending, letters alone ("www.example.org").
+        let host = words.split(['/', '?', '#', ':']).next().unwrap_or("");
+        if bare && !host.contains('@') && host["www.".len().min(host.len())..].rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && !name.starts_with('.') && end.chars().count() >= 2 && end.chars().all(char::is_alphabetic)) {
+            return Some((at, words.len(), format!("https://{words}").into()));
+        }
+    }
+    None
 }
 
 fn escape(text: &str) -> String {
@@ -1577,6 +1595,9 @@ mod tests {
         assert!(html.contains("&lt;img src=x&gt;") && !html.contains("<img"), "{html}");
         assert!(!html.contains("href=\"javascript") && !html.contains("href=\"smsto"), "{html}");
         assert!(html.contains("<br>http://") && html.matches("<a ").count() == 1, "an address with nothing after it is no link: {html}");
+        let html = linkify_whole("See www.example.org/parcel?id=1, or HTTPS://example.org; not me@www.example.org, www. nor www.v2");
+        assert!(html.starts_with("See <a href=\"https://www.example.org/parcel?id=1\">www.example.org/parcel?id=1</a>, or <a href=\"HTTPS://example.org\">HTTPS://example.org</a>; not me@www"), "{html}");
+        assert_eq!(html.matches("<a ").count(), 2, "{html}");
     }
 
     fn kinds(parts: &[Part]) -> Vec<String> {

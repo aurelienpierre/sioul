@@ -26,7 +26,13 @@ QtObject {
 
     function open(item, fromCard) {
         const uri = item.uri || ""
-        const tail = prefix => decodeURIComponent(uri.slice(prefix.length))
+        const tail = prefix => {
+            try {
+                return decodeURIComponent(uri.slice(prefix.length))
+            } catch (malformed) {
+                return uri.slice(prefix.length)
+            }
+        }
         let kind = "", key = ""
         if (item.kind === "paper") {
             kind = "paper"

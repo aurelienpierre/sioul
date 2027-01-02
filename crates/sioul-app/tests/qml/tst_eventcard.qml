@@ -348,6 +348,9 @@ Item {
             moved("Room 2, 8 rue des Tanneurs (https://meet.example.org/abc)")
             compare(card.placeLink, "https://meet.example.org/abc")
             verify(directions.visible && link.visible)
+            compare(card.placeWords, "Room 2, 8 rue des Tanneurs", "the map is asked for the place alone")
+            moved("https://maps.example.org/Hall_(town)")
+            compare(card.placeLink, "https://maps.example.org/Hall_(town)")
         }
 
         function pill(card, name) { return root.find(card, name) }

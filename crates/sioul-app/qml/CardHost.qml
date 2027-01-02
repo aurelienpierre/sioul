@@ -13,7 +13,7 @@
 // (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard),
 // a text's (TextCard), a dose's (DoseCard: the doses due at one minute, marked there; Health a link away),
 // and every other type's one side card (ThingCard: a project, a paper… as `thingKinds` says, side cards 2026-12-23).
-// It keeps the card you came from, one level deep (`follow`,
+// It keeps the cards you came from, each opened from the one before (`follow`,
 // `back`); Back and Escape close it first, and on a phone a place opened
 // closes it (`leave`).
 
@@ -33,8 +33,9 @@ Item {
     // srcStart, srcDate, owner, date, itemId, title, when, at, until, certainty, making,
     // keys (a dose's: those due at its minute)}; else null.
     property var ref: null
-    // The card it was opened from, one level deep: Back goes there.
+    // The card it was opened from: Back goes there; and those before it, the oldest first.
     property var previous: null
+    property var older: []
     readonly property bool open: host.ref !== null
     readonly property string kind: host.open ? host.ref.card : ""
     // The guide's section about the card open (docs/manual.md): on a phone, the window's bar's « ? ».
@@ -189,7 +190,7 @@ Item {
         return host.place(ref, false)
     }
 
-    // Opened from a card (its task, its appointment): the one it came from kept, one level deep.
+    // Opened from a card (its task, its appointment): the one it came from kept.
     function follow(ref) {
         return host.place(ref, host.open)
     }
@@ -199,6 +200,7 @@ Item {
         if (card === "")
             return false
         host.leaveTask()
+        host.older = keep && host.previous !== null ? host.older.concat([host.previous]).slice(-20) : []
         host.previous = keep ? host.ref : null
         const made = Object.assign({}, host.made)
         made[card] = true
@@ -305,8 +307,13 @@ Item {
         if (host.previous !== null) {
             host.leaveTask()
             host.opened++
-            host.ref = host.previous
-            host.previous = null
+            const shown = host.previous
+            // A phone made the cards further behind go (`place`).
+            if (host.made[shown.card] !== true)
+                host.made = Object.assign({}, host.made, { [shown.card]: true })
+            host.ref = shown
+            host.previous = host.older.length > 0 ? host.older[host.older.length - 1] : null
+            host.older = host.older.slice(0, -1)
         } else {
             host.close()
         }
@@ -318,6 +325,7 @@ Item {
         host.opened++
         host.ref = null
         host.previous = null
+        host.older = []
         // A phone keeps what is shown only: the card made again at its next
         // opening; the task's card kept once made (`place`).
         if (host.window.compact && was !== "" && was !== "task") {

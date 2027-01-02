@@ -33,6 +33,7 @@ Item {
         property int tickets: 0
         property string status: ""
         property var copied: []
+        property var file: ({})
         // The calls asked, in order: {action, args}.
         property var calls: []
 
@@ -53,7 +54,7 @@ Item {
         function bookmarksCall(action, args) {
             mock.calls = mock.calls.concat([{ action: action, args: JSON.parse(args) }])
             const ticket = ++mock.tickets
-            const answer = action === "capture-text" ? JSON.stringify({ problem: "", text: "| Day | Hours |\n| Monday | closed |" }) : ""
+            const answer = action === "file-open" ? JSON.stringify(mock.file) : action === "capture-text" ? JSON.stringify({ problem: "", text: "| Day | Hours |\n| Monday | closed |" }) : ""
             Qt.callLater(() => mock.bookmarksAnswered(ticket, answer))
             return ticket
         }
@@ -122,6 +123,26 @@ Item {
             const switches = CardCheck.all(block, c => c instanceof Switch && c.visible)
             compare(switches.length, 1, "the signed capture's switch alone")
             compare(switches[0].text, "bookmarks-capture-signed:Town hall")
+        }
+
+        // A file's: Open asks for its copy in clear, handed on to be opened; why not is said.
+        function test_a_file_opens() {
+            const block = createTemporaryObject(blockComponent, root, { record: { address: "", file: "Lease 2026.pdf", captures: [] } })
+            const opened = []
+            block.fileOpened.connect(url => opened.push(url))
+            const button = CardCheck.all(block, c => c.objectName === "bookmarkOpenFile")[0]
+            verify(button.visible)
+            mock.file = { url: "file:///run/Lease%202026.pdf", problem: "" }
+            button.clicked()
+            tryVerify(() => opened.length === 1)
+            compare(opened[0], "file:///run/Lease%202026.pdf")
+            compare(mock.calls[0], { action: "file-open", args: { id: "b1" } })
+            mock.file = { url: "", problem: "gone" }
+            button.clicked()
+            tryCompare(block, "problem", "gone")
+            compare(opened.length, 1)
+            block.record = root.web
+            verify(!button.visible)
         }
 
         // An answer that comes once the card shows another bookmark says nothing there.

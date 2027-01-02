@@ -3609,6 +3609,7 @@ link-is-guest = This person is a guest of the event: change it in the event.
 link-not-found = This tie is no longer there.
 link-kept-in-meeting = This tie is written in a meeting with others: it stays there, as its guests would hear of any change to the event.
 link-not-made = It could not be made.
+link-back-to = Back to: { $title }
 link-gone = What this link leads to is no longer here.
 link-gone-named = “{ $title }” is no longer here.
 link-not-opened = Nothing on this device could open { $address }.
@@ -15169,6 +15170,7 @@ clients-said-archived-itself = { $count ->
 ## Bookmarks (docs/bookmarks.md): the store's sentences, the agents' and the command line's.
 bookmarks-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.
 bookmarks-error-no-store = Bookmarks live in Sioul's sealed store, which this device does not keep yet.
+bookmarks-file-not-copied = This file could not be copied for another program to open it. Is there room left on this device?
 bookmarks-error-not-found = This bookmark is no longer there.
 bookmarks-error-damaged = A file of this bookmark does not open: { $why }
 bookmarks-error-refused = This was refused: { $why }
