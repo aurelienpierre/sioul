@@ -192,7 +192,7 @@ ColumnLayout {
             }
             Label {
                 objectName: "issuesNone"
-                visible: list.modelData.issues.length === 0
+                visible: list.modelData.issues.length === 0 && list.modelData.unsaid !== true
                 Layout.fillWidth: true
                 text: tab.sioul.text("issues-none")
                 textFormat: Text.PlainText

@@ -2382,8 +2382,16 @@ fn exchanged(hours: &crate::hours::Hours, outcome: &share::Outcome, began_ms: i6
     // Gone through whole (nothing wrong, nothing of the others' left waiting): what this
     // device's own calendars, which the sharing carries, read as their pull (`local_pull`).
     if outcome.problems.is_empty() && outcome.pending == 0 && outcome.looked > 0 {
-        let mut whole = WHOLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        *whole = Some(whole.unwrap_or(0).max(began_ms / 1000));
+        let first = {
+            let mut whole = WHOLE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let before = *whole;
+            *whole = Some(before.unwrap_or(0).max(began_ms / 1000));
+            before.is_none()
+        };
+        // The signatures' pictures no address names, by the settings as every device has them now.
+        if first || !outcome.quiet {
+            crate::signatures::tidy();
+        }
     }
     crate::devices::exported(hours, outcome);
     acts_not_awaited_unshared(&here());

@@ -3925,8 +3925,10 @@ pub struct Writing {
     pub pictures_in_replies: bool,
 }
 
-/// Sets your name as recipients see it and your signature; what is empty is removed.
-pub fn set_writing(path: &Path, id: &str, writing: &Writing) -> Result<(), String> {
+/// Sets your name as recipients see it and your signature; what is empty is removed. What is as
+/// the form opened with it (`opened`) is left as the file has it now, which another device may
+/// have changed meanwhile.
+pub fn set_writing(path: &Path, id: &str, writing: &Writing, opened: Option<&Writing>) -> Result<(), String> {
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(path, || {
         let mut doc = read_document(path)?;
@@ -3935,22 +3937,31 @@ pub fn set_writing(path: &Path, id: &str, writing: &Writing) -> Result<(), Strin
             .and_then(Item::as_array_of_tables_mut)
             .and_then(|accounts| accounts.iter_mut().find(|t| t.get("id").and_then(Item::as_str) == Some(id)))
             .ok_or_else(|| format!("{}: no account {id}", path.display()))?;
-        for (key, text) in [("name", writing.name.trim()), ("signature", writing.signature.trim()), ("signature_photo", writing.photo.trim()), ("signature_logo", writing.logo.trim())] {
+        let texts = |w: &Writing| [("name", w.name.trim().to_string()), ("signature", w.signature.trim().to_string()), ("signature_photo", w.photo.trim().to_string()), ("signature_logo", w.logo.trim().to_string())];
+        let before = opened.map(texts);
+        for (key, text) in texts(writing) {
+            if before.as_ref().is_some_and(|before| before.contains(&(key, text.clone()))) {
+                continue;
+            }
             if text.is_empty() {
                 table.remove(key);
             } else {
                 table[key] = value(text);
             }
         }
-        if writing.links.is_empty() {
-            table.remove("signature_links");
-        } else {
-            table["signature_links"] = value(writing.links.iter().map(String::as_str).collect::<toml_edit::Array>());
+        if opened.is_none_or(|opened| opened.links != writing.links) {
+            if writing.links.is_empty() {
+                table.remove("signature_links");
+            } else {
+                table["signature_links"] = value(writing.links.iter().map(String::as_str).collect::<toml_edit::Array>());
+            }
         }
-        if writing.pictures_in_replies {
-            table["signature_pictures_in_replies"] = value(true);
-        } else {
-            table.remove("signature_pictures_in_replies");
+        if opened.is_none_or(|opened| opened.pictures_in_replies != writing.pictures_in_replies) {
+            if writing.pictures_in_replies {
+                table["signature_pictures_in_replies"] = value(true);
+            } else {
+                table.remove("signature_pictures_in_replies");
+            }
         }
         write_document(path, &doc)
     })
@@ -6044,6 +6055,28 @@ reach = \"write\"
         let config = Config::load(&path).unwrap();
         assert_eq!(config.accounts.len(), 0);
         assert_eq!(config.free_id("someone@example.org"), "example");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A form saved writes what was changed in it alone: what another device wrote while it was open stays.
+    #[test]
+    fn a_signature_saved_keeps_what_came_meanwhile() {
+        let dir = std::env::temp_dir().join(format!("sioul-writing-{}", std::process::id()));
+        let path = dir.join("config.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, "[[account]]\nid = \"home\"\nname = \"Sam\"\nsignature = \"Sam\"\nsignature_photo = \"old.png\"\nhost = \"imap.example.org\"\nuser = \"sam@example.org\"\n").unwrap();
+        let opened = Writing { name: "Sam".into(), signature: "Sam".into(), photo: "old.png".into(), ..Writing::default() };
+        let other = Writing { photo: "new.png".into(), links: vec!["web https://example.org".into()], pictures_in_replies: true, ..opened.clone() };
+        set_writing(&path, "home", &other, Some(&opened)).unwrap();
+        set_writing(&path, "home", &Writing { signature: "Sam Example".into(), ..opened.clone() }, Some(&opened)).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        for said in ["signature = \"Sam Example\"", "new.png", "example.org\"]", "signature_pictures_in_replies = true"] {
+            assert!(text.contains(said), "{said}: {text}");
+        }
+        // With nothing said of how it opened, all of it is written.
+        set_writing(&path, "home", &opened, None).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("old.png") && !text.contains("signature_links") && !text.contains("in_replies"), "{text}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

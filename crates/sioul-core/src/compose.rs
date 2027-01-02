@@ -322,10 +322,10 @@ impl Draft {
     /// For a signature typed in the text (« Write it in the text », a draft
     /// written before `signature_below`): the text with the signature of the
     /// address it leaves from now. When « From » changes, the signature
-    /// `before` at the end of the text (after the "-- " line) gives way to `after`'s, or goes when
-    /// the new address has none; a text whose signature was changed or
-    /// typed after by hand is left as it is; a text that had none (the
-    /// address before had none) gets the new address's.
+    /// `before` at the end of the text (after the "-- " line, or on lines of its own) gives way to
+    /// `after`'s, or goes when the new address has none, but for a name alone that closes the text
+    /// without the "-- " line; a text whose signature was changed or typed after by hand is left as
+    /// it is; a text that had none (the address before had none) gets the new address's.
     pub fn signature_swapped(body: &str, before: Option<&str>, after: Option<&str>) -> String {
         let said = |signature: Option<&str>| signature.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
         let (before, after) = (said(before), said(after));
@@ -335,7 +335,16 @@ impl Draft {
         let rest = match before {
             Some(before) => match body.trim_end().strip_suffix(&format!("{SIGNATURE_LINE}\n{before}")) {
                 Some(rest) => rest.trim_end(),
-                None => return body.to_string(),
+                None => {
+                    // Closed with the signature's words alone: the new one's in their place.
+                    let held = body.trim_end().strip_suffix(before.as_str()).filter(|rest| rest.is_empty() || rest.ends_with('\n'));
+                    // Under a "-- " line, a signature written otherwise by hand.
+                    return match (held.filter(|rest| !rest.lines().any(|line| line == SIGNATURE_LINE)), &after) {
+                        (Some(rest), Some(after)) => format!("{rest}{after}"),
+                        (Some(rest), None) if before.contains('\n') => rest.trim_end().to_string(),
+                        _ => body.to_string(),
+                    };
+                }
             },
             None => body,
         };
@@ -2343,6 +2352,13 @@ mod tests {
         // The text holds the new signature's words: the new signature is written all the same.
         let signed = Draft::signature_swapped("Hello, Jane here.", None, Some("Jane Doe\nArchitect"));
         assert_eq!(Draft::signature_swapped(&signed, Some("Jane Doe\nArchitect"), Some("Jane")), "Hello, Jane here.\n\n-- \nJane");
+        // Closed with the words alone, as an agent or an invoice signs: the new signature in their place.
+        assert_eq!(Draft::signature_swapped("Hello.\nJane\nArchitect\n", Some("Jane\nArchitect"), Some("Work\nDesk")), "Hello.\nWork\nDesk");
+        assert_eq!(Draft::signature_swapped("Hello.\nJane\nArchitect", Some("Jane\nArchitect"), None), "Hello.");
+        assert_eq!(Draft::signature_swapped("Regards,\nJane", Some("Jane"), None), "Regards,\nJane", "a name alone stays");
+        for kept in ["Hello.\n\n-- \nDr Jane\nJane", "I am Jane"] {
+            assert_eq!(Draft::signature_swapped(kept, Some("Jane"), Some("Work")), kept);
+        }
         // A text signed so already, by hand, is not signed twice.
         assert_eq!(Draft::signature_swapped("Hello.\n\n-- \nJane", None, Some("Jane")), "Hello.\n\n-- \nJane");
     }

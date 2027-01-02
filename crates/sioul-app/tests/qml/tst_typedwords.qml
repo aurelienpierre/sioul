@@ -473,6 +473,30 @@ Item {
             compare(named(part, kind.add).text, "")
         }
         // The card's only line taken out elsewhere: its section stays while it is typed in.
+        // Two lines changed, both tidied in the same reading while typing goes on in the second: it
+        // stays that line's, and no line is added.
+        function test_a_line_typed_on_after_enter_stays_its_own() {
+            const lines = createTemporaryObject(needsMade, root)
+            lines.value = ["6 eggs", "milk", "rice"]
+            waitForRendering(lines)
+            typeIn(named(lines, "needLine:0"), "7eggs")
+            keyClick(Qt.Key_Return)
+            const second = named(lines, "needLine:1")
+            typeIn(second, "2milk")
+            keyClick(Qt.Key_Return)
+            compare(lines.value, ["7eggs", "2milk", "rice"])
+            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_Space)
+            keyClick("a")
+            lines.value = ["7 eggs", "2 milk", "rice"]
+            wait(30)
+            compare(second.text, "2milk a")
+            verify(second.activeFocus)
+            compare(named(lines, "needAdd").text, "")
+            keyClick(Qt.Key_Return)
+            compare(lines.value, ["7 eggs", "2milk a", "rice"])
+        }
+
         function test_the_only_line_taken_out_keeps_its_words() {
             const host = test.host()
             typeIn(named(host, "needLine:0"), "Bread")

@@ -131,28 +131,43 @@ pub fn has_tesseract() -> bool {
 }
 
 /// What is printed on a small picture (`picture`, its file in base64: what lies around a code,
-/// `cpp/codereader.cpp`), its lines one under the other; "" when it does not read. `file` holds
-/// it while it is read, and is then removed. Nothing leaves this computer.
-pub fn print_of(picture: &str, file: &Path, wanted: &[String]) -> String {
-    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(picture) else { return String::new() };
+/// `cpp/codereader.cpp`), its lines one under the other; "" when it does not read, None when the
+/// reading was not done in time: no other is then worth asking for. `file` holds it while it is
+/// read, and is then removed. Nothing leaves this computer.
+pub fn print_of(picture: &str, file: &Path, wanted: &[String]) -> Option<String> {
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(picture) else { return Some(String::new()) };
     let made = file.parent().is_some_and(|dir| crate::files::create_dir_all(dir).is_ok()) && crate::files::write(file, &bytes).is_ok();
-    let read = if made { said_within(crate::command(program("tesseract")).arg(file).arg("stdout").args(["-l", &languages(wanted), "--psm", "6"]), PRINT_TIME) } else { None };
+    let read = if made { said_within(crate::command(program("tesseract")).arg(file).arg("stdout").args(["-l", &languages(wanted), "--psm", "6"]), PRINT_TIME) } else { Ok(String::new()) };
     let _ = crate::files::remove_file(file);
-    read.unwrap_or_default()
+    read.ok()
 }
+
+/// The pictures a reading cut off left in `dir` (`print_of`, files named "box-…") taken away.
+pub fn clear_prints(dir: &Path) {
+    for one in crate::files::read_dir(dir).into_iter().flatten().flatten() {
+        if one.file_name().to_string_lossy().starts_with("box-") {
+            let _ = crate::files::remove_file(one.path());
+        }
+    }
+}
+
+/// A program stopped, since it was not done in time.
+#[derive(Debug, PartialEq, Eq)]
+struct TooLong;
 
 /// The longest one small picture is read for; it takes a second.
 const PRINT_TIME: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// What a program says in a few lines, none when it fails or is not done within `limit`: it is
-/// then stopped, so that the pictures after this one are read.
-fn said_within(command: &mut std::process::Command, limit: std::time::Duration) -> Option<String> {
+/// What a program says in a few lines, "" when it fails; one not done within `limit` is stopped.
+fn said_within(command: &mut std::process::Command, limit: std::time::Duration) -> Result<String, TooLong> {
     use std::io::Read;
-    let mut child = command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
+    let mut child = command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn();
+    let Ok(child) = child.as_mut() else { return Ok(String::new()) };
     let since = std::time::Instant::now();
     let done = loop {
         match child.try_wait() {
-            Ok(Some(status)) => break status.success(),
+            Ok(Some(status)) if status.success() => break true,
+            Ok(Some(_)) => return Ok(String::new()),
             Ok(None) if since.elapsed() < limit => std::thread::sleep(std::time::Duration::from_millis(30)),
             _ => break false,
         }
@@ -160,11 +175,13 @@ fn said_within(command: &mut std::process::Command, limit: std::time::Duration) 
     if !done {
         let _ = child.kill();
         let _ = child.wait();
-        return None;
+        return Err(TooLong);
     }
     let mut said = Vec::new();
-    child.stdout.take()?.read_to_end(&mut said).ok()?;
-    Some(String::from_utf8_lossy(&said).to_string())
+    if let Some(mut out) = child.stdout.take() {
+        let _ = out.read_to_end(&mut said);
+    }
+    Ok(String::from_utf8_lossy(&said).to_string())
 }
 
 fn tesseract(image: &Path, wanted: &[String]) -> Result<String, Unread> {
@@ -288,10 +305,10 @@ mod tests {
     fn a_picture_that_never_ends_is_left() {
         let limit = std::time::Duration::from_millis(200);
         let since = std::time::Instant::now();
-        assert_eq!(said_within(crate::command("sleep").arg("20"), limit), None);
+        assert_eq!(said_within(crate::command("sleep").arg("20"), limit), Err(TooLong));
         assert!(since.elapsed() < std::time::Duration::from_secs(10));
-        assert_eq!(said_within(crate::command("echo").arg("Lot K731"), std::time::Duration::from_secs(10)).as_deref(), Some("Lot K731\n"));
-        assert_eq!(said_within(&mut crate::command("false"), std::time::Duration::from_secs(10)), None);
+        assert_eq!(said_within(crate::command("echo").arg("Lot K731"), std::time::Duration::from_secs(10)).as_deref(), Ok("Lot K731\n"));
+        assert_eq!(said_within(&mut crate::command("false"), std::time::Duration::from_secs(10)).as_deref(), Ok(""));
     }
 
     /// Windows: Tesseract found where its installers put it, off the PATH,
@@ -390,9 +407,24 @@ mod tests {
     fn a_picture_that_does_not_read_says_nothing() {
         let dir = std::env::temp_dir().join(format!("sioul-print-none-{}", std::process::id()));
         let file = dir.join("near.jpg");
-        assert_eq!(print_of("not base64 !", &file, &[]), "");
-        assert_eq!(print_of("bm8gcGljdHVyZQ==", &file, &[]), "");
+        assert_eq!(print_of("not base64 !", &file, &[]).unwrap_or_default(), "");
+        assert_eq!(print_of("bm8gcGljdHVyZQ==", &file, &[]).unwrap_or_default(), "");
         assert!(!file.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture left by a reading cut off goes, and nothing else of the folder does.
+    #[test]
+    fn a_picture_left_behind_goes() {
+        let dir = std::env::temp_dir().join(format!("sioul-print-left-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["box-1a2b.jpg", "box-3c4d.jpg", "pages.txt"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        clear_prints(&dir);
+        let left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        assert_eq!(left, ["pages.txt"]);
+        clear_prints(&dir.join("none"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -410,7 +442,7 @@ mod tests {
         );
         assert!(std::process::Command::new("python3").arg("-c").arg(script).status().unwrap().success());
         let picture = base64::engine::general_purpose::STANDARD.encode(std::fs::read(&made).unwrap());
-        let text = print_of(&picture, &file, &["eng".to_string()]);
+        let text = print_of(&picture, &file, &["eng".to_string()]).unwrap();
         let read = sioul_core::boxes::printed(&text, "2027-01-01".parse().unwrap());
         assert_eq!((read.batch.as_str(), read.expiry.as_str()), ("K731", "05/2028"), "{text}");
         assert!(!file.exists());

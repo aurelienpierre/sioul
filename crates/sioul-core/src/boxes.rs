@@ -16,7 +16,7 @@
 //! left the file, it is known by it and never written twice.
 
 use crate::barcodes::{self, Reading};
-use crate::supplies::{self, Change, ItemChange, Kind, List, Qty, Refused, Supply};
+use crate::supplies::{self, Change, ItemChange, Kind, List, Move, Qty, Refused, Supply};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -157,9 +157,16 @@ fn day_shown(day: &str) -> String {
 /// another lot. A code that says its expiry, its lot or its count fills them. `of_health`: the
 /// codes of the health list's supplies, left aside as a medicine's is.
 pub fn add(path: &Path, readings: &[Reading], of_health: &[String]) -> Result<Added, Refused> {
+    add_read(path, readings, &[], of_health)
+}
+
+/// `add`, with the fields of each reading that are to be checked (`to_check_of_typed`), marked as
+/// they are filled: a box that has its lot already, said right or not, is not asked about again.
+pub fn add_read(path: &Path, readings: &[Reading], to_check: &[Vec<&str>], of_health: &[String]) -> Result<Added, Refused> {
     edit(path, |boxes| {
         let mut done = Added::default();
-        for reading in readings {
+        for (at, reading) in readings.iter().enumerate() {
+            let to_check = |fields: &[&str]| -> Vec<String> { to_check.get(at).into_iter().flatten().filter(|f| fields.contains(f)).map(|f| f.to_string()).collect() };
             if reading.gtin.is_empty() {
                 done.others += 1;
                 done.boxes.push(String::new());
@@ -181,6 +188,8 @@ pub fn add(path: &Path, readings: &[Reading], of_health: &[String]) -> Result<Ad
                 // The same box, its other code saying more.
                 Some(one) if of_lot && one.batch.is_empty() && one.expiry.is_empty() => {
                     (one.batch, one.expiry) = (reading.batch.clone(), expiry);
+                    // Its count stays as it was.
+                    one.unchecked.extend(to_check(&["batch"]));
                     done.boxes.push(one.id.clone());
                 }
                 Some(one) => {
@@ -190,7 +199,7 @@ pub fn add(path: &Path, readings: &[Reading], of_health: &[String]) -> Result<Ad
                 }
                 None => {
                     let quantity = reading.count.filter(|n| *n > Qty::ZERO).unwrap_or(Qty::whole(1)).text();
-                    let one = BoxRead { id: crate::ids::new(), code: reading.gtin.clone(), batch: reading.batch.clone(), expiry, quantity, ..BoxRead::default() };
+                    let one = BoxRead { id: crate::ids::new(), code: reading.gtin.clone(), batch: reading.batch.clone(), expiry, quantity, unchecked: to_check(&["batch", "quantity"]), ..BoxRead::default() };
                     done.new += 1;
                     done.boxes.push(one.id.clone());
                     boxes.push(one);
@@ -212,18 +221,6 @@ pub fn set(path: &Path, id: &str, field: &str, words: &str) -> Result<(), Refuse
                 *slot = words.to_string();
                 one.unchecked.retain(|f| f != field);
             }
-        }
-    })
-}
-
-/// A box's field is to be checked by the person before the box is written.
-pub fn doubt(path: &Path, id: &str, field: &str) -> Result<(), Refused> {
-    edit(path, |boxes| {
-        if let Some(one) = boxes.iter_mut().find(|b| b.id == id)
-            && !one.field(field).trim().is_empty()
-            && !one.unchecked.iter().any(|f| f == field)
-        {
-            one.unchecked.push(field.to_string());
         }
     })
 }
@@ -354,8 +351,16 @@ pub struct Written {
 /// A box written: its supply found by its code, or made, and its lot come in, under the box's
 /// own id (`supplies::add_item`); then it waits no more. Refused, with nothing written: a code
 /// read again and not answered, something read from print and not checked, a word that does not read.
-/// `elsewhere`: ids a new supply may not take (`supplies::change_among`).
-pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhere: &[String]) -> Result<Written, Refused> {
+/// Written already and cut off before it left the file, what it says now goes on that same lot.
+/// `elsewhere`: ids a new supply may not take (`supplies::change_among`); `of_health`: the codes
+/// of the health list's supplies, whose boxes never go in the plain one.
+///
+/// The boxes' lock is held throughout, as `take_back` holds it: neither sees the other halfway.
+pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhere: &[String], of_health: &[String]) -> Result<Written, Refused> {
+    crate::filelock::with_lock(path, || write_held(path, root, device, id, now, elsewhere, of_health))
+}
+
+fn write_held(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhere: &[String], of_health: &[String]) -> Result<Written, Refused> {
     let was = read(path)?.into_iter().find(|b| b.id == id).ok_or_else(|| Refused::new("boxes-gone", id))?;
     let named = if was.name.trim().is_empty() { was.code.clone() } else { was.name.trim().to_string() };
     if was.again > 0 {
@@ -370,17 +375,21 @@ pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhe
     let list = List::load(root).map_err(|e| Refused::new("supplies-unreadable", e))?;
     let moves = supplies::read_moves(root, device);
     // Written before, and cut off before it left the file.
-    if let Some(line) = moves.lines.iter().find(|l| l.item == was.id && l.kind == Kind::Received) {
-        let name = list.get(&line.supply).map(|s| s.name_shown().to_string()).unwrap_or_default();
-        let supply = line.supply.clone();
+    let written = moves.lines.iter().find(|l| l.item == was.id && l.kind == Kind::Received);
+    if let Some(line) = written
+        && list.get(&line.supply).is_none()
+    {
         leave(path, id)?;
-        return Ok(Written { was, supply, name, ..Written::default() });
+        return Ok(Written { supply: line.supply.clone(), was, ..Written::default() });
+    }
+    if written.is_none() && of_health.iter().any(|code| barcodes::same_gtin(code, &was.code)) {
+        return Err(Refused::new("boxes-of-health", named));
     }
     // This device's movements do not read: known before a supply is made for nothing.
     if moves.own_unreadable {
         return Err(Refused::new("supplies-moves-unreadable", supplies::device_file(device)));
     }
-    let known = supply_of(&list, &was.code);
+    let known = written.map_or_else(|| supply_of(&list, &was.code), |line| list.get(&line.supply));
     let mut done = Written { was: was.clone(), made: known.is_none(), ..Written::default() };
     let mut change = Change::default();
     match known {
@@ -417,6 +426,16 @@ pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhe
         done.supply = supplies::change_among(root, &done.supply, &change, elsewhere)?;
     }
     done.name = known.map_or(was.name.trim(), Supply::name_shown).to_string();
+    if let Some(line) = written {
+        if lot != ItemChange::default() {
+            supplies::change_item(root, &done.supply, &was.id, &lot)?;
+        }
+        if line.quantity != quantity {
+            supplies::record(root, device, &[Move { quantity, ..line.clone() }], &[]).map_err(|e| Refused::new("supplies-moves-unreadable", e))?;
+        }
+        leave(path, id)?;
+        return Ok(done);
+    }
     if let Err(why) = supplies::add_item_as(root, device, &done.supply, &was.id, &lot, quantity, now) {
         let back = if done.made { supplies::take_supply(root, &done.supply).map(|_| ()) } else { supplies::change(root, &done.supply, &done.before).map(|_| ()) };
         if let Err(kept) = back {
@@ -432,6 +451,10 @@ pub fn write(path: &Path, root: &Path, device: &str, id: &str, now: i64, elsewhe
 /// supply is as it was, or out of the list when it was made for it and nothing else is known of
 /// it since. Whether all of it went back.
 pub fn take_back(path: &Path, root: &Path, device: &str, done: &Written) -> Result<bool, Refused> {
+    crate::filelock::with_lock(path, || take_back_held(path, root, device, done))
+}
+
+fn take_back_held(path: &Path, root: &Path, device: &str, done: &Written) -> Result<bool, Refused> {
     put_back(path, &done.was)?;
     let failed = |e: String| Refused::new("supplies-moves-unreadable", e);
     let moves = supplies::read_moves(root, device);
@@ -534,16 +557,23 @@ fn date_printed(word: &str, today: jiff::civil::Date) -> Option<String> {
 }
 
 /// What was read from print for a box proposed in its fields that hold nothing, each to check:
-/// never over what is typed or what its code says.
+/// never over what is typed or what its code says. A picture that says another lot or another
+/// date than the box holds is another box's: nothing of its lot is proposed, nor beside a lot or a
+/// date still to check, unless the picture says that same lot. The months are the product's.
 pub fn propose(path: &Path, id: &str, printed: &Printed) -> Result<(), Refused> {
     edit(path, |boxes| {
         let Some(one) = boxes.iter_mut().find(|b| b.id == id) else { return };
-        // Read already beside one code: another box of the same product may be the one in this
-        // picture, and one's lot never goes with the other's date.
-        if !one.unchecked.is_empty() {
-            return;
-        }
+        let (batch, expiry) = (one.batch.trim(), one.expiry.trim());
+        let day = |typed: &str| supplies::expiry_typed(typed).unwrap_or_default();
+        let another = !printed.batch.is_empty() && !batch.is_empty() && printed.batch != batch
+            || !printed.expiry.is_empty() && !expiry.is_empty() && day(&printed.expiry) != day(expiry);
+        let waits = one.unchecked.iter().any(|f| f == "batch" || f == "expiry");
+        let same = !batch.is_empty() && printed.batch == batch;
+        let of_this_box = !another && (!waits || same);
         for (field, words) in [("batch", &printed.batch), ("expiry", &printed.expiry), ("keeps_months", &printed.keeps_months)] {
+            if !of_this_box && field != "keeps_months" {
+                continue;
+            }
             if words.is_empty() || !one.field(field).trim().is_empty() {
                 continue;
             }

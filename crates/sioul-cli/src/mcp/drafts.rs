@@ -245,6 +245,11 @@ fn written(s: &Session, loaded: &Loaded, consent: &sioul_core::consent::Consent,
             new.body = Draft::signature_swapped(&new.body, Some(&before), Some(&after));
         }
     }
+    // Its words written again, signed by the agent this time: none below them too.
+    if changed.contains_key("body") && !changed.contains_key("signature_below") && new.signature_below {
+        let account = s.config.account(&new.account);
+        sioul_core::mailsign::sign_below(&mut new, account);
+    }
     Ok(new)
 }
 

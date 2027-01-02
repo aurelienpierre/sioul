@@ -174,8 +174,8 @@ mod tests {
     }
 
     /// Qt's handler (cpp/crashlog.cpp) keeps the window's own console lines
-    /// and web pages' out of the log, hands every message on to the handler
-    /// before, and is installed once; read in the sources.
+    /// and web pages' out of the log, hands every message but a web page's on
+    /// to the handler before, and is installed once; read in the sources.
     #[test]
     fn qt_s_handler_keeps_the_window_s_and_web_pages_lines_out() {
         let cpp = include_str!("../cpp/crashlog.cpp");
@@ -186,6 +186,10 @@ mod tests {
         }
         let heard = &cpp[cpp.find("void heard(").expect("the handler")..];
         assert!(heard.find("if (kept(").unwrap() < heard.find("before(type, context, message)").unwrap(), "kept, then handed on");
+        // Outside the window's checks, a web page's line goes no further.
+        let after_checks = &heard[heard.find("before(type, context, message)").unwrap()..];
+        let page = after_checks.find("if (std::strcmp(category, \"js\") == 0)\n        return;").expect("a web page's line stops there");
+        assert!(after_checks.rfind("before(type, context, QString").is_some_and(|on| page < on), "before any other is handed on");
         assert!(cpp.contains("before = qInstallMessageHandler(heard)"));
         // Begun after the Windows log's handler, which it hands on to; after the hand-over to a Sioul open.
         let lib = include_str!("lib.rs");

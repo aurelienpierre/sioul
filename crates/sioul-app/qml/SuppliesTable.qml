@@ -146,6 +146,8 @@ ColumnLayout {
                     lots.forEach((lot, at) => out.push({ id: supply.id, name: supply.name, unit: supply.unit, usual: supply.keeps_months || "", lot: lot, at: at + 1, of: lots.length }))
             }
         }
+        for (const row of table.sentNew)
+            out.push(row)
         out.push({ id: "", name: "", category: last ? last.category : table.freshCategory, unit: last ? last.unit : "", area: table.freshArea, lots: [], fresh: true })
         return out
     }
@@ -272,7 +274,7 @@ ColumnLayout {
     // there; forgotten once the row is written.
     readonly property var begun: ({})
     property int tokens: 0
-    // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
+    // What was typed in each row, by the row's key (`keyOf`): {typed:
     // {field: text}, « Compté » among them; sent: what its order took, {field: text}, and its
     // `token`, until its own answer; lot: the lot its words are about; chosen, also: a choice
     // made meanwhile; awaited: a lot just begun, until the rows show it}. Changed in place, by `keep` alone, which tells the row. Kept here, never in the rows:
@@ -282,6 +284,12 @@ ColumnLayout {
     // written, it is the row's own, and what was typed since waits for Enter. A reload
     // drops nothing (R36-4).
     readonly property var pending: ({})
+    // New supplies sent and not answered yet, or refused, each a row of its own above the last one,
+    // which is empty again at once (`sentAs`: its key). Its supply made, the row goes, and what was
+    // typed in it meanwhile is that supply's.
+    property var sentNew: []
+    // The cell to take the caret once the page shows its supply: {key, field}; null for none.
+    property var toTake: null
     // How many rows hold words not written yet; raised at each change of them: `turns`.
     property int typedRows: 0
     property int turns: 0
@@ -296,9 +304,14 @@ ColumnLayout {
 
     spacing: 4
 
-    // A row's key: its supply's id, with its lot's on a lot's line; "new" for the last row.
+    // A row's key: its supply's id, with its lot's on a lot's line; "new" for the last row, and
+    // "new:…" for one sent.
     function keyOf(row) {
-        return !row || row.fresh ? "new" : row.lot ? row.id + "/" + row.lot.id : row.id
+        return !row || row.fresh ? row && row.sentAs || "new" : row.lot ? row.id + "/" + row.lot.id : row.id
+    }
+
+    function isNew(key) {
+        return key === "new" || key.startsWith("new:")
     }
 
     // Where a row is in the table, by its key.
@@ -431,7 +444,7 @@ ColumnLayout {
             const at = key.indexOf("/")
             const id = at < 0 ? key : key.slice(0, at)
             // On its way: looked at again at its answer. Left out by the filters: as it was once back.
-            const own = key === "new" || kept.token ? undefined : table.rows.find(r => r.id === id && !r.lot)
+            const own = table.isNew(key) || kept.token ? undefined : table.rows.find(r => r.id === id && !r.lot)
             if (!own || !table.lotsShown)
                 continue
             const lots = own.lots || []
@@ -476,7 +489,36 @@ ColumnLayout {
             }
         }
     }
-    onRowsChanged: table.follow()
+    onRowsChanged: {
+        table.follow()
+        if (table.toTake !== null && table.placeOf(table.toTake.key) >= 0) {
+            const to = table.toTake
+            table.toTake = null
+            Qt.callLater(() => table.focusCell(table.placeOf(to.key), to.field))
+        }
+    }
+
+    // A new supply sent is made, `id`: its row goes, the words typed in it since and the caret to
+    // that supply's. `begun`: the lot its order began.
+    function newMade(key, id, begun) {
+        const was = table.pending[key]
+        const caret = table.caret.key === key ? table.caret.field : ""
+        table.keep(key, null)
+        if (id !== "" && Object.keys(was.typed).length > 0) {
+            const other = table.pending[id] || { typed: ({}) }
+            const typed = Object.assign({}, was.typed, other.typed)
+            table.keep(id, Object.assign({}, other, { typed: typed }, table.ofLot(typed).length > 0 && other.lot === undefined ? { lot: begun, awaited: begun } : {}))
+        }
+        if (caret !== "")
+            table.toTake = { key: id, field: caret }
+        table.sentNew = table.sentNew.filter(r => r.sentAs !== key)
+    }
+    // A new supply refused, then emptied: its row goes once the caret left it.
+    function dropEmptied() {
+        const staying = table.sentNew.filter(r => table.pending[r.sentAs] !== undefined || table.caret.key === r.sentAs)
+        if (staying.length < table.sentNew.length)
+            table.sentNew = staying
+    }
 
     // A row's own answer (`thingWritten`, by its token): refused, its typing stays to send again;
     // written, it is the row's now, unless typed again since, which waits for Enter.
@@ -499,12 +541,14 @@ ColumnLayout {
         if (key === undefined)
             return
         if ((said.problem || "") === "" && said.done && said.done.id) {
-            const its = key === "new" ? said.done.id : key
+            const its = table.isNew(key) ? said.done.id : key
             table.keepWritten(its, (table.written[its] || []).concat([said.done]))
         }
         const was = table.pending[key]
         if ((said.problem || "") !== "") {
             table.keep(key, { typed: Object.assign({}, was.sent, was.typed), lot: was.lot })
+        } else if (table.isNew(key)) {
+            table.newMade(key, said.done && said.done.id || said.id || "", said.done && said.done.lot ? said.done.lot.item || "" : "")
         } else {
             // Words typed meanwhile of a lot this order began are about that lot, known by its id now.
             const begun = was.lot === "" && said.done && said.done.lot ? said.done.lot.item || "" : ""
@@ -551,6 +595,7 @@ ColumnLayout {
             if (table.cells[key] && table.cells[key].activeFocus)
                 return
         table.caret = ({})
+        table.dropEmptied()
     }
 
     // A cell's value as the row holds it: its own field (`fields.<id>`); « Compté » and a new row's empty.
@@ -618,6 +663,11 @@ ColumnLayout {
         return at >= 0 ? table.rows[at] : (table.known || []).find(s => scanned.same(s.ean, code)) || null
     }
 
+    // The row of a new supply sent that has a code, `but` aside; null for none.
+    function sentWith(code, but) {
+        return table.sentNew.find(r => r.sentAs !== but && scanned.same(table.shownOf(r, "ean"), code)) || null
+    }
+
     // A code typed in a cell: the caret to its supply's « Compté » (its name when « Compté »
     // is not shown), the page asked to show it first when its filters leave it out; unknown, the
     // last row begins with it as its EAN.
@@ -629,6 +679,12 @@ ColumnLayout {
             const at = table.rowOfCode(code)
             if (at >= 0)
                 table.focusCell(at, table.shownColumns.some(c => c.field === "counted") ? "counted" : "name")
+            return
+        }
+        // A new supply sent or refused has it: that row, never a second one.
+        const sent = table.sentWith(code, "")
+        if (sent !== null) {
+            table.focusCell(table.placeOf(sent.sentAs), "name")
             return
         }
         const last = table.rows.length - 1
@@ -752,12 +808,27 @@ ColumnLayout {
                 table.sioul.status = table.sioul.textWith("supplies-code-taken", "what", owner.name)
                 return true
             }
+            const sent = table.sentWith(typed.ean, key)
+            if (sent !== null) {
+                table.toCode(typed.ean)
+                table.sioul.status = table.sioul.textWith("supplies-code-taken", "what", table.shownOf(sent, "name"))
+                return true
+            }
         }
         const token = table.writeRow(row, typed, kept.lot, also)
         if (token === "")
             return false
-        table.keep(key, { typed: ({}), sent: typed, token: token, lot: kept.lot })
         delete table.begun[key]
+        const now = { typed: ({}), sent: typed, token: token, lot: kept.lot }
+        if (key !== "new") {
+            table.keep(key, now)
+            return false
+        }
+        // Its words go on in a row of its own, and the last one is ready for the next supply.
+        const own = "new:" + token
+        table.keep(own, now)
+        table.sentNew = table.sentNew.concat([Object.assign({}, row, { sentAs: own })])
+        table.keep("new", null)
         return false
     }
 
@@ -1271,6 +1342,8 @@ ColumnLayout {
                                             }
                                             onActiveFocusChanged: {
                                                 cell.typing = null
+                                                if (table.sentNew.length > 0)
+                                                    Qt.callLater(table.dropEmptied)
                                                 if (cell.activeFocus) {
                                                     // By a key, the caret after the words; a press puts it where it fell.
                                                     if (cell.focusReason !== Qt.MouseFocusReason && cell.focusReason !== Qt.PopupFocusReason && cell.focusReason !== Qt.ActiveWindowFocusReason) {

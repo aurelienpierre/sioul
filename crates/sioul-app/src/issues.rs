@@ -155,7 +155,7 @@ fn page(all: &[Listed], device: &str, closed: bool, agents: bool) -> serde_json:
                 .filter(|i| closed || i.state != State::Closed)
                 .map(|i| json!({ "id": i.id, "open": i.state != State::Closed, "says": read::says(tr, i), "line": line(i), "text": read::text_of(tr, i) }))
                 .collect();
-            json!({ "device": id(l), "head": read::head_of(tr, l), "issues": issues })
+            json!({ "device": id(l), "head": read::head_of(tr, l), "issues": issues, "unsaid": l.silent || !l.unread.is_empty() })
         })
         .collect();
     json!({
@@ -202,6 +202,14 @@ mod tests {
         assert_eq!(page(&all, "", true, true)["lists"][0]["issues"].as_array().unwrap().len(), 2);
         let phone = page(&all, "ph", false, false);
         assert_eq!((phone["lists"].as_array().unwrap().len(), phone["agents"].as_bool()), (1, Some(false)));
+    }
+
+    /// A list that could not be read, or that an older Sioul does not say, is not said empty.
+    #[test]
+    fn a_list_not_known_says_so() {
+        let all = [Listed { here: true, unread: "unreadable", ..Listed::default() }, Listed { device: "ph".into(), silent: true, ..Listed::default() }, Listed { device: "ok".into(), ..Listed::default() }];
+        let view = page(&all, "", false, false);
+        assert_eq!([0, 1, 2].map(|i| view["lists"][i]["unsaid"].as_bool()), [Some(true), Some(true), Some(false)]);
     }
 
     /// The feeders say each result once, and nothing under the person's words.

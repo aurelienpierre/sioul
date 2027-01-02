@@ -33,7 +33,7 @@ A password, a token, a key, a cookie, a header, a request's body, the path of an
 
 **Kept on this device alone**: `<state>/connections/connections.jsonl`, one JSON line each, sealed with the profile ([store.md](store.md)), in no part of the sharing. Past 4 MB (1 MB on a phone) it is set beside as `connections.old.jsonl`, in the place of the one before. **Where the profile is not sealed**, a line is kept in its private form (`Line::private`): without the login, the words typed, the names asked nor the server's words; the lines written before the seal was taken off are brought to that form at the next line written.
 
-A line that cannot be written is dropped: no request waits for the log, nor fails by it. Each line is one write on a file opened to append, so the window, a phone's steps and `sioul sync` write to the same file.
+One thread writes the lines, in their order (`Log::write`): no request waits for the log, nor fails by it. A line that cannot be written is dropped, and so is one that finds 2,000 others waiting. A program that ends, a phone's step and a reader wait for the lines given before, two seconds at most (`connections::settle`). Each line is one write on a file opened to append, so the window, a phone's steps and `sioul sync` write to the same file.
 
 ## Where it is written
 

@@ -26,7 +26,9 @@
 // Several boxes (`several`, docs/supplies.md, "Several boxes"): each code is given as it is read
 // (`all`), with no choice to make, since nothing is written before the boxes' own rows are; the
 // camera stays open until the person closes the card, which says how many codes it read and what
-// was done of the last. An image, or several, gives all of its codes, and the card closes.
+// was done of the last. An image, or several, gives all of its codes, and the card closes once the
+// last is read; it stays open when some had no code, and says how many. Closed before, it still
+// gives the codes of the images chosen for boxes.
 
 pragma ComponentBehavior: Bound
 
@@ -66,7 +68,16 @@ SafeDialog {
     property int count: 0
     property string line: ""
 
+    // The images being read, in their order (the reader's own): each with how the card was opened
+    // when it was chosen. How many of them had no code; how many times the card was opened.
+    property var asked: []
+    readonly property alias images: reader
+    property int without: 0
+    property int times: 0
+
     function begin(several) {
+        scan.times += 1
+        scan.without = 0
         scan.several = several === true
         scan.count = 0
         scan.line = ""
@@ -100,8 +111,39 @@ SafeDialog {
             return
         }
         scan.found(codes)
-        // The last image read: their boxes are on the page.
-        if (scan.several && !scan.camera && !reader.reading)
+    }
+
+    // Images chosen, dropped or pasted, read one after another.
+    function readImages(urls) {
+        scan.problem = ""
+        scan.without = 0
+        scan.asked = scan.asked.concat(urls.map(() => ({ several: scan.several, times: scan.times })))
+        for (const url of urls)
+            reader.readImage(url)
+    }
+
+    // The codes of the image read next.
+    function imageRead(codes) {
+        const from = scan.asked[0]
+        scan.asked = scan.asked.slice(1)
+        const here = scan.opened && from !== undefined && from.times === scan.times
+        if (from === undefined || !from.several) {
+            if (here)
+                scan.fromImage(codes)
+            return
+        }
+        if (codes.length > 0 && here)
+            scan.found(codes)
+        else if (codes.length > 0)
+            scan.all(codes)
+        else if (here)
+            scan.without += 1
+        // The last one: their boxes are on the page, unless one had no code.
+        if (!here || scan.asked.length > 0)
+            return
+        if (scan.without > 0)
+            scan.problem = scan.without === 1 && scan.count === 0 ? scan.sioul.text("supplies-code-none") : scan.sioul.textCounted("boxes-images-none", scan.without)
+        else if (!scan.camera)
             scan.close()
     }
 
@@ -153,6 +195,8 @@ SafeDialog {
 
     function paste() {
         scan.problem = ""
+        scan.without = 0
+        scan.asked = scan.asked.concat([{ several: scan.several, times: scan.times }])
         reader.readClipboard()
     }
 
@@ -190,7 +234,7 @@ SafeDialog {
         id: reader
 
         // An image's codes, read off the window's thread.
-        onImageRead: codes => scan.fromImage(codes)
+        onImageRead: codes => scan.imageRead(codes)
     }
 
     header: DialogHead {
@@ -255,11 +299,8 @@ SafeDialog {
 
                 anchors.fill: parent
                 onDropped: event => {
-                    if (event.hasUrls && event.urls.length > 0) {
-                        scan.problem = ""
-                        for (const url of scan.several ? event.urls : [event.urls[0]])
-                            reader.readImage(url)
-                    }
+                    if (event.hasUrls && event.urls.length > 0)
+                        scan.readImages(scan.several ? Array.from(event.urls) : [event.urls[0]])
                 }
             }
         }
@@ -387,10 +428,6 @@ SafeDialog {
 
         fileMode: scan.several ? FileDialog.OpenFiles : FileDialog.OpenFile
         nameFilters: [scan.sioul.text("supplies-code-images") + " (*.png *.jpg *.jpeg *.webp *.heic *.bmp *.gif)"]
-        onAccepted: {
-            scan.problem = ""
-            for (const url of scan.several ? picker.selectedFiles : [picker.selectedFile])
-                reader.readImage(url)
-        }
+        onAccepted: scan.readImages(scan.several ? Array.from(picker.selectedFiles) : [picker.selectedFile])
     }
 }

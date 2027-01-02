@@ -34,12 +34,15 @@ SafeDialog {
     property real room: 560
 
     property string account: ""
+    // The name and the words the page gave, shown until what it opens with comes.
+    property var given: ({ name: "", signature: "" })
     // Each a picture written in ("data:…"), the name of one not on this device yet, or "".
     property string photo: ""
     property string logo: ""
     property bool inReplies: false
-    // What it opens with has come: nothing is saved before.
+    // What it opens with has come: nothing is saved before. Given back with Save, which writes what differs from it alone.
     property bool ready: false
+    property var openedWith: null
     // The tickets waited for: what it opens with, each picture chosen, Save.
     property int opening: 0
     property var choosing: ({ photo: 0, logo: 0 })
@@ -57,6 +60,7 @@ SafeDialog {
     function edit(account) {
         form.account = account.id
         form.ready = false
+        form.openedWith = null
         form.problem = ""
         form.saving = 0
         form.choosing = { photo: 0, logo: 0 }
@@ -64,6 +68,7 @@ SafeDialog {
         form.logo = ""
         form.inReplies = false
         linkRows.clear()
+        form.given = { name: account.name, signature: account.signature }
         nameField.text = account.name
         words.text = account.signature
         more.open = false
@@ -111,7 +116,7 @@ SafeDialog {
 
     function save() {
         form.problem = ""
-        form.saving = form.sioul.signatureCall("save", form.held())
+        form.saving = form.sioul.signatureCall("save", JSON.stringify(Object.assign(JSON.parse(form.held()), { opened: form.openedWith })))
     }
 
     function answered(ticket, answer) {
@@ -123,6 +128,12 @@ SafeDialog {
                 form.problem = got.problem || ""
                 return
             }
+            form.openedWith = got
+            // The page's list may be older than the settings; what was typed meanwhile stays.
+            if (got.name !== undefined && nameField.text === form.given.name)
+                nameField.text = got.name
+            if (got.signature !== undefined && words.text === form.given.signature)
+                words.text = got.signature
             form.photo = got.photo || ""
             form.logo = got.logo || ""
             form.inReplies = got.in_replies === true

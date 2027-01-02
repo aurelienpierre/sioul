@@ -156,6 +156,12 @@ pub fn kept(folder: &Path, name: &str) -> Option<Picture> {
 /// How long a picture no account names stays: an Undo, or another device
 /// that has not heard yet, may name it again.
 pub const UNNAMED_FOR: i64 = 30 * 24 * 3600;
+/// A device that did not look for this long was away: the settings it has may be old, and the
+/// pictures they name no more may be named again elsewhere. Their time begins anew.
+const AWAY_FOR: i64 = 3 * 24 * 3600;
+/// When it last looked, beside the pictures' names in `unnamed_file`; written at most once an hour.
+const LOOKED: &str = "looked";
+const LOOKED_EVERY: i64 = 3600;
 
 /// Where a device keeps since when it finds each picture of `folder` named by no account.
 pub fn unnamed_file() -> PathBuf {
@@ -165,23 +171,29 @@ pub fn unnamed_file() -> PathBuf {
 /// Removes from `folder` the pictures that this device found named by no
 /// account for `UNNAMED_FOR`, as kept in `unnamed`; at `now`, in seconds.
 /// The one place a picture goes: never at Save, where another device's
-/// setting could still name it.
+/// setting could still name it. Where the sharing is on, its caller looks only
+/// after an exchange that went through: a picture taken out here is taken out on every device.
 pub fn tidy(folder: &Path, unnamed: &Path, accounts: &[Account], now: i64) -> Result<(), String> {
     let Ok(entries) = crate::files::read_dir(folder) else { return Ok(()) };
     let named = |name: &String| accounts.iter().any(|a| a.signature_photo.as_ref() == Some(name) || a.signature_logo.as_ref() == Some(name));
-    let before: BTreeMap<String, i64> = crate::files::read_to_string(unnamed).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let mut before: BTreeMap<String, i64> = crate::files::read_to_string(unnamed).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let looked = before.remove(LOOKED).unwrap_or(0);
+    let away = now - looked > AWAY_FOR;
     let mut since = BTreeMap::new();
     for name in entries.filter_map(Result::ok).filter_map(|e| e.file_name().into_string().ok()).filter(|name| is_name(name) && !named(name)) {
         // A clock set back never makes it wait longer than from now.
-        let first = before.get(&name).copied().unwrap_or(now).min(now);
+        let first = before.get(&name).copied().filter(|_| !away).unwrap_or(now).min(now);
         if now - first < UNNAMED_FOR {
             since.insert(name, first);
         } else if crate::files::remove_file(folder.join(&name)).is_err() {
             since.insert(name, first);
         }
     }
-    if since == before {
+    if since == before && (since.is_empty() || (0..LOOKED_EVERY).contains(&(now - looked))) {
         return Ok(());
+    }
+    if !since.is_empty() {
+        since.insert(LOOKED.to_string(), now);
     }
     let text = serde_json::to_string(&since).map_err(|e| e.to_string())?;
     crate::filelock::replace(unnamed, text.as_bytes()).map_err(|e| format!("{}: {e}", unnamed.display()))
@@ -202,19 +214,43 @@ fn typed_forms(account: &Account) -> Vec<String> {
     forms
 }
 
-/// `account`'s signature as `body` ends with it, below the line "-- "; else as it would be typed now.
+/// `account`'s signature as `body` ends with it, on lines of its own; else as it would be typed now.
 pub fn typed_in(body: &str, account: &Account) -> String {
-    let forms = typed_forms(account);
-    let held = forms.iter().find(|form| body.trim_end().ends_with(&format!("{SIGNATURE_LINE}\n{form}")));
-    held.or(forms.first()).cloned().unwrap_or_default()
+    typed_at_the_end(body, account).map(|(_, form)| form).or_else(|| typed_forms(account).into_iter().next()).unwrap_or_default()
 }
 
 /// Whether `body` ends with `account`'s signature already, on lines of its
 /// own: an invoice's mail closes with your name, an agent may have signed.
-/// Such a draft gets none below its text.
 pub fn closes(body: &str, account: &Account) -> bool {
+    typed_at_the_end(body, account).is_some()
+}
+
+/// What `body` says before the signature it ends with, and that signature as it is typed there.
+fn typed_at_the_end<'a>(body: &'a str, account: &Account) -> Option<(&'a str, String)> {
     let body = body.trim_end();
-    typed_forms(account).iter().any(|form| body.strip_suffix(form.as_str()).is_some_and(|before| before.is_empty() || before.ends_with('\n')))
+    typed_forms(account).into_iter().find_map(|form| {
+        let before = body.strip_suffix(form.as_str()).filter(|before| before.is_empty() || before.ends_with('\n'))?;
+        Some((before, form))
+    })
+}
+
+/// A message Sioul writes for you (a task's, an invoice's, an agent's), its
+/// text written: the signature of `account`, the one it leaves from, goes
+/// below the text. A text signed already, all said, gets none there; one
+/// signed with the words alone, the links or the pictures left to say, gives
+/// those words to the whole signature below, so that none is said twice.
+pub fn sign_below(draft: &mut Draft, account: Option<&Account>) {
+    draft.signature_below = true;
+    let Some(account) = account else { return };
+    let Some((before, form)) = typed_at_the_end(&draft.body, account) else { return };
+    let pictures = [&account.signature_photo, &account.signature_logo].into_iter().flatten().any(|name| !name.trim().is_empty());
+    let pictured = pictures && Block { in_replies: account.signature_pictures_in_replies, ..Block::default() }.pictured(draft);
+    if !pictured && typed_forms(account).first() == Some(&form) {
+        draft.signature_below = false;
+        return;
+    }
+    let before = before.trim_end_matches('\n');
+    draft.body = before.strip_suffix(SIGNATURE_LINE).filter(|b| b.is_empty() || b.ends_with('\n')).unwrap_or(before).trim_end().to_string();
 }
 
 fn links_of(account: &Account) -> Vec<Link> {

@@ -495,6 +495,8 @@ fn system_locale() -> Option<String> {
 fn main() -> ExitCode {
     // A panic's words cleared: a service's go to the system's log.
     sioul_core::crashlog::hook_panics_said();
+    // Let go last: what the program asked of the network is in its log before it ends.
+    let _settled = sioul_core::connections::Settled;
     // Before anything else: no crate logs above "info", a security key's PIN never.
     sioul_sync::securitykey::cap_logging();
     // Nor a core file of a crash, which would hold them (SIOUL_CORE_DUMP=1 to debug one).

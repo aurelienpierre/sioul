@@ -80,6 +80,7 @@ pub fn draft_dossier(s: &Session, args: &Args) -> Result<Answer, String> {
         draft.body = words.clone();
         draft.links = vec![links::project_uri(&project.id), letter_uri.clone()];
         draft.attachments.push(sioul_core::handed::Incoming::here().keep(&format!("{}.pdf", sioul_core::notes::text_stem(&sioul_core::notes::file_name(&made.title))), &rendered.pdf)?);
+        sioul_core::mailsign::sign_below(&mut draft, Some(account));
         draft.save()?;
         Ok(draft)
     });

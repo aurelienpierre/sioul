@@ -337,6 +337,15 @@ QVariantList readFrame(const QVideoFrame &given)
     return codes;
 }
 
+// The bytes of a file an image is read from; none when it does not open or is past `MOST_BYTES`.
+QByteArray bytesOf(const QString &path)
+{
+    QFile opened(path);
+    if (!opened.open(QIODevice::ReadOnly) || opened.size() > MOST_BYTES)
+        return {};
+    return opened.read(MOST_BYTES);
+}
+
 } // namespace
 
 CodeReader::CodeReader(QObject *parent)
@@ -351,6 +360,8 @@ CodeReader::~CodeReader()
     m_active = false;
     if (m_sink)
         disconnect(m_sink, nullptr, this, nullptr);
+    // The images not begun yet are let go: the window waits for the one being read alone.
+    m_pool.clear();
     m_pool.waitForDone();
 }
 
@@ -411,14 +422,13 @@ bool CodeReader::reading() const
 
 void CodeReader::readImage(const QUrl &file)
 {
-    // The file's bytes read here (a phone's content:// address is Android's, on the window's thread),
-    // decoded and read on the reader's thread.
-    const QString path = file.isLocalFile() ? file.toLocalFile() : file.toString();
-    QFile opened(path);
-    QByteArray bytes;
-    if (opened.open(QIODevice::ReadOnly) && opened.size() <= MOST_BYTES)
-        bytes = opened.read(MOST_BYTES);
-    readLater(bytes, QImage());
+    // A file of this computer is read on the reader's thread, when its turn comes: of many given
+    // together, one at a time is held. A phone's content:// address is Android's, whose bytes are
+    // read here, on the window's thread; they too are decoded on the reader's.
+    if (file.isLocalFile())
+        readLater(file.toLocalFile(), QByteArray(), QImage());
+    else
+        readLater(QString(), bytesOf(file.toString()), QImage());
 }
 
 void CodeReader::readClipboard()
@@ -426,7 +436,7 @@ void CodeReader::readClipboard()
     const QClipboard *clipboard = QGuiApplication::clipboard();
     const QMimeData *data = clipboard != nullptr ? clipboard->mimeData() : nullptr;
     if (data != nullptr && data->hasImage()) {
-        readLater(QByteArray(), qvariant_cast<QImage>(data->imageData()));
+        readLater(QString(), QByteArray(), qvariant_cast<QImage>(data->imageData()));
         return;
     }
     // A file copied in a file manager: its address.
@@ -434,16 +444,17 @@ void CodeReader::readClipboard()
         readImage(data->urls().first());
         return;
     }
-    readLater(QByteArray(), QImage());
+    readLater(QString(), QByteArray(), QImage());
 }
 
-void CodeReader::readLater(const QByteArray &bytes, const QImage &image)
+void CodeReader::readLater(const QString &path, const QByteArray &given, const QImage &image)
 {
     ++m_reading;
     if (m_reading == 1)
         Q_EMIT readingChanged();
     QPointer<CodeReader> self(this);
-    m_pool.start([self, bytes, image]() {
+    m_pool.start([self, path, given, image]() {
+        const QByteArray bytes = path.isEmpty() ? given : bytesOf(path);
         QImage read = image;
         if (!bytes.isEmpty()) {
             QBuffer buffer;

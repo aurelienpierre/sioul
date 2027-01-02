@@ -39,7 +39,7 @@ pub(crate) fn started(mut sioul: Pin<&mut Sioul>) {
         let held: Vec<std::path::PathBuf> = Draft::all().into_iter().flat_map(|d| d.attachments).collect();
         Incoming::here().tidy(&held, std::time::SystemTime::now());
         publish(true);
-        crate::signatures::tidy();
+        crate::signatures::tidy_at_start();
     });
 }
 

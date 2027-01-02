@@ -62,6 +62,12 @@ Item {
         }
     }
 
+    TextInput {
+        id: clip
+
+        visible: false
+    }
+
     TestCase {
         name: "BoxesRead"
         when: windowShown
@@ -174,6 +180,58 @@ Item {
             compare(field.text, row.was)
             if (row.tag.startsWith("a Data"))
                 compare(mock.asked.find(a => a.do === "add").codes[0].format, "DataMatrix")
+        }
+
+        // A code scanned over the words selected in a field: they stay, a Data Matrix's as an EAN's.
+        function test_a_scan_over_selected_words_keeps_them_data() {
+            return [{ tag: "a Data Matrix", scan: "0109520123456801172810311012AB" }, { tag: "an EAN", scan: "9520123456801" }]
+        }
+        function test_a_scan_over_selected_words_keeps_them(row) {
+            const pile = shown([root.two[0], Object.assign({}, root.two[1], { batch: "K731", unchecked: ["batch"] })])
+            const field = find(pile, "boxField-b2-batch")
+            field.forceActiveFocus()
+            field.selectAll()
+            keys(row.scan)
+            keyClick(Qt.Key_Return)
+            compare(field.text, "K731")
+            compare(mock.said().filter(s => !s.startsWith("set")), ["add " + row.scan])
+            compare(mock.said().filter(s => s.startsWith("set")).pop(), "set b2 batch K731")
+            // Typed over by hand, they are replaced.
+            field.selectAll()
+            keys("L9")
+            keyClick(Qt.Key_Return)
+            compare(mock.said().pop(), "write b2")
+            compare(field.text, "L9")
+        }
+
+        // A code that comes in one piece in a field: nothing is written before the person says which it is.
+        function test_a_code_in_one_piece_is_asked_about() {
+            const pile = shown([root.two[0], Object.assign({}, root.two[1], { batch: "K7" })])
+            const field = find(pile, "boxField-b2-batch")
+            const paste = () => {
+                field.forceActiveFocus()
+                field.selectAll()
+                clip.text = "9520123456801"
+                clip.selectAll()
+                clip.copy()
+                keySequence(StandardKey.Paste)
+                keyClick(Qt.Key_Return)
+            }
+            paste()
+            compare(mock.said().filter(s => !s.startsWith("set")), [])
+            tryVerify(() => find(pile, "boxDoubt-b2").visible)
+            verify(!find(pile, "boxDoubt-b1").visible)
+            waitForRendering(pile)
+            mouseClick(find(pile, "boxDoubtBox-b2"))
+            compare(mock.said().filter(s => !s.startsWith("set")), ["add 9520123456801"])
+            compare(field.text, "K7")
+            verify(!find(pile, "boxDoubt-b2").visible)
+            paste()
+            waitForRendering(pile)
+            mouseClick(find(pile, "boxDoubtWords-b2"))
+            verify(field.activeFocus)
+            keyClick(Qt.Key_Return)
+            compare(mock.said().slice(-2), ["set b2 batch 9520123456801", "write b2"])
         }
 
         // Words that could not be kept stay in sight, and the writing takes them with it.

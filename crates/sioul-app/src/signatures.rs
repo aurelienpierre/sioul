@@ -34,6 +34,9 @@ struct Form {
     logo: String,
     links: Vec<Link>,
     in_replies: bool,
+    /// What the form opened with, given back with Save: only what differs from it is written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    opened: Option<Box<Form>>,
 }
 
 /// What a form's picture is.
@@ -99,6 +102,7 @@ fn form_from(config: &config::Config, folder: &Path, id: &str) -> Form {
         logo: picture(&account.signature_logo),
         links: account.signature_links.iter().filter_map(|l| Link::read(l)).collect(),
         in_replies: account.signature_pictures_in_replies,
+        opened: None,
     }
 }
 
@@ -160,12 +164,34 @@ fn save_in(path: &Path, folder: &Path, form: &Form) -> Result<(), String> {
         links: links.iter().map(Link::written).collect(),
         pictures_in_replies: form.in_replies,
     };
+    // By its name alone: what it opened with is kept already, or let go.
+    let named = |text: &str| match held(text) {
+        Held::None => String::new(),
+        Held::Elsewhere(name) => name,
+        Held::Here(picture) => picture.name(),
+    };
+    let opened = form.opened.as_deref().map(|opened| Writing {
+        name: opened.name.clone(),
+        signature: opened.signature.clone(),
+        photo: named(&opened.photo),
+        logo: named(&opened.logo),
+        links: opened.links.iter().map(Link::written).collect(),
+        pictures_in_replies: opened.in_replies,
+    });
     // A picture let go stays kept a while (`tidy`): another device's setting may still name it.
-    config::set_writing(path, &form.id, &writing)
+    config::set_writing(path, &form.id, &writing, opened.as_ref())
 }
 
-/// At the start, on a thread of its own: the pictures no address has named
-/// for a month go (`mailsign::tidy`); settings that do not read say nothing of them.
+/// At the start, on a thread of its own, where the sharing is off; else after an exchange that
+/// went through (`tidy`), whose settings are the last any device wrote.
+pub(crate) fn tidy_at_start() {
+    if crate::share::here().folder_path().is_none() {
+        tidy();
+    }
+}
+
+/// The pictures no address has named for a month go (`mailsign::tidy`); settings that do not read
+/// say nothing of them.
 pub(crate) fn tidy() {
     if let Ok(config) = config::Config::load(&crate::backend::config_path())
         && let Err(e) = mailsign::tidy(&mailsign::folder(), &mailsign::unnamed_file(), &config.accounts, sioul_core::zone::now().timestamp().as_second())
@@ -226,6 +252,30 @@ mod tests {
         save_in(&path, &folder, &form).unwrap();
         assert_eq!(config::Config::load(&path).unwrap().account("work").unwrap().signature_logo.as_deref(), Some("0123456789abcdef.png"));
         let _ = std::fs::remove_dir_all(home);
+    }
+
+    /// Save writes what was changed in the form alone: what another device wrote while it was open stays.
+    #[test]
+    fn save_leaves_what_came_while_the_form_was_open() {
+        let (home, path, folder) = home("meanwhile", "signature = \"Jane\"\n");
+        let opened = form_from(&config::Config::load(&path).unwrap(), &folder, "work");
+        // The logo and the words come from another device; the name is changed here.
+        save_in(&path, &folder, &Form { signature: "Jane\nArchitect".into(), logo: PIXEL.into(), ..opened.clone() }).unwrap();
+        save_in(&path, &folder, &Form { name: "Jane Doe".into(), opened: Some(Box::new(opened.clone())), ..opened }).unwrap();
+        let now = form_from(&config::Config::load(&path).unwrap(), &folder, "work");
+        assert_eq!((now.name.as_str(), now.signature.as_str(), now.logo.as_str()), ("Jane Doe", "Jane\nArchitect", PIXEL));
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    /// Where the sharing is on, pictures are let go only after an exchange that went through.
+    #[test]
+    fn pictures_are_let_go_after_an_exchange_alone() {
+        let (outside, share, here) = (include_str!("outside.rs"), include_str!("share.rs"), include_str!("signatures.rs"));
+        assert!(outside.contains("crate::signatures::tidy_at_start();") && !outside.contains("signatures::tidy();"));
+        let after = share.split("fn exchanged(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let whole = after.split("if outcome.problems.is_empty() && outcome.pending == 0").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(whole.contains("crate::signatures::tidy();"), "{whole}");
+        assert!(here.contains("if crate::share::here().folder_path().is_none() {\n        tidy();"));
     }
 
     #[test]

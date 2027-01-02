@@ -13060,6 +13060,10 @@ boxes-others = { $n ->
     [one] { $n } code sans article laissé de côté
    *[other] { $n } codes sans article laissés de côté
 }
+boxes-images-none = { $n ->
+    [one] { $n } image n’avait aucun code
+   *[other] { $n } images n’avaient aucun code
+}
 boxes-left = { $what } retiré des boîtes lues
 boxes-written-one = { $name } : boîte inscrite
 boxes-written = { $n ->
@@ -13081,6 +13085,9 @@ boxes-write = Inscrire cette boîte
 boxes-write-all = Tout inscrire
 boxes-same = De même pour les autres
 boxes-same-help = Donne le domaine, l’emplacement et la catégorie de cette boîte à celles qui n’en disent pas.
+boxes-doubt-ask = « { $what } » se lit comme le code d’un article.
+boxes-doubt-box = Une boîte de plus
+boxes-doubt-words = Le numéro de ce champ
 boxes-again-ask = { $n ->
     [one] Ce code a été lu une fois de plus.
    *[other] Ce code a été lu { $n } fois de plus.
@@ -13110,6 +13117,7 @@ boxes-scan-count = { $n ->
 }
 supplies-months-unreadable = « { $what } » n’est pas un nombre de mois : écrivez 24, 24M ou 2 ans.
 boxes-unreadable = Les boîtes lues ne s’ouvrent pas sur cet appareil : { $what }. Rien n’a été écrit par-dessus.
+boxes-of-health = { $what } : ce code est dans vos réserves de santé. Lisez sa boîte depuis Santé, puis retirez celle-ci.
 boxes-gone = Cette boîte n’attend plus.
 boxes-again-first = { $what } : son code a été lu de nouveau. Dites d’abord si c’est la même boîte.
 boxes-check-first = { $what } : comparez d’abord avec la boîte ce qui est marqué « à vérifier ».

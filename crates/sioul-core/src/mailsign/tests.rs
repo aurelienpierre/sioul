@@ -182,14 +182,17 @@ fn a_kept_picture_is_named_by_its_content_and_goes_with_its_last_account() {
     let named = [account(), other];
     let there = || folder.join(&name).exists();
     let day = 24 * 3600;
-    tidy(&folder, &unnamed, &[account()], 100 * day).unwrap();
-    tidy(&folder, &unnamed, &[account()], 129 * day).unwrap();
+    let look = |accounts: &[Account], days: std::ops::RangeInclusive<i64>| days.for_each(|at| tidy(&folder, &unnamed, accounts, at * day).unwrap());
+    look(&[account()], 100..=129);
     assert!(there(), "an Undo or another device may name it again");
-    tidy(&folder, &unnamed, &named, 140 * day).unwrap();
-    assert!(there());
-    tidy(&folder, &unnamed, &[account()], 141 * day).unwrap();
+    look(&named, 130..=130);
+    look(&[account()], 131..=160);
     assert!(there(), "named meanwhile: counted anew");
-    tidy(&folder, &unnamed, &[account()], 171 * day).unwrap();
+    // Away since: its settings are old, and the picture may be named again elsewhere.
+    look(&[account()], 190..=190);
+    look(&[account()], 190..=219);
+    assert!(there(), "a device back after days counts anew");
+    look(&[account()], 220..=220);
     assert!(!there());
     let _ = std::fs::remove_dir_all(&folder);
 }
@@ -210,6 +213,72 @@ fn a_text_signed_already_is_known() {
     assert_eq!(typed_in("Hello.", &own), "Jane\nSite <https://example.org>");
     (own.signature, own.signature_links) = (None, Vec::new());
     assert!(!closes("", &own) && typed_in("", &own).is_empty());
+}
+
+/// A message Sioul writes carries the whole signature once: below its text, without the words the
+/// text closes with when they are not all of it; none when the text says it all.
+#[test]
+fn a_message_written_for_you_is_signed_once() {
+    let mut own = account();
+    (own.signature, own.signature_links) = (Some("Jane Doe".into()), Vec::new());
+    let signed = |own: &Account, kind: DraftKind, body: &str| {
+        let mut made = Draft { body: body.into(), signature_below: false, ..draft(kind) };
+        sign_below(&mut made, Some(own));
+        (made.signature_below, made.body)
+    };
+    let closed = "Kind regards,\nJane Doe";
+    assert_eq!(signed(&own, DraftKind::New, "Hello."), (true, "Hello.".into()));
+    assert_eq!(signed(&own, DraftKind::New, closed), (false, closed.into()), "the words are all of it");
+    own.signature_links = vec!["Site <https://example.org>".into()];
+    assert_eq!(signed(&own, DraftKind::New, closed), (true, "Kind regards,".into()), "its link goes too");
+    assert_eq!(signed(&own, DraftKind::New, "Hello.\n\n-- \nJane Doe\n"), (true, "Hello.".into()));
+    let whole = "Hello.\n\n-- \nJane Doe\nSite <https://example.org>";
+    assert_eq!(signed(&own, DraftKind::New, whole), (false, whole.into()));
+    own.signature_logo = Some("0123456789abcdef.png".into());
+    assert_eq!(signed(&own, DraftKind::New, whole), (true, "Hello.".into()), "its logo goes too");
+    assert_eq!(signed(&own, DraftKind::Reply, whole), (false, whole.into()), "no picture goes with a reply");
+    assert_eq!(signed(&own, DraftKind::New, "Jane Doe"), (true, String::new()));
+}
+
+/// Every draft the window and the command line begin says where its signature goes.
+#[test]
+fn every_draft_begun_says_its_signature() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let (mut waiting, mut read, mut silent) = (vec![crates.join("sioul-app/src"), crates.join("sioul-cli/src")], 0, Vec::new());
+    while let Some(path) = waiting.pop() {
+        if path.is_dir() {
+            waiting.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()).filter(|p| !p.file_name().unwrap().to_string_lossy().trim_end_matches(".rs").ends_with("tests")));
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let code = text.split("#[cfg(test)]\nmod tests {").next().unwrap();
+        for (at, _) in code.match_indices("Draft::new(") {
+            let function = &code[at..at + code[at..].find("\n}\n").unwrap_or(code.len() - at)];
+            // A new name alone, for a draft begun elsewhere.
+            if function.lines().next().unwrap().ends_with(".id;") {
+                continue;
+            }
+            read += 1;
+            if !function.contains("sign_below(") && !function.contains(".signature_below = ") {
+                silent.push(format!("{}: {}", path.display(), function.lines().next().unwrap()));
+            }
+        }
+    }
+    assert!(read >= 11, "{read} read");
+    assert!(silent.is_empty(), "`mailsign::sign_below` before it is saved:\n{}", silent.join("\n"));
+}
+
+/// What was erased to transparent in a picture's file leaves as nothing, its colours with it.
+#[test]
+fn erased_pixels_keep_no_colour() {
+    let mut picture = plain(8, 8, [200, 10, 10, 255]);
+    picture.pixels[..32].copy_from_slice(&[200, 10, 10, 0].repeat(8));
+    for place in [Place::Logo, Place::Photo, Place::Text] {
+        let made = from_bytes(&png::encode(&picture), place).unwrap();
+        let read = png::decode(&made.bytes).unwrap();
+        assert!(read.pixels[..32].iter().all(|v| *v == 0), "{:?}", &read.pixels[..32]);
+        assert_eq!(read.pixels[32..36], [200, 10, 10, 255]);
+    }
 }
 
 /// A photo of many pixels, averaged by blocks as it is read, keeps its colours where they are.

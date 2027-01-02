@@ -68,8 +68,8 @@ Q_SIGNALS:
 
 private:
     void frame(const QVideoFrame &frame);
-    // `bytes` (a file's) or `image` (the clipboard's) read on the reader's thread, then `imageRead`.
-    void readLater(const QByteArray &bytes, const QImage &image);
+    // The file at `path`, `bytes` (a file's) or `image` (the clipboard's) read on the reader's thread, then `imageRead`.
+    void readLater(const QString &path, const QByteArray &bytes, const QImage &image);
 
     QPointer<QVideoSink> m_sink;
     bool m_active = false;

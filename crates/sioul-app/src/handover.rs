@@ -292,6 +292,7 @@ fn mail(config: &sioul_core::config::Config, project: &Project, helper: &Contact
     for (name, bytes) in files {
         draft.attachments.push(kept.keep(name, bytes)?);
     }
+    sioul_core::mailsign::sign_below(&mut draft, config.account(&account));
     draft.save()?;
     Ok(draft.id)
 }

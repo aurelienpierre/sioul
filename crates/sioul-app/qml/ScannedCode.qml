@@ -32,6 +32,23 @@ QtObject {
             return { before: typing.before, run: typing.run + added, end: caret, times: typing.times.concat(times) }
         return { before: was, run: added, end: caret, times: times }
     }
+    // What is typed in a field without a stop, letters or digits, {before, start, end}: from where
+    // to where, and what the field held before the first of them, the words they took the place of
+    // (selected) with it. `began`: the same before this letter.
+    function since(began, was, now, caret) {
+        let from = 0
+        while (from < caret && now[from] === was[from])
+            ++from
+        from = Math.min(from, Math.max(0, caret - Math.max(1, now.length - was.length)))
+        if (began !== null && began.end === from && was.endsWith(now.slice(caret)))
+            return { before: began.before, start: began.start, end: caret }
+        return { before: was, start: from, end: caret }
+    }
+    // A product's code that came in one piece, pasted or given by a keyboard that reads codes: no
+    // pace tells it from a number the field is for. "" for none.
+    function inOnePiece(typing) {
+        return typing !== null && typing.times.every(t => isNaN(t)) && codes.isCode(typing.run) ? typing.run : ""
+    }
     // Whether the last `n` digits came as a hand scanner types them.
     function scanned(typing, n) {
         return typing.times[typing.times.length - 1] - typing.times[typing.times.length - n] <= (n - 1) * codes.pace

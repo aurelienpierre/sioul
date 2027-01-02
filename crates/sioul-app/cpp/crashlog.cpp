@@ -10,7 +10,7 @@
 //
 // Two kinds never reach the log: the window's own `console.log` lines
 // (category "qml"), which may name what the page shows, and web pages'
-// (category "js"). Nor do debug messages. What is left is Qt's own words
+// (category "js"), which are not handed on either. Nor do debug messages. What is left is Qt's own words
 // and the QML engine's errors, with their file and line.
 
 #include <QByteArray>
@@ -54,12 +54,12 @@ void heard(QtMsgType type, const QMessageLogContext &context, const QString &mes
         before(type, context, message);
         return;
     }
+    // A web page's console is the page's own: its words go to no log.
+    if (std::strcmp(category, "js") == 0)
+        return;
     QByteArray cleared(8192, '\0');
     sioul_log_clear(message.toUtf8().constData(), cleared.data(), static_cast<size_t>(cleared.size()));
-    // A web page's line says the page's address as its file: left out.
-    const bool page = std::strcmp(category, "js") == 0;
-    const QMessageLogContext place(page ? nullptr : context.file, page ? 0 : context.line, page ? nullptr : context.function, context.category);
-    before(type, place, QString::fromUtf8(cleared.constData()));
+    before(type, context, QString::fromUtf8(cleared.constData()));
 }
 
 } // namespace

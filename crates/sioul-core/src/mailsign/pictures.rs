@@ -81,6 +81,10 @@ pub fn from_bytes(bytes: &[u8], place: Place) -> Result<Picture, Refused> {
     if read.p3 {
         srgb_from_p3(&mut image);
     }
+    // Erased to transparent, a pixel may keep its colour in the file: it does not leave.
+    for pixel in image.pixels.chunks_exact_mut(4).filter(|p| p[3] == 0) {
+        pixel.fill(0);
+    }
     let photo = kind == "image/jpeg";
     let made = written(&image, photo, place).or_else(|| {
         // Too heavy still, in a text: at the size it is drawn at.

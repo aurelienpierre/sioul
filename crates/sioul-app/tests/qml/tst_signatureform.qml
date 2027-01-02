@@ -132,6 +132,21 @@ Item {
             compare(form.footer.problem, "NOT READ")
         }
 
+        // What another device wrote since the page was drawn is shown, and what was typed meanwhile
+        // stays; Save says what the form opened with.
+        function test_save_says_what_the_form_opened_with() {
+            const name = findChild(form.contentItem, "signatureName")
+            name.forceActiveFocus()
+            keyClick(Qt.Key_End)
+            keyClick("t")
+            const opened = { id: "work", name: "Jane", signature: "Jane Doe\nArchitect", photo: "", logo: "", links: [], in_replies: false }
+            mock.answer(opened)
+            compare([name.text, findChild(form.contentItem, "signatureWords").text], ["Janet", "Jane Doe\nArchitect"])
+            form.footer.accepted()
+            const sent = JSON.parse(mock.calls[mock.calls.length - 1].args)
+            compare([sent.name, sent.signature, sent.opened], ["Janet", "Jane Doe\nArchitect", opened])
+        }
+
         function test_a_link_that_leads_nowhere_is_said() {
             mock.answer({ id: "work", photo: "", logo: "", links: [{ label: "", address: "bad" }], in_replies: false })
             compare(form.footer.problem, "BAD LINK")

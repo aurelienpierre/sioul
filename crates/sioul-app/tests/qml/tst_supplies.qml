@@ -553,11 +553,56 @@ Item {
             tryVerify(() => !scan.opened)
             scan.begin(true)
             tryVerify(() => scan.opened)
-            scan.fromImage([])
-            verify(scan.opened && scan.problem !== "", "no code in it: said, the card stays")
-            scan.fromImage(two)
+            const reader = scan.images
+            reader.codes = []
+            scan.readImages(["a.png"])
+            compare(scan.problem, "supplies-code-none", "no code in it: said")
+            verify(scan.opened, "the card stays")
+            reader.codes = two
+            scan.readImages(["b.png"])
             compare(allSpy.count, 2)
+            reader.codes = []
             tryVerify(() => !scan.opened)
+            scan.several = false
+        }
+
+        // Several images at once: one without a code is counted and said after the last, the card
+        // left open; the card closed before the last, its codes are given all the same.
+        function test_images_read_together_are_none_lost() {
+            allSpy.clear()
+            const reader = scan.images
+            const one = text => [{ text: text, format: "EAN-13", gs1: false }]
+            reader.later = true
+            scan.begin(true)
+            tryVerify(() => scan.opened)
+            scan.readImages(["a.png", "b.png", "c.png"])
+            reader.imageRead(one("9520123456788"))
+            reader.imageRead([])
+            verify(scan.opened, "one is still to read")
+            reader.imageRead(one("9520123456795"))
+            compare(allSpy.count, 2)
+            verify(scan.opened, "one had no code")
+            compare(scan.problem, "boxes-images-none 1")
+            scan.readImages(["a.png", "b.png"])
+            compare(scan.problem, "")
+            reader.imageRead(one("9520123456788"))
+            scan.close()
+            tryVerify(() => !scan.opened)
+            reader.imageRead(one("9520123456795"))
+            compare(allSpy.count, 4, "chosen for boxes, given though the card is closed")
+            // Chosen for one code, then closed: it fills nothing of a card opened since.
+            scan.begin()
+            tryVerify(() => scan.opened)
+            scan.readImages(["a.png"])
+            scan.close()
+            tryVerify(() => !scan.opened)
+            scan.begin()
+            tryVerify(() => scan.opened)
+            reader.imageRead(one("9520123456788"))
+            compare(scan.codes.length, 0)
+            compare(allSpy.count, 4)
+            reader.later = false
+            scan.close()
             scan.several = false
         }
 

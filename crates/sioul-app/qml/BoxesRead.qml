@@ -10,7 +10,9 @@
 // a page change or a phone that puts Sioul away loses none.
 //
 // A hand scanner types a code and Enter in the field at the top, which keeps the
-// caret, or in any field of a row, whose words stay as they were. A code read
+// caret, or in any field of a row, whose words stay as they were, those it typed
+// over too. A code that came there in one piece, pasted or read by a phone's
+// keyboard, is asked about: another box, or the field's own number. A code read
 // again is asked about: more units, another lot, or the same box seen twice.
 // What a computer read in print on a photo is marked « à vérifier » until the
 // person says it is right, or types over it.
@@ -223,8 +225,11 @@ ColumnLayout {
         // Typed at the caret: what the field held after it is its own.
         const whole = codes.gs1(input.text.slice(0, input.cursorPosition))
         if (whole !== null) {
-            boxes.type(id, field, whole.before + input.text.slice(input.cursorPosition))
+            // Typed over selected words: those come back.
+            const over = input.began !== null && input.began.end === input.cursorPosition && input.began.start === whole.before.length
+            boxes.type(id, field, over ? input.began.before : whole.before + input.text.slice(input.cursorPosition))
             input.typing = null
+            input.began = null
             boxes.add([codes.given(whole.text)])
             return
         }
@@ -232,12 +237,37 @@ ColumnLayout {
         if (read !== "") {
             boxes.type(id, field, input.typing.before)
             input.typing = null
+            input.began = null
             boxes.addTyped(read)
+            return
+        }
+        const piece = codes.inOnePiece(input.typing)
+        if (piece !== "") {
+            boxes.doubt = { id: id, field: field, code: piece, before: input.typing.before }
             return
         }
         const at = boxes.list.findIndex(b => b.id === id)
         boxes.write(id)
         boxes.focusRow(at + 1)
+    }
+    // A code that came in one piece in a box's field, {id, field, code, before}: another box, or the
+    // field's own number. Asked, and nothing written before the answer; null for none.
+    property var doubt: null
+    function answerDoubt(another) {
+        const asked = boxes.doubt
+        boxes.doubt = null
+        if (asked === null)
+            return
+        const cell = boxes.cells[asked.id + ":" + asked.field]
+        if (cell) {
+            cell.typing = null
+            cell.began = null
+            cell.forceActiveFocus(Qt.TabFocusReason)
+        }
+        if (another) {
+            boxes.type(asked.id, asked.field, asked.before)
+            boxes.addTyped(asked.code)
+        }
     }
     // Each field by "box:field".
     readonly property var cells: ({})
@@ -441,6 +471,7 @@ ColumnLayout {
 
                                     // The digits being typed in it (ScannedCode.qml).
                                     property var typing: null
+                                    property var began: null
 
                                     objectName: "boxField-" + box.row.id + "-" + slot.field
                                     text: slot.shown
@@ -454,11 +485,14 @@ ColumnLayout {
                                             delete boxes.cells[box.row.id + ":" + slot.field]
                                     }
                                     onTextEdited: {
+                                        boxes.doubt = null
+                                        input.began = codes.since(input.began, slot.shown, input.text, input.cursorPosition)
                                         input.typing = codes.after(input.typing, slot.shown, input.text, input.cursorPosition)
                                         boxes.type(box.row.id, slot.field, input.text)
                                     }
                                     onActiveFocusChanged: {
                                         input.typing = null
+                                        input.began = null
                                         if (!input.activeFocus)
                                             boxes.flush()
                                         else if (input.focusReason !== Qt.MouseFocusReason)
@@ -469,6 +503,36 @@ ColumnLayout {
                                 }
                             }
                         }
+                    }
+                }
+                // A code came in one piece in one of its fields: what it is.
+                Flow {
+                    objectName: "boxDoubt-" + box.row.id
+                    visible: boxes.doubt !== null && boxes.doubt.id === box.row.id
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        width: Math.min(implicitWidth, parent.width)
+                        height: Math.max(implicitHeight, another.height)
+                        verticalAlignment: Text.AlignVCenter
+                        text: boxes.doubt !== null ? boxes.sioul.textWith("boxes-doubt-ask", "what", boxes.doubt.code) : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.weight: Font.DemiBold
+                        color: boxes.theme.text
+                    }
+                    Button {
+                        id: another
+
+                        objectName: "boxDoubtBox-" + box.row.id
+                        text: boxes.sioul.text("boxes-doubt-box")
+                        onClicked: boxes.answerDoubt(true)
+                    }
+                    Button {
+                        objectName: "boxDoubtWords-" + box.row.id
+                        text: boxes.sioul.text("boxes-doubt-words")
+                        onClicked: boxes.answerDoubt(false)
                     }
                 }
                 // Its code was read again: what that was, before it is written.

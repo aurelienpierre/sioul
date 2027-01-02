@@ -601,6 +601,8 @@ fn fetch_mail(hours: &crate::hours::Hours, config: &Config, exchanged: &Exchange
     for account in config.accounts.iter().filter(|a| a.syncs() && sioul_sync::hostclock::refuses(a, &refused)) {
         crate::sorting::fetched(&SORTING, &account.id, false);
     }
+    // The phone may put Sioul away right after: the last connections' lines are written first.
+    let _settled = sioul_core::connections::Settled;
     let issues = crate::issues::begin("steps");
     crate::share::while_shared(&sioul_core::config::state_dir(), crate::share::here().folder_path().as_deref(), || crate::issues::link(&issues, &crate::share::memory_path()));
     std::thread::scope(|scope| {

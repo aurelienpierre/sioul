@@ -231,13 +231,26 @@ struct LocalFrame
     ~LocalFrame() { env->PopLocalFrame(nullptr); }
 };
 
-// Whether Java threw: the exception then logged and cleared.
+// Whether Java threw: the exception then cleared, its class alone said in the
+// log. Its message, which may hold an address or a file, never is: JNI's own
+// way to print an exception writes it whole.
 bool threw(JNIEnv *env)
 {
-    if (!env->ExceptionCheck())
+    const jthrowable thrown = env->ExceptionOccurred();
+    if (!thrown)
         return false;
-    env->ExceptionDescribe();
     env->ExceptionClear();
+    const jclass kind = env->GetObjectClass(thrown);
+    const jclass classes = env->FindClass("java/lang/Class");
+    const jmethodID getName = classes ? env->GetMethodID(classes, "getName", "()Ljava/lang/String;") : nullptr;
+    const auto name = getName ? static_cast<jstring>(env->CallObjectMethod(kind, getName)) : nullptr;
+    const char *words = name && !env->ExceptionCheck() ? env->GetStringUTFChars(name, nullptr) : nullptr;
+    __android_log_write(ANDROID_LOG_WARN, "sioul", words ? words : "a Java exception");
+    if (words)
+        env->ReleaseStringUTFChars(name, words);
+    env->ExceptionClear();
+    for (const jobject one : { static_cast<jobject>(name), static_cast<jobject>(classes), static_cast<jobject>(kind), static_cast<jobject>(thrown) })
+        env->DeleteLocalRef(one);
     return true;
 }
 

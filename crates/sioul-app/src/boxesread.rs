@@ -116,23 +116,18 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, asked: &serde_json::Value
     (problem, answer)
 }
 
+/// The codes of the health list, none when health is off.
+fn codes_of_health() -> Result<Vec<String>, Refused> {
+    crate::supplies::health_root().map_or(Ok(Vec::new()), |health| boxes::codes_of(&health))
+}
+
 /// Codes read added to those that wait, and what it did in words: "3 boxes read · 1 code read again".
 fn add(qt: &QtThread, path: &Path, asked: &serde_json::Value) -> Result<serde_json::Value, Refused> {
     let codes = asked["codes"].as_array().cloned().unwrap_or_default();
     let today = sioul_core::zone::now().date();
     let readings: Vec<sioul_core::barcodes::Reading> = codes.iter().map(|code| crate::supplies::reading_of(code, today)).collect();
-    let of_health = match crate::supplies::health_root() {
-        Some(health) => boxes::codes_of(&health)?,
-        None => Vec::new(),
-    };
-    let done = boxes::add(path, &readings, &of_health)?;
-    for ((code, reading), id) in codes.iter().zip(&readings).zip(&done.boxes) {
-        if code["typed"] == true && !id.is_empty() {
-            for field in boxes::to_check_of_typed(code["text"].as_str().unwrap_or(""), reading) {
-                boxes::doubt(path, id, field)?;
-            }
-        }
-    }
+    let to_check: Vec<Vec<&str>> = codes.iter().zip(&readings).map(|(code, reading)| if code["typed"] == true { boxes::to_check_of_typed(code["text"].as_str().unwrap_or(""), reading) } else { Vec::new() }).collect();
+    let done = boxes::add_read(path, &readings, &to_check, &codes_of_health()?)?;
     let counted = |word: &str, n: usize| (n > 0).then(|| tr().text(word, Some(&tr().counted(n))));
     let line = [counted("boxes-added", done.new), counted("boxes-again", done.again), counted("boxes-medicines", done.medicines), counted("boxes-others", done.others)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let near = codes.iter().zip(&done.boxes).filter(|(_, id)| !id.is_empty()).map(|(code, id)| (id.clone(), code["near"].as_array().into_iter().flatten().filter_map(|p| p.as_str()).filter(|p| !p.is_empty()).map(str::to_string).collect())).filter(|(_, pictures): &(String, Vec<String>)| !pictures.is_empty()).collect();
@@ -158,9 +153,13 @@ fn leave(qt: &QtThread, shared: &Arc<Shared>, path: &Path, id: &str) -> Result<s
 fn write(qt: &QtThread, shared: &Arc<Shared>, path: &Path, root: &Path, ids: &[String]) -> serde_json::Value {
     let now = sioul_core::zone::now().timestamp().as_second();
     let elsewhere = health_ids();
+    let of_health = match codes_of_health() {
+        Ok(codes) => codes,
+        Err(refused) => return serde_json::json!({ "problem": refused.sentence(tr()) }),
+    };
     let (mut written, mut problem) = (Vec::new(), String::new());
     for id in ids {
-        match boxes::write(path, root, &device(), id, now, &elsewhere) {
+        match boxes::write(path, root, &device(), id, now, &elsewhere, &of_health) {
             Ok(done) => written.push(done),
             Err(refused) if problem.is_empty() => problem = refused.sentence(tr()),
             Err(_) => {}
@@ -208,14 +207,22 @@ fn read_print(qt: &QtThread, near: Vec<(String, Vec<String>)>) {
     let qt = qt.clone();
     crate::spawn_named("boxes-print", move || {
         let _one = READING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let folder = sioul_core::config::cache_dir().join("ocr");
+        // Those of a reading Sioul was stopped in.
+        sioul_sync::ocr::clear_prints(&folder);
         if !sioul_sync::ocr::has_tesseract() {
             return;
         }
         let wanted = sioul_core::words::Words::of(&load_config()).ocr.tesseract.clone();
         let today = sioul_core::zone::now().date();
         for (id, pictures) in near {
-            let file = sioul_core::config::cache_dir().join("ocr").join(format!("box-{id}.jpg"));
-            let printed = boxes::agreed(&pictures.iter().map(|picture| boxes::printed(&sioul_sync::ocr::print_of(picture, &file, &wanted), today)).collect::<Vec<_>>());
+            let file = folder.join(format!("box-{id}.jpg"));
+            let said: Option<Vec<Printed>> = pictures.iter().map(|picture| sioul_sync::ocr::print_of(picture, &file, &wanted).map(|text| boxes::printed(&text, today))).collect();
+            let Some(said) = said else {
+                eprintln!("sioul: Tesseract was not done in time; the other pictures are not read");
+                return;
+            };
+            let printed = boxes::agreed(&said);
             if printed == Printed::default() {
                 continue;
             }

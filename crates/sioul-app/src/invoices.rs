@@ -1353,7 +1353,7 @@ pub(crate) fn write_mail(shared: &Shared, number: &str) -> String {
     let body = if found.kind == Kind::CreditNote { "invoices-mail-body-credit" } else if due.is_empty() { "invoices-mail-body-no-due" } else { "invoices-mail-body" };
     draft.body = words(body, &[("title", title), ("amount", language.money_in(found.total(), &found.currency)), ("due", due), ("name", found.issuer.name.clone())]);
     // The account's signature, as every draft written for you has it (F17).
-    draft.signature_below = config.account(&account).is_none_or(|a| !sioul_core::mailsign::closes(&draft.body, a));
+    sioul_core::mailsign::sign_below(&mut draft, config.account(&account));
     draft.attachments = vec![attached];
     draft.links = vec![sioul_core::links::invoice_uri(&found.number)];
     // The invoice's own mail: sent with its file to someone else than you, the invoice is sent (R11).

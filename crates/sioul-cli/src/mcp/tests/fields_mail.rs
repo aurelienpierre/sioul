@@ -348,6 +348,12 @@ fn a_draft_s_signature_follows_its_address_through_mcp() {
         assert_eq!(changed["isError"], false, "{changed}");
     }
     assert_eq!(of(&mut server), (true, "Hello, Jane here.".to_string()));
+    // Its words written again with the signature at their end, no "-- " above: none below too, and it follows the address.
+    for (fields, held) in [(json!({ "body": "Hello.\nJane Doe\nArchitect" }), "Hello.\nJane Doe\nArchitect"), (json!({ "account": ACCOUNT }), "Hello.\nJane")] {
+        let changed = call(&mut server, "update_draft", json!({ "draft": uri, "fields": fields }));
+        assert_eq!(changed["isError"], false, "{changed}");
+        assert_eq!(of(&mut server), (false, held.to_string()));
+    }
     let _ = call(&mut server, "delete_draft", json!({ "draft": uri }));
 }
 

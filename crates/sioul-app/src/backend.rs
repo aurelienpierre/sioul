@@ -5305,6 +5305,7 @@ impl Drop for WindowShared {
     /// The window's object gone, at Sioul's end: what was filed in the last seconds is written.
     fn drop(&mut self) {
         self.0.issues.close();
+        sioul_core::connections::settle();
     }
 }
 

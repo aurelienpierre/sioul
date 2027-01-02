@@ -104,12 +104,13 @@ fn a_matrix_typed_is_checked_only_where_its_lot_may_run_on() {
         assert_eq!((reading.gtin.trim_start_matches('0'), reading.batch.as_str(), reading.count.map(|n| n.text()).unwrap_or_default().as_str()), (RICE, batch, count), "{name}");
         assert_eq!(to_check_of_typed(&text, &reading), asked, "{name}");
         let path = folder(&format!("matrix-typed-{name}")).join("boxes-read.toml");
-        let done = add(&path, &[reading.clone()], &[]).unwrap();
-        for field in to_check_of_typed(&text, &reading) {
-            doubt(&path, &done.boxes[0], field).unwrap();
-        }
-        doubt(&path, &done.boxes[0], "place").unwrap();
+        let (reading, to_check) = (std::slice::from_ref(&reading), [to_check_of_typed(&text, &reading)]);
+        let done = add_read(&path, reading, &to_check, &[]).unwrap();
         assert_eq!(read(&path).unwrap().remove(0).unchecked, asked, "{name}");
+        // Said right, then another box of that lot: asked about once.
+        checked(&path, &done.boxes[0]).unwrap();
+        assert_eq!(add_read(&path, reading, &to_check, &[]).unwrap().again, 1, "{name}");
+        assert_eq!(read(&path).unwrap().remove(0).unchecked, none, "{name}");
     }
     let human = format!("(01)0{RICE}(10)K7A21X9");
     let reading = barcodes::read(&human, "", "", "DataMatrix", false, day("2027-01-01"));
@@ -128,9 +129,9 @@ fn what_a_picture_says_is_checked_beside_a_code_typed() {
     propose(&path, &id, &Printed { expiry: "10/2028".into(), ..Printed::default() }).unwrap();
     typed(&path, &id, &[("name", "Rice"), ("quantity", "1")]);
     assert_eq!(read(&path).unwrap()[0].unchecked, ["expiry"]);
-    assert_eq!(write(&path, &dir.join("notes"), "here", &id, 1, &[]).unwrap_err().word, "boxes-check-first");
+    assert_eq!(write(&path, &dir.join("notes"), "here", &id, 1, &[], &[]).unwrap_err().word, "boxes-check-first");
     checked(&path, &id).unwrap();
-    write(&path, &dir.join("notes"), "here", &id, 1, &[]).unwrap();
+    write(&path, &dir.join("notes"), "here", &id, 1, &[], &[]).unwrap();
 }
 
 /// Months read from print and not said right are no other box's.
@@ -165,12 +166,12 @@ fn a_box_is_written_as_a_lot_and_taken_back() {
     let boxes = read(&path).unwrap();
     assert_eq!(boxes.iter().map(|b| (b.area.as_str(), b.place.as_str(), b.category.as_str())).collect::<Vec<_>>(), [("household", "drawer", ""), ("household", "drawer", ""), ("household", "drawer", "Care")]);
     // No name yet for a new one.
-    assert_eq!(write(&path, &root, "desk", &ids[2], 200, &[]).unwrap_err().word, "supplies-name-needed");
+    assert_eq!(write(&path, &root, "desk", &ids[2], 200, &[], &[]).unwrap_err().word, "supplies-name-needed");
     typed(&path, &ids[2], &[("name", "Tea"), ("batch", "T1"), ("expiry", "31/02/2028")]);
-    assert_eq!(write(&path, &root, "desk", &ids[2], 200, &[]).unwrap_err().word, "supplies-expiry-unreadable");
+    assert_eq!(write(&path, &root, "desk", &ids[2], 200, &[], &[]).unwrap_err().word, "supplies-expiry-unreadable");
     assert_eq!(std::fs::read_to_string(supplies::file_in(&root)).unwrap(), before, "nothing written on a refusal");
     typed(&path, &ids[2], &[("expiry", "02/2028"), ("keeps_months", "3")]);
-    let done: Vec<Written> = ids.iter().map(|id| write(&path, &root, "desk", id, 200, &[]).unwrap()).collect();
+    let done: Vec<Written> = ids.iter().map(|id| write(&path, &root, "desk", id, 200, &[], &[]).unwrap()).collect();
     assert_eq!(read(&path).unwrap(), []);
     assert_eq!(held(&root, "balm"), [("B2".into(), "2023-10-31".into(), "2".into()), ("OLD".into(), String::new(), "4".into())]);
     assert_eq!((held(&root, "rice"), held(&root, "tea")), (vec![(String::new(), "2028-01-31".into(), "1".into())], vec![("T1".into(), "2028-02-29".into(), "1".into())]));
@@ -196,9 +197,9 @@ fn a_box_is_never_written_twice_and_its_file_never_over() {
     let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
     set(&path, &id, "name", "Tea").unwrap();
     let waiting = std::fs::read_to_string(&path).unwrap();
-    write(&path, &root, "desk", &id, 200, &[]).unwrap();
+    write(&path, &root, "desk", &id, 200, &[], &[]).unwrap();
     std::fs::write(&path, waiting).unwrap();
-    assert_eq!(write(&path, &root, "desk", &id, 300, &[]).unwrap().supply, "tea");
+    assert_eq!(write(&path, &root, "desk", &id, 300, &[], &[]).unwrap().supply, "tea");
     assert_eq!((held(&root, "tea").len(), List::load(&root).unwrap().supplies.len(), read(&path).unwrap().len()), (1, 1, 0));
     std::fs::write(&path, "[[box]\nid = ").unwrap();
     assert!(read(&path).is_err() && add(&path, &[ean(BALM)], &[]).is_err() && set(&path, &id, "name", "x").is_err());
@@ -212,19 +213,103 @@ fn what_is_printed_waits_to_be_checked() {
     let dir = folder("printed");
     let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
     let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
-    typed(&path, &id, &[("name", "Tea"), ("batch", "MINE")]);
+    typed(&path, &id, &[("name", "Tea"), ("batch", "K731")]);
     let read_there = Printed { batch: "K731".into(), expiry: "10/2023".into(), keeps_months: "24".into() };
     propose(&path, &id, &read_there).unwrap();
     let now_is = || read(&path).unwrap().remove(0);
-    assert_eq!((now_is().batch, now_is().expiry, now_is().unchecked), ("MINE".into(), "10/2023".into(), vec!["expiry".to_string(), "keeps_months".to_string()]));
-    assert_eq!(write(&path, &root, "desk", &id, 200, &[]).unwrap_err().word, "boxes-check-first");
+    assert_eq!((now_is().batch, now_is().expiry, now_is().unchecked), ("K731".into(), "10/2023".into(), vec!["expiry".to_string(), "keeps_months".to_string()]));
+    assert_eq!(write(&path, &root, "desk", &id, 200, &[], &[]).unwrap_err().word, "boxes-check-first");
     set(&path, &id, "expiry", "10/2023").unwrap();
     assert_eq!(now_is().unchecked.len(), 2, "the same words given back are not a word of the person");
     set(&path, &id, "expiry", "11/2023").unwrap();
-    assert_eq!(write(&path, &root, "desk", &id, 200, &[]).unwrap_err().word, "boxes-check-first");
+    assert_eq!(write(&path, &root, "desk", &id, 200, &[], &[]).unwrap_err().word, "boxes-check-first");
     checked(&path, &id).unwrap();
-    write(&path, &root, "desk", &id, 200, &[]).unwrap();
-    assert_eq!(held(&root, "tea"), [("MINE".into(), "2023-11-30".into(), "1".into())]);
+    write(&path, &root, "desk", &id, 200, &[], &[]).unwrap();
+    assert_eq!(held(&root, "tea"), [("K731".into(), "2023-11-30".into(), "1".into())]);
+}
+
+/// Two boxes of one code: the lot of one never stands beside the date of the other, whether the lot
+/// was typed, said right or is still to check. The months are the product's, and hold nothing back.
+#[test]
+fn one_box_s_lot_never_takes_another_s_date() {
+    let dir = folder("two-prints");
+    let path = dir.join("boxes-read.toml");
+    let says = |batch: &str, expiry: &str, months: &str| Printed { batch: batch.into(), expiry: expiry.into(), keeps_months: months.into() };
+    let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
+    let now_is = || read(&path).map(|mut all| all.remove(0)).map(|b| (b.batch, b.expiry, b.keeps_months, b.unchecked.len())).unwrap();
+    let is = |batch: &str, expiry: &str, months: &str, waits: usize| (batch.to_string(), expiry.to_string(), months.to_string(), waits);
+    propose(&path, &id, &says("", "", "24")).unwrap();
+    propose(&path, &id, &says("A11", "", "")).unwrap();
+    assert_eq!(now_is(), is("A11", "", "24", 2), "months alone keep no later picture out");
+    propose(&path, &id, &says("B22", "10/2028", "")).unwrap();
+    propose(&path, &id, &says("", "10/2028", "")).unwrap();
+    assert_eq!(now_is(), is("A11", "", "24", 2));
+    checked(&path, &id).unwrap();
+    propose(&path, &id, &says("B22", "10/2028", "")).unwrap();
+    assert_eq!(now_is(), is("A11", "", "24", 0));
+    propose(&path, &id, &says("A11", "05/2028", "")).unwrap();
+    assert_eq!(now_is(), is("A11", "05/2028", "24", 1), "the same lot's date is its own");
+}
+
+/// Written, cut off before it left the file, then corrected and written again: its lot says what
+/// was corrected, and there is one.
+#[test]
+fn a_box_corrected_after_a_cut_corrects_its_lot() {
+    let dir = folder("corrected");
+    let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
+    let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
+    typed(&path, &id, &[("name", "Tea"), ("batch", "T1"), ("expiry", "02/2028"), ("keeps_months", "3")]);
+    let waiting = std::fs::read_to_string(&path).unwrap();
+    write(&path, &root, "desk", &id, 200, &[], &[]).unwrap();
+    std::fs::write(&path, waiting).unwrap();
+    typed(&path, &id, &[("expiry", "31/03/2028"), ("quantity", "4"), ("place", "drawer"), ("keeps_months", "6")]);
+    // Its code put in the health list since: its lot is in this one already.
+    let done = write(&path, &root, "desk", &id, 300, &[], &[TEA.to_string()]).unwrap();
+    assert_eq!((done.supply.as_str(), done.name.as_str(), done.made, read(&path).unwrap().len()), ("tea", "Tea", false, 0));
+    assert_eq!(held(&root, "tea"), [("T1".into(), "2028-03-31".into(), "4".into())]);
+    let list = List::load(&root).unwrap();
+    let tea = list.get("tea").unwrap();
+    assert_eq!((list.supplies.len(), tea.place.as_str(), tea.keeps_months, tea.items[0].keeps_months), (1, "drawer", Some(3), Some(6)));
+}
+
+/// A code the health list has by the time its box is written goes in no plain list.
+#[test]
+fn a_box_of_the_health_list_is_not_written_in_the_plain_one() {
+    let dir = folder("of-health");
+    let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
+    let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
+    set(&path, &id, "name", "Tea").unwrap();
+    assert_eq!(write(&path, &root, "desk", &id, 200, &[], &[format!("0{TEA}")]).unwrap_err().word, "boxes-of-health");
+    assert!(!supplies::file_in(&root).exists());
+    assert_eq!(read(&path).unwrap().len(), 1, "it waits still");
+}
+
+/// A box taken back while it is written again waits, or is in the list: it never goes from both.
+#[test]
+fn a_box_taken_back_and_written_at_once_is_kept() {
+    let dir = folder("both");
+    let (path, root) = (dir.join("boxes-read.toml"), dir.join("notes"));
+    let id = add(&path, &[ean(TEA)], &[]).unwrap().boxes.remove(0);
+    set(&path, &id, "name", "Tea").unwrap();
+    let done = write(&path, &root, "desk", &id, 200, &[], &[]).unwrap();
+    std::thread::scope(|threads| {
+        // The movements held by another: the box taken back waits there, halfway.
+        let moves = supplies::moves_dir(&root).join(supplies::device_file("desk"));
+        let _ = crate::filelock::with_lock(&moves, || {
+            threads.spawn(|| take_back(&path, &root, "desk", &done));
+            let since = std::time::Instant::now();
+            while read(&path).unwrap().is_empty() && since.elapsed().as_secs() < 10 {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert_eq!(read(&path).unwrap().len(), 1);
+            threads.spawn(|| write(&path, &root, "desk", &id, 300, &[], &[]));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            Ok::<(), Refused>(())
+        });
+    });
+    let waits = read(&path).unwrap().len();
+    let there = List::load(&root).unwrap().get("tea").is_some_and(|_| held(&root, "tea").len() == 1);
+    assert_eq!(waits + usize::from(there), 1, "waits: {waits}, in the list: {there}");
 }
 
 /// Print read around a code: what a word names, a date that can be one, and nothing else.

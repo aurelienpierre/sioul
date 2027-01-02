@@ -152,6 +152,10 @@ fn no_line_of_the_system_s_log_names_anything() {
             astray.push(format!("main.cpp: %s: {}", said.split_whitespace().collect::<Vec<_>>().join(" ")));
         }
     }
+    // JNI's own way to print an exception says its message, past `Plain.of`: its class alone is said (`threw`).
+    if main.contains("ExceptionDescribe") {
+        astray.push("main.cpp: ExceptionDescribe".to_string());
+    }
     assert!(read > 600, "the sources read: {read} lines of the log");
     assert!(astray.is_empty(), "a line of the system's log says no name, address, account or file (docs/crash-log.md): \"an account\", `logline::file`, a count or a code; in Java, Plain.kind and Plain.of:\n{}", astray.join("\n"));
 }

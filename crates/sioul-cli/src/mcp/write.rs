@@ -1610,7 +1610,7 @@ pub fn draft_reply(s: &Session, args: &Args) -> Result<Answer, String> {
     draft.links = links;
     let missing = from_kit(s, args, &loaded, &consent, &mut draft)?;
     draft.quote_plain = sioul_core::standing::plain_when_quoted(sioul_core::spam::labels::said_word(&judged.card), sioul_sync::mailbox::folder_of(account, &path).map(|f| f.role), &judged.lane);
-    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
+    sioul_core::mailsign::sign_below(&mut draft, Some(account));
     // An answer to encrypted mail is encrypted too; the window says when it cannot be.
     let encrypted = read::encrypted_at(&path, &judged.card);
     draft.encrypt = encrypted;
@@ -1639,7 +1639,7 @@ pub fn draft_message(s: &Session, args: &Args) -> Result<Answer, String> {
     draft.body = body;
     draft.links = links;
     let missing = from_kit(s, args, &loaded, &consent, &mut draft)?;
-    draft.signature_below = !sioul_core::mailsign::closes(&draft.body, account);
+    sioul_core::mailsign::sign_below(&mut draft, Some(account));
     draft_saved(s, &draft, "", &missing)
 }
 

@@ -26,7 +26,8 @@
 //
 // The row typed in (`FormField`, `FormArea`) is held tighter (`view` says where the
 // rows are): it goes on with its own entry, the same or the one changed between the
-// same two others, else with none. Its entry gone, the row goes and `typedGone` gives
+// same two others, or the one that is what its owner last sent of it (`sent`), written otherwise;
+// else with none. Its entry gone, the row goes and `typedGone` gives
 // its words, for its owner to keep in sight: never saved over a neighbour.
 
 import QtQuick
@@ -53,6 +54,9 @@ QtObject {
     property int made: 0
     property bool keeping: false
     property bool again: false
+    // What a row's owner sent last, {key, words}: its words come back tidied ("2milk", "2 milk"), and
+    // typing may have gone on in it since.
+    property var sent: null
     // The words of rows gone, not told yet.
     property var untold: []
 
@@ -95,6 +99,11 @@ QtObject {
         return null
     }
 
+    // An entry that is a text without its spaces, points nor capitals; "" for any other.
+    function bare(words) {
+        return typeof words === "string" ? words.toLowerCase().replace(/[\s.,;:]+/g, "") : ""
+    }
+
     // The old row of each new entry, -1 for none; `typed`: the old row typed in, -1 for none.
     function matched(like, ids, typed) {
         const old = keeper.standing
@@ -124,12 +133,18 @@ QtObject {
             if (from[j] < 0 && same.has(one) && same.get(one).length > 0)
                 take(same.get(one).shift(), j)
         })
-        // The row typed in: the one entry changed between the same two others, or none.
+        // The row typed in: the one entry changed between the same two others, the one that is what
+        // was sent of it, or none.
         if (typed >= 0 && !taken[typed]) {
             const before = typed === 0 ? -1 : from.indexOf(typed - 1)
             const after = typed === old.length - 1 ? like.length : from.indexOf(typed + 1)
             if ((typed === 0 || before >= 0) && after === before + 2)
                 take(typed, before + 1)
+            else if (keeper.sent !== null && keeper.sent.key === old[typed].key && keeper.bare(keeper.sent.words) !== "") {
+                const its = like.map((one, j) => j).filter(j => from[j] < 0 && keeper.bare(JSON.parse(like[j])) === keeper.bare(keeper.sent.words))
+                if (its.length === 1)
+                    take(typed, its[0])
+            }
             taken[typed] = true
         }
         // Those changed, in their order.

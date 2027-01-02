@@ -85,8 +85,10 @@ ColumnLayout {
             Accessible.name: line.modelData
             onTextEdited: lines.begun()
             onEditingFinished: {
-                if (line.index >= 0)
-                    lines.changed(line.index, line.text)
+                if (line.index < 0)
+                    return
+                lineRows.keeper.sent = { key: line.rowKey, words: line.text }
+                lines.changed(line.index, line.text)
             }
         }
     }

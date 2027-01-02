@@ -2,8 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The QML tests' stand-in for cpp/codereader.h: what a test sets in `codes`
-// is what an image or the clipboard gives, by `imageRead` at once; a frame
-// is never read.
+// is what an image or the clipboard gives, by `imageRead` at once; with
+// `later`, when the test calls `imageRead` itself. A frame is never read.
 import QtQuick
 
 QtObject {
@@ -12,6 +12,7 @@ QtObject {
     // What the next image or paste reads: [{text, format, gs1}].
     property var codes: []
     property int reads: 0
+    property bool later: false
     property bool reading: false
 
     signal found(var codes)
@@ -19,7 +20,8 @@ QtObject {
 
     function readImage(file) {
         reads += 1
-        imageRead(codes)
+        if (!later)
+            imageRead(codes)
     }
 
     function readClipboard() {

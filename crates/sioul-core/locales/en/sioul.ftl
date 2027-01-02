@@ -12567,6 +12567,10 @@ boxes-others = { $n ->
     [one] { $n } code of no product left aside
    *[other] { $n } codes of no product left aside
 }
+boxes-images-none = { $n ->
+    [one] { $n } picture had no code in it
+   *[other] { $n } pictures had no code in them
+}
 boxes-left = { $what } taken out of the boxes read
 boxes-written-one = { $name }: box written
 boxes-written = { $n ->
@@ -12588,6 +12592,9 @@ boxes-write = Write this box
 boxes-write-all = Write them all
 boxes-same = The same for the others
 boxes-same-help = Gives the domain, the place and the category of this box to those that say none.
+boxes-doubt-ask = “{ $what }” reads as a product's code.
+boxes-doubt-box = One more box
+boxes-doubt-words = This field's own number
 boxes-again-ask = { $n ->
     [one] This code was read once more.
    *[other] This code was read { $n } more times.
@@ -12617,6 +12624,7 @@ boxes-scan-count = { $n ->
 }
 supplies-months-unreadable = “{ $what }” is not a number of months: write 24, 24M or 2 years.
 boxes-unreadable = The boxes read cannot be opened on this device: { $what }. Nothing was written over them.
+boxes-of-health = { $what }: this code is in your health supplies. Read its box from Health, then take this one out.
 boxes-gone = This box waits no more.
 boxes-again-first = { $what }: its code was read again. Say first whether it is the same box.
 boxes-check-first = { $what }: first compare with the box what is marked “to check”.

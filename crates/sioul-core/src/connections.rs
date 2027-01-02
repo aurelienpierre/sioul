@@ -17,8 +17,11 @@
 //!   to look something up (a place, an address) are, since they are what left
 //!   (`Line::sent`); in a profile not sealed they are not, nor the login, nor
 //!   the server's words (`Line::private`).
-//! - **It never stops a request**: a line that cannot be written is dropped,
-//!   and said once by its caller's program on standard error.
+//! - **It never stops a request**: a line is handed to one thread that writes
+//!   them in their order (`Log::write`), and a request never waits for it. One
+//!   that cannot be written, or that finds `WAITING` others before it, is
+//!   dropped. A program that ends waits for the last ones (`Settled`), and so
+//!   does a reader (`Log::rows`), `SETTLED_WITHIN` at most.
 
 use crate::i18n::{self, Translator};
 use crate::issues::words;
@@ -26,8 +29,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The shape of a line, raised when it changes: a line of a later one is passed over.
 pub const FORMAT: u32 = 1;
@@ -213,6 +217,73 @@ pub fn words_asked(query: &str, names: &[&str]) -> String {
     words::one_line(&asked, MOST_WORDS)
 }
 
+/// The lines that wait to be written, past which one more is dropped.
+const WAITING: usize = 2000;
+/// The longest a program's end, or a reader, waits for the lines given before.
+const SETTLED_WITHIN: Duration = Duration::from_secs(2);
+
+/// What the writer's thread is given.
+enum Given {
+    Line(Log, Box<Line>),
+    /// Every line given before is written: said back.
+    Reached(SyncSender<()>),
+}
+
+static WRITER: Mutex<Option<SyncSender<Given>>> = Mutex::new(None);
+
+/// `given` to the writer's thread, begun at the first; whether it took it.
+fn give(given: Given) -> bool {
+    let mut writer = WRITER.lock().unwrap_or_else(PoisonError::into_inner);
+    let given = match writer.as_ref() {
+        None => given,
+        Some(to) => match to.try_send(given) {
+            Ok(()) => return true,
+            Err(TrySendError::Full(_)) => return false,
+            // Ended by a panic: begun again.
+            Err(TrySendError::Disconnected(given)) => given,
+        },
+    };
+    let (to, from) = sync_channel(WAITING);
+    let taken = to.try_send(given).is_ok();
+    let begun = crate::thread_names::try_spawn_named("connections", move || write_all(&from)).is_ok();
+    *writer = begun.then_some(to);
+    begun && taken
+}
+
+fn write_all(from: &Receiver<Given>) {
+    for given in from {
+        match given {
+            Given::Line(log, line) => log.write_within(*line, MOST_BYTES),
+            Given::Reached(back) => drop(back.try_send(())),
+        }
+    }
+}
+
+/// The lines given so far written, or `SETTLED_WITHIN` gone by.
+pub fn settle() {
+    if WRITER.lock().unwrap_or_else(PoisonError::into_inner).is_none() {
+        return;
+    }
+    let (back, reached) = sync_channel(1);
+    let until = Instant::now() + SETTLED_WITHIN;
+    while !give(Given::Reached(back.clone())) {
+        if Instant::now() >= until {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let _ = reached.recv_timeout(until.saturating_duration_since(Instant::now()));
+}
+
+/// Held for as long as a program, or a phone's step, runs: dropped, the last lines are written.
+pub struct Settled;
+
+impl Drop for Settled {
+    fn drop(&mut self) {
+        settle();
+    }
+}
+
 /// The log under a state folder.
 #[derive(Clone, Debug)]
 pub struct Log(PathBuf);
@@ -232,10 +303,10 @@ impl Log {
         self.0.with_extension("old.jsonl")
     }
 
-    /// One line added. One that cannot be written is dropped: a request
-    /// never waits for its log, nor fails by it.
+    /// One line added, by the writer's thread. One that cannot be written is
+    /// dropped: a request never waits for its log, nor fails by it.
     pub fn write(&self, line: Line) {
-        self.write_within(line, MOST_BYTES);
+        give(Given::Line(self.clone(), Box::new(line)));
     }
 
     fn write_within(&self, line: Line, most: u64) {
@@ -323,6 +394,7 @@ impl Log {
     /// The rows asked, the newest first: lines that follow each other and
     /// differ only by their time and sizes made one, never a failure.
     pub fn rows(&self, asked: &Asked) -> Vec<Row> {
+        settle();
         let older_too = |lines: &[Line]| lines.first().is_none_or(|l| l.at > asked.since) && folded(lines, asked).len() < asked.most;
         let mut rows = folded(&self.lines(older_too), asked);
         rows.truncate(asked.most);
@@ -622,6 +694,29 @@ mod tests {
         }
     }
 
+    /// A request goes on while another program keeps the log's lock; its line is written once it is let go.
+    #[test]
+    fn a_request_never_waits_for_its_line() {
+        let log = log("held");
+        std::fs::create_dir_all(log.0.parent().unwrap()).unwrap();
+        let asks = log.clone();
+        let mut request = None;
+        let waited: Result<bool, crate::filelock::LockRefused> = crate::filelock::with_lock(&log.0, || {
+            let writes = crate::thread_names::spawn_named("request", move || {
+                asks.write(weather(1));
+                asks.write(weather(2).failed("timeout", "", &[]));
+            });
+            let since = Instant::now();
+            while !writes.is_finished() && since.elapsed() < Duration::from_secs(1) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Ok(!request.insert(writes).is_finished())
+        });
+        request.unwrap().join().unwrap();
+        assert!(!waited.unwrap(), "the request waited for the log");
+        assert_eq!(log.rows(&all()).len(), 2);
+    }
+
     /// Lines alike are one row, their sizes and requests added; a failure never is.
     #[test]
     fn lines_alike_are_one_row_and_a_failure_never() {
@@ -662,6 +757,7 @@ mod tests {
         std::fs::write(&log.0, &text).unwrap();
         std::fs::write(log.older(), &text).unwrap();
         log.write(weather(2));
+        settle();
         for path in [log.0.clone(), log.older()] {
             let text = std::fs::read_to_string(path).unwrap();
             assert!(!text.is_empty() && !text.contains("Lilas") && !text.contains("jane") && !text.contains("bob"), "{text}");
@@ -679,10 +775,12 @@ mod tests {
         // A folder in its place: there, and not read.
         std::fs::create_dir_all(log.older()).unwrap();
         log.write(weather(2));
+        settle();
         std::fs::remove_dir(log.older()).unwrap();
         // Words no line can be read from go too.
         std::fs::write(log.older(), [text.as_bytes(), b"jane \xff\xfe\n"].concat()).unwrap();
         log.write(weather(3));
+        settle();
         let text = std::fs::read_to_string(log.older()).unwrap();
         assert!(text.lines().count() == 1 && !text.contains("Lilas") && !text.contains("jane"), "{text}");
     }
@@ -700,6 +798,7 @@ mod tests {
         let log = log("clear");
         let line = Line { sent: "Rue de l’Exemple".into(), names: vec!["example.net".into()], ..weather(5).of("jane@example.org").failed("server", "said", &[]) };
         log.write(line);
+        settle();
         let text = std::fs::read_to_string(&log.0).unwrap();
         for kept in ["Exemple", "example.net", "jane", "said"] {
             assert!(!text.contains(kept), "{kept}: {text}");

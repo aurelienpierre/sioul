@@ -1161,6 +1161,8 @@ sioul-sync/src/notify.rs	what_shows_is_posted_again_on_a_server_started_anew	2	s
 # sioul-sync/src/ocr.rs: the picture around a barcode while its print is read (cache), then taken out: no item.
 sioul-sync/src/ocr.rs	print_of	1	crate::files::write(file, &bytes)
 sioul-sync/src/ocr.rs	print_of	1	crate::files::remove_file(file)
+# sioul-sync/src/ocr.rs: such pictures left by a reading cut off (cache), taken out: no item.
+sioul-sync/src/ocr.rs	clear_prints	1	crate::files::remove_file(one.path())
 # sioul-sync/src/ocr.rs: a scan's text read: no item.
 sioul-sync/src/ocr.rs	text_of	2	crate::files::remove_dir_all(work)
 

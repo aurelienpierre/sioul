@@ -29,6 +29,7 @@ Item {
         property var asks: []
         property string copied: ""
         property bool nothing: false
+        property bool unsaid: false
 
         signal answered(string key, string answer)
 
@@ -52,7 +53,7 @@ Item {
             const line = { id: "0123456789ab", open: true, says: "home: the server refused the password (" + "Invalid credentials ".repeat(8) + ")", line: "home  ·  since 2026-12-30 07:05, 3 times", text: "home: the server refused the password\n  Server: imap.example.org:993\n  Signs in as: jeanne@example.org" }
             const settled = { id: "ba9876543210", open: false, says: "cloud: no answer", line: "settled 2026-12-29 10:00", text: "cloud: no answer" }
             const lists = [
-                { device: "here", head: "desk, Sioul 0.8.0", issues: mock.nothing ? [] : asked.closed ? [line, settled] : [line] },
+                { device: "here", head: "desk, Sioul 0.8.0", unsaid: mock.unsaid, issues: mock.nothing ? [] : asked.closed ? [line, settled] : [line] },
                 { device: "ph", head: "phone, Sioul 0.8.0 (heard 2026-12-30 07:00)", issues: [] }
             ]
             return JSON.stringify({ agents: true, devices: [{ id: "here", name: "desk" }, { id: "ph", name: "phone" }], lists: lists.filter(l => asked.device === "" || asked.device === l.device) })
@@ -97,6 +98,7 @@ Item {
             mock.asks = []
             mock.copied = ""
             mock.nothing = false
+            mock.unsaid = false
         }
 
         function test_each_device_s_list_and_a_problem_s_text() {
@@ -112,6 +114,15 @@ Item {
             copy.clicked()
             compare(mock.copied, tab.card.text, "copied as shown")
             tab.card.close()
+        }
+
+        // A list that could not be read, or that is not said, is no empty one.
+        function test_a_list_not_known_is_not_said_empty() {
+            mock.nothing = true
+            mock.unsaid = true
+            const tab = shownAt(900)
+            tryVerify(() => all(tab, "issuesHead").length === 2)
+            compare(all(tab, "issuesNone").length, 1, "the phone's alone")
         }
 
         function test_the_settled_ones_and_one_device() {

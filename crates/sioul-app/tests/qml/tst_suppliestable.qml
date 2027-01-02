@@ -286,8 +286,8 @@ Item {
             compare(mock.rows[1].fields, { unit: "p" })
         }
 
-        // Review 36 R36-3: Enter pressed twice on the last row makes one supply; once written,
-        // the last row is empty again.
+        // Enter pressed twice on the last row makes one supply: what was sent goes on in a row of its
+        // own until its answer, and the last one is empty at once.
         function test_the_last_row_is_made_once() {
             const table = made()
             const name = find(table, "inventoryCell-new-name")
@@ -299,9 +299,77 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.rows.length, 1, "one supply, never two")
             mock.thingWritten("another-token", JSON.stringify({ kind: "supply", row: true, problem: "" }))
-            compare(find(table, "inventoryCell-new-name").text, "t", "another row's answer changes nothing here")
+            const sent = "inventoryCell-new:" + mock.rows[0].token + "-name"
+            compare(find(table, sent).text, "t", "another row's answer changes nothing here")
+            compare(find(table, "inventoryCell-new-name").text, "")
             mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "t", row: true, problem: "" }))
-            compare(find(table, "inventoryCell-new-name").text, "", "made: the last row empty again")
+            tryVerify(() => find(table, sent) === null, 2000, "made: its row is the supply's own")
+        }
+
+        // Two new supplies typed without waiting: each is sent with its own words, the caret in an empty
+        // last row between them. One refused stays in its row, and Enter there sends it again.
+        function test_new_rows_typed_one_after_another() {
+            const table = made()
+            const name = () => find(table, "inventoryCell-new-name")
+            name().forceActiveFocus()
+            keyClick(Qt.Key_T)
+            keyClick(Qt.Key_Return)
+            verify(name().activeFocus)
+            compare(name().text, "")
+            keyClick(Qt.Key_U)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.map(r => [r.id, r.fields.name]), [["", "t"], ["", "u"]])
+            compare(name().text, "")
+            keyClick(Qt.Key_V)
+            const sent = n => "inventoryCell-new:" + mock.rows[n].token + "-name"
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "", row: true, problem: "Not taken." }))
+            mock.thingWritten(mock.rows[1].token, JSON.stringify({ kind: "supply", id: "u", row: true, problem: "", done: { id: "u", token: mock.rows[1].token } }))
+            tryVerify(() => find(table, sent(1)) === null)
+            compare(name().text, "v", "what is typed in the last row stays")
+            verify(name().activeFocus)
+            const refused = find(table, sent(0))
+            compare(refused.text, "t")
+            refused.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            compare([mock.rows.length, mock.rows[2].fields.name], [3, "t"])
+            // Typed on in it before its answer: that is the supply's, once made.
+            refused.forceActiveFocus()
+            keyClick(Qt.Key_X)
+            mock.thingWritten(mock.rows[2].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "", done: { id: "stamps", token: mock.rows[2].token } }))
+            tryVerify(() => find(table, "inventoryCell-stamps-name").text === "tx")
+            tryVerify(() => find(table, "inventoryCell-stamps-name").activeFocus)
+            compare(table.sentNew.length, 0)
+        }
+
+        // A new supply refused, then emptied: its row goes when the caret leaves it.
+        function test_a_refused_new_row_emptied_goes() {
+            const table = made()
+            find(table, "inventoryCell-new-name").forceActiveFocus()
+            keyClick(Qt.Key_T)
+            keyClick(Qt.Key_Return)
+            const key = "inventoryCell-new:" + mock.rows[0].token + "-name"
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "", row: true, problem: "Not taken." }))
+            find(table, key).forceActiveFocus()
+            keyClick(Qt.Key_Escape)
+            verify(find(table, key) !== null, "the caret is in it")
+            find(table, "inventoryCell-new-name").forceActiveFocus()
+            tryVerify(() => find(table, key) === null)
+        }
+
+        // The code of a new supply sent leads to its row, never to a second one.
+        function test_the_code_of_a_supply_on_its_way_makes_no_second_one() {
+            const table = made()
+            const at = () => table.rows.length - 1
+            table.type(table.rows[at()], "name", "Tea")
+            table.type(table.rows[at()], "ean", "9520123456801")
+            table.sendRow("new")
+            compare(mock.rows.length, 1)
+            table.toCode("9520123456801")
+            compare(table.shownOf(table.rows[at()], "ean"), "")
+            table.type(table.rows[at()], "name", "Tea again")
+            table.type(table.rows[at()], "ean", "9520123456801")
+            table.sendRow("new")
+            compare(mock.rows.length, 1)
         }
 
         // ↶ at a row's end: offered once the row is written, for the latest it wrote first; gone

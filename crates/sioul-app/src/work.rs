@@ -6447,6 +6447,7 @@ fn draft_about(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, from: &str)
     draft.subject = if links::kind_of(from) == LinkKind::Contact { String::new() } else { world.describe(from).title };
     draft.to = to;
     draft.links.push(from.to_string());
+    sioul_core::mailsign::sign_below(&mut draft, config.account(&account));
     if draft.save().is_err() {
         return String::new();
     }
@@ -6708,6 +6709,7 @@ pub(crate) fn draft_about_task(qt: &QtThread, shared: &Arc<Shared>, uid: &str, f
         .collect();
     draft.links.push(links::task_uri(uid));
     fill(&mut draft, &task);
+    sioul_core::mailsign::sign_below(&mut draft, config.account(&account));
     draft.save()?;
     let link = tasks::link_line(&Link { uri: links::draft_uri(&draft.id), label: String::new(), rel: "related".into() });
     let _ = change(qt, shared, uid, |text| tasks::add_lines(text, &[link], &sioul_core::zone::now()));
@@ -6742,6 +6744,7 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
     draft.to = guests;
     draft.body = body;
     draft.links.push(notes::uri_of(path));
+    sioul_core::mailsign::sign_below(&mut draft, config.account(&account));
     if draft.save().is_err() {
         return String::new();
     }
