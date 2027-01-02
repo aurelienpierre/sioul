@@ -1607,6 +1607,14 @@ impl<'a> Engine<'a> {
             if self.open_steps_or_waits(&uid, &task) {
                 return Err("rules-refused-open-steps");
             }
+            // A routine's timer here, or a step's, begun after the moment: its turn is being done now, and its time
+            // would be the next one's.
+            if task.comes_back()
+                && let Some(running) = crate::timelog::running().filter(|r| r.start > stamp.timestamp().as_second())
+                && crate::turns::family(&super::kept::every_task(self), &uid).contains(running.task.as_str())
+            {
+                return Err("rules-refused-timed");
+            }
             let done = crate::tasks::set_status(&text, crate::tasks::Status::Completed, &self.zone, &stamp).map_err(|_| "rules-refused-write")?;
             planned.push((uid, list, path, text, done, task));
         }
@@ -1630,7 +1638,7 @@ impl<'a> Engine<'a> {
                 _ if paid => "paid-closed",
                 _ => "closed",
             };
-            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), was: if was.comes_back() { super::kept::ended_was(&was, &files[1..], &self.zone) } else { String::new() }, ..c.base.clone() };
+            let act = Act { act: name.into(), result: links::task_uri(&uid), wrote: true, list: format!("{}/{}", list.account, list.id), digest: digest(done.as_bytes()), was: if was.comes_back() { super::kept::ended_was(&was, files[0].before.as_deref().unwrap_or_default(), &files[1..], &self.zone) } else { String::new() }, ..c.base.clone() };
             doings.push(Doing { act, files, ..Doing::default() });
         }
         Ok(doings)

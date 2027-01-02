@@ -943,7 +943,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         // Its timer still running, or a step's, is stopped by this call: measured too.
         let runs = !already && (done_at.is_none() || task.comes_back()) && sioul_core::timelog::running().is_some_and(|r| sioul_core::turns::family(&desk.loaded.tasks, &task.uid).contains(r.task.as_str()));
         if !runs && last_timed(&sessions, ticked).is_none() {
-            return Err("“did” goes with “minutes” when the timer measured nothing of it: say the minutes too. Nothing was written.".into());
+            return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
         }
     }
     // The minutes said: the stretches of what was done at `ticked` add up to them, else one typed

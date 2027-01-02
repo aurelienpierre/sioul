@@ -196,8 +196,47 @@ fn a_rule_undone_on_a_routine_opens_its_turn_again() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A routine under way, its checklist half ticked, an hour and an amount given for its turn, a
+/// supply used: the Undo of a rule's act puts each back, and the supply in the stock.
+#[test]
+fn a_rule_undone_on_a_routine_puts_back_what_its_turn_held() {
+    use crate::supplies::{self, Kind as Moved, Qty, Use};
+    let dir = scratch("routine-held");
+    let list = list(&dir);
+    let made = at("2026-11-22T09:00");
+    let notes = "For four.\n\n- [x] onions\n- [ ] leeks\n- [-] cream\n- [x] salt";
+    write(&list, "undo-the-soup", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), notes: notes.into(), supplies: vec![Use::of("zz-stock", Qty::whole(2))], ..TaskEdit::default() }, &made);
+    write(&list, "undo-the-broth", TaskEdit { parent: "undo-the-soup".into(), ..TaskEdit::default() }, &made);
+    set(&list, "undo-the-soup", Status::InProcess, &at("2026-11-23T10:00"));
+    let file = list.dir.join("undo-the-soup.ics");
+    let text = crate::tasks::set_amount_on(&std::fs::read_to_string(&file).unwrap(), Some(("2026-11-23".parse().unwrap(), 25)), &at("2026-11-23T10:00")).unwrap();
+    crate::vdir::write_item(&file, &text.replace("END:VTODO", "X-SIOUL-AT:20261123T100000Z\r\nEND:VTODO")).unwrap();
+    let mut desk = Memory::load(&dir.join("desk.json"));
+    assert!(pass_mine(&dir, &list, &mut desk).done.is_empty());
+    let read = || tasks_of(&list).into_iter().find(|t| t.uid == "undo-the-soup").unwrap();
+    let held = |t: &crate::tasks::Task| (t.notes.clone(), t.status, t.at.clone(), t.amount_on, t.start.clone(), t.due.clone(), t.turn);
+    let was = held(&read());
+    set(&list, "undo-the-broth", Status::Completed, &at("2026-11-23T11:00"));
+    let act = pass_mine(&dir, &list, &mut desk).done.remove(0).act;
+    assert!(!act.was.contains("onions"), "never its words: {}", act.was);
+    let ended = read();
+    assert!(ended.status == Status::NeedsAction && ended.amount_on.is_none() && !ended.notes.contains("[x]"));
+    let turn = ended.turn.unwrap().at;
+    let root = dir.join("records");
+    std::fs::create_dir_all(&root).unwrap();
+    supplies::turn_used(&root, "desk", "undo-the-soup", turn, &[Use::of("zz-stock", Qty::whole(2))], turn + 600).unwrap();
+    let place = engine::Place { device: "desk".into(), acts: dir.join("acts"), ties: dir.join("desk-links.toml"), topics: dir.join("topics") };
+    let undoing = crate::wiring::dispatch::Undoing { place: &place, places: None, find_list: &|_: &str| Some(list.clone()), all_lists: &|| vec![list.clone()], now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::kept::back_turn_ended_in(Some(&root), "undo-the-soup", &file, &std::fs::read_to_string(&file).unwrap(), &act, &undoing, &noon()).unwrap());
+    assert_eq!(held(&read()), was);
+    let used: Vec<bool> = supplies::latest(&supplies::read_moves(&root, "desk").lines).into_values().filter(|m| m.task == "undo-the-soup" && m.kind == Moved::Used).map(|m| m.quantity.is_zero()).collect();
+    assert_eq!(used, [true], "back in the stock");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A bigger task closed by a rule whose moment is long past, while its own timer runs here: the
-/// timer stops now, its minutes whole, and the window is told.
+/// timer stops now, its minutes whole, and the window is told. A routine's timer begun after the
+/// moment: its turn is being done now, the rule leaves it, its timer running.
 #[test]
 fn a_rule_stops_the_timer_now_and_says_so() {
     let dir = scratch("timer-now");
@@ -216,6 +255,19 @@ fn a_rule_stops_the_timer_now_and_says_so() {
     let kept: Vec<_> = crate::timelog::sessions().into_iter().filter(|s| s.task == "rule-stops-the-cave").collect();
     assert!(kept.len() == 1 && (59..=60).contains(&kept[0].minutes), "{kept:?}");
     crate::timelog::remove_in(&crate::timelog::folder(), &[kept[0].key()]).unwrap();
+    write(&list, "rule-leaves-the-wash", TaskEdit { repeat: "daily".into(), every: 1, start: "2026-11-23".into(), due: "2026-11-23".into(), ..TaskEdit::default() }, &made);
+    write(&list, "rule-leaves-the-load", TaskEdit { parent: "rule-leaves-the-wash".into(), ..TaskEdit::default() }, &made);
+    let mut mine = Memory::load(&dir.join("mine.json"));
+    assert!(pass_mine(&dir, &list, &mut mine).done.is_empty());
+    set(&list, "rule-leaves-the-load", Status::Completed, &at("2026-11-23T09:00"));
+    let start = at("2026-11-23T10:00").timestamp().as_second();
+    crate::timelog::keep_running(Some(&crate::timelog::Running { task: "rule-leaves-the-wash".into(), start, ..Default::default() })).unwrap();
+    let out = pass_mine(&dir, &list, &mut mine);
+    let running = crate::timelog::running().map(|r| r.task);
+    crate::timelog::keep_running(None).unwrap();
+    assert!(out.done.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-timed"), "{:?}", out.refused);
+    assert_eq!(running.as_deref(), Some("rule-leaves-the-wash"));
+    assert!(tasks_of(&list).iter().any(|t| t.uid == "rule-leaves-the-wash" && t.turn.is_none() && t.status.is_open()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

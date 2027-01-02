@@ -3651,8 +3651,10 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     // that day, else about its estimate, the minutes a link that corrects them; nothing is written.
     let ticked = after.loaded.tasks.iter().find(|t| t.uid == uid).and_then(|t| sioul_core::turns::done_at(t, &after.loaded.tasks));
     let (minutes, measured) = done_minutes(&before.loaded.tasks, uid, ticked);
+    let by_uid = sioul_core::turns::by_uid(&before.loaded.tasks);
+    let turn = by_uid.get(uid).is_some_and(|t| sioul_core::turns::routine_of(&by_uid, t).is_some());
     let done = uid.to_string();
-    let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured));
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured, turn));
     // "How was it?" offered on the status line, after the line that says it is done.
     let done = uid.to_string();
     let _ = qt.queue(move |mut sioul| sioul.as_mut().task_done(QString::from(&done)));
@@ -3675,7 +3677,8 @@ fn done_minutes(tasks: &[Task], uid: &str, ticked: Option<i64>) -> (u32, bool) {
 /// the task `uid`, as of its tick, whenever that was (`turns::done_at`), on a thread of its own:
 /// its stretches and its steps' add up to them, else one stretch noted by hand until the tick (a
 /// second correction replaces it); a routine's turn takes the minutes too (`turns::correct_done_in`).
-/// Never a new kind of minutes; said once.
+/// Never a new kind of minutes; said once. `minutes` 0: left as they are, what was done alone
+/// written (`turns::say_did_in`).
 pub(crate) fn correct_done(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: u32, did: &str) {
     let now = sioul_core::zone::now();
     let all = loaded(shared);
@@ -3683,9 +3686,13 @@ pub(crate) fn correct_done(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minut
     let task = find(shared, uid).ok().and_then(|known| from_its_file(&known));
     let ticked = task.as_ref().and_then(|t| sioul_core::turns::done_at(t, &all.tasks)).unwrap_or_else(|| now.timestamp().as_second());
     let named = task.unwrap_or_else(|| Task { uid: uid.to_string(), ..Task::default() });
-    let result = sioul_core::turns::correct_done_in(&timelog::folder(), &sioul_core::turns::folder(), &named, &all.tasks, ticked, minutes, did, now.time_zone());
+    let (time, turns) = (timelog::folder(), sioul_core::turns::folder());
+    let result = match minutes {
+        0 => sioul_core::turns::say_did_in(&time, &turns, &named, &all.tasks, ticked, did, now.time_zone()),
+        _ => sioul_core::turns::correct_done_in(&time, &turns, &named, &all.tasks, ticked, minutes, did, now.time_zone()).map(|()| minutes),
+    };
     match result {
-        Ok(()) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.max(1).to_string())])),
+        Ok(minutes) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.to_string())])),
         Err(e) => tell(qt, shared, e.said(tr())),
     }
 }

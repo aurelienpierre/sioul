@@ -343,8 +343,8 @@ pub fn noted_at_the_tick(s: &Session, task: &str, floor: i64, done_at: i64) -> b
 ///
 /// More goes on the task itself: on what an earlier correction noted, else its
 /// last stretch timed (`Kind::Corrected`), else one noted by hand
-/// (`Kind::Typed`) that lasts until the tick, marked done, begun at `floor` at
-/// the earliest. Less comes off what an earlier correction noted, then the last
+/// (`Kind::Typed`) that lasts until the tick, marked done, begun after `floor`, whose
+/// second is the turn before's. Less comes off what an earlier correction noted, then the last
 /// stretch timed and those before it, then those noted by hand: a minute left
 /// to each while the total allows it, none after. A stretch on an invoice
 /// counts in the total and is never written; those alone above `minutes`:
@@ -366,7 +366,7 @@ pub fn correct_total_in(dir: &Path, held: &[&Session], task: &str, floor: i64, d
     // which every other writer names a stretch by.
     let every = sessions_in(dir);
     let placed = |minutes: u32| {
-        let mut s = Session { task: task.to_string(), start: (done_at - i64::from(minutes) * 60).max(floor).min(done_at), minutes, done: true, kind: Some(Kind::Typed), ..Session::default() };
+        let mut s = Session { task: task.to_string(), start: (done_at - i64::from(minutes) * 60).max(floor.saturating_add(1)).min(done_at), minutes, done: true, kind: Some(Kind::Typed), ..Session::default() };
         while every.iter().any(|o| o.key() == s.key() && !(o.invoice.is_empty() && noted_at_the_tick(o, task, floor, done_at))) {
             s.start += 1;
         }

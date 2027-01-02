@@ -39,8 +39,6 @@ pub struct Entry {
 pub fn entries(sessions: &[Session], tasks: &[Task], projects: &[Project], zone: &TimeZone) -> Vec<Entry> {
     sessions
         .iter()
-        // What only says that a whole task's time was said holds no time to show (`turns::correct_done_in`).
-        .filter(|s| s.minutes > 0 || !s.did.is_empty() || !s.note.is_empty() || !s.done || s.kind != Some(crate::timelog::Kind::Typed))
         .map(|s| {
             let task = tasks.iter().find(|t| !s.task.is_empty() && t.uid == s.task);
             // The task's project for a client first, else its first project.
@@ -81,19 +79,20 @@ pub fn is_estimated(entry: &Entry) -> bool {
 /// (no stretch, measured or noted, ever), each counted at its estimate,
 /// ending when it was ticked (tasks-availability §4.5, T9): worked out where
 /// minutes are listed, never written, marked « estimé » (`is_estimated`), and
-/// never billed. None for the steps of a task done once whose whole time was
-/// said at its tick (« Temps passé »): that total holds theirs. A routine's turns have their own record (`routines_by_domain`),
+/// never billed. None for the steps done the same day as a task done once that
+/// has time noted at its own tick (« Temps passé »): that total holds theirs. A routine's turns have their own record (`routines_by_domain`),
 /// its steps' ticks with them: neither counts here.
 pub fn estimated(sessions: &[Session], tasks: &[Task], projects: &[Project], zone: &TimeZone, from: Date, to: Date) -> Vec<Entry> {
     let timed: std::collections::BTreeSet<&str> = sessions.iter().filter(|s| !s.task.is_empty()).map(|s| s.task.as_str()).collect();
     let by_uid = crate::turns::by_uid(tasks);
-    let said = |uid: &str| by_uid.get(uid).and_then(|t| t.completed).is_some_and(|tick| sessions.iter().any(|s| crate::timelog::noted_at_the_tick(s, uid, i64::MIN, tick)));
+    let day_of = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
+    let said = |uid: &str, step: &Task| by_uid.get(uid).and_then(|t| t.completed).is_some_and(|tick| step.completed.is_some_and(|at| day_of(at) == day_of(tick)) && sessions.iter().any(|s| crate::timelog::noted_at_the_tick(s, uid, i64::MIN, tick)));
     let stand_ins: Vec<Session> = tasks
         .iter()
-        .filter(|t| t.status == crate::tasks::Status::Completed && crate::turns::routine_of(&by_uid, t).is_none() && t.estimate > 0 && !timed.contains(t.uid.as_str()) && !crate::turns::above(&by_uid, &t.uid).iter().skip(1).any(|uid| said(uid)))
+        .filter(|t| t.status == crate::tasks::Status::Completed && crate::turns::routine_of(&by_uid, t).is_none() && t.estimate > 0 && !timed.contains(t.uid.as_str()) && !crate::turns::above(&by_uid, &t.uid).iter().skip(1).any(|uid| said(uid, t)))
         .filter_map(|t| {
             let done = t.completed?;
-            let day = jiff::Timestamp::from_second(done).ok()?.to_zoned(zone.clone()).date();
+            let day = day_of(done)?;
             (day >= from && day <= to).then(|| Session { task: t.uid.clone(), start: done - i64::from(t.estimate) * 60, minutes: t.estimate, unbilled: true, done: true, ..Session::default() })
         })
         .collect();
@@ -628,28 +627,26 @@ mod tests {
         assert_eq!(rows.iter().map(|r| r.area).collect::<Vec<_>>(), ["admin", "household"]);
     }
 
-    /// The whole time of a task done once, said at its tick, holds its steps ticked without a timer:
-    /// the page adds no estimate of theirs to it, whether the total went up or down.
+    /// Time noted at the tick of a task done once holds its steps ticked that day without a timer:
+    /// the page adds no estimate of theirs to it. A step of an earlier day keeps its own.
     #[test]
-    fn the_whole_time_said_holds_its_steps() {
+    fn the_time_said_of_a_day_holds_its_steps() {
         let zone = TimeZone::UTC;
         let day: Date = "2026-10-07".parse().unwrap();
         let tick = day.at(18, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let under = |uid: &str, parent: &str, estimate: u32| Task { uid: uid.into(), title: uid.into(), estimate, status: crate::tasks::Status::Completed, completed: Some(tick), relations: if parent.is_empty() { Vec::new() } else { vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..Default::default() }] }, ..Task::default() };
-        let tasks = [under("shelf", "", 0), under("drill", "shelf", 10), under("paint", "shelf", 15)];
+        let tasks = [under("shelf", "", 0), under("drill", "shelf", 10), under("paint", "shelf", 15), Task { completed: Some(tick - 86_400), ..under("buy", "shelf", 7) }];
         let time = std::env::temp_dir().join(format!("sioul-timereport-whole-{}", std::process::id()));
         let shown = || {
             let sessions = crate::timelog::sessions_in(&time);
-            entries(&sessions, &tasks, &[], &zone).iter().chain(&estimated(&sessions, &tasks, &[], &zone, day, day)).map(|e| e.minutes).collect::<Vec<_>>()
+            entries(&sessions, &tasks, &[], &zone).iter().chain(&estimated(&sessions, &tasks, &[], &zone, day.yesterday().unwrap(), day)).map(|e| e.minutes).collect::<Vec<_>>()
         };
-        for (minutes, lines) in [(30, 2), (5, 1)] {
-            let _ = std::fs::remove_dir_all(&time);
-            crate::timelog::record_in(&time, &Session { task: "drill".into(), start: tick - 3600, minutes: 10, kind: Some(crate::timelog::Kind::Measured), ..Session::default() }).unwrap();
-            assert_eq!(shown().iter().sum::<u32>(), 25, "nothing said: its step at its estimate");
-            for _ in 0..2 {
-                crate::turns::correct_done_in(&time, &time.join("turns"), &tasks[0], &tasks, tick, minutes, "", &zone).unwrap();
-                assert_eq!((shown().iter().sum::<u32>(), shown().len()), (minutes, lines), "no line of no minute");
-            }
+        let _ = std::fs::remove_dir_all(&time);
+        crate::timelog::record_in(&time, &Session { task: "drill".into(), start: tick - 3600, minutes: 10, kind: Some(crate::timelog::Kind::Measured), ..Session::default() }).unwrap();
+        assert_eq!(shown().iter().sum::<u32>(), 10 + 15 + 7, "nothing said: its steps at their estimates");
+        for _ in 0..2 {
+            crate::turns::correct_done_in(&time, &time.join("turns"), &tasks[0], &tasks, tick, 30, "", &zone).unwrap();
+            assert_eq!(shown().iter().sum::<u32>(), 30 + 7);
         }
         std::fs::remove_dir_all(&time).unwrap();
     }

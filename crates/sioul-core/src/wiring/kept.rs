@@ -742,11 +742,20 @@ fn skip_was(task: &Task) -> String {
     format!("{}\n{}\n{}", task.start, task.due, task.turn.map(|t| crate::tasks::turn_line(&t)).unwrap_or_default())
 }
 
-/// What a routine whose turn a rule ended was (`skip_was`), then, a line each,
-/// its steps opened again with it that were done: when, and their UID.
-pub(crate) fn ended_was(task: &Task, steps: &[FileChange], zone: &jiff::tz::TimeZone) -> String {
+/// The lines of a routine that end with its turn (`tasks::end_turn`), its dates and its trace aside (`turn_back`).
+const OF_THE_TURN: [&str; 4] = [crate::tasks::AT, crate::tasks::AMOUNT, crate::tasks::BROUGHT, crate::supplies::TURN_USED];
+
+/// What a routine whose turn a rule ended was: `skip_was`; then, a line each,
+/// its steps opened again with it that were done (when, and their UID); "~" and
+/// its checklist's marks, in order, never its words; "!" when it was under way;
+/// "=" and each of its lines that ended with the turn (`OF_THE_TURN`).
+pub(crate) fn ended_was(task: &Task, text: &str, steps: &[FileChange], zone: &jiff::tz::TimeZone) -> String {
     let done = steps.iter().filter_map(|f| crate::tasks::task_of_text(f.before.as_deref()?, zone)).filter_map(|t| t.completed.filter(|_| t.status == Status::Completed).map(|at| format!("\n{at} {}", t.uid)));
-    format!("{}{}", skip_was(task), done.collect::<String>())
+    let marks: String = crate::checklist::items(&task.notes).iter().map(|i| i.mark.char()).collect();
+    let marks = if marks.trim().is_empty() { String::new() } else { format!("\n~{marks}") };
+    let under_way = if task.status == Status::InProcess { "\n!" } else { "" };
+    let lines = crate::lines::unfold(text).into_iter().take_while(|l| !l.eq_ignore_ascii_case("END:VTODO")).filter(|l| OF_THE_TURN.contains(&crate::lines::name(l).as_str())).map(|l| format!("\n={l}"));
+    format!("{}{}{marks}{under_way}{}", skip_was(task), done.collect::<String>(), lines.collect::<String>())
 }
 
 /// The turn of `task` put back in `text`, as `was` says it (`skip_was`): its
@@ -767,6 +776,12 @@ fn turn_back(text: &str, task: &Task, was: &str, zone: &jiff::tz::TimeZone, now:
 /// steps done again while they are still open, its turn out of the record.
 /// Whether it was put back: not when the act does not say what it was.
 pub(crate) fn back_turn_ended(uid: &str, path: &std::path::Path, text: &str, act: &Act, u: &Undoing, now: &jiff::Zoned) -> Result<bool, String> {
+    let records = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.records_root());
+    back_turn_ended_in(records.as_deref(), uid, path, text, act, u, now)
+}
+
+/// `back_turn_ended`, the supplies' record in `records`.
+pub(crate) fn back_turn_ended_in(records: Option<&std::path::Path>, uid: &str, path: &std::path::Path, text: &str, act: &Act, u: &Undoing, now: &jiff::Zoned) -> Result<bool, String> {
     let zone = now.time_zone().clone();
     let task = crate::tasks::task_of_text(text, &zone).ok_or("no task")?;
     let Some(turn) = task.turn.filter(|_| act.was.split('\n').count() >= 3) else { return Ok(false) };
@@ -775,15 +790,38 @@ pub(crate) fn back_turn_ended(uid: &str, path: &std::path::Path, text: &str, act
     if !task.status.is_open() {
         back = crate::tasks::set_status(&back, Status::NeedsAction, &zone, now)?;
     }
+    let kept: Vec<&str> = act.was.split('\n').skip(3).collect();
+    // Its checklist, every item of which the turn's end opened: each at its mark again.
+    let mut notes = task.notes.clone();
+    for (item, mark) in crate::checklist::items(&task.notes).iter().zip(kept.iter().find_map(|l| l.strip_prefix('~')).unwrap_or_default().chars()) {
+        let mark = crate::checklist::Mark::of(mark).ok_or("no mark")?;
+        notes = crate::checklist::ticked(&notes, item.line, mark).map_err(|_| "no item")?;
+    }
+    if notes != task.notes {
+        let now_task = crate::tasks::task_of_text(&back, &zone).ok_or("no task")?;
+        back = crate::tasks::apply(&back, &TaskEdit { notes, ..TaskEdit::of(&now_task) }, &zone, now)?;
+    }
+    if kept.contains(&"!") {
+        back = crate::tasks::set_status(&back, Status::InProcess, &zone, now)?;
+    }
+    let lines = kept.iter().filter_map(|l| l.strip_prefix('=')).map(str::to_string).collect();
+    back = crate::tasks::replace_lines(&back, |l| OF_THE_TURN.contains(&crate::lines::name(l).as_str()), lines, now)?;
     crate::vdir::write_item(path, &back)?;
-    for (at, step) in act.was.split('\n').skip(3).filter_map(|l| l.split_once(' ')) {
+    for (at, step) in kept.iter().filter(|l| !l.starts_with(['~', '!', '='])).filter_map(|l| l.split_once(' ')) {
         let Some((file, ticked)) = engine::task_file(step, &act.list, u.find_list, u.all_lists).zip(at.parse().ok().and_then(|at| jiff::Timestamp::from_second(at).ok())) else { continue };
-        let text = crate::files::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        // The turn is open again already: a step that does not read stops nothing.
+        let Ok(text) = crate::files::read_to_string(&file).inspect_err(|e| eprintln!("sioul: a step of a turn put back stays open: {}: {e}", file.display())) else { continue };
         if crate::tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::NeedsAction && !t.comes_back()) {
             crate::vdir::write_item(&file, &crate::tasks::set_status(&text, Status::Completed, &zone, &ticked.to_zoned(zone.clone()))?)?;
         }
     }
     crate::turns::forget(uid, turn.at)?;
+    // What the turn took out of the stock is back in it.
+    if !task.supplies.is_empty()
+        && let Some(root) = records
+    {
+        crate::supplies::turn_used(root, &u.place.device, uid, turn.at, &[], now.timestamp().as_second()).unwrap_or_else(|e| eprintln!("sioul: the supplies of a turn put back: {e}"));
+    }
     Ok(true)
 }
 

@@ -956,8 +956,8 @@ SioulWindow {
         // A task done: "How was it?" beside the line that says so, gone with it; what it used
         // of your supplies, "Change…" beside it; a task to resupply asks how many came in.
         // The minutes « Fait » says (tasks-availability §4.5), told just before the task is done.
-        function onDoneMinutes(uid, minutes, measured) {
-            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured }
+        function onDoneMinutes(uid, minutes, measured, turn) {
+            window.lastDoneMinutes = { uid: uid, minutes: minutes, measured: measured, turn: turn }
         }
         function onTaskDone(uid) {
             window.lastDone = uid
@@ -988,7 +988,7 @@ SioulWindow {
 
     // The task just done, and the status line that said so.
     property string lastDone: ""
-    // The minutes « Fait » said of it: {uid, minutes, measured}; null before.
+    // The minutes « Fait » said of it: {uid, minutes, measured, turn}; null before.
     property var lastDoneMinutes: null
     // « Temps passé » from those minutes (TimeSpent.qml), made the first time it is asked.
     function timeSpent(anchor, uid, minutes) {
@@ -996,7 +996,8 @@ SioulWindow {
             timeSpentForm.setSource("TimeSpent.qml", { sioul: sioul, theme: theme, anchor: anchor })
         else
             timeSpentForm.item.anchor = anchor
-        timeSpentForm.item.ask(uid, minutes)
+        const said = window.lastDoneMinutes || {}
+        timeSpentForm.item.ask(uid, minutes, said.measured === true, said.turn === true)
     }
     Loader {
         id: timeSpentForm
