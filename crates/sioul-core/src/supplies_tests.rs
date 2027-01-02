@@ -1396,7 +1396,7 @@ fn an_expiry_typed_brings_no_used_up_lot_back() {
     assert_eq!(by_lot(&root, "desk"), BTreeMap::from([("a".into(), q("4"))]));
 }
 
-/// A medicine's boxes keep their own ways: no mark of an expiry, no number of a box alone.
+/// A medicine's boxes keep their own ways: no mark of an expiry; a box counted says its own number.
 #[test]
 fn a_medicine_s_boxes_are_written_as_before() {
     let root = folder("expiry-medicine").join(crate::healthsupplies::FOLDER);
@@ -1410,7 +1410,7 @@ fn a_medicine_s_boxes_are_written_as_before() {
     count_item(&root, "desk", list.get("thyrolan").unwrap(), "a", q("20"), 200).unwrap();
     count_whole(&root, "desk", "thyrolan", q("45"), 200).unwrap();
     let counts: Vec<Move> = read_moves(&root, "desk").lines.into_iter().filter(|l| l.kind == Kind::Count).collect();
-    assert_eq!(counts.iter().map(|c| (c.at, c.item.as_str(), c.holds)).collect::<Vec<_>>(), [(200, "a", None), (200, "", None)]);
+    assert_eq!(counts.iter().map(|c| (c.at, c.item.as_str(), c.holds)).collect::<Vec<_>>(), [(200, "a", Some(q("20"))), (200, "", None)]);
 }
 
 /// A lot's count taken back leaves the number counted in another lot since, and an older Sioul

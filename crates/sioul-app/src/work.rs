@@ -2002,6 +2002,12 @@ pub(crate) fn create_task(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, 
     create(qt, shared, edit, list)
 }
 
+/// `create_task` under a UID made from what the task is for, the same on
+/// every device (`medicine_returns`).
+pub(crate) fn create_task_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str, uid: &str) -> Result<String, String> {
+    create_as(qt, shared, edit, &target_list(list)?, uid, &[], &[])
+}
+
 /// What a task Sioul makes by itself (a health errand, a paper's renewal, a
 /// letter's answer) says when no list can take it: no list is made for it
 /// (decided 27 November 2026: lists are added by hand only); it is made once one is.

@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 const FROZEN: [&str; 5] = ["health.toml", "health-state.toml", "health-doses.toml", "health-reminders.toml", "health-back.toml"];
 
 /// The new parts' sources, beside this file.
-const SOURCES: [&str; 4] = ["healthsupplies.rs", "medicine_extras.rs", "dosemeals.rs", "dose_repeats.rs"];
+const SOURCES: [&str; 5] = ["healthsupplies.rs", "medicine_extras.rs", "medicine_returns.rs", "dosemeals.rs", "dose_repeats.rs"];
 // `notify.rs` is the reminder's own code and writes through `DoseRecord`, as before: the change made there
 // (the bus asked before a try after the first) only ever removes writes.
 

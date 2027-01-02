@@ -399,6 +399,7 @@ fn a_place_is_arrived_at_and_left_once() {
     let mut me = Person::default();
     me.places.insert("h".into(), Mine { label: "home".into(), networks: vec!["Demo".into()], ..Mine::default() });
     me.places.insert("a".into(), Mine { label: "Atelier".into(), ..Mine::default() });
+    me.places.insert("b".into(), Mine { label: "Library".into(), city: "Exempleville".into(), ..Mine::default() });
     let book = Book::of(&me);
     let arrives = rule("r", "place", "you-arrive", vec![condition("place", "is", &["home"])], ("none", "tell"), vec![("level", text("now"))]);
     let leaves = rule("l", "place", "you-leave", vec![condition("place", "is-not", &["atelier"])], ("none", "tell"), vec![("level", text("now"))]);
@@ -429,6 +430,26 @@ fn a_place_is_arrived_at_and_left_once() {
     assert!(look(&mut desk, &file, "desk", "11:30").is_empty());
     file.say(Some(AWAY), time("12:00"), time("11:40"));
     assert!(look(&mut desk, &file, "desk", "11:40").is_empty(), "elsewhere is not home");
+    // A computer that wakes after a day looks before its network is back: nobody left nor arrived.
+    let (mut woken, mut one) = (File::default(), Memory::load(&dir.join("woken.json")));
+    woken.see("desk", Some("me/h"), time("12:00") - 25 * 3600);
+    look(&mut one, &woken, "desk", "12:00");
+    woken.see("desk", None, time("12:30"));
+    assert!(look(&mut one, &woken, "desk", "12:30").is_empty());
+    woken.see("desk", Some("me/h"), time("12:31"));
+    assert!(look(&mut one, &woken, "desk", "12:31").is_empty(), "the same stay");
+    // A place without a sign, only said: the word's end is no leaving.
+    let (mut said, mut two) = (File::default(), Memory::load(&dir.join("said.json")));
+    said.say(Some("me/b"), time("13:00"), time("12:00"));
+    look(&mut two, &said, "desk", "12:00");
+    said.see("desk", None, time("13:01"));
+    said.see("desk", None, time("13:20"));
+    assert!(look(&mut two, &said, "desk", "13:20").is_empty(), "said no longer, never seen gone");
+    said.say(Some("me/b"), time("15:00"), time("14:00"));
+    look(&mut two, &said, "desk", "14:00");
+    said.see("desk", Some("me/h"), time("14:30"));
+    let gone = look(&mut two, &said, "desk", "14:30");
+    assert_eq!(gone.iter().filter(|o| o.starts_with("sioul:place/me/b")).count(), 1, "seen elsewhere: left: {gone:?}");
     // Another day's arrival, heard by a device off until now.
     let engine = engine(&dir, "desk", vec![arrives.clone()], &at_zoned("2026-11-25T09:00"), true);
     file.say(Some("me/h"), at("2026-11-24T20:00"), at("2026-11-24T18:00"));
