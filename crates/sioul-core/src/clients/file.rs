@@ -1100,6 +1100,16 @@ pub fn unattach(door: &dyn Door, id: &str, file: &str, after: &str) -> Result<bo
     Ok(true)
 }
 
+/// Whether an attachment's bytes are in the file of client `id`, or of the one it was joined into.
+pub fn attachment_there(door: &dyn Door, id: &str, file: &str) -> Result<bool, Error> {
+    let id = match written_on(door, id) {
+        Err(Error::NotFound) => return Ok(false),
+        id => id?,
+    };
+    let (at, _, _) = attachment_paths(&id, checked(file)?);
+    Ok(door.list(&format!("{}/files", client_folder(&id)?))?.contains(&at))
+}
+
 /// Parts of client `id` gone at the person's word: a client joined into it
 /// that brought one is not missing it (`keep::no_longer_brought`).
 fn taken_out(door: &dyn Door, id: &str, paths: &[String]) {

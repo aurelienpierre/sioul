@@ -685,6 +685,9 @@ fn an_attachment_added_is_taken_out_by_its_undo() {
     file::move_attachment(&door, &client.id, &two, "consents", &s).unwrap();
     assert!(!file::unattach(&door, &client.id, &two, &left).unwrap(), "moved since: it stays");
     assert_eq!(file::attachment_bytes(&door, &client.id, &two).unwrap(), b"%PDF");
+    assert!(file::attachment_there(&door, &client.id, &two).unwrap());
+    assert!(!file::attachment_there(&door, &client.id, &one).unwrap(), "taken out: not « changed since »");
+    assert!(!file::attachment_there(&door, "c-0", &two).unwrap(), "its client erased");
 
     let path = record::undo_attachment_path(&client.id, &three);
     let named = record::undone_record(&path).expect("an Undo's path names an attachment");

@@ -627,9 +627,12 @@ pub(crate) fn file_download(held: &Path, name: &str, client: &str, folder: &str)
     Ok(Filed { client, file: made.id, after })
 }
 
-/// Its Undo: taken out again while it is as it was left; false: changed since, it stays (`changed_since`).
+/// Its Undo: out of the client's file, taken out now or gone meanwhile; false: changed since, it is
+/// still there whole (`changed_since`).
 pub(crate) fn unfile_download(made: &Filed) -> Result<bool, String> {
-    file::unattach(door()?.as_ref(), &made.client, &made.file, &made.after).map_err(|e| words(&e))
+    let door = door()?;
+    let out = file::unattach(door.as_ref(), &made.client, &made.file, &made.after).map_err(|e| words(&e))?;
+    Ok(out || !file::attachment_there(door.as_ref(), &made.client, &made.file).map_err(|e| words(&e))?)
 }
 
 /// Said when a file put in a client's file was changed before its Undo.

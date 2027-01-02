@@ -313,6 +313,8 @@ pub const OWN_SWITCH: &[&str] = &[
     crate::healthsupplies::REFILL_BY_RHYTHM,
     crate::healthsupplies::REFILL_BY_STOCK,
     crate::healthsupplies::RENEWAL_BY_STOCK,
+    crate::healthsupplies::EXPIRED_RETURNED,
+    crate::healthsupplies::RETURNED_COUNTED,
     crate::healthsupplies::STOCK_FOLLOWS_DOSES,
     crate::healthsupplies::REFILL_FREE,
 ];

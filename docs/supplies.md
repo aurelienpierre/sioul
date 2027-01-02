@@ -165,7 +165,7 @@ A supply of the health list has the same card (`SupplyBlock.qml`, `health: true`
 
 - **The stock in boxes and units**: "2 boxes and 12 tablets" (full boxes, then what the started ones hold; `healthsupplies::stock_words`), and under it one muted line, "42 doses · until 14 February" (below, "Doses left"). The words, their plurals and the day are made in Rust, never in QML.
 - **Per box**, **Per take** and **Medicine followed** (one of Health's medicines that has no supply yet, its own, or **None**): each saved as it is left. **Per take** shows as its hint what Sioul reckons with when it is unsaid ("1 tablet"), to be put right there. When that is a guess (`healthsupplies::per_take(…).guessed`, `per_take_asked`, `Left::per_take_asked`), the field shows "to be said" in place of the guess, and the cards' words ask for it (`supplies-per-take-ask`). While **Per box** is not said, a medicine's "Received…" and "Count again…" ask for its units, "Count tablets or capsules, not boxes", never a bare number that a box could be taken for.
-- **Each box's row**: "12 of 30 · expires on 31 March 2028 · batch AB12" (`healthsupplies::box_words`; a box that does not say its size, its units alone). Its serial number shows only in the row's details, read-only: it is never typed, never sent, never shown outside this list.
+- **Each box's row**: "12 of 30 · expires on 31 March 2028 · batch AB12", "expired on…" once that day is past (`healthsupplies::box_words`; a box that does not say its size, its units alone). Its serial number shows only in the row's details, read-only: it is never typed, never sent, never shown outside this list.
 - **Hidden**: the prices and the project among its fields, **Look it up** and **Compare prices**: nothing of a medicine is looked up nor compared ([Look it up](#look-it-up)).
 
 ### Boxes and units
@@ -188,7 +188,7 @@ From the Supplies page's **Read a code**, or from Health's **Read a box** (besid
 | A QR code that is not a GS1 code (a link, a text) | As before: offered as the supply's link or note. It never makes a medicine. |
 | A code that is no medicine's, read from Health | "This code is not a medicine box’s." in the status line. |
 
-- **The serial and the batch are kept** with the box (`item.serial`, `item.batch`), on this device and in the sealed health part: nothing reads them yet but the card and the second read of a box.
+- **The serial and the batch are kept** with the box (`item.serial`, `item.batch`), on this device and in the sealed health part: read by the card, by the second read of a box and, the batch alone, by the line of an expired box ([Expired boxes](#expired-boxes)).
 - **What only a list of names will fill, later**: no table of medicines is on the device yet. A supply's name, its unit and how many a box holds are typed by hand; a code fills the expiry, the batch and the serial alone. Everything above works with a name typed.
 - **From the Supplies page**, a medicine's code no supply holds asks "This box is:" too, while Health is on (`BoxWhich.qml`, the same dialog; `which` in `supplies::code_read_among`): it is never a new product. With Health off, it opens a new supply's card, as any product's code does.
 
@@ -266,6 +266,20 @@ Worked out when shown, never stored (`healthsupplies::left`, pure; the words by 
 - **Tested** (31 December 2026, besides the list below): `a_change_of_plan_never_rewrites_past_days`, `two_devices_with_two_schedules_do_not_rewrite_each_other`, `a_change_seen_late_takes_the_doses_before_it_out_under_the_plan_as_it_was`, `the_catch_up_never_rewrites_a_line`, `the_moment_a_plan_changed`, `a_dose_answered_after_a_change_of_plan_is_counted`, `switching_to_counted_when_taken_gives_nothing_back`, `a_mark_dropped_after_its_week_leaves_its_line`, `a_take_removed_after_it_fell_due_keeps_its_line`, `a_line_of_a_device_behind_and_a_plan_written_otherwise`, `a_dose_said_not_taken_stays_so_once_its_answer_is_dropped`, `a_supply_made_for_a_medicine_counts_what_its_amount_says`, `a_box_past_its_date_is_passed_over_and_a_new_box_owes_nothing`, `one_dose_left_is_said_in_the_singular`, `a_stock_said_empty_makes_the_errand_of_a_medicine_bought_freely`, `a_stale_last_fetched_date_does_not_silence_the_stock`, `an_older_device_s_errand_by_date_and_the_one_by_stock_are_one_visit`.
 - **Tested**: `healthsupplies_tests` (`what_a_take_uses`, `a_dose_due_takes_its_units_once_on_two_devices`, `a_dose_said_not_taken_gives_its_units_back`, `a_take_moved_in_its_day_counts_once`, `every_few_hours_follows_marks_only`, `doses_before_the_tie_move_nothing`, `a_paused_medicine_is_not_lowered`, `mode_taken_writes_only_marked_doses`, `the_preset_off_writes_nothing`, `doses_left_and_the_day_the_stock_ends`, `a_box_read_twice_is_found_by_its_serial`, `a_code_of_ean_also_finds_the_supply`, `a_second_supply_for_one_medicine_is_refused`, `ids_are_unique_across_both_lists`), `supplies_tests::a_started_box_is_received_as_what_is_left`, `barcodes::tests::a_medicine_s_box_keeps_its_serial_and_a_product_s_never`, `tst_supplyblock.qml`, `tst_healthpage.qml`.
 
+### Expired boxes
+
+Since 2 January 2027 (`sioul_core::medicine_returns`, pure; the window's side `sioul-app/src/medicine_returns.rs`). A box of the health list that still holds something goes back to a pharmacy once its printed expiry is past. Two presets of the rules, run by the health module, each on until turned off: K.5 `expired-medicines-returned` and K.6 `returned-medicines-counted` ([rules.md](rules.md#the-medicines-stock-and-errands)).
+
+- **One task**, "Take expired medicines back to a pharmacy", made the day after the expiry, with no date asked: an errand of Health (the mark, the category, the list "Errands go to": [health.md](health.md#prescriptions)), 15 minutes. Its note says that the cardboard and the leaflet go with the paper to recycle; then a checklist, a line a box: its supply's name, its batch, what it holds.
+- **Another box** adds its line to the open task. A line there is never changed, ticked or taken out. None open: another task is made. Many boxes expired already: one task with all of them, begun the day after the last of them expired.
+- **Which boxes**: every supply of the health list, followed in Health or not, since that list holds medicines alone; never one put away (archived), never the plain list's. An empty box, or one with no expiry, makes nothing.
+- **Once a box, on every device**: a `[[listed]]` table (`task`, `supply`, `item`, `line`, `at`) in the file of movements of the device that wrote the line, which every device reads. So the task deleted never comes back for its boxes. The task's UID is made from the first box it is for (`task_uid`): two devices that act before they hear each other write one task. The device that keeps Health's reminders acts, once it has heard from the others. A task listed elsewhere and not here yet is waited for a day before another is made.
+- **The task done** (K.6): each box on it, still as it was, is counted at zero, said once in the status line with Undo. A box whose line came after the completion (added by a device that had not heard of it) was not taken back: it goes on the next task. **With a box's line ticked, the boxes ticked alone are counted; with none ticked, every box still to do on the list.** A line "not needed", changed by hand or taken out leaves its box as it is, and so does a box emptied, counted again (itself, or the whole supply) or given a later expiry since it was listed.
+- **The count** is one of that box alone (`holds = 0`, its `task`, its id made from the task, the box and the completion): the other boxes and what the doses took stay as they were, and it is no count of the stock, so that no second pharmacy errand is made. Its Undo says the same line again with what the box held, so that no other device counts it anew. The task set back to open gives nothing back by itself: Undo does, or **Count again…**. A task made to repeat is never done for good: its boxes are not counted. K.6 turned on later counts the boxes of the tasks done while it was off.
+- **Nothing is written** while the health file, the list, the errands' record or any device's file of movements does not read.
+- **No notice, nothing said** when the task is made or gains a line.
+- Tests: `medicine_returns_tests`.
+
 ## Fields
 
 - **Shown first** (chosen 5 December 2026 in the person's place): the name, the EAN with its three buttons, the category, the packaging, the unit, "Low at" and what it is for. **Behind "More"**: the buying price before and with VAT, the reselling price, "Usually bought by", the supplier's reference, your own code (SKU), the link, the note, the project its tasks to resupply go to, and your own fields. These are the side card's pills and « + Détail » lines; a new supply's card asks the same, with its first count.
@@ -326,7 +340,7 @@ on = 1795431600   # when it happened, when not when it was said (a task's comple
 supply = "stamps"
 kind = "used"     # "count": there are `quantity` now; "received": so many more; "used": so many fewer
 quantity = 1      # zero or more; decimals allowed, kept to the millionth, never rounded more
-holds = 2         # a count of one item alone (`item`): how many it holds, `quantity` being the product's total
+holds = 2         # a count of one item alone (`item`): how many it holds, `quantity` being the product's total; a medicine's box: taken back to a pharmacy
 task = "…"        # the task's UID, for a use and for what a task to resupply brought
 
 [[made]]          # a task to resupply made, by its UID: never made again
@@ -422,6 +436,6 @@ In the part **Projects and money** of the sharing ([database.md](database.md)), 
 - Named sets ("gift card kit"), the buying price as a sale's cost and a resupply as an expense in the books, one task per supplier for several low supplies, fields read from a mail, a card printed from a template, shops' orders: each on its own word.
 - No product was researched for a comparison: the guide's page has no table of other programs.
 - An item's serial number (GS1 21) is kept for a medicine's box alone, in the health list, where an item is a box; any other supply's item is a lot, and its serial is not kept.
-- For medicines: the list of names kept on the device (a box read then filling its name, its unit and its size), boxes past their date to bring back to the pharmacy, and a batch recalled. A box's batch and serial are kept, and nothing reads them yet.
+- For medicines: the list of names kept on the device (a box read then filling its name, its unit and its size), and a batch recalled: a box's batch and serial are kept, and nothing looks them up.
 - A code in a PDF (an invoice) is not read: Qt PDF would have to draw the page first.
 - The tie of an item to its order's mail is a field of the item, not a tie of `links.toml`: the mail's page does not list the item.
