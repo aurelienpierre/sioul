@@ -29,6 +29,20 @@ SafeDialog {
     property var changed: ({})
     property string problem: ""
     property bool saving: false
+    // Its own health mark as the form holds it, as it is kept, and the version read that a change of
+    // it goes over; then what makes it health already, in words: its kind, or a marked field filled.
+    property bool health: false
+    property bool healthKept: false
+    property string read: ""
+    readonly property string healthBy: {
+        if (dialog.row === null)
+            return ""
+        if ((dialog.row.health_by || "") !== "")
+            return dialog.row.health_by
+        const filled = value => value !== null && value !== undefined && (Array.isArray(value) ? value.length > 0 : String(value).trim() !== "")
+        const by = dialog.row.fields.find(f => (f.health_by || "") !== "" && filled(Object.prototype.hasOwnProperty.call(dialog.changed, f.id) ? dialog.changed[f.id] : f.value))
+        return by !== undefined ? by.health_by : ""
+    }
     readonly property bool readOnly: dialog.row !== null && dialog.row.read_only === true
 
     readonly property Asked rowAsk: Asked {
@@ -47,6 +61,9 @@ SafeDialog {
             dialog.time = got.time
             dayField.date = got.day
             timeField.text = got.time
+            dialog.health = got.health === true
+            dialog.healthKept = dialog.health
+            dialog.read = got.read || ""
             dialog.row = got
             Qt.callLater(dialog.focusFirst)
         }
@@ -92,6 +109,9 @@ SafeDialog {
         // Sent together, and only when one changed: written again, an hour of another time zone would move its day.
         if (dialog.asked.id === "" || day !== dialog.day || time !== dialog.time)
             Object.assign(asked, { day: day, time: time })
+        const health = dialog.health
+        if (dialog.healthBy === "" && health !== dialog.healthKept)
+            Object.assign(asked, { health: health, generation: dialog.read })
         dialog.page.act("row", asked, answer => {
             dialog.saving = false
             if (answer.problem === "") {
@@ -100,6 +120,10 @@ SafeDialog {
             }
             dialog.problem = answer.problem
             // Written, and something after it failed: Save again goes to that record, never to a second one.
+            if ((answer.id || "") !== "") {
+                dialog.healthKept = health
+                dialog.read = ""
+            }
             if (dialog.asked.id === "" && (answer.id || "") !== "") {
                 dialog.asked = Object.assign({}, dialog.asked, { id: answer.id })
                 dialog.day = day
@@ -166,6 +190,17 @@ SafeDialog {
                 Item {
                     Layout.fillWidth: true
                 }
+            }
+            HealthMark {
+                objectName: "clientRowHealth"
+                visible: dialog.row !== null && (!dialog.readOnly || on || by !== "")
+                enabled: !dialog.readOnly
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                on: dialog.health
+                by: dialog.healthBy
+                onMarked: on => dialog.health = on
             }
             KeptRows {
                 id: fieldRows

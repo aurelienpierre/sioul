@@ -8861,6 +8861,8 @@ SioulWindow {
                 || cardHost.healthShown
                 // The chain of ties showing an errand, its appointment or a prescription's date.
                 || (window.page === 16 && window.chainPage !== null && window.chainPage.health)
+                // Something of a client's file in sight (ClientsPage.qml).
+                || (window.clientsPage !== null && window.clientsPage.fileShown)
     }
     Loader {
         id: interruption

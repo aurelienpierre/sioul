@@ -30,6 +30,9 @@ SafeDialog {
     // The file's folders: those of its page, which may come after the note (opened from the search).
     readonly property var folders: (dialog.page.file && dialog.page.file.id === dialog.asked.client && dialog.page.file.folders || dialog.asked.folders || []).filter(f => f.id !== "")
     readonly property var folderIds: [""].concat(dialog.folders.map(f => f.id))
+    // Its own health mark, as the form holds it; its folder's, in words, which it can't take off ("" none).
+    property bool health: false
+    readonly property string healthBy: (dialog.folders.find(f => f.id === dialog.folder) || {}).health_by || ""
 
     readonly property Asked noteAsk: Asked {
         sioul: dialog.sioul
@@ -49,6 +52,7 @@ SafeDialog {
         titleField.text = note.title
         textField.show(note.text)
         dialog.folder = note.folder || ""
+        dialog.health = note.health === true
         dialog.chosen = note.id === ""
         dialog.place()
         Qt.callLater(() => (note.title === "" ? titleField : textField).forceActiveFocus())
@@ -83,6 +87,8 @@ SafeDialog {
         const asked = { client: dialog.asked.client, id: dialog.asked.id, title: titleField.text.trim(), text: textField.written(), generation: dialog.note.generation }
         if (dialog.chosen)
             asked.folder = dialog.folder
+        if (dialog.healthBy === "" && dialog.health !== (dialog.note.health === true))
+            asked.health = dialog.health
         dialog.page.act("note", asked, answer => {
             dialog.saving = false
             if (answer.problem !== "")
@@ -138,6 +144,15 @@ SafeDialog {
                     dialog.folder = dialog.folderIds[index] || ""
                     dialog.chosen = true
                 }
+            }
+            HealthMark {
+                objectName: "clientNoteHealth"
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                on: dialog.health
+                by: dialog.healthBy
+                onMarked: on => dialog.health = on
             }
             MarkdownField {
                 id: textField

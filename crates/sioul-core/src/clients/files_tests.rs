@@ -555,3 +555,136 @@ fn an_attachment_added_is_taken_out_by_its_undo() {
     assert!(record::put_back(&door, &named, None, Some(&left)).unwrap());
     assert!(door.paths().iter().all(|p| !p.contains(&three)));
 }
+
+/// A folder, a kind and a field marked: `consents` with `signed` in it, `care`, the kind `visit`
+/// with its field `skin`; each mark on its own.
+fn marked(what: &str) -> Settings {
+    let health = |name: &str| if what == name { "health = true\n" } else { "" };
+    let text = format!(
+        "folders_version = 1\nkinds_version = 1\n[folder.consents]\nname = \"Consents\"\n{}[folder.signed]\nname = \"Signed\"\nparent = \"consents\"\n[kind.visit]\nname = \"Visit\"\n{}[kind.visit.field.skin]\nname = \"Skin\"\ntype = \"line\"\n{}[kind.visit.field.what]\nname = \"What\"\ntype = \"line\"\n",
+        health("folder"),
+        health("kind"),
+        health("field"),
+    );
+    Settings::of(&toml::from_str(&text).unwrap())
+}
+
+/// A health mark set on a note, a record and an attachment goes over the version read: one
+/// changed since is refused, the mark and the change both as they were; set or taken off, the
+/// client's file holds health, or no longer, at once.
+#[test]
+fn a_health_mark_goes_over_what_was_read_and_counts_at_once() {
+    use super::address::Address;
+    let door = Memory::new();
+    let s = marked("");
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    let note = file::write_note(&door, &client, &file::Note { text: "Calm.\n".into(), ..Default::default() }, &s).unwrap();
+    let row = file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("what", "Hedge".into())]), &s).unwrap();
+    let pdf = file::attach(&door, &client, "Plan.pdf", "", "", "application/pdf", b"%PDF", &s).unwrap();
+    let read = |what: &Address| match what {
+        Address::Note { note, .. } => file::note(&door, &client, note).unwrap().map(|n| (n.health, n.generation)).unwrap(),
+        Address::Row { row, .. } => file::row(&door, &client, "visit", row).unwrap().map(|r| (r.health, r.generation)).unwrap(),
+        _ => file::attachments(&door, &client).unwrap().items.first().map(|a| (a.health, a.generation)).unwrap(),
+    };
+    let change = |what: &Address| match what {
+        Address::Note { .. } => file::write_note(&door, &client, &file::Note { text: "Changed.\n".into(), generation: 0, ..file::note(&door, &client, &note.id).unwrap().unwrap() }, &s).map(|_| ()),
+        Address::Row { .. } => file::change_row(&door, &client, "visit", &row.id, &RowChange { fields: vec![("what".into(), Some("Path".into()))], ..Default::default() }, &s).map(|_| ()),
+        _ => file::change_attachment(&door, &client, &pdf.id, &|a| a.name = "Plan 2.pdf".into()).map(|_| ()),
+    };
+    for what in [Address::Note { client: client.clone(), note: note.id.clone() }, Address::Row { client: client.clone(), kind: "visit".into(), row: row.id.clone() }, Address::File { client: client.clone(), file: pdf.id.clone() }] {
+        assert!(!file::holds_health(&door, &client, &s).unwrap());
+        let (_, before) = read(&what);
+        change(&what).unwrap();
+        assert_eq!(file::set_health(&door, &what, true, before, &s), Err(super::Error::Changed), "{what:?}");
+        let (health, now) = read(&what);
+        assert!(!health);
+        file::set_health(&door, &what, true, now, &s).unwrap();
+        assert!(read(&what).0 && file::holds_health(&door, &client, &s).unwrap(), "{what:?}");
+        assert_eq!(file::set_health(&door, &what, false, now, &s), Err(super::Error::Changed), "taken off over the marked one alone");
+        file::set_health(&door, &what, false, read(&what).1, &s).unwrap();
+        assert!(!read(&what).0);
+    }
+    assert_eq!(file::note(&door, &client, &note.id).unwrap().unwrap().text, "Changed.\n");
+    // A new record marked as it is made, in one write.
+    let new = file::add_row_marked(&door, &client, "visit", "2026-11-04", fields(&[("what", "Gate".into())]), true, &s).unwrap();
+    assert!(new.health && file::row(&door, &client, "visit", &new.id).unwrap().unwrap().health && !s.kind["visit"].health);
+}
+
+/// What a folder, a kind or a field marked makes health: what is in it, or in a folder in it,
+/// every record of the kind, a record where the field holds something; a client's own folder as
+/// the template's; nothing else, and no longer once the mark is off.
+#[test]
+fn a_mark_of_the_template_reaches_what_uses_it() {
+    let door = Memory::new();
+    let plain = marked("");
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    let holds = |s: &Settings| file::holds_health(&door, &client, s).unwrap();
+    let row = file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("what", "Hedge".into())]), &plain).unwrap();
+    let note = file::write_note(&door, &client, &file::Note { text: "x".into(), ..Default::default() }, &plain).unwrap();
+    assert_eq!(["folder", "kind", "field"].map(|what| holds(&marked(what))), [false, true, false], "a record of the kind alone");
+    file::change_row(&door, &client, "visit", &row.id, &RowChange { fields: vec![("skin".into(), Some("Dry".into()))], ..Default::default() }, &plain).unwrap();
+    assert!(holds(&marked("field")) && !holds(&plain));
+    file::change_row(&door, &client, "visit", &row.id, &RowChange { fields: vec![("skin".into(), None)], ..Default::default() }, &plain).unwrap();
+    assert!(!holds(&marked("field")), "emptied");
+    for folder in ["consents", "signed"] {
+        let now = file::note(&door, &client, &note.id).unwrap().unwrap();
+        file::write_note(&door, &client, &file::Note { folder: folder.into(), ..now }, &plain).unwrap();
+        assert!(holds(&marked("folder")) && !holds(&plain), "{folder}");
+    }
+    assert!(file::attach(&door, &client, "Plan.pdf", "signed", "", "application/pdf", b"%PDF", &marked("folder")).unwrap().health, "one attached in a folder of a marked one");
+    // A folder of this client's alone.
+    let other = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap().id;
+    file::write_note(&door, &other, &file::Note { folder: "x-rays".into(), text: "x".into(), ..Default::default() }, &plain).unwrap();
+    let own = |health: bool| record::change(&door, &other, &record::Change { own_folders: vec![("x-rays".into(), Some(template::FolderDef { name: "X-rays".into(), health, ..Default::default() }))], ..Default::default() }).unwrap();
+    own(false);
+    assert!(!file::holds_health(&door, &other, &plain).unwrap());
+    own(true);
+    assert!(file::holds_health(&door, &other, &plain).unwrap());
+}
+
+/// A note, a record or an attachment marked on one device while another changed it: the two
+/// versions stand side by side; while they do the mark counts, and whichever is chosen it stays,
+/// until the person takes it off. Each choice is undone to the letter.
+#[test]
+fn a_mark_made_on_one_of_two_devices_stays() {
+    use super::copies::{self, Choice};
+    let s = marked("");
+    for (copy_marked, choice) in [(true, Choice::Leave), (true, Choice::Use), (false, Choice::Use), (false, Choice::Leave), (false, Choice::Both)] {
+        for part in ["note", "row", "file"] {
+            if choice == Choice::Both && part != "note" {
+                continue;
+            }
+            let door = Memory::new();
+            let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+            let path = match part {
+                "note" => file::note_path(&client, &file::write_note(&door, &client, &file::Note { title: "Visit".into(), text: "Calm.\n".into(), ..Default::default() }, &s).unwrap().id),
+                "row" => file::row_path(&client, "visit", &file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("what", "Calm.".into())]), &s).unwrap().id),
+                _ => file::attachment_paths(&client, &file::attach(&door, &client, "Calm.", "", "", "application/pdf", b"%PDF", &s).unwrap().id).1,
+            };
+            let plain = file::part_text(&door, &path).unwrap().unwrap();
+            let marked = match part {
+                "note" => plain.replace("made:", "health: true\nmade:"),
+                "row" => plain.replace("schema =", "health = true\nschema ="),
+                _ => plain.replace("health = false", "health = true"),
+            };
+            assert_ne!(plain, marked);
+            let (ours, theirs) = if copy_marked { (plain.replace("Calm.", "Tense."), marked) } else { (marked, plain.replace("Calm.", "Tense.")) };
+            door.write(&path, ours.as_bytes(), Expect::Any).unwrap();
+            let (stem, extension) = path.rsplit_once('.').unwrap();
+            let copy = format!("{stem} (conflict 2026-11-05 16.05).{extension}");
+            door.write_copy(&copy, theirs.as_bytes()).unwrap();
+            let case = format!("{part} {copy_marked} {choice:?}");
+            assert!(file::holds_health(&door, &client, &s).unwrap(), "{case}: while both stand");
+            let done = copies::settle(&door, &copy, choice).unwrap();
+            assert!(file::holds_health(&door, &client, &s).unwrap(), "{case}");
+            if choice == Choice::Both {
+                assert!(file::notes(&door, &client).unwrap().items.iter().all(|n| n.health), "{case}");
+            } else {
+                let now = file::part_text(&door, &path).unwrap().unwrap();
+                assert!(now.contains("health") && !now.contains("health = false") && now.contains(if (choice == Choice::Use) == copy_marked { "Calm." } else { "Tense." }), "{case}: {now}");
+            }
+            assert!(copies::unsettle(&door, &done).unwrap(), "{case}");
+            assert_eq!((file::part_text(&door, &path).unwrap().unwrap(), door.read_copy(&copy).unwrap()), (ours, Some(theirs.into_bytes())), "{case}");
+        }
+    }
+}

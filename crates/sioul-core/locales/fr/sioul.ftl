@@ -15299,6 +15299,17 @@ clients-set-theirs = Ces personnes sont vos clients
 clients-set-not-mine = Ce ne sont pas mes clients
 clients-not-a-client = Pas un client
 clients-lock-screen = Sioul : à propos d’un client
+clients-health = Santé
+clients-health-by-folder = Santé, par son dossier
+clients-health-by-kind = Santé, comme toute fiche « { $kind } »
+clients-health-by-field = Santé, par « { $field } »
+clients-health-mark = Marquer comme santé
+clients-health-unmark = Retirer la marque de santé
+clients-said-health = Marqué comme santé.
+clients-said-health-off = Marque de santé retirée.
+clients-health-profession = Exercez-vous une profession de santé ?
+clients-agreed-note = Noter le jour de son accord
+clients-proposed = Des protections à activer si vous le souhaitez
 clients-propose-keep-tied = Garder des agents d’IA ce qui est lié à un client : ses fiches de contact, rendez-vous, messages, tâches et factures sont laissés hors de ce que les agents reçoivent.
 clients-propose-stay-here = Les dossiers des clients restent sur cet appareil : ils ne vont plus vers vos autres appareils, et une facture pour l’un de ces clients ne peut alors être faite qu’ici.
 clients-propose-keeping = Durées de conservation et archivage automatique : Sioul archive un client de lui-même quand la durée choisie est passée depuis le dernier contact, et n’efface jamais rien de lui-même.
@@ -15507,8 +15518,9 @@ set-clients-kept-years = { $count ->
     [one] Un an après le dernier contact
    *[other] { $count } ans après le dernier contact
 }
-set-clients-health = Vous exercez une profession de santé tenue au secret
-set-clients-health-help = Activé, Sioul refuse d’effacer le dossier d’un client avant la fin de ce temps.
+set-clients-health = Exercez-vous une profession de santé tenue au secret ?
+set-clients-health-help = Oui : Sioul refuse d’effacer le dossier d’un client avant la fin de sa durée de conservation. Non : la page d’un client propose de noter le jour de son accord.
+set-clients-health-none = Sans réponse
 clients-kept-over = { $n ->
     [one] Un client archivé a dépassé les { $years } ans pendant lesquels vous gardez un dossier. L’effacer dépend de vous.
    *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.

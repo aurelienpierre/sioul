@@ -14810,6 +14810,17 @@ clients-set-theirs = These people are your clients
 clients-set-not-mine = They are not my clients
 clients-not-a-client = Not a client
 clients-lock-screen = Sioul: about a client
+clients-health = Health
+clients-health-by-folder = Health, by its folder
+clients-health-by-kind = Health, as every “{ $kind }”
+clients-health-by-field = Health, by “{ $field }”
+clients-health-mark = Mark as health
+clients-health-unmark = Take off the health mark
+clients-said-health = Marked as health.
+clients-said-health-off = Health mark taken off.
+clients-health-profession = Is yours a health profession?
+clients-agreed-note = Note the day they agreed
+clients-proposed = Protections you can turn on
 clients-propose-keep-tied = Keep from AI agents what is tied to a client: their cards, appointments, messages, tasks and invoices are left out of what agents get.
 clients-propose-stay-here = Clients' files stay on this device: they no longer travel to your other devices, so an invoice for one of these clients can be made only here.
 clients-propose-keeping = Keeping times and archiving by itself: Sioul archives a client by itself once the time you set has passed since the last contact, and never erases anything by itself.
@@ -15018,8 +15029,9 @@ set-clients-kept-years = { $count ->
     [one] A year after the last contact
    *[other] { $count } years after the last contact
 }
-set-clients-health = Yours is a health profession bound by secrecy
-set-clients-health-help = On, Sioul refuses to erase a client's file before that time is over.
+set-clients-health = Is yours a health profession bound by secrecy where you work?
+set-clients-health-help = Yes: Sioul refuses to erase a client's file before its keeping time is over. No: a client's page offers to note the day they agreed.
+set-clients-health-none = Not answered
 clients-kept-over = { $n ->
     [one] An archived client is past the { $years } years you keep a file. Erasing it is up to you.
    *[other] { $n } archived clients are past the { $years } years you keep a file. Erasing them is up to you.

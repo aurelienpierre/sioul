@@ -21,9 +21,12 @@ pub struct Protect {
     /// "Keep from AI agents what is tied to a client" (off).
     pub keep_tied: bool,
     /// "Is yours a health profession bound by secrecy where you work?":
-    /// "yes", "no", or "" while not asked (asked once, when a health mark is
-    /// first used).
+    /// "yes", "no", or "" while not answered (asked where the other settings
+    /// of the clients are, once a health mark exists or a keeping time is set).
     pub health_profession: String,
+    /// A note, a record or an attachment was marked health by the person at
+    /// least once: the question above has its place from then on.
+    pub health_marked: bool,
     /// "Archive by itself" at the end of `active_years` (off).
     pub archive_by_itself: bool,
     /// Years after the last contact a client stays in the lists; 0 not set.
@@ -34,7 +37,7 @@ pub struct Protect {
 
 impl Default for Protect {
     fn default() -> Protect {
-        Protect { agents_files: false, rules_files: true, keep_tied: false, health_profession: String::new(), archive_by_itself: false, active_years: 0, kept_years: 0 }
+        Protect { agents_files: false, rules_files: true, keep_tied: false, health_profession: String::new(), health_marked: false, archive_by_itself: false, active_years: 0, kept_years: 0 }
     }
 }
 
@@ -61,11 +64,25 @@ impl Protect {
             rules_files: flag("rules_files", d.rules_files, false),
             keep_tied: flag("keep_tied", d.keep_tied, true),
             health_profession: t.get("health_profession").and_then(toml::Value::as_str).unwrap_or("").to_string(),
+            health_marked: flag("health_marked", d.health_marked, true),
             archive_by_itself: flag("archive_by_itself", d.archive_by_itself, false),
             active_years: years("active_years"),
             kept_years: years("kept_years"),
         }
     }
+}
+
+/// Noted before the first note, record or attachment is marked health, once
+/// (`Protect::health_marked`).
+pub fn health_first_used(config_path: &std::path::Path, protect: &Protect) -> Result<(), String> {
+    if protect.health_marked { Ok(()) } else { crate::config::set_toml_literal(config_path, "clients.protect.health_marked", "true") }
+}
+
+/// Whether the question of the health profession has something to change: a
+/// keeping time set, a health mark made, or an answer to come back on.
+pub fn asks_health_profession(settings: &super::template::Settings) -> bool {
+    let p = &settings.protect;
+    p.kept_years > 0 || p.health_marked || !p.health_profession.is_empty() || settings.folder.values().any(|f| f.health) || settings.kind.values().any(|k| k.health || k.field.values().any(|f| f.health))
 }
 
 use super::record::Client;

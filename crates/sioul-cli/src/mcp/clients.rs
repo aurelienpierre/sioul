@@ -374,7 +374,7 @@ pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args) -> Resul
         return Err(format!("“action” is one of {}.", TEMPLATE_ACTIONS.join(", ")));
     }
     if args.has("health") {
-        return Err("A health mark is read only to agents: what it marks is kept from agents with it, and agents never change their own access. The person sets it in Settings ▸ Clients.".into());
+        return Err("A health mark is read only to agents: what it marks is kept from agents with it, and agents never change their own access. The person sets it on the Clients page.".into());
     }
     let text = |name: &str| args.text(name).map(Option::unwrap_or_default);
     let needed = |name: &str| args.needed(name);

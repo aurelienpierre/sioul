@@ -67,6 +67,59 @@ pub fn shown_on_a_page(in_the_folder: &str) -> bool {
     original(&format!("{}/{in_the_folder}", record::ROOT)).is_some_and(|(main, _)| part_of(&main).is_some())
 }
 
+/// Whether a part's text says it is health by its own mark; None when it
+/// does not read, or the part has no such mark.
+fn own_mark(part: &Part, text: &str) -> Option<bool> {
+    match part {
+        Part::Note(note) => Some(file::read_note(note, text, 0).health),
+        Part::Row(kind, row) => file::parse_row("", kind, row, text, 0).ok().map(|r| r.health),
+        Part::Attachment(_) => toml::from_str::<file::Attachment>(text).ok().map(|a| a.health),
+        Part::Description | Part::Record => None,
+    }
+}
+
+/// A part's text with its health mark set; None when it has it already, or does not read.
+fn with_mark(part: &Part, text: &str) -> Option<String> {
+    if own_mark(part, text)? {
+        return None;
+    }
+    if let Part::Note(note) = part {
+        return Some(file::note_text(&file::Note { health: true, ..file::read_note(note, text, 0) }));
+    }
+    let mut doc: toml_edit::DocumentMut = text.parse().ok()?;
+    doc["health"] = toml_edit::value(true);
+    Some(doc.to_string())
+}
+
+/// Whether another version kept in a client's file is health, by its own mark
+/// or by what it is in: until the person settles it, the mark it alone may
+/// hold counts. One that does not read counts as one.
+pub(super) fn hold_health(door: &dyn Door, id: &str, settings: &super::template::Settings, own: &BTreeMap<String, super::template::FolderDef>) -> Result<bool, Error> {
+    for path in door.copies(&record::folder(id))? {
+        let Some((client, part)) = original(&path).and_then(|(main, _)| part_of(&main)) else { continue };
+        if client != id || matches!(part, Part::Record | Part::Description) {
+            continue;
+        }
+        let bytes = match door.read_copy(&path) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => continue,
+            Err(Error::Damaged(_)) => return Ok(true),
+            Err(e) => return Err(e),
+        };
+        let Ok(text) = String::from_utf8(bytes) else { return Ok(true) };
+        let by = match &part {
+            Part::Note(note) => file::folder_health(settings, own, &file::read_note(note, &text, 0).folder),
+            Part::Attachment(_) => toml::from_str::<file::Attachment>(&text).is_ok_and(|a| file::folder_health(settings, own, &a.folder)),
+            Part::Row(kind, row) => file::parse_row("", kind, row, &text, 0).is_ok_and(|r| file::row_health_by(settings.kind.get(kind), &r.fields).is_some()),
+            Part::Record | Part::Description => false,
+        };
+        if by || own_mark(&part, &text).unwrap_or(true) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// `bytes` kept beside the part at `main` as its other version, as the
 /// sharing keeps one, made at `when` (as a copy's name says it; None: now);
 /// once however often it is met. False, nothing written, for a file whose
@@ -151,10 +204,10 @@ fn when_words(base: &Base, when: &str) -> String {
     base.tr.text("clients-other-when", Some(&args))
 }
 
-fn said(base: &Base, id: &str, part: &Part, ours: Option<&str>, theirs: &str, profiles: &super::Clients) -> Other {
+fn said(base: &Base, id: &str, of: &Part, ours: Option<&str>, theirs: &str, profiles: &super::Clients) -> Other {
     let word = |key: &str| base.tr.text(key, None);
     let titled = |kind: String, title: &str| if title.trim().is_empty() { kind } else { format!("{kind} · {}", title.trim()) };
-    let (part, what, text) = match part {
+    let (part, what, text) = match of {
         Part::Description => ("description", word("clients-place-description"), theirs.trim().to_string()),
         Part::Note(note) => {
             let read = file::read_note(note, theirs, 0);
@@ -206,6 +259,9 @@ fn said(base: &Base, id: &str, part: &Part, ours: Option<&str>, theirs: &str, pr
             ("file", titled(word("clients-other-attachment"), if now.is_empty() { &other } else { &now }), if other == now { String::new() } else { other })
         }
     };
+    // Its health mark, when this version alone holds it: settled either way, the mark stays.
+    let marked = own_mark(of, theirs) == Some(true) && ours.and_then(|o| own_mark(of, o)) != Some(true);
+    let text = [text, if marked { word("clients-health") } else { String::new() }].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n");
     let text = if text.is_empty() { word("clients-other-small") } else { text };
     Other { part: part.to_string(), what, text, ..Other::default() }
 }
@@ -248,7 +304,9 @@ pub struct Settled {
 }
 
 /// Another version settled: what is written is written before the copy goes,
-/// so that a stop between the two loses neither.
+/// so that a stop between the two loses neither. A health mark one of the two
+/// holds stays, whichever is chosen: marked on one device and not on the
+/// other, it is taken off by the person alone, never by a choice of words.
 pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Error> {
     let (main, _) = original(copy).ok_or(Error::Refused("path"))?;
     let (id, part) = part_of(&main).ok_or(Error::Refused("path"))?;
@@ -256,7 +314,20 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
     let held = door.read_copy(copy)?.ok_or(Error::NotFound)?;
     let text = String::from_utf8(held.clone()).map_err(|_| Error::Damaged(copy.to_string()))?;
     let wrote = match choice {
-        Choice::Leave => None,
+        Choice::Leave => {
+            // One that does not open is left as it is.
+            let now = match door.read_text(&main) {
+                Err(Error::Damaged(_)) => None,
+                now => now?,
+            };
+            match now.filter(|_| own_mark(&part, &text) == Some(true)).and_then(|(now, generation)| Some((with_mark(&part, &now)?, now, generation))) {
+                Some((marked, now, generation)) => {
+                    door.write(&main, marked.as_bytes(), Expect::Generation(generation))?;
+                    Some((main, Some(now), marked))
+                }
+                None => None,
+            }
+        }
         Choice::Use => {
             let reads = match &part {
                 Part::Record => record::parse(copy, &id, &text, 0).map(|_| ()),
@@ -268,6 +339,7 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
             let now = door.read_text(&main)?;
             let text = match (&part, &now) {
                 (Part::Record, Some((now, _))) => super::merging::standing(now, &text),
+                (_, Some((now, _))) if own_mark(&part, now) == Some(true) => with_mark(&part, &text).unwrap_or(text),
                 _ => text,
             };
             door.write(&main, text.as_bytes(), now.as_ref().map_or(Expect::Absent, |(_, g)| Expect::Generation(*g)))?;
@@ -276,6 +348,9 @@ pub fn settle(door: &dyn Door, copy: &str, choice: Choice) -> Result<Settled, Er
         Choice::Both => {
             let Part::Note(_) = part else { return Err(Error::Refused("both versions are kept of a note alone")) };
             let path = file::note_path(&id, &crate::ids::new());
+            // The note of the page is marked: the one made of its other version is too.
+            let marked = door.read_text(&main).ok().flatten().is_some_and(|(now, _)| own_mark(&part, &now) == Some(true));
+            let text = Some(text.as_str()).filter(|_| marked).and_then(|t| with_mark(&part, t)).unwrap_or(text);
             door.write(&path, text.as_bytes(), Expect::Absent)?;
             Some((path, None, text))
         }

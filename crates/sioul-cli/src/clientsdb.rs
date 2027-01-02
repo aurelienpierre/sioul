@@ -84,7 +84,8 @@ fn cell(def: Option<&FieldDef>, value: &toml::Value, names: &Names) -> rusqlite:
     }
 }
 
-/// A kind's rows as a table: `id`, `when`, `health`, then each field of the
+/// A kind's rows as a table: `id`, `when`, `health` (the row's own mark, or
+/// its kind's or a filled field's), then each field of the
 /// template in its place (removed ones too, when a row holds them), then the
 /// fields a row holds that this template does not know, by their ids.
 fn table(kind: &str, def: Option<&KindDef>, rows: &[Row], taken: &mut BTreeSet<String>, names: &Names) -> Table {
@@ -105,7 +106,7 @@ fn table(kind: &str, def: Option<&KindDef>, rows: &[Row], taken: &mut BTreeSet<S
         .map(|r| {
             // What the row used (a treatment's products), by their names: "Cream × 2; Mask × 1".
             let supplies = r.supplies.iter().map(|s| used(names, &s.id, s.quantity)).collect::<Vec<_>>().join("; ");
-            let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health)), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
+            let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(def, &r.fields).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
             cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, v, names))));
             cells
         })
@@ -265,6 +266,13 @@ mod tests {
         assert_eq!(write(&door, &again, &settings, &supplies).unwrap().left_out, 1);
         let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
         assert!(csv.contains("45,Dry,"), "{csv}");
+        assert!(csv.contains("2026-11-20T10:00:00+01:00,0,"), "{csv}");
+        // Its kind, or a field it fills, marked since as health: its rows say so.
+        settings.kind.get_mut("treatment").unwrap().field.get_mut("care").unwrap().health = true;
+        std::fs::remove_dir_all(&again).unwrap();
+        write(&door, &again, &settings, &supplies).unwrap();
+        let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
+        assert!(csv.contains("2026-11-20T10:00:00+01:00,1,"), "{csv}");
         let _ = std::fs::remove_dir_all(&again);
         let _ = std::fs::remove_dir_all(&out);
     }

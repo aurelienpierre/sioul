@@ -1636,7 +1636,7 @@ fn an_agent_changes_every_setting_but_the_person_s_own_switches() {
     let listed = call(&mut server, "edit_config", json!({ "action": "list", "section": "mcp" }));
     let keys = listed["structuredContent"]["keys"].as_array().unwrap();
     assert!(keys.iter().any(|k| k["key"] == "mcp.outside_projects") && keys.iter().all(|k| k["access"].as_str().unwrap().starts_with("read only")), "{listed}");
-    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true))] {
+    for (key, value) in [("mcp.outside_projects", json!(false)), ("mcp.spam", json!(false)), ("mcp.work_accounts", json!(true)), ("clients.protect.keep_tied", json!(false)), ("clients.protect.agents_files", json!(true)), ("clients.folder.consents.health", json!(false)), ("clients.folder.consents", Value::Null), ("clients.kind.visit.field", json!({ "skin": { "health": false } }))] {
         let refused = call(&mut server, "edit_config", json!({ "action": "set", "key": key, "value": value }));
         assert_eq!(refused["isError"], true, "{refused}");
         assert!(text(&refused).contains("own switches for agents") && text(&refused).contains("Nothing was changed"), "{key}: {}", text(&refused));

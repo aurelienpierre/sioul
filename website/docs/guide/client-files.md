@@ -33,7 +33,7 @@ description: Clients in Sioul - the people you work for, under the word you call
 - **Write the session**, when they have an appointment today and you keep records of sessions: the day and the hour are filled in, and the record is tied to the appointment and to its projects. One you save with nothing in it is not kept.
 - **Bill this client** opens a draft invoice for them.
 - **Tied to this client**: their invoices, projects and appointments, each one press away.
-- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
+- **Their file**: one line, **Keep notes and records about this client…**, until you write something. Then their description, your records by kind with the newest first, and your notes and attachments by folder. An attachment's **⋮** saves it elsewhere, moves it to another of your folders, marks it as health or removes it. A file a site offers can be added here as it arrives ([Sites](sites.md#downloads)).
 - **History**: what happened, on one line of time.
 
 When another device changed the same thing while you were writing, Sioul says so and keeps what you typed on the screen.
@@ -79,6 +79,16 @@ The arrow at the end of a field's row opens its settings:
 A kind of record moves the same way, under **Its settings and fields**. When several are offered on an appointment, you choose there **the one “Write the session” opens**.
 
 Rename anything at any time. Removing a field, a kind or a folder hides it from what comes next: what your files hold in it is kept, and **Bring back** shows it again.
+
+## Health {#health}
+
+Mark what is about someone's health, and Sioul keeps the invoices you issue to that client from AI agents until you let them into your clients' files, and their name out of the name of the printed copy. In **Folders and records…**, mark a folder, a kind of record or a field: the arrow at the end of its row, or **Its settings and fields** for a kind. In a client's file, mark one note or one record by **Health** in its form, and one attachment by its **⋮**.
+
+What is marked says **Health** on its line. What is in a marked folder, a record of a marked kind and a record that fills a marked field are health too: Sioul says which makes it so, and you take the mark off there. An invoice you already issued stays as it was.
+
+Once something is marked, **⚙** asks whether yours is a health profession bound by secrecy. If you answer no, the page of a client whose file holds a mark offers to note the day they agreed, on their card.
+
+**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times).
 
 ## Not there yet {#not-there-yet}
 

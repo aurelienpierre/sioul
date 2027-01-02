@@ -21,7 +21,7 @@
 //! has no file (`has_file`).
 
 use super::door::{Door, Expect, folder_of, name_of};
-use super::template::{FieldDef, FieldType, KindDef, Settings};
+use super::template::{FieldDef, FieldType, FolderDef, KindDef, Settings};
 use super::{Error, Read};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -670,6 +670,11 @@ pub fn rows_everywhere(door: &dyn Door, kind: &str) -> Result<Read<Vec<(String, 
 /// A row with no field filled is not kept (`Error::Empty`). A kind the
 /// template does not hold, or holds archived, is refused.
 pub fn add_row(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeMap<String, toml::Value>, settings: &Settings) -> Result<Row, Error> {
+    add_row_marked(door, id, kind, when, fields, false, settings)
+}
+
+/// `add_row`, marked health by the person too (`health`), in the one write.
+pub fn add_row_marked(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeMap<String, toml::Value>, health: bool, settings: &Settings) -> Result<Row, Error> {
     let at = written_on(door, id)?;
     let id = at.as_str();
     let def = settings.kind.get(checked(kind)?).filter(|k| k.archived == 0).ok_or(Error::NotFound)?;
@@ -677,7 +682,7 @@ pub fn add_row(door: &dyn Door, id: &str, kind: &str, when: &str, fields: BTreeM
     if fields.is_empty() {
         return Err(Error::Empty);
     }
-    let health = def.health || fields.keys().any(|f| def.field.get(f).is_some_and(|d| d.health));
+    let health = health || row_health_by(Some(def), &fields).is_some();
     let file = RowFile { id: crate::ids::new(), kind: kind.to_string(), schema: settings.kinds_version, when: when.trim().to_string(), health, supplies: Vec::new(), fields };
     let text = toml::to_string(&file).map_err(|_| Error::Refused("row"))?;
     let generation = door.write(&row_path(id, kind, &file.id), text.as_bytes(), Expect::Absent)?;
@@ -703,6 +708,20 @@ pub struct RowChange {
     pub when: Option<String>,
     pub health: Option<bool>,
     pub supplies: Option<Vec<SupplyUse>>,
+    /// The generation the form read: a row changed since is `Error::Changed`,
+    /// nothing written. None: over whatever is there.
+    pub read: Option<u64>,
+}
+
+/// The bytes at `path` while they are still of `generation`, for a change that
+/// goes over the version read alone; None when none is asked.
+fn as_read(door: &dyn Door, path: &str, generation: Option<u64>) -> Result<Option<Vec<u8>>, Error> {
+    let Some(generation) = generation else { return Ok(None) };
+    match door.read(path)? {
+        Some(now) if now.generation == generation => Ok(Some(now.bytes)),
+        Some(_) => Err(Error::Changed),
+        None => Err(Error::NotFound),
+    }
 }
 
 /// A row changed field by field: every key it does not change stays as
@@ -713,9 +732,13 @@ pub fn change_row(door: &dyn Door, id: &str, kind: &str, row_id: &str, change: &
     let path = row_path(id, checked(kind)?, checked(row_id)?);
     let mut found = false;
     let mut refused = false;
+    let read = as_read(door, &path, change.read)?;
     door.update(&path, &mut |now| {
         let Some(now) = now else { return Ok(None) };
         found = true;
+        if read.as_ref().is_some_and(|read| read != now) {
+            return Err(Error::Changed);
+        }
         let text = std::str::from_utf8(now).map_err(|_| Error::Damaged(path.clone()))?;
         let row = parse_row(&path, kind, row_id, text, 0)?;
         if row.read_only(settings) {
@@ -818,6 +841,9 @@ pub struct Attachment {
     /// address, for a mail's attachment): its bytes keep no earlier versions.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// The generation its description was read at; 0 on one just written.
+    #[serde(skip)]
+    pub generation: u64,
 }
 
 fn files_folder(id: &str) -> String {
@@ -839,8 +865,8 @@ pub fn attachments(door: &dyn Door, id: &str) -> Result<Read<Vec<Attachment>>, E
     for path in &all {
         let Some(file) = name_of(path).strip_suffix(".meta.toml") else { continue };
         match door.read_text(path) {
-            Ok(Some((text, _))) => match toml::from_str::<Attachment>(&text) {
-                Ok(a) => out.items.push(Attachment { id: file.to_string(), has_text: texts.contains(file), ..a }),
+            Ok(Some((text, generation))) => match toml::from_str::<Attachment>(&text) {
+                Ok(a) => out.items.push(Attachment { id: file.to_string(), has_text: texts.contains(file), generation, ..a }),
                 Err(_) => out.damaged += 1,
             },
             Ok(None) => {}
@@ -888,10 +914,11 @@ fn attach_from(door: &dyn Door, id: &str, name: &str, folder: &str, row: &str, m
         row: row.to_string(),
         media: media.to_string(),
         size: bytes.len() as u64,
-        health: settings.folder.get(folder).is_some_and(|f| f.health),
+        health: folder_health(settings, &own_folders(door, id)?, folder),
         made: jiff::Timestamp::now().to_string(),
         has_text: false,
         source: source.replace(['\n', '\r'], " ").trim().to_string(),
+        generation: 0,
     };
     door.write(&meta, toml::to_string(&attachment).map_err(|_| Error::Refused("attachment"))?.as_bytes(), Expect::Absent)?;
     file_used(door, id, settings)?;
@@ -921,11 +948,20 @@ pub fn pdf_text(door: &dyn Door, id: &str, file: &str) -> Result<Option<String>,
 
 /// An attachment's description changed (its name, folder, row or health mark).
 pub fn change_attachment(door: &dyn Door, id: &str, file: &str, change: &dyn Fn(&mut Attachment)) -> Result<Attachment, Error> {
+    change_attachment_read(door, id, file, None, change)
+}
+
+/// `change_attachment` over the description read at `generation` alone.
+fn change_attachment_read(door: &dyn Door, id: &str, file: &str, generation: Option<u64>, change: &dyn Fn(&mut Attachment)) -> Result<Attachment, Error> {
     client_folder(id)?;
     let (_, meta, _) = attachment_paths(id, checked(file)?);
     let mut out = None;
+    let read = as_read(door, &meta, generation)?;
     door.update(&meta, &mut |now| {
         let Some(now) = now else { return Ok(None) };
+        if read.as_ref().is_some_and(|read| read != now) {
+            return Err(Error::Changed);
+        }
         let text = std::str::from_utf8(now).map_err(|_| Error::Damaged(meta.clone()))?;
         let mut a: Attachment = toml::from_str(text).map_err(|_| Error::Damaged(meta.clone()))?;
         change(&mut a);
@@ -940,7 +976,7 @@ pub fn change_attachment(door: &dyn Door, id: &str, file: &str, change: &dyn Fn(
 /// An attachment put in folder `to` ("" the file's root); a folder marked as
 /// health marks what enters it, as one attached there would be.
 pub fn move_attachment(door: &dyn Door, id: &str, file: &str, to: &str, settings: &Settings) -> Result<Attachment, Error> {
-    let health = settings.folder.get(to).is_some_and(|f| f.health);
+    let health = folder_health(settings, &own_folders(door, id)?, to);
     change_attachment(door, id, file, &|a| {
         a.folder = to.to_string();
         a.health |= health;
@@ -1001,35 +1037,76 @@ pub fn move_folder_contents(door: &dyn Door, id: &str, from: &str, to: &str, set
     Ok(moved)
 }
 
-/// A health mark set on a note, a row or an attachment of a file.
-pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bool, settings: &Settings) -> Result<(), Error> {
+// ---------------------------------------------------------------- health marks
+
+/// A client's own folders, beside the template's.
+fn own_folders(door: &dyn Door, id: &str) -> Result<BTreeMap<String, FolderDef>, Error> {
+    Ok(super::record::read(door, id)?.map(|c| c.own_folders).unwrap_or_default())
+}
+
+/// Whether what is in `folder` is health by it: the folder, or the one it is
+/// in, is marked, in the template or among the client's own (`own`).
+pub fn folder_health(settings: &Settings, own: &BTreeMap<String, FolderDef>, folder: &str) -> bool {
+    let of = |id: &str| [settings.folder.get(id), own.get(id)].into_iter().flatten().collect::<Vec<_>>();
+    let mine = of(folder);
+    mine.iter().any(|f| f.health) || mine.iter().any(|f| !f.parent.is_empty() && of(&f.parent).iter().any(|up| up.health))
+}
+
+/// What makes a row health beside its own mark.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RowHealth<'a> {
+    Kind,
+    /// A marked field it holds a value of, by its definition.
+    Field(&'a FieldDef),
+}
+
+/// What of its kind makes a row holding `fields` health: the kind marked, or
+/// one of the fields filled (one removed from the template since too).
+pub fn row_health_by<'a>(kind: Option<&'a KindDef>, fields: &BTreeMap<String, toml::Value>) -> Option<RowHealth<'a>> {
+    let kind = kind?;
+    if kind.health {
+        return Some(RowHealth::Kind);
+    }
+    fields.iter().filter(|(_, v)| !blank(v)).find_map(|(id, _)| kind.field.get(id).filter(|f| f.health)).map(RowHealth::Field)
+}
+
+/// A health mark set on, or taken off, a note, a row or an attachment, over
+/// the version read (`read`, its generation): one changed since is
+/// `Error::Changed`, nothing written.
+pub fn set_health(door: &dyn Door, address: &super::address::Address, health: bool, read: u64, settings: &Settings) -> Result<(), Error> {
     use super::address::Address as A;
     match address {
         A::Note { client, note } => {
             let mut n = self::note(door, client, note)?.ok_or(Error::NotFound)?;
+            if n.generation != read {
+                return Err(Error::Changed);
+            }
             n.health = health;
             write_note(door, client, &n, settings).map(|_| ())
         }
-        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), ..Default::default() }, settings).map(|_| ()),
-        A::File { client, file } => change_attachment(door, client, file, &|a| a.health = health).map(|_| ()),
+        A::Row { client, kind, row } => change_row(door, client, kind, row, &RowChange { health: Some(health), read: Some(read), ..Default::default() }, settings).map(|_| ()),
+        A::File { client, file } => change_attachment_read(door, client, file, Some(read), &|a| a.health = health).map(|_| ()),
         _ => Err(Error::Refused("a health mark goes on a note, a row or an attachment")),
     }
 }
 
 /// Whether anything of a file holds a health mark: a note, a row, an
 /// attachment, or a part of the template its contents use (a kind, a field
-/// filled, a folder holding something).
+/// filled, a folder holding something, or the one that folder is in); the
+/// other version of one of them, kept by the sharing until the person
+/// settles it, too.
 ///
 /// **Fails closed**: a note, an attachment or a row that does not open
 /// cannot be told free of a health mark, so it counts as one (what a health
 /// mark protects is then protected: an invoice named by its number alone).
 pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bool, Error> {
+    let own = own_folders(door, id)?;
     let notes = notes(door, id)?;
-    if notes.damaged > 0 || notes.items.iter().any(|n| n.health || settings.folder.get(&n.folder).is_some_and(|f| f.health)) {
+    if notes.damaged > 0 || notes.items.iter().any(|n| n.health || folder_health(settings, &own, &n.folder)) {
         return Ok(true);
     }
     let attachments = attachments(door, id)?;
-    if attachments.damaged > 0 || attachments.items.iter().any(|a| a.health || settings.folder.get(&a.folder).is_some_and(|f| f.health)) {
+    if attachments.damaged > 0 || attachments.items.iter().any(|a| a.health || folder_health(settings, &own, &a.folder)) {
         return Ok(true);
     }
     let rows = rows(door, id)?;
@@ -1042,10 +1119,10 @@ pub fn holds_health(door: &dyn Door, id: &str, settings: &Settings) -> Result<bo
             return Ok(true);
         }
         match row(door, id, &head.kind, &head.id) {
-            Ok(Some(r)) if r.health || r.fields.keys().any(|f| kind.and_then(|k| k.field.get(f)).is_some_and(|d| d.health)) => return Ok(true),
+            Ok(Some(r)) if r.health || row_health_by(kind, &r.fields).is_some() => return Ok(true),
             Ok(_) => {}
             Err(_) => return Ok(true),
         }
     }
-    Ok(false)
+    super::copies::hold_health(door, id, settings, &own)
 }

@@ -130,6 +130,8 @@ pub struct RowLine {
     /// "Monday 2 November", with its year when it is not this one.
     pub day: String,
     pub line: String,
+    /// Its own mark, or what its kind and the fields filled say.
+    pub health: bool,
 }
 
 /// A database of the file: a kind and its rows, the newest first.
@@ -147,6 +149,7 @@ pub struct NoteLine {
     pub id: String,
     pub title: String,
     pub day: String,
+    /// Its own mark, or its folder's.
     pub health: bool,
 }
 
@@ -156,7 +159,13 @@ pub struct FileLine {
     pub name: String,
     /// "3 November · 240 KB".
     pub line: String,
+    /// Its own mark, or its folder's.
     pub health: bool,
+    /// Its own mark alone, and the words for its folder's, "" none.
+    pub marked: bool,
+    pub health_by: String,
+    /// The generation its description was read at, as a text: what a mark goes over.
+    pub read: String,
 }
 
 /// A folder of the file and what it holds; the first, id "", is the file's root.
@@ -167,6 +176,8 @@ pub struct FolderFile {
     pub parent: String,
     /// "No longer in your template", "Not in this device's template yet", "".
     pub says: String,
+    /// What it holds is health by it, or by the folder it is in, in words; "" else.
+    pub health_by: String,
     pub notes: Vec<NoteLine>,
     pub files: Vec<FileLine>,
 }
@@ -216,6 +227,10 @@ pub struct Whole {
     pub freed: String,
     /// The other versions of what two devices changed at once (`copies::every`).
     pub others: Vec<super::copies::Other>,
+    /// What a file holding a health mark still asks: "profession", the question of the clients'
+    /// settings while it has no answer; "agreed", the day the client agreed, once the answer is no
+    /// and none is noted; "" else.
+    pub asks: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -240,6 +255,8 @@ pub struct FieldView {
     /// "as written before", "Fields of a newer template", "" for a value that fits.
     pub says: String,
     pub choices: Vec<ChoiceView>,
+    /// What a record says once this field is filled ("Health, by “Skin”"), for a marked one; "" else.
+    pub health_by: String,
 }
 
 /// One row, or a new one's blank form.
@@ -254,7 +271,12 @@ pub struct RowView {
     pub day: String,
     pub time: String,
     pub day_words: String,
+    /// Its own mark.
     pub health: bool,
+    /// Its kind marks every record of it, in words; "" else.
+    pub health_by: String,
+    /// The generation it was read at, as a text; "" for one not written yet.
+    pub read: String,
     /// Written with a newer template: shown, never changed here.
     pub read_only: bool,
     pub fields: Vec<FieldView>,
@@ -683,11 +705,16 @@ fn databases(base: &Base, id: &str, files: &BTreeMap<String, String>, history: &
             if let Some(d) = day {
                 history.push(Moment { when: base.start_of(d), date: words.clone(), kind: "row".into(), title: name.clone(), detail: line.clone(), uri: row.uri(id), key: format!("{kind}/{}", row.id), coming: d > base.today });
             }
-            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line });
+            lines.push(RowLine { id: row.id.clone(), kind: kind.clone(), day: words, line, health: row.health || file::row_health_by(def, &row.fields).is_some() });
         }
         out.push(Database { id: kind, name, adds: def.is_some_and(|d| d.archived == 0), rows: lines });
     }
     Ok(out)
+}
+
+/// What a record says of its health by its kind's mark; "" for none.
+fn kind_words(base: &Base, def: Option<&KindDef>) -> String {
+    def.filter(|d| d.health).map(|d| base.say("clients-health-by-kind", "kind", d.name.clone())).unwrap_or_default()
 }
 
 /// The folders, the file's root first: the loose notes and attachments, then each folder's.
@@ -699,6 +726,7 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         id: f.id,
         name: f.name,
         parent: f.parent,
+        health_by: String::new(),
         says: match f.state {
             FolderState::NoLongerInTemplate => base.tr.text("clients-folder-no-longer", None),
             FolderState::NotInTemplateYet => base.tr.text("clients-folder-not-yet", None),
@@ -706,16 +734,23 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         },
         ..FolderFile::default()
     }));
+    for f in &mut out {
+        if file::folder_health(base.settings, &client.own_folders, &f.id) {
+            f.health_by = base.tr.text("clients-health-by-folder", None);
+        }
+    }
     for n in notes {
         let day = made(&n.made);
         let title = if n.title.trim().is_empty() { base.tr.text("clients-note-untitled", None) } else { n.title };
         let at = out.iter().position(|f| f.id == n.folder).unwrap_or(0);
-        out[at].notes.push(NoteLine { id: n.id, title, day, health: n.health });
+        let health = n.health || !out[at].health_by.is_empty();
+        out[at].notes.push(NoteLine { id: n.id, title, day, health });
     }
     for a in attachments {
         let line = [made(&a.made), crate::view::size(base.tr, usize::try_from(a.size).unwrap_or(0))].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
         let at = out.iter().position(|f| f.id == a.folder).unwrap_or(0);
-        out[at].files.push(FileLine { id: a.id, name: a.name, line, health: a.health });
+        let by = out[at].health_by.clone();
+        out[at].files.push(FileLine { id: a.id, name: a.name, line, health: a.health || !by.is_empty(), marked: a.health, health_by: by, read: a.generation.to_string() });
     }
     out
 }
@@ -767,9 +802,17 @@ pub fn whole(base: &Base, id: &str, profiles: &super::Clients, occurrences: &[Oc
     }
     let notes = part(file::notes(base.door, id), &mut damaged)?;
     let attachments = part(file::attachments(base.door, id), &mut damaged)?;
+    let by_folder = |folder: &str| file::folder_health(base.settings, &client.own_folders, folder);
+    let mut health = notes.items.iter().any(|n| n.health || by_folder(&n.folder)) || attachments.items.iter().any(|a| a.health || by_folder(&a.folder));
     damaged += notes.damaged + attachments.damaged;
     let names: BTreeMap<String, String> = attachments.items.iter().map(|a| (a.id.clone(), a.name.clone())).collect();
     out.databases = databases(base, id, &names, &mut out.history, &mut damaged)?;
+    health |= out.databases.iter().flat_map(|d| &d.rows).any(|r| r.health);
+    out.asks = match base.settings.protect.health_profession.as_str() {
+        "" if health => "profession".into(),
+        "no" if health && client.agreed.is_none() => "agreed".into(),
+        _ => String::new(),
+    };
     for n in &notes.items {
         if let (Some(d), _) = day_and_time(&n.made, base.zone) {
             out.history.push(Moment { when: base.start_of(d), date: base.day_words(d), kind: "client-note".into(), title: if n.title.trim().is_empty() { base.tr.text("clients-note-untitled", None) } else { n.title.clone() }, detail: String::new(), uri: String::new(), key: n.id.clone(), coming: false });
@@ -834,6 +877,7 @@ pub(super) fn field_views(base: &Base, row: &file::Row, def: Option<&KindDef>, f
                     _ => String::new(),
                 },
                 choices: f.choices().into_iter().filter(|(c, d)| d.archived == 0 || chosen.contains(c)).map(|(id, c)| ChoiceView { id: id.clone(), name: c.name.clone() }).collect(),
+                health_by: if f.health { base.say("clients-health-by-field", "field", f.name.clone()) } else { String::new() },
             }
         })
         .collect();
@@ -864,6 +908,8 @@ pub fn row(base: &Base, id: &str, kind: &str, row_id: &str) -> Result<RowView, E
         time,
         day_words: day.map(|d| base.day_words(d)).unwrap_or_default(),
         health: row.health,
+        health_by: kind_words(base, def),
+        read: row.generation.to_string(),
         read_only: row.read_only(base.settings),
         fields: field_views(base, &row, def, &files),
         ties: base.index.of_row(&uri).filter(|t| super::address::Address::parse(&t.other).is_none() && seen.insert(t.other.clone())).map(|t| named(base, t)).collect(),
@@ -886,7 +932,7 @@ pub fn blank_row(base: &Base, id: &str, kind: &str, start: i64) -> Result<RowVie
         day: day.to_string(),
         time: at.map(|at| at.strftime("%H:%M").to_string()).unwrap_or_default(),
         day_words: base.day_words(day),
-        health: def.health,
+        health_by: kind_words(base, Some(def)),
         fields: field_views(base, &row, Some(def), &BTreeMap::new()),
         ..RowView::default()
     })
@@ -1036,6 +1082,57 @@ mod tests {
     /// What an address names here: an appointment by its name, a client's row as it is, nothing else.
     fn describe(uri: &str) -> Related {
         Related { uri: uri.into(), kind: links::kind_of(uri), title: "Facial".into(), detail: String::new(), when: None, key: "k".into(), how: String::new(), found: uri.starts_with("sioul:event/"), program: false, rid: String::new() }
+    }
+
+    /// What is health says so on the page and in its form, by its own mark or by what it is in;
+    /// then the page asks the one question left, and nothing once it is answered.
+    #[test]
+    fn what_is_health_says_so_and_why() {
+        let door = Memory::new();
+        let tr = Translator::new("en");
+        let plain = templates();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let fields = BTreeMap::from([("services".to_string(), toml::Value::from("Facial")), ("skin".to_string(), toml::Value::from("calm"))]);
+        let row = file::add_row(&door, &marie.id, "treatment", "2026-11-03", fields, &plain).unwrap();
+        file::write_note(&door, &marie.id, &file::Note { title: "Signed".into(), folder: "consents".into(), text: "x".into(), ..Default::default() }, &plain).unwrap();
+        let pdf = file::attach(&door, &marie.id, "Plan.pdf", "", "", "application/pdf", b"%PDF", &plain).unwrap();
+        let read = |settings: &Settings, clients: &[Client]| {
+            let index = Index::build(&door, clients, &Sources::default());
+            let base = Base { door: &door, settings, clients, unread: 0, contacts: &[], events: &[], index: &index, today: "2026-11-24".parse().unwrap(), zone: &TimeZone::UTC, tr: &tr, describe: &describe };
+            let whole = whole(&base, &marie.id, &crate::clients::Clients::default(), &[]).unwrap();
+            let form = super::row(&base, &marie.id, "treatment", &row.id).unwrap();
+            let blank = blank_row(&base, &marie.id, "treatment", 0).unwrap();
+            let at = |id: &str| whole.folders.iter().find(|f| f.id == id).unwrap().clone();
+            let said = (whole.databases[0].rows[0].health, at("consents").notes[0].health, at("").files[0].health);
+            (said, whole.asks.clone(), form, blank, at("").files[0].clone(), at("consents"))
+        };
+        let clients = || record::list(&door).unwrap().items;
+        let (said, asks, form, blank, ..) = read(&plain, &clients());
+        assert_eq!((said, asks.as_str(), form.health, form.health_by.as_str(), blank.health), ((false, false, false), "", false, "", false));
+        assert!(form.fields.iter().all(|f| f.health_by.is_empty()) && !form.read.is_empty() && blank.read.is_empty());
+
+        let mut marked = plain.clone();
+        marked.folder.get_mut("consents").unwrap().health = true;
+        marked.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().health = true;
+        let (said, asks, form, _, _, folder) = read(&marked, &clients());
+        assert_eq!((said, asks.as_str(), folder.health_by.as_str()), ((true, true, false), "profession", "Health, by its folder"));
+        assert_eq!(form.fields.iter().map(|f| f.health_by.as_str()).collect::<Vec<_>>(), ["", "", "Health, by “Skin”"]);
+        marked.kind.get_mut("treatment").unwrap().health = true;
+        let (_, _, form, blank, ..) = read(&marked, &clients());
+        assert_eq!((form.health_by.as_str(), blank.health_by.as_str(), form.health), ("Health, as every “Treatment”", "Health, as every “Treatment”", false));
+
+        // Its own mark; then the question's answer, and the day they agreed.
+        let generation = file::attachments(&door, &marie.id).unwrap().items[0].generation;
+        file::set_health(&door, &Address::File { client: marie.id.clone(), file: pdf.id.clone() }, true, generation, &plain).unwrap();
+        let (said, asks, _, _, line, _) = read(&plain, &clients());
+        assert_eq!((said, asks.as_str(), line.marked, line.health_by.as_str()), ((false, false, true), "profession", true, ""));
+        let mut answered = plain.clone();
+        answered.protect.health_profession = "yes".into();
+        assert_eq!(read(&answered, &clients()).1, "");
+        answered.protect.health_profession = "no".into();
+        assert_eq!(read(&answered, &clients()).1, "agreed");
+        record::change(&door, &marie.id, &record::Change { agreed: Some(Some("2026-11-20".parse().unwrap())), ..Default::default() }).unwrap();
+        assert_eq!(read(&answered, &clients()).1, "");
     }
 
     /// A client's page: their session offered today, their databases and folders, what is tied

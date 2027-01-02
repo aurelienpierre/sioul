@@ -7,7 +7,9 @@
 // out or brought back, and a kind's own fields, each on one row: what it holds,
 // its unit, its place, its choices open under it. Taking one out hides it for
 // what comes next: nothing a file holds is lost. Each change is made at once,
-// with « Annuler ».
+// with « Annuler ». A folder, a kind and a field can be marked as health, where
+// the rest of it opens. A trade's start proposes protections, under it, each
+// left to the person (ClientProtections.qml).
 
 pragma ComponentBehavior: Bound
 
@@ -25,6 +27,8 @@ SafeDialog {
 
     property var shown: ({ folders: [], kinds: [], starts: [], types: [] })
     property string problem: ""
+    // The protections the start just written proposes, by id.
+    property var proposes: []
     readonly property bool blank: dialog.shown.folders.length === 0 && dialog.shown.kinds.length === 0
 
     readonly property Asked templatesAsk: Asked {
@@ -35,6 +39,7 @@ SafeDialog {
 
     function begin() {
         dialog.problem = ""
+        dialog.proposes = []
         dialog.templatesAsk.again()
         dialog.open()
     }
@@ -46,6 +51,8 @@ SafeDialog {
             if (answer.problem !== "") {
                 dialog.shown = JSON.parse(JSON.stringify(dialog.shown))
                 dialog.refused()
+            } else if (name === "start") {
+                dialog.proposes = answer.proposes || []
             }
             dialog.templatesAsk.again()
         })
@@ -136,6 +143,22 @@ SafeDialog {
             Accessible.checked: line.open
             onClicked: line.toggled()
         }
+    }
+    // Marked as health, or not: what it holds is then kept from AI agents with its client's invoices.
+    component HealthBox: WrapCheckBox {
+        id: healthBox
+
+        property string name: ""
+        property bool on: false
+
+        signal marked(bool on)
+
+        objectName: "templateHealth"
+        Layout.fillWidth: true
+        text: dialog.sioul.text("clients-health")
+        Accessible.name: text + ": " + healthBox.name
+        checked: healthBox.on
+        onToggled: healthBox.marked(checked)
     }
     // Its place among the others, by one at a time.
     component MoveLine: Flow {
@@ -269,6 +292,11 @@ SafeDialog {
             checked: settings.entry.shown === true
             onToggled: settings.changed("shown", { on: checked })
         }
+        HealthBox {
+            name: settings.entry.name
+            on: settings.entry.health === true
+            onMarked: on => settings.changed("health", { on: on })
+        }
         MoveLine {
             at: settings.at
             count: settings.count
@@ -387,6 +415,15 @@ SafeDialog {
                     }
                 }
             }
+            ClientProtections {
+                Layout.fillWidth: true
+                sioul: dialog.sioul
+                theme: dialog.theme
+                proposes: dialog.proposes
+                shown: dialog.shown
+                onReadAsked: dialog.templatesAsk.again(true)
+                onRefused: problem => dialog.problem = problem
+            }
             DetailHead {
                 theme: dialog.theme
                 text: dialog.sioul.text("clients-records")
@@ -410,6 +447,7 @@ SafeDialog {
 
                     NameLine {
                         name: kind.modelData.name
+                        says: kind.modelData.health === true ? dialog.sioul.text("clients-health") : ""
                         removed: kind.modelData.removed
                         onRenamed: name => dialog.evolve("kind", "rename", { id: kind.modelData.id, name: name })
                         onRemoveAsked: dialog.evolve("kind", "remove", { id: kind.modelData.id })
@@ -450,6 +488,11 @@ SafeDialog {
                                     checked: kind.modelData.default === true
                                     onClicked: if (kind.modelData.default !== true) dialog.evolve("kind", "default", { id: kind.modelData.id, on: true })
                                 }
+                                HealthBox {
+                                    name: kind.modelData.name
+                                    on: kind.modelData.health === true
+                                    onMarked: on => dialog.evolve("kind", "health", { id: kind.modelData.id, on: on })
+                                }
                                 MoveLine {
                                     at: kind.index
                                     count: dialog.shown.kinds.length
@@ -487,7 +530,7 @@ SafeDialog {
                                     NameLine {
                                         name: field.modelData.name
                                         // Open, the box under it says it.
-                                        says: field.open && !field.modelData.removed ? "" : field.modelData.type_words
+                                        says: field.open && !field.modelData.removed ? "" : [field.modelData.type_words, field.modelData.health === true ? dialog.sioul.text("clients-health") : ""].filter(t => t !== "").join("  ·  ")
                                         removed: field.modelData.removed
                                         opens: true
                                         open: field.open
@@ -552,16 +595,57 @@ SafeDialog {
                 list: dialog.shown.folders
                 keyOf: folder => folder.id
 
-                delegate: NameLine {
-                    required property int rowKey
-                    readonly property var modelData: folderRows.entry(rowKey)
+                delegate: ColumnLayout {
+                    id: folder
 
-                    objectName: "templateFolder"
-                    name: modelData.name
-                    removed: modelData.removed
-                    onRenamed: name => dialog.evolve("folder", "rename", { id: modelData.id, name: name })
-                    onRemoveAsked: dialog.evolve("folder", "remove", { id: modelData.id })
-                    onBackAsked: dialog.evolve("folder", "back", { id: modelData.id })
+                    required property int rowKey
+                    readonly property var modelData: folderRows.entry(folder.rowKey)
+                    property bool open: false
+
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    NameLine {
+                        objectName: "templateFolder"
+                        name: folder.modelData.name
+                        says: !folder.open && (folder.modelData.health === true || folder.modelData.by === true) ? dialog.sioul.text("clients-health") : ""
+                        removed: folder.modelData.removed
+                        opens: true
+                        open: folder.open
+                        onToggled: folder.open = !folder.open
+                        onRenamed: name => dialog.evolve("folder", "rename", { id: folder.modelData.id, name: name })
+                        onRemoveAsked: dialog.evolve("folder", "remove", { id: folder.modelData.id })
+                        onBackAsked: dialog.evolve("folder", "back", { id: folder.modelData.id })
+                    }
+                    Loader {
+                        active: folder.open && !folder.modelData.removed
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.leftMargin: dialog.theme.indent
+
+                        // In a folder marked already: said, and not taken off here.
+                        sourceComponent: folder.modelData.by === true ? byFolder : ownMark
+                    }
+                    Component {
+                        id: ownMark
+
+                        HealthBox {
+                            name: folder.modelData.name
+                            on: folder.modelData.health === true
+                            onMarked: on => dialog.evolve("folder", "health", { id: folder.modelData.id, on: on })
+                        }
+                    }
+                    Component {
+                        id: byFolder
+
+                        Label {
+                            objectName: "templateHealthBy"
+                            text: dialog.sioul.text("clients-health-by-folder")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: dialog.theme.muted
+                        }
+                    }
                 }
             }
             AddLine {
