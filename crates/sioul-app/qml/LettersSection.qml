@@ -143,6 +143,12 @@ ColumnLayout {
         })
     }
 
+    // « Correct… » (LetterRecordForm.qml): what a scan says, put right, on a card or a filed row.
+    function correct(letter) {
+        section.problem = ""
+        recordForm.now().edit(letter.id)
+    }
+
     spacing: 8
 
     Label {
@@ -207,6 +213,18 @@ ColumnLayout {
                         font.pixelSize: 12
                         color: section.theme.muted
                     }
+                }
+                // What it is about, as its record or its text says it.
+                CopyText {
+                    objectName: "letterSubject"
+                    visible: text !== ""
+                    sioul: section.sioul
+                    theme: section.theme
+                    copyButton: false
+                    Layout.fillWidth: true
+                    text: card.modelData.subject || ""
+                    wrapMode: Text.Wrap
+                    color: section.theme.text
                 }
                 Repeater {
                     model: card.modelData.lines
@@ -296,6 +314,13 @@ ColumnLayout {
                         text: section.sioul.text("letters-scan")
                         // Its path made an address: a "#" or "%" in a scan's name stays in it; Windows' paths too.
                         onClicked: Qt.openUrlExternally(typeof section.sioul.openableUrl === "function" ? section.sioul.openableUrl(card.modelData.file) : section.theme.fileUrl(card.modelData.file))
+                    }
+                    Button {
+                        objectName: "letterCorrect"
+                        visible: card.modelData.corrects === true
+                        flat: true
+                        text: section.sioul.text("letters-correct")
+                        onClicked: section.correct(card.modelData)
                     }
                     Button {
                         objectName: "letterTask"
@@ -388,6 +413,19 @@ ColumnLayout {
             TagsDialog {
                 sioul: section.sioul
                 theme: section.theme
+            }
+        }
+    }
+
+    Later {
+        id: recordForm
+
+        sourceComponent: Component {
+            LetterRecordForm {
+                sioul: section.sioul
+                theme: section.theme
+                onSaved: section.reload()
+                onRefused: why => section.problem = why
             }
         }
     }

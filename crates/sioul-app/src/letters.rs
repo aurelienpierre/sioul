@@ -268,14 +268,16 @@ fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[s
     let n = done.len();
     if n > 0 {
         let written = Letters::change_at(places, |letters| {
-            for mut letter in done {
+            for letter in done {
                 // Still linked and unread there (not filed or taken out meanwhile).
-                let Some(now) = letters.get(&letter.id).filter(|l| l.linked && l.source.is_empty()) else { continue };
-                // A project chosen while it was read stays.
-                if !now.project.trim().is_empty() {
-                    letter.project = now.project.clone();
+                let Some(mut now) = letters.get(&letter.id).filter(|l| l.linked && l.source.is_empty()).cloned() else { continue };
+                // Over the letter as it is now: what was said of it, or chosen, before it was read stays.
+                now.take_reading(&letter.reading);
+                (now.source, now.problem) = (letter.source, letter.problem);
+                if now.project.trim().is_empty() {
+                    now.project = letter.project;
                 }
-                letters.put(letter);
+                letters.put(now);
             }
         });
         if written.is_err() {
@@ -359,6 +361,10 @@ fn link_in(places: &Places, paths: &[PathBuf]) -> String {
 struct LetterView {
     id: String,
     sender: String,
+    /// What it is about (`letterrecord::subject_shown`); "" when nothing says it.
+    subject: String,
+    /// Whether « Correct… » is offered (`letterrecord::corrects`).
+    corrects: bool,
     kind: &'static str,
     kind_label: String,
     received: String,
@@ -603,6 +609,8 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
         let shown = LetterView {
             id: letter.id.clone(),
             sender: if r.sender.is_empty() { tr().text("letter-unknown-sender", None) } else { r.sender.clone() },
+            subject: crate::letterrecord::subject_shown(letter),
+            corrects: crate::letterrecord::corrects(letter),
             kind: r.kind.id(),
             kind_label: tr().text(&format!("letter-kind-{}", r.kind.id()), None),
             received: letter.received.map(day).unwrap_or_default(),
@@ -1121,10 +1129,17 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert_eq!((shown.letters.len(), shown.letters[0].linked, shown.letters[0].waiting, shown.letters[0].gone), (1, true, true, false), "waiting to be read");
+        // What the person said of it before it was read stays as they said it.
+        Letters::change(&root, |letters| {
+            letters.list[0].reading.reference = "MINE-1".into();
+            letters.list[0].said = vec!["reference".into(), "amount".into()];
+        })
+        .unwrap();
         assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 1);
         let read_back = Letters::load(&root).unwrap();
         let letter = &read_back.list[0];
         assert!(!letter.source.is_empty() && letter.linked && letter.problem.is_empty(), "{letter:?}");
+        assert_eq!((letter.reading.reference.as_str(), letter.reading.amount, letter.reading.kind), ("MINE-1", None, sioul_core::letters::Kind::Bill));
         assert_eq!(read_back.text(letter).lines().next(), Some("Caisse d'allocations familiales"));
         assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 0, "read once");
         // Done: it stays where it is, among the letters filed, by its year.

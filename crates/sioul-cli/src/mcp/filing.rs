@@ -169,8 +169,16 @@ macro_rules! set_over {
 /// state and its files are the moving code's.
 fn letter_over(old: &Letter, changed: &Letter, mut now: Letter) -> Letter {
     set_over!(old, changed, now: received, project, status, task, tags);
-    set_over!(old, changed, now: reading.sender, reading.kind, reading.amount, reading.dated, reading.deadline, reading.why, reading.appointment, reading.registered, reading.reference, reading.addressee);
+    set_over!(old, changed, now: reading.sender, reading.kind, reading.amount, reading.dated, reading.deadline, reading.why, reading.appointment, reading.registered, reading.reference, reading.addressee, reading.subject, reading.sender_address);
+    for field in fields_changed(old, changed) {
+        now.wrote_by_agent(field);
+    }
     now
+}
+
+/// The fields of its reading an agent changed of a letter.
+fn fields_changed<'a>(old: &'a Letter, changed: &'a Letter) -> impl Iterator<Item = letters::Field> + 'a {
+    letters::Field::ALL.into_iter().filter(|f| old.reading.value(*f) != changed.reading.value(*f))
 }
 
 /// The same for a paper.
@@ -412,6 +420,11 @@ fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
     if args.has("addressee") {
         r.addressee = args.line("addressee")?.unwrap_or_default();
     }
+    for field in [letters::Field::Subject, letters::Field::SenderAddress] {
+        if args.has(field.id()) {
+            let _ = r.put(field, &args.body(field.id())?);
+        }
+    }
     if args.has("tags") {
         letter.tags = sioul_core::looks::tags_kept(args.list("tags")?.iter().map(|t| crate::one_line(t)));
     }
@@ -445,9 +458,9 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         Ok(text) => {
             letter.reading = letters::read(&looked, &text, received);
             // The reading understands letters received: of one sent or a draft, the person's own,
-            // only its reference counts (an amount, a date asked or a sender read there would be the person's figures).
+            // only its reference and its subject count (an amount, a date asked or a sender read there would be the person's figures).
             if state != State::Received {
-                letter.reading = letters::Reading { reference: letter.reading.reference.clone(), dated: letter.reading.dated, ..letters::Reading::default() };
+                letter.reading = letters::Reading { reference: letter.reading.reference.clone(), subject: letter.reading.subject.clone(), dated: letter.reading.dated, ..letters::Reading::default() };
             }
             text
         }
@@ -458,6 +471,11 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         Err(sioul_sync::ocr::Unread::Missing(_)) => String::new(),
     };
     read_fields(args, &mut letter)?;
+    for (field, argument) in super::filed::LETTER_ARGUMENTS {
+        if let Some(field) = letters::Field::of(field).filter(|_| args.has(argument)) {
+            letter.wrote_by_agent(field);
+        }
+    }
     if !letter.reading.sender.is_empty() {
         letter.problem.clear();
     }
@@ -538,7 +556,7 @@ fn letter_said(letter: &Letter, uri: &str, how: &str) -> String {
 fn letter_json(letter: &Letter, uri: &str, tied: &[String]) -> Value {
     let r = &letter.reading;
     json!({
-        "letter": uri, "file": super::filed::letter_file(&letter.file), "state": letter.state.id(), "status": letter.status, "sender": r.sender, "kind": r.kind.id(),
+        "letter": uri, "file": super::filed::letter_file(&letter.file), "state": letter.state.id(), "status": letter.status, "sender": r.sender, "subject": r.subject, "kind": r.kind.id(),
         "date": r.dated.map(|d| d.to_string()), "deadline": r.deadline.map(|d| d.to_string()), "received": letter.received.map(|d| d.to_string()),
         "amount": r.amount.map(|a| a.cents() as f64 / 100.0), "project": letter.project, "task": if letter.task.is_empty() { Value::Null } else { json!(links::task_uri(&letter.task)) }, "tied": tied,
     })
@@ -627,6 +645,11 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let letter = Letters::try_change_at(&places, |all| {
         // Over the letter as the list says it now (another change meanwhile); the move code files it.
         let current = all.get(&id).cloned().ok_or_else(|| format!("No letter is at <{uri}> any more. Nothing was written."))?;
+        // What the person confirmed or corrected is theirs: refused before anything moves.
+        let theirs: Vec<&str> = fields_changed(&old, &changed).filter(|f| current.is_said(*f)).map(letters::Field::id).collect();
+        if !theirs.is_empty() {
+            return Err(format!("The person confirmed or corrected this letter's {}: only they change it, in the window. Nothing was written.", theirs.join(", ")));
+        }
         let mut letter = letter_over(&old, &changed, current);
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));

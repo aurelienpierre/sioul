@@ -321,12 +321,13 @@ Item {
             over(named(named(letter.contentItem, "letterAppointment"), "dateText"), "20270105", false)
             over(named(letter.contentItem, "letterTime"), "1430", false)
             letter.save()
-            compare(mock.calls, [{ deadline: "2027-01-15", appointment: "2027-01-05", time: "14:30" }])
+            const was = { deadline: "2026-11-30", appointment: "", time: "" }
+            compare(mock.calls, [{ deadline: "2027-01-15", appointment: "2027-01-05", time: "14:30", was: was }])
             // No hour: none, not the colon alone.
             mock.calls = []
             letter.edit("demo", { deadline: "2026-11-30", appointment: "", time: "" })
             letter.save()
-            compare(mock.calls, [{ deadline: "2026-11-30", appointment: "", time: "" }])
+            compare(mock.calls, [{ deadline: "2026-11-30", appointment: "", time: "", was: was }])
         }
 
         function test_a_reserve_s_date() {

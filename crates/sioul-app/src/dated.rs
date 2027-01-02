@@ -271,44 +271,48 @@ fn letter_card(shared: &Shared, letters: &Letters, letter: &Letter, kind: Kind, 
 /// A letter's dates as its own small form gives them back: its date asked
 /// and its appointment's day and time, each "" for none. Read from a scan,
 /// a date can be put right here while the letter has neither its task nor
-/// its event (decision 19); written through `Letters::change`, its other
-/// fields as the file holds them then. Returns what went wrong, else "".
+/// its event (decision 19). With `was`, the dates the form opened with:
+/// only those changed are written, and the person has then said them
+/// (`Letters::correct_at`). Returns what went wrong, else "".
 pub(crate) fn letter_dates(id: &str, edit: &str) -> String {
     let Some(root) = load_config().records_root() else { return tr().text("papers-no-store", None) };
     letter_dates_in(&root, id, edit)
 }
 
 fn letter_dates_in(root: &std::path::Path, id: &str, edit: &str) -> String {
-    #[derive(serde::Deserialize)]
-    struct Edit {
-        #[serde(default)]
+    use sioul_core::letters::{Field, Put, Reading};
+    #[derive(serde::Deserialize, Default)]
+    #[serde(default)]
+    struct Dates {
         deadline: String,
-        #[serde(default)]
         appointment: String,
-        #[serde(default)]
         time: String,
     }
-    let Ok(edit) = serde_json::from_str::<Edit>(edit) else { return tr().text("papers-gone", None) };
-    let parse = |text: &str| -> Result<Option<Date>, String> {
-        let text = text.trim();
-        if text.is_empty() { Ok(None) } else { text.parse().map(Some).map_err(|_| tr().text("dated-letter-bad-date", None)) }
-    };
-    let time = sioul_core::zone::hour_typed(&edit.time).map(|t| (t.hour(), t.minute()));
-    if !edit.time.trim().is_empty() && time.is_none() {
-        return tr().text("dated-letter-bad-time", None);
+    #[derive(serde::Deserialize)]
+    struct Edit {
+        #[serde(flatten)]
+        now: Dates,
+        #[serde(default)]
+        was: Dates,
     }
-    let (deadline, appointment) = match (parse(&edit.deadline), parse(&edit.appointment)) {
-        (Ok(d), Ok(a)) => (d, a),
+    let Ok(edit) = serde_json::from_str::<Edit>(edit) else { return tr().text("papers-gone", None) };
+    let read = |dates: &Dates| -> Result<Reading, String> {
+        let day = |text: &str| -> Result<Option<Date>, String> {
+            let text = text.trim();
+            if text.is_empty() { Ok(None) } else { text.parse().map(Some).map_err(|_| tr().text("dated-letter-bad-date", None)) }
+        };
+        let time = sioul_core::zone::hour_typed(&dates.time).map(|t| (t.hour(), t.minute()));
+        if !dates.time.trim().is_empty() && time.is_none() {
+            return Err(tr().text("dated-letter-bad-time", None));
+        }
+        Ok(Reading { deadline: day(&dates.deadline)?, appointment: day(&dates.appointment)?.map(|d| (d, time)), ..Reading::default() })
+    };
+    let (was, now) = match (read(&edit.was), read(&edit.now)) {
+        (Ok(was), Ok(now)) => (was, now),
         (Err(e), _) | (_, Err(e)) => return e,
     };
-    let result = Letters::try_change(root, |letters| {
-        let mut letter = letters.get(id).cloned().ok_or_else(|| tr().text("papers-gone", None))?;
-        letter.reading.deadline = deadline;
-        letter.reading.appointment = appointment.map(|d| (d, time));
-        letters.put(letter);
-        Ok(())
-    });
-    result.err().unwrap_or_default()
+    let puts = [Field::Deadline, Field::Appointment].map(|field| Put { field, was: was.value(field), shown: was.value(field), now: now.value(field) });
+    Letters::correct_at(&sioul_core::storage::Places::under(root), id, &puts, false).err().map(crate::letterrecord::refusal).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -316,8 +320,9 @@ mod tests {
     use super::*;
 
     /// A letter's dates put right in its own form: written through the
-    /// letters' file, its other fields kept; a date that does not read is
-    /// said, and nothing is written.
+    /// letters' file, its other fields kept, and said by the person; a date
+    /// that does not read, or that changed elsewhere since the form opened,
+    /// is said, and nothing is written.
     #[test]
     fn a_letter_s_dates_are_put_right_in_its_form() {
         sioul_core::config::stand_ins_only();
@@ -325,11 +330,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let letter = Letter { id: "caf-1".into(), file: "letters/inbox/caf.pdf".into(), status: "new".into(), reading: sioul_core::letters::Reading { sender: "CAF".into(), deadline: Some("2026-11-30".parse().unwrap()), why: "within two months".into(), ..Default::default() }, ..Default::default() };
         Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
-        assert_eq!(letter_dates_in(&root, "caf-1", r#"{"deadline": "2026-11-03", "appointment": "2026-11-05", "time": "14:30"}"#), "");
+        assert_eq!(letter_dates_in(&root, "caf-1", r#"{"deadline": "2026-11-03", "appointment": "2026-11-05", "time": "14:30", "was": {"deadline": "2026-11-30"}}"#), "");
         let read = Letters::load(&root).unwrap();
         let kept = read.get("caf-1").unwrap();
         assert_eq!((kept.reading.deadline, kept.reading.appointment), (Some("2026-11-03".parse().unwrap()), Some(("2026-11-05".parse().unwrap(), Some((14, 30))))));
         assert_eq!((kept.reading.sender.as_str(), kept.reading.why.as_str(), kept.file.as_str()), ("CAF", "within two months", "letters/inbox/caf.pdf"), "the rest as it was");
+        assert_eq!(kept.said, ["deadline", "appointment"], "the person said them");
+        // Opened with dates that are no longer the letter's: refused, its name said, nothing written.
+        let late = letter_dates_in(&root, "caf-1", r#"{"deadline": "2026-12-01", "was": {"deadline": "2026-11-30"}}"#);
+        assert!(late.contains(&tr().text("dated-letter-deadline", None)) && !late.contains(&tr().text("dated-letter-appointment", None)), "{late}");
         assert_ne!(letter_dates_in(&root, "caf-1", r#"{"deadline": "the 3rd"}"#), "", "said");
         for hour in ["20:4", "20:", "20", "25:00"] {
             let edit = serde_json::json!({ "deadline": "2026-11-03", "appointment": "2026-11-05", "time": hour }).to_string();

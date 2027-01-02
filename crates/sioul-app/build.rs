@@ -156,6 +156,7 @@ fn main() {
         "qml/CallCard.qml",
         "qml/TextCard.qml",
         "qml/LetterDatesForm.qml",
+        "qml/LetterRecordForm.qml",
         "qml/TimeDrag.qml",
         "qml/Clock.qml",
         "qml/TasksPage.qml",

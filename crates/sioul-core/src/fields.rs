@@ -511,6 +511,7 @@ const LETTER_FORM: &[FormRule] = &[
     ("amount", ReadWrite, "", "A number, in the books' currency (12.5); null for none."),
     ("appointment", ReadWrite, "", "A day, or a day and a time (2026-10-05T09:30); null for none."),
     ("addressee", ReadWrite, "", "As its address block names them; a letter addressed to someone the person keeps from agents is refused."),
+    ("sender_address", ReadWrite, "", "Lines separated by \\n."),
 ];
 
 const LETTER_FACTS: &[Fact] = &[
@@ -518,7 +519,9 @@ const LETTER_FACTS: &[Fact] = &[
     ("file", ReadOnly, "String", "The name of its scan or PDF, never its place.", "Filed by Sioul under its state, folder and year: state and folder move it.", ""),
     ("source", Internal, "String", "Its scan as it was when read: its name, size and time.", "Sioul's own mark, so that a scan is read once.", ""),
     ("received", ReadWrite, "Option<Date>", "The day it came.", "", ""),
-    ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee.", ""),
+    ("reading", Internal, "Reading", "What it says, as a whole.", "Each of its parts is a field of the record: sender, kind, amount, dated, deadline, why, appointment, registered, reference, addressee, subject, sender_address.", ""),
+    ("said", ReadOnly, "Vec<String>", "The fields the person confirmed or corrected, emptied ones included: an agent's change of one is refused.", "The person says them in the window.", ""),
+    ("by_agent", ReadOnly, "Vec<String>", "The fields an agent wrote, not confirmed by the person since.", "Noted by Sioul as an agent writes a field.", ""),
     ("project", ReadWrite, "String", "Its project, by id; \"\" for none.", "", "A project open to agents, written as `case`, the key every Sioul reads."),
     ("status", ReadWrite, "String", "new until the person is done with it, done then.", "", ""),
     ("task", ReadWrite, "String", "The task made for its date, by its address (sioul:task/<uid>); \"\" for none.", "", "A task the agent may see, tied to the letter as link ties it."),
@@ -2168,7 +2171,7 @@ mod tests {
         check("supply", serde_json::to_value(supply).unwrap());
         let never: [(&str, &[&str]); 4] = [
             ("paper", &["id", "added", "unchecked", "measure", "standing", "for"]),
-            ("letter", &["id", "file", "source", "reading", "task_elsewhere", "problem", "linked", "extra", "markdown", "attachments", "text"]),
+            ("letter", &["id", "file", "source", "reading", "said", "by_agent", "task_elsewhere", "problem", "linked", "extra", "markdown", "attachments", "text"]),
             ("contract", &["id", "next_renewal", "cancel_by", "open"]),
             ("supply", &["id", "opening", "stock", "lots", "moves"]),
         ];
@@ -2179,7 +2182,7 @@ mod tests {
         }
         let written: [(&str, &[&str]); 4] = [
             ("paper", &["kind", "title", "file", "until", "holder", "notes", "renewal", "tags"]),
-            ("letter", &["sender", "amount", "appointment", "registered", "addressee", "reference", "received", "tags", "state", "folder", "sent_on", "sent_how", "tracking", "project", "task", "status"]),
+            ("letter", &["sender", "sender_address", "subject", "amount", "appointment", "registered", "addressee", "reference", "received", "tags", "state", "folder", "sent_on", "sent_how", "tracking", "project", "task", "status"]),
             ("contract", &["kind", "reference", "preset", "renews", "every", "notice_days", "cancel", "paper", "ended"]),
             ("supply", &["name", "unit", "low_at", "bought_by", "project", "archived", "ean", "items", "fields", "picture"]),
         ];

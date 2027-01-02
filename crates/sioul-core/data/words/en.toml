@@ -263,6 +263,8 @@ from_letter = ["date of this"]
 at = ["at"]
 # Labels of your number with them.
 references = ["reference", "ref", "account number"]
+# Labels of what a letter is about ("Subject: …", "Re: …").
+subjects = ["subject", "re"]
 
 # What a letter is, the gravest first (the order is the code's).
 [letters.kinds]

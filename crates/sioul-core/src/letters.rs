@@ -32,6 +32,9 @@ use jiff::civil::Date;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+mod record;
+pub use record::{Field, Put, Refused, guessed_sender, subject_of};
+
 pub const FOLDER: &str = "letters";
 pub const MANIFEST: &str = "letters.toml";
 
@@ -55,6 +58,8 @@ pub enum Kind {
 }
 
 impl Kind {
+    pub const ALL: [Kind; 10] = [Kind::FormalNotice, Kind::Decision, Kind::TaxNotice, Kind::Reminder, Kind::Bill, Kind::Appointment, Kind::Acknowledgment, Kind::Attestation, Kind::Contract, Kind::Other];
+
     pub fn id(self) -> &'static str {
         match self {
             Kind::FormalNotice => "formal-notice",
@@ -71,7 +76,7 @@ impl Kind {
     }
 
     pub fn of(id: &str) -> Kind {
-        [Kind::FormalNotice, Kind::Decision, Kind::TaxNotice, Kind::Reminder, Kind::Bill, Kind::Appointment, Kind::Acknowledgment, Kind::Attestation, Kind::Contract].into_iter().find(|k| k.id() == id).unwrap_or_default()
+        Kind::ALL.into_iter().find(|k| k.id() == id).unwrap_or_default()
     }
 }
 
@@ -118,7 +123,7 @@ pub const VERSION: i64 = 2;
 
 /// The keys a letter's table holds that this version reads; any other is
 /// kept as written (`Letter::extra`), never dropped.
-const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state", "markdown"];
+const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state", "markdown", "subject", "sender_address", "said", "by_agent"];
 
 /// Folded words, punctuation as spaces, padded: " avis d impot 2026 ".
 fn plain(text: &str) -> String {
@@ -135,7 +140,7 @@ fn has(text: &str, phrases: &[String]) -> bool {
     })
 }
 
-/// What a letter says, by rules.
+/// What a letter says, read by rules (`read`) and put right by the person.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reading {
     /// Who sent it; for a letter the person sent, to whom.
@@ -161,6 +166,10 @@ pub struct Reading {
     /// no block was found. Matched to persons by their full name
     /// (`persons::Persons::addressed`).
     pub addressee: String,
+    /// What it is about, on one line: what follows "Objet :" or "Subject:"; "" when it says none (`subject_of`).
+    pub subject: String,
+    /// The sender's postal address, line by line, as the person or an agent gives it: never filled by a reading.
+    pub sender_address: String,
 }
 
 /// A list's words as `plain` writes them, without empty ones.
@@ -334,6 +343,7 @@ pub fn read(looked: &Words, text: &str, received: Date) -> Reading {
         reading.why = as_written(text, &reading.why);
     }
     reading.addressee = addressee_of(text);
+    reading.subject = subject_of(looked, text);
     // Your number with them, as written on its line: "Référence : 2026-ASAP-01234".
     let labels = normal(&lw.references);
     'lines: for line in text.lines() {
@@ -488,6 +498,14 @@ pub struct Letter {
     /// `x.pdf`), named as `file` is; "" for a scan. Written only when given;
     /// it moves with the letter (`Letters::file_into`).
     pub markdown: String,
+    /// The fields of its reading the person confirmed or corrected, by their
+    /// keys (`Field`), an emptied one included: no reading and no agent
+    /// changes them. Written only when given; a name this version does not
+    /// know is kept. An older Sioul carries the key without heeding it.
+    pub said: Vec<String>,
+    /// The fields an agent wrote, not confirmed by the person since: written
+    /// only when given, and carried, as `said`.
+    pub by_agent: Vec<String>,
 }
 
 impl Letter {
@@ -677,6 +695,7 @@ impl Letters {
         };
         let table: toml::Table = text.parse().map_err(|e: toml::de::Error| format!("{}: {e}", path.display()))?;
         let text_of = |t: &toml::Table, k: &str| t.get(k).and_then(toml::Value::as_str).unwrap_or("").to_string();
+        let names_of = |t: &toml::Table, k: &str| t.get(k).and_then(toml::Value::as_array).into_iter().flatten().filter_map(toml::Value::as_str).map(str::to_string).collect::<Vec<_>>();
         let date_of = |t: &toml::Table, k: &str| t.get(k).and_then(|v| v.as_datetime().map(|d| d.to_string()).or_else(|| v.as_str().map(str::to_string))).and_then(|s| s.get(..10).and_then(|s| s.parse().ok()));
         let list = table
             .get("letter")
@@ -702,6 +721,8 @@ impl Letters {
                         registered: t.get("registered").and_then(toml::Value::as_bool).unwrap_or(false),
                         reference: text_of(t, "reference"),
                         addressee: text_of(t, "addressee"),
+                        subject: text_of(t, "subject"),
+                        sender_address: text_of(t, "sender_address"),
                     },
                     project: Some(text_of(t, "project")).filter(|p| !p.is_empty()).unwrap_or_else(|| text_of(t, "case")),
                     status: text_of(t, "status"),
@@ -712,6 +733,8 @@ impl Letters {
                     tags: crate::looks::tags_of(t.get("tags")),
                     state: State::of(&text_of(t, "state")).or_else(|| state_in_file(&text_of(t, "file"))).unwrap_or_default(),
                     markdown: text_of(t, "markdown"),
+                    said: names_of(t, "said"),
+                    by_agent: names_of(t, "by_agent"),
                     extra: t.iter().filter(|(k, _)| !KNOWN_KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.to_string())).collect(),
                 })
             })
@@ -1124,7 +1147,7 @@ impl Letters {
             t["file"] = toml_edit::value(&l.file);
             // The project under `case`, its key from the first version: an older
             // Sioul writing the file again would drop a key it does not know.
-            for (k, v) in [("source", &l.source), ("sender", &l.reading.sender), ("why", &l.reading.why), ("reference", &l.reading.reference), ("addressee", &l.reading.addressee), ("case", &l.project), ("status", &l.status), ("task", &l.task), ("task_elsewhere", &l.task_elsewhere), ("problem", &l.problem)] {
+            for (k, v) in [("source", &l.source), ("sender", &l.reading.sender), ("why", &l.reading.why), ("reference", &l.reading.reference), ("addressee", &l.reading.addressee), ("subject", &l.reading.subject), ("sender_address", &l.reading.sender_address), ("case", &l.project), ("status", &l.status), ("task", &l.task), ("task_elsewhere", &l.task_elsewhere), ("problem", &l.problem)] {
                 if !v.is_empty() {
                     t[k] = toml_edit::value(v);
                 }
@@ -1153,6 +1176,11 @@ impl Letters {
             t["state"] = toml_edit::value(l.state.id());
             if !l.markdown.is_empty() {
                 t["markdown"] = toml_edit::value(&l.markdown);
+            }
+            for (k, names) in [("said", &l.said), ("by_agent", &l.by_agent)] {
+                if !names.is_empty() {
+                    t[k] = toml_edit::value(names.iter().collect::<toml_edit::Array>());
+                }
             }
             // What a newer Sioul wrote that this one does not know: as it was.
             for (k, v) in &l.extra {

@@ -3514,7 +3514,7 @@ Item {
             root.all(form.footer, c => c.objectName === "letterDatesSave")[0].clicked()
             const asked = mock.calls.filter(c => c.what === "letterDates")
             compare(asked.length, 1, JSON.stringify(mock.calls))
-            compare(asked[0].id + " " + asked[0].edit.deadline, "caf-1 2096-11-03")
+            compare(asked[0].id + " " + asked[0].edit.deadline + " " + asked[0].edit.was.deadline, "caf-1 2096-11-03 2096-10-30")
             verify(shell.agendaAsked > 0, "the agenda's marks follow")
             // With its task: Edit opens the task's card.
             mock.letterTask = "t7"
