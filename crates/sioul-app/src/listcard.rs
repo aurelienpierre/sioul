@@ -171,6 +171,9 @@ fn changing(draw: bool, change: impl FnOnce(&mut Cards)) {
     let changed = sioul_core::filelock::with_lock(&sioul_core::config::state_dir().join(FILE), || -> Result<bool, String> {
         let before = kept()?;
         let mut cards = before.clone();
+        for (from, to) in MOVES.lock().unwrap_or_else(PoisonError::into_inner).drain(..) {
+            followed(&mut cards, &from, &to);
+        }
         change(&mut cards);
         if cards.is_empty() && !before.is_empty() {
             crate::kept::remove(FILE)?;
@@ -264,14 +267,17 @@ pub(crate) fn tick() {
 /// A sentence said once stands on a card: the next minute takes it away.
 static SAID: AtomicBool = AtomicBool::new(false);
 
+/// The notes renamed since the cards were last read, in order: followed by whoever reads them next.
+static MOVES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
 /// A note renamed or moved in Sioul: its card follows it (`work::retarget_note`).
 pub(crate) fn moved(from: &str, to: &str) {
     if !on() {
         return;
     }
-    let (from, to) = (from.to_string(), to.to_string());
+    MOVES.lock().unwrap_or_else(PoisonError::into_inner).push((from.to_string(), to.to_string()));
     // Off the window's thread, which waits a second at most for a lock the background may hold longer.
-    crate::spawn_named("listcard", move || changing(false, |cards| followed(cards, &from, &to)));
+    crate::spawn_named("listcard", || changing(false, |_| {}));
 }
 
 fn followed(cards: &mut Cards, from: &str, to: &str) {
@@ -642,7 +648,11 @@ mod tests {
         // `here` do nothing where no card can be placed, as on this computer: what they call.)
         let look_again = || changing(false, |cards| made_again(cards, now_ms()));
         crate::files::rename(&file, root.join("Shopping.md")).unwrap();
-        changing(false, |cards| followed(cards, "Errands.md", "Shopping.md"));
+        // Renamed twice, then read: in their order.
+        for (from, to) in [("Errands.md", "List.md"), ("List.md", "Shopping.md")] {
+            MOVES.lock().unwrap().push((from.to_string(), to.to_string()));
+        }
+        changing(false, |_| {});
         look_again();
         assert_eq!((card("7")["key"].as_str(), marks("7").len()), (Some("note/Shopping.md"), 3));
         crate::files::remove_file(root.join("Shopping.md")).unwrap();

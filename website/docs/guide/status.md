@@ -314,7 +314,7 @@ Extensions are independent and unofficial: neither Planity nor any school platfo
 - **A task with a date goes before the chores without one**, in the hours they share, once its last day to start has come, or when they would make it late ([Tasks](tasks.md)). Tried with stand-ins only.
 - **A reminder you set on an event** comes whoever's agenda the event is in, and the agendas that now count as someone else's are named once, with the way back ([Agenda](agenda.md#several-agendas)). Tried with stand-ins only.
 - **Settings that can't be read when Sioul starts** hide the titles of events outside the window and keep every agenda from being written, until they can be read. Tried with stand-ins only.
-- **The wind counts in your bike rides**: the day's plan gives a ride more time with the wind in your face, a ride home a little less with it in your back, and says so; a time you said yourself is never changed ([Tasks](tasks.md#the-day)). Tried with stand-ins only.
+- **The wind counts in your bike rides**: the day's plan gives a ride more time with the wind in your face, a ride home a little less with it at your back, and says so; a time you said yourself is never changed ([Tasks](tasks.md#the-day)). Tried with stand-ins only.
 
 ## Not built {#not-built}
 

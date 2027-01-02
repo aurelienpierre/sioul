@@ -1867,7 +1867,7 @@ fn unmarked(words: &str) -> String {
         let end = inside.char_indices().take_while(|(_, c)| *c != '\n').find(|(_, c)| {
             looked += 1;
             let ends = ENDS.contains(c) || shown.chars().count() > 16 || looked > 64;
-            if !ends && (c.is_ascii_graphic() || c.is_alphanumeric()) {
+            if !ends && (c.is_ascii_graphic() || c.is_alphanumeric()) && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}') {
                 shown.push(*c);
             }
             ends
@@ -2711,6 +2711,7 @@ mod tests {
         assert_eq!(unmarked("[list] a[0] [ [x\n] [OpenPGP help] \u{3010}"), "[list] a[0] [ [x\n] [OpenPGP help] \u{3010}");
         // Hidden under many characters that do not show; and a long line of brackets costs little.
         assert!(!unmarked(&format!("[Open{}PGP]", "\u{200b}".repeat(200))).contains('['));
+        assert!(!unmarked(&format!("[{}OpenPGP]", "\u{1160}".repeat(17))).contains('['));
         let begun = std::time::Instant::now();
         assert_eq!(unmarked(&"\u{3010}".repeat(200_000)).chars().count(), 200_000);
         assert!(begun.elapsed().as_secs() < 5, "{:?}", begun.elapsed());

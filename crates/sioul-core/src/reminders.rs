@@ -186,9 +186,11 @@ fn in_text(tr: &Translator, seconds: i64) -> String {
     tr.text(id, Some(&args))
 }
 
-/// Whether you declined the event: one of your addresses among its guests, "declined".
+/// Whether you declined the event: one of your addresses among its guests, "declined", and none
+/// that accepted (`agenda::mark_answers`).
 fn declined(event: &Occurrence, own: &[String]) -> bool {
-    event.attendees.iter().any(|a| a.answer == "declined" && own.iter().any(|o| o.eq_ignore_ascii_case(a.address.trim())))
+    let yours = |said: &[&str]| event.attendees.iter().any(|a| said.contains(&a.answer.as_str()) && own.iter().any(|o| o.eq_ignore_ascii_case(a.address.trim())));
+    yours(&["declined"]) && !yours(&["accepted", "tentative"])
 }
 
 /// What a reminder is about.
@@ -696,9 +698,9 @@ pub fn usual_minutes(event: &Occurrence, minutes: u32) -> u32 {
 
 /// Whether a reminder was set by hand on `event` in Sioul (`X-SIOUL-REMIND` in minutes, a further
 /// one): it tells whoever's agenda the event is in, but one you can only read: theirs, if they
-/// use Sioul too, never written here.
+/// use Sioul too, never written here. Yours on a meeting with others is in your own file (`own_time`).
 pub fn set_by_hand(event: &Occurrence) -> bool {
-    !event.read_only && (matches!(Remind::read(&event.remind), Remind::Minutes(_)) || !event.also.is_empty())
+    (!event.read_only || event.with_others) && (matches!(Remind::read(&event.remind), Remind::Minutes(_)) || !event.also.is_empty())
 }
 
 /// Whether `event` leaves you free for Sioul's usual reminder
@@ -824,7 +826,13 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
     // own agenda (a partner's, another parent's) reminds you of nothing, neither Sioul's usual
     // reminder nor an alarm its events carry, but an invitation there you accepted: it is yours
     // too. A shared agenda is never one: a contacts' birthdays, a club's, keep their alarms.
-    for event in events.iter().filter(|e| !e.cancelled && !declined(e, &own) && !e.child) {
+    // Theirs last: one that your own agendas tell of too is told by them, at your time (below).
+    let told = |e: &&Occurrence| !e.cancelled && !declined(e, &own) && !e.child;
+    let mut yours = None;
+    for event in events.iter().filter(|e| told(e) && !e.another_persons()).chain(events.iter().filter(|e| told(e) && e.another_persons())) {
+        if event.another_persons() {
+            yours.get_or_insert(out.len());
+        }
         // A leg whose appointment is here: one reminder for the outing, the
         // appointment's, counted from the earliest leg (`anchors::mark`); the
         // leg's own alarms still come.
@@ -836,10 +844,6 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         let theirs = event.another_persons();
         let outing = !leg && (theirs || (leaves_free(event) && !event.read_only)) && leaving(event, events, tasks, tr, &hm).is_some();
         if theirs && !outing && !set_by_hand(event) {
-            continue;
-        }
-        // In your own agenda too: yours reminds, at your own time, never theirs in its place.
-        if theirs && events.iter().any(|e| e.uid == event.uid && e.start == event.start && !e.cancelled && !e.another_persons()) {
             continue;
         }
         let Some(start) = at(event.start) else { continue };
@@ -960,6 +964,11 @@ fn event_reminders(config: &Config, tr: &Translator, now: &Zoned, events: &[Occu
         }
         // The working day before: no longer told (13 November 2026, the notifications' decision 3):
         // the agenda stays on the Porch and the widgets, never in the notifications.
+    }
+    if let Some(yours) = yours {
+        let theirs: Vec<Reminder> = out.split_off(yours);
+        let said: std::collections::BTreeSet<(Option<String>, Option<i64>)> = out.iter().map(|r| (r.event.clone(), r.starts)).collect();
+        out.extend(theirs.into_iter().filter(|r| !said.contains(&(r.event.clone(), r.starts))));
     }
     out
 }
@@ -3446,6 +3455,12 @@ mod tests {
         let mine = Occurrence { also: Vec::new(), remind: "10".into(), ..ev.clone() };
         let both = super::all(&config(), &tr, &now, &[theirs.clone(), mine], &[], None, &[], &[], None, |_| true);
         assert_eq!(both.iter().map(|r| (r.kind, r.at)).collect::<Vec<_>>(), [(Kind::Before, ev.start - 600)], "in your agenda too: yours alone");
+        // A copy of yours that reminds of nothing takes nothing from theirs.
+        let silent = Occurrence { also: Vec::new(), remind: "NONE".into(), remind_rings: false, alarms: Vec::new(), ..ev.clone() };
+        let both = super::all(&config(), &tr, &now, &[silent, theirs.clone()], &[], None, &[], &[], None, |_| true);
+        assert_eq!(both.iter().filter(|r| r.kind == Kind::Own).count(), 2);
+        // Your own on a meeting you can only read, kept in your file.
+        assert_eq!(told(Occurrence { read_only: true, with_others: true, ..theirs.clone() }).iter().filter(|(kind, _)| *kind == Kind::Own).count(), 2);
         // Its own minutes alone, too; an alarm it carries, and the usual reminder, stay theirs.
         let bare = Occurrence { also: Vec::new(), remind_rings: false, alarms: vec![-600], ..theirs };
         assert_eq!(told(Occurrence { remind: "15".into(), ..bare.clone() }), [(Kind::Before, ev.start - 900)]);

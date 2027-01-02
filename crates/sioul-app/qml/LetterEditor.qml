@@ -370,7 +370,8 @@ SafeDialog {
 
     // The files of a letter first written by itself, named after its recipient as it is now.
     function nameAfter() {
-        if (!editor.namedEarly || editor.letterId === "")
+        // Not while files are copied beside it, under its name as it was.
+        if (!editor.namedEarly || editor.letterId === "" || editor.attaching)
             return
         const pdf = editor.sioul.letterNameAfter(editor.letterId)
         if (pdf === "")
@@ -451,11 +452,12 @@ SafeDialog {
     }
 
     // Files attached to a letter closed meanwhile, another one shown since: written in their own.
-    function attachedLate(whose, made) {
+    function attachedLate(whose, source, made) {
         let error = made.error || ""
-        if ((made.source || "") !== "") {
+        if ((made.source || "") !== "" && made.source !== source) {
             const done = JSON.parse(editor.sioul.letterSave(whose.id, made.source, "", whose.stamp))
-            error = done.error || error
+            // Changed meanwhile: kept in a draft of its own, said.
+            error = done.error || error || done.kept || ""
             if (!done.error) {
                 editor.saved(done.id)
                 // The same one, opened again: as it is now.
@@ -1414,7 +1416,7 @@ SafeDialog {
             editor.attachesTo = whose
             editor.actsOff.act("letter-attach", asked, () => attachDialog.attachEach(asked), made => {
                 if (count !== editor.shownCount) {
-                    editor.attachedLate(whose, made)
+                    editor.attachedLate(whose, asked.source, made)
                     return
                 }
                 editor.attaching = false

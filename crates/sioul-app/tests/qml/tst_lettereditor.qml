@@ -501,9 +501,11 @@ Item {
                 verify(editor.openLetter("2026-12-13-00000001"))
                 verify(!editor.attaching && editor.contentItem.enabled)
                 const [shown, before2] = [editor.source, mock.saved.length]
-                mock.actedOff(asked[3].token, JSON.stringify({ source: asked[3].json.source, error: "" }))
+                const made = asked[3].json.source.replace("Ci-joint.", "Ci-joint, deux.")
+                verify(made !== asked[3].json.source)
+                mock.actedOff(asked[3].token, JSON.stringify({ source: made, error: "" }))
                 compare(editor.source, shown)
-                compare(mock.saved.slice(before2).map(s => [s.id, s.source]), [[first, asked[3].json.source]])
+                compare(mock.saved.slice(before2).map(s => [s.id, s.source]), [[first, made]])
             } finally {
                 mock.actOff = undefined
             }
