@@ -8,7 +8,8 @@
 // and earlier, whose only way (FLAG_SECURE) would stop your own screenshots
 // too, nor on a computer. main.qml says when a health card is open: the
 // Health page shown, a dose's question (DoseTaken.qml), a prescription's
-// date in the card host, an errand's task card there (`isErrand`).
+// date in the card host, an errand's task card there (`isErrand`), anything
+// of a client's file (ClientsPage.qml's `fileShown`).
 
 import QtQml
 

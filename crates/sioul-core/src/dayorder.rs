@@ -52,6 +52,9 @@ pub struct Moved {
     /// The start of the one time of a repeating event; 0 otherwise.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub past_start: i64,
+    /// When that ended as the day stood then: until it, the plan offers the day's other tasks first.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub past_end: i64,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -88,6 +91,11 @@ impl ByHand {
     pub fn past(&self, uid: &str) -> Option<(&str, i64)> {
         self.moved.get(uid).filter(|m| !m.past.is_empty()).map(|m| (m.past.as_str(), m.past_start))
     }
+
+    /// Whether `uid` was put after something that is not over at `moment`.
+    pub fn held_until_past(&self, uid: &str, moment: i64) -> bool {
+        self.moved.get(uid).is_some_and(|m| m.past_end > moment)
+    }
 }
 
 impl Hand {
@@ -95,9 +103,13 @@ impl Hand {
         self.order.is_empty() && self.moves.is_empty()
     }
 
-    /// The order with every move done, in the order of their moments.
+    /// The order with every move done, in the order of their moments. None without the order they
+    /// started from: one taken back elsewhere while a move was made here (`take_back`).
     pub fn now(&self) -> ByHand {
         let mut out = ByHand::default();
+        if self.order.is_empty() {
+            return out;
+        }
         for uid in &self.order {
             if !out.order.contains(uid) {
                 out.order.push(uid.clone());
@@ -127,17 +139,17 @@ impl Hand {
     }
 
     /// What was asked (`asked`) written here at `at` (Unix milliseconds): the names of the moves
-    /// written, and whether the day's order was, for `take_back`.
+    /// written, for `take_back`.
     pub fn add(&mut self, asked: &Asked, at: i64) -> Added {
-        let first = self.is_empty();
-        if first {
+        if self.order.is_empty() {
             self.order = asked.order.clone();
+            self.moves.clear();
         }
         // After every move already here, whatever this device's clock says.
         let last = self.moves.keys().next_back().and_then(|key| key.get(..15)).and_then(|at| at.parse::<i64>().ok()).unwrap_or(0);
         let at = at.max(last + 1);
         let names = asked.moves.iter().enumerate().map(|(k, moved)| (format!("{at:015}-{k:02}-{}", moved.task), moved.clone())).collect::<Vec<_>>();
-        let added = Added { order: first, moves: names.iter().map(|(name, _)| name.clone()).collect() };
+        let added = Added { moves: names.iter().map(|(name, _)| name.clone()).collect() };
         self.moves.extend(names);
         added
     }
@@ -147,7 +159,7 @@ impl Hand {
         for name in &added.moves {
             self.moves.remove(name);
         }
-        if added.order && self.moves.is_empty() {
+        if self.moves.is_empty() {
             self.order.clear();
         }
     }
@@ -156,7 +168,6 @@ impl Hand {
 /// What `Hand::add` wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Added {
-    pub order: bool,
     pub moves: Vec<String>,
 }
 
@@ -298,6 +309,10 @@ pub enum Stays {
     Fixed(Fixed),
     First,
     Last,
+    /// No sooner, or no later: this one keeps its place before it, or after it.
+    HeldBy { other: String, sooner: bool },
+    /// Nothing of the day still to come is there (an appointment that is over).
+    Nowhere,
     /// The tasks are in that order already.
     Same,
 }
@@ -312,7 +327,7 @@ pub fn asked(rows: &[Row], hand: &Hand, uid: &str, to: &To, now: i64) -> Result<
     let was = hand.now();
     let order: Vec<String> = rows.iter().filter(|row| row.moves()).map(|row| row.key.clone()).collect();
     // The tasks the order does not know yet, each after the one above it.
-    let strange: Vec<Moved> = if hand.is_empty() {
+    let strange: Vec<Moved> = if hand.order.is_empty() {
         Vec::new()
     } else {
         order.iter().enumerate().filter(|(_, one)| !was.order.contains(one) && *one != uid).map(|(k, one)| Moved { task: one.clone(), after: k.checked_sub(1).map(|k| order[k].clone()).filter(|a| a != uid || was.order.contains(a)).unwrap_or_default(), before: order.get(k + 1).cloned().unwrap_or_default(), ..Moved::default() }).collect()
@@ -328,11 +343,12 @@ pub fn asked(rows: &[Row], hand: &Hand, uid: &str, to: &To, now: i64) -> Result<
         let above = (0..gap).rev().find(|&k| rest[k].moves());
         let below = (gap..rest.len()).find(|&k| rest[k].moves());
         let past = (above.map_or(0, |k| k + 1)..gap).rev().map(|k| rest[k]).find(|row| bounded && !row.moves() && row.from != i64::MAX && row.to > now);
+        let past_end = past.map_or(0, |row| row.to);
         let (past, past_start) = past.map(|row| row.named.clone()).unwrap_or_default();
         let key = |k: Option<usize>| k.map(|k| rest[k].key.clone()).unwrap_or_default();
         // After every task above it: one laid late by its own hours may come first in the order so far.
         let last = (0..gap).filter(|&k| rest[k].moves()).max_by_key(|&k| before.iter().position(|one| *one == rest[k].key));
-        let moved = Moved { task: uid.to_string(), after: key(last), before: key(below), past, past_start };
+        let moved = Moved { task: uid.to_string(), after: key(last), before: key(below), past, past_start, past_end };
         Asked { order: order.clone(), moves: strange.iter().cloned().chain([moved]).collect(), above: gap.checked_sub(1).map(|k| rest[k].key.clone()).unwrap_or_default(), below: rest.get(gap).map(|row| row.key.clone()).unwrap_or_default() }
     };
     // Whether it changes the order, or what holds the task back.
@@ -342,12 +358,20 @@ pub fn asked(rows: &[Row], hand: &Hand, uid: &str, to: &To, now: i64) -> Result<
         let then = then.now();
         known(&before) != known(&then.order) || then.past(uid).map(|(key, start)| (key.to_string(), start)) != bound
     };
-    let place = |key: &str| rest.iter().position(|row| row.key == key).ok_or(Stays::NotToday);
+    let place = |key: &str| rest.iter().position(|row| row.key == key).ok_or(Stays::Nowhere);
     let gap = match to {
         // Over the row above; over the next one up when the order says so already and the day
         // could not (no room before an appointment). Under way, a thing is no place to go before.
-        To::Earlier => return (0..i).rev().filter(|&gap| !rest[gap].need && (rest[gap].task || rest[gap].from > now)).map(|gap| at(gap, bound.is_some())).find(|asked| changes(asked)).ok_or(Stays::First),
-        To::Later => return (i + 1..=rest.len()).filter(|&gap| !rest[gap - 1].need).map(|gap| at(gap, true)).find(|asked| changes(asked)).ok_or(Stays::Last),
+        To::Earlier => {
+            let mut over = (0..i).rev().filter(|&gap| !rest[gap].need && (rest[gap].task || rest[gap].from > now));
+            let held = over.clone().next().map_or(Stays::First, |gap| Stays::HeldBy { other: rest[gap].title.clone(), sooner: true });
+            return over.find_map(|gap| Some(at(gap, bound.is_some())).filter(|asked| changes(asked))).ok_or(held);
+        }
+        To::Later => {
+            let mut over = (i + 1..=rest.len()).filter(|&gap| !rest[gap - 1].need);
+            let held = over.clone().next().map_or(Stays::Last, |gap| Stays::HeldBy { other: rest[gap - 1].title.clone(), sooner: false });
+            return over.find_map(|gap| Some(at(gap, true)).filter(|asked| changes(asked))).ok_or(held);
+        }
         To::Before(key) => place(key)?,
         To::After(key) => place(key)? + 1,
         To::At(instant) => rest.iter().position(|row| row.from == i64::MAX || (row.from + row.to) / 2 > *instant).unwrap_or(rest.len()),
@@ -416,6 +440,10 @@ pub fn outcome<'a>(after: &'a [Row], asked: &Asked, plan: &Plan, settings: &Sett
             return (Some(row), by.map_or(Outcome::There, Outcome::PastHour));
         }
     };
+    // Put before something else, but what it waits for is laid after that.
+    if let Some(first) = after.iter().filter(|one| late.is_some() && one.task && one.from != i64::MAX && one.to > wanted && waits(uid, &one.key)).max_by_key(|one| one.to) {
+        return (Some(row), Outcome::Waits(first.title.clone()));
+    }
     if let Some(not_before) = planned.not_before_at.filter(|at| late.is_some() && *at > wanted) {
         return (Some(row), Outcome::NotBefore(not_before));
     }
@@ -432,6 +460,37 @@ pub fn outcome<'a>(after: &'a [Row], asked: &Asked, plan: &Plan, settings: &Sett
         return (Some(row), Outcome::Closed);
     }
     (Some(row), Outcome::Taken)
+}
+
+/// Another task asked for today that a move put past its hour, or out of today's hours.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lost {
+    pub title: String,
+    /// The hour it is asked by and the one it now ends at; None when the day has no room for it.
+    pub late: Option<(i64, i64)>,
+}
+
+/// The tasks asked for today that `before` held in time and `after`, the day laid again once `uid`
+/// was put elsewhere, no longer does.
+pub fn lost(before: &[Row], after: &[Row], uid: &str, plan: &Plan, tasks: &[Task], now: &Zoned) -> Vec<Lost> {
+    let (today, zone) = (now.date(), now.time_zone());
+    before
+        .iter()
+        .filter(|row| row.task && row.key != uid && row.from != i64::MAX)
+        .filter_map(|row| {
+            let task = tasks.iter().find(|t| t.uid == row.key)?;
+            let by = task.due_at(zone).or_else(|| plan.items.get(&row.key).and_then(|p| p.dated_by)).filter(|by| zone.to_datetime(jiff::Timestamp::from_second(*by).unwrap_or_default()).date() == today);
+            if by.is_none() && task.due_date() != Some(today) {
+                return None;
+            }
+            let lost = |late| Some(Lost { title: row.title.clone(), late });
+            match (after.iter().find(|r| r.task && r.key == row.key).filter(|r| r.from != i64::MAX), by) {
+                (None, _) => lost(None),
+                (Some(now), Some(by)) if row.to <= by && now.to > by => lost(Some((by, now.to))),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

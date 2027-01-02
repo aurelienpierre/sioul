@@ -99,9 +99,11 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         let scans: Vec<PathBuf> = read.into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).collect();
         let projects = sioul_core::projects::ProjectStore::load(&places.records).map(|s| s.projects).unwrap_or_default();
         let ocr = |path: &Path, id: &str| sioul_sync::ocr::text_of(path, &sioul_core::config::cache_dir().join("ocr").join(id), &looked.ocr.tesseract);
-        let taken = read_inbox(&places, &scans, &looked, &projects, &ocr) > 0;
+        // The household as its store has it when each scan is read.
+        let addressee = |text: &str| sioul_core::persons::letter_addressee(text, &sioul_core::persons::Persons::default_path(), &config, &crate::persons::papers_of(&config));
+        let taken = read_inbox(&places, &scans, &looked, &projects, &addressee, &ocr) > 0;
         // The scans linked where they are, read the same way.
-        let linked = read_linked(&places, &looked, &projects, &ocr);
+        let linked = read_linked(&places, &looked, &projects, &addressee, &ocr);
         if taken || linked > 0 {
             let _ = qt.queue(|mut sioul| sioul.as_mut().letters_changed());
             let _ = shared;
@@ -151,13 +153,13 @@ fn known_as(letters: &Letters, scan: &Path, source: &str, day: jiff::civil::Date
 
 /// The scans of the inbox (`scans`, among other files) that no letter
 /// stands for yet (`known_as`), read by `read` (a file and the letter's id:
-/// its text), then added to the letters as the file holds them then, each
+/// its text; whom it is for, by `addressee`), then added to the letters as the file holds them then, each
 /// checked again there; a letter that names its scan without a trace of its
 /// reading takes that scan's trace, nothing else of it changed (what it says
 /// counts until you correct it). One still being written waits; a missing
 /// program leaves them unread, said on the page (`MISSING`). How many
 /// letters were added or given their trace.
-fn read_inbox(places: &Places, scans: &[PathBuf], looked: &sioul_core::words::Words, projects: &[sioul_core::projects::Project], read: &dyn Fn(&Path, &str) -> Result<String, sioul_sync::ocr::Unread>) -> usize {
+fn read_inbox(places: &Places, scans: &[PathBuf], looked: &sioul_core::words::Words, projects: &[sioul_core::projects::Project], addressee: &dyn Fn(&str) -> String, read: &dyn Fn(&Path, &str) -> Result<String, sioul_sync::ocr::Unread>) -> usize {
     let Ok(letters) = Letters::load_at(places) else { return 0 };
     // Read first (seconds each), then added to the letters as the file holds them then.
     let mut found: Vec<(Letter, PathBuf)> = Vec::new();
@@ -181,6 +183,7 @@ fn read_inbox(places: &Places, scans: &[PathBuf], looked: &sioul_core::words::Wo
         match read(path, &id) {
             Ok(text) => {
                 letter.reading = sioul_core::letters::read(looked, &text, received);
+                letter.reading.addressee = addressee(&text);
                 // The reading's guess only where no project is chosen: one you chose on a linked scan stays.
                 if letter.project.trim().is_empty() {
                     letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
@@ -230,8 +233,9 @@ fn read_inbox(places: &Places, scans: &[PathBuf], looked: &sioul_core::words::Wo
 /// The scans linked where they are (`link`) not read yet, read by `read`
 /// (a file and the letter's id: its text), as the inbox's are, each written
 /// over the letters as they are then; one still being written, or gone, waits.
-/// A missing program stops them all, said on the page (`MISSING`). How many were read.
-fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[sioul_core::projects::Project], read: &dyn Fn(&Path, &str) -> Result<String, sioul_sync::ocr::Unread>) -> usize {
+/// A missing program stops them all, said on the page (`MISSING`). Whom each is for, by
+/// `addressee`, as the inbox's. How many were read.
+fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[sioul_core::projects::Project], addressee: &dyn Fn(&str) -> String, read: &dyn Fn(&Path, &str) -> Result<String, sioul_sync::ocr::Unread>) -> usize {
     let Ok(letters) = Letters::load_at(places) else { return 0 };
     let mut done: Vec<Letter> = Vec::new();
     for letter in letters.list.iter().filter(|l| l.linked && l.source.is_empty()) {
@@ -245,6 +249,7 @@ fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[s
             Ok(text) => {
                 let received = letter.received.unwrap_or_else(|| sioul_core::zone::now().date());
                 letter.reading = sioul_core::letters::read(looked, &text, received);
+                letter.reading.addressee = addressee(&text);
                 // The reading's guess only where no project is chosen: one you chose on a linked scan stays.
                 if letter.project.trim().is_empty() {
                     letter.project = sioul_core::letters::project_of(&text, &letter.reading.sender, projects).unwrap_or_default();
@@ -268,14 +273,16 @@ fn read_linked(places: &Places, looked: &sioul_core::words::Words, projects: &[s
     let n = done.len();
     if n > 0 {
         let written = Letters::change_at(places, |letters| {
-            for mut letter in done {
+            for letter in done {
                 // Still linked and unread there (not filed or taken out meanwhile).
-                let Some(now) = letters.get(&letter.id).filter(|l| l.linked && l.source.is_empty()) else { continue };
-                // A project chosen while it was read stays.
-                if !now.project.trim().is_empty() {
-                    letter.project = now.project.clone();
+                let Some(mut now) = letters.get(&letter.id).filter(|l| l.linked && l.source.is_empty()).cloned() else { continue };
+                // Over the letter as it is now: what was said of it, or chosen, before it was read stays.
+                now.take_reading(&letter.reading);
+                (now.source, now.problem) = (letter.source, letter.problem);
+                if now.project.trim().is_empty() {
+                    now.project = letter.project;
                 }
-                letters.put(letter);
+                letters.put(now);
             }
         });
         if written.is_err() {
@@ -359,6 +366,10 @@ fn link_in(places: &Places, paths: &[PathBuf]) -> String {
 struct LetterView {
     id: String,
     sender: String,
+    /// What it is about (`letterrecord::subject_shown`); "" when nothing says it.
+    subject: String,
+    /// Whether « Correct… » is offered (`letterrecord::corrects`).
+    corrects: bool,
     kind: &'static str,
     kind_label: String,
     received: String,
@@ -573,7 +584,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             lines.push(say("letter-amount", &[("amount", tr().money(amount))]));
         }
         if let Some(deadline) = r.deadline {
-            lines.push(say("letter-deadline", &[("date", day(deadline)), ("why", r.why.clone())]));
+            lines.push(deadline_line(day(deadline), &r.why));
         }
         if let Some((date, time)) = r.appointment {
             let when = match time {
@@ -603,6 +614,8 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
         let shown = LetterView {
             id: letter.id.clone(),
             sender: if r.sender.is_empty() { tr().text("letter-unknown-sender", None) } else { r.sender.clone() },
+            subject: crate::letterrecord::subject_shown(letter),
+            corrects: crate::letterrecord::corrects(letter),
             kind: r.kind.id(),
             kind_label: tr().text(&format!("letter-kind-{}", r.kind.id()), None),
             received: letter.received.map(day).unwrap_or_default(),
@@ -639,6 +652,11 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
             FiledYear { year: year.to_string(), letters: letters.into_iter().map(|(_, l)| l).collect() }
         })
         .collect();
+}
+
+/// A letter's date asked, in words, with the words that set it when it has any.
+pub(crate) fn deadline_line(day: String, why: &str) -> String {
+    if why.trim().is_empty() { say("letter-deadline-alone", &[("date", day)]) } else { say("letter-deadline", &[("date", day), ("why", why.to_string())]) }
 }
 
 /// One letter of the list at `places` changed under the file's lock, over the
@@ -739,7 +757,17 @@ pub(crate) fn make_task(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String
 }
 
 /// Its appointment in the agenda, an hour long, tied to its scan (filed first, so the tie holds).
+/// One made for it before is said instead, on whatever day it is (`event_there`): an appointment
+/// put right since never gives two events.
 pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> String {
+    let held = load_config().places().and_then(|places| Letters::load_at(&places).ok()).and_then(|l| Some((l.get(id)?.clone(), l)));
+    if let Some((letter, letters)) = held {
+        let removed = crate::mail::hidden_pim(shared).0;
+        let there = event_there(&letters, &letter, &sioul_core::agenda::event_refs(), &|key| removed.contains(Path::new(key)));
+        if !there.is_empty() {
+            return there;
+        }
+    }
     let filed = with_letter(id, |letters, letter| letters.file_away(letter).map(|()| String::new()));
     if !filed.is_empty() {
         return filed;
@@ -748,6 +776,31 @@ pub(crate) fn make_event(qt: &QtThread, shared: &Arc<Shared>, id: &str) -> Strin
     let Some((letter, letters)) = letter else { return tr().text("papers-gone", None) };
     let Some((date, time)) = letter.reading.appointment else { return String::new() };
     crate::pim::save_event(qt, shared, "", &event_of(&letters, &letter, date, time).to_string(), "").err().unwrap_or_default()
+}
+
+/// The event made for a letter's appointment already (`dated::event_made`), in words: its title,
+/// its day and its hour, and that it is changed there when they are not the appointment's (an
+/// appointment without an hour: its day alone); "" for none.
+fn event_there(letters: &Letters, letter: &Letter, events: &[sioul_core::agenda::EventRef], gone: &dyn Fn(&str) -> bool) -> String {
+    let Some((date, time)) = letter.reading.appointment else { return String::new() };
+    let zone = sioul_core::zone::current();
+    let from = sioul_core::timeline::midnight(date, &zone);
+    let to = date.tomorrow().map_or(from, |next| sioul_core::timeline::midnight(next, &zone));
+    // One tied by hand counts within an hour of the appointment: another of that day is not it.
+    let near = match time.and_then(|(h, m)| date.at(h, m, 0, 0).to_zoned(zone.clone()).ok()) {
+        Some(at) => (at.timestamp().as_second() - 3_600, at.timestamp().as_second() + 3_601),
+        None => (from, to),
+    };
+    // One that lasts the whole day has no hour to compare: the day's own.
+    let whole_day: Vec<sioul_core::agenda::EventRef> = events.iter().filter(|e| e.all_day).cloned().collect();
+    let Some(event) = sioul_core::dated::event_made(letters, letter, events, Some(near), gone).or_else(|| sioul_core::dated::event_made(letters, letter, &whole_day, Some((from, to)), gone)) else { return String::new() };
+    let start = jiff::Timestamp::from_second(event.start).map(|t| t.to_zoned(zone)).ok();
+    let on = start.as_ref().map_or(date, |t| t.date());
+    let at = start.filter(|_| !event.all_day).map(|t| (t.hour(), t.minute()));
+    let day = tr().day_in(on, sioul_core::zone::now().date());
+    let day = at.map_or(day.clone(), |(h, m)| format!("{day}, {h:02}:{m:02}"));
+    let same = on == date && (time.is_none() || at == time);
+    say(if same { "letter-event-there" } else { "letter-event-other-time" }, &[("title", event.summary.clone()), ("day", day)])
 }
 
 /// The event form "Into the agenda" saves for a letter's appointment on
@@ -1081,8 +1134,38 @@ pub(crate) fn add(files: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::place_scan;
+    use super::{Letter, Letters, Link, event_there, place_scan, say, tr};
     use sioul_core::storage::Places;
+
+    /// « Into the agenda » says the event made for the letter before, on the day it is on, rather
+    /// than make a second one once the appointment was put right.
+    #[test]
+    fn an_appointment_put_right_makes_no_second_event() {
+        let zone = sioul_core::zone::current();
+        let day = |text: &str| text.parse::<jiff::civil::Date>().unwrap();
+        let link = |uri: &str| Link { uri: uri.into(), ..Link::default() };
+        let event = sioul_core::agenda::EventRef { key: "/c/e.ics".into(), summary: "Example clinic".into(), start: day("2026-12-02").at(9, 0, 0, 0).to_zoned(zone).unwrap().timestamp().as_second(), links: vec![link("file:///notes/letters/a.pdf"), link("sioul:letter/l1")], ..Default::default() };
+        let letters = Letters { docs: Places::under(std::path::Path::new("/notes")).letters, root: "/notes".into(), ..Letters::default() };
+        let there = |id: &str, on: &str, at: Option<(i8, i8)>, gone: bool| {
+            let reading = sioul_core::letters::Reading { appointment: Some((day(on), at)), ..Default::default() };
+            event_there(&letters, &Letter { id: id.into(), file: "letters/a.pdf".into(), reading, ..Letter::default() }, std::slice::from_ref(&event), &|_| gone)
+        };
+        let today = sioul_core::zone::now().date();
+        let words = |key: &str| say(key, &[("title", "Example clinic".into()), ("day", format!("{}, 09:00", tr().day_in(day("2026-12-02"), today)))]);
+        assert_eq!(there("l1", "2026-12-03", Some((9, 0)), false), words("letter-event-other-time"));
+        assert_eq!(there("l1", "2026-12-02", Some((9, 0)), false), words("letter-event-there"));
+        assert_eq!(there("l1", "2026-12-02", Some((14, 30)), false), words("letter-event-other-time"), "its hour alone moved");
+        // Tied by hand, that day: the appointment's only within an hour of it.
+        let by_hand = |at: (i8, i8), all_day: bool| {
+            let reading = sioul_core::letters::Reading { appointment: Some((day("2026-12-02"), Some(at))), ..Default::default() };
+            let train = sioul_core::agenda::EventRef { links: vec![link("sioul:letter/l1")], all_day, ..event.clone() };
+            event_there(&letters, &Letter { id: "l1".into(), file: "letters/a.pdf".into(), reading, ..Letter::default() }, &[train], &|_| false)
+        };
+        assert_eq!((by_hand((14, 30), false), by_hand((9, 0), false)), (String::new(), words("letter-event-there")));
+        assert!(!by_hand((14, 30), true).is_empty(), "the whole day: no second event");
+        assert_eq!(there("l1", "2026-12-02", None, false), words("letter-event-there"), "no hour in the letter");
+        assert_eq!((there("l1", "2026-12-03", None, true), there("l2", "2026-12-03", None, false)), (String::new(), String::new()));
+    }
 
     /// Scans linked where they are (the Letters page's "Link scans…"): kept
     /// there, never copied, one letter each, twice linked once; a file that
@@ -1121,12 +1204,21 @@ mod tests {
         let mut shown = super::View::default();
         super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert_eq!((shown.letters.len(), shown.letters[0].linked, shown.letters[0].waiting, shown.letters[0].gone), (1, true, true, false), "waiting to be read");
-        assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 1);
+        // What the person said of it before it was read stays as they said it.
+        Letters::change(&root, |letters| {
+            letters.list[0].reading.reference = "MINE-1".into();
+            letters.list[0].confirm(sioul_core::letters::Field::Reference);
+            letters.list[0].confirm(sioul_core::letters::Field::Amount);
+        })
+        .unwrap();
+        assert_eq!(super::read_linked(&Places::under(&root), words, &[], &|_| "Léa MARTIN".into(), &read), 1);
         let read_back = Letters::load(&root).unwrap();
         let letter = &read_back.list[0];
         assert!(!letter.source.is_empty() && letter.linked && letter.problem.is_empty(), "{letter:?}");
+        assert_eq!((letter.reading.reference.as_str(), letter.reading.amount, letter.reading.kind), ("MINE-1", None, sioul_core::letters::Kind::Bill));
+        assert_eq!(letter.reading.addressee, "Léa MARTIN", "whom the household says it is for");
         assert_eq!(read_back.text(letter).lines().next(), Some("Caisse d'allocations familiales"));
-        assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 0, "read once");
+        assert_eq!(super::read_linked(&Places::under(&root), words, &[], &sioul_core::letters::addressee_of, &read), 0, "read once");
         // Done: it stays where it is, among the letters filed, by its year.
         Letters::change(&root, |letters| {
             let mut done = letters.list[0].clone();
@@ -1431,7 +1523,7 @@ mod tests {
                 }
                 Ok(text.into())
             };
-            assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &read), 1);
+            assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &sioul_core::letters::addressee_of, &read), 1);
             assert_eq!(Letters::load(&root).unwrap().list[0].project, "mine", "chosen {name}");
         }
         // None chosen: the reading's guess.
@@ -1440,7 +1532,7 @@ mod tests {
         std::fs::write(&scan, b"%PDF stand-in guess").unwrap();
         std::fs::File::options().write(true).open(&scan).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600)).unwrap();
         super::link_in(&Places::under(&root), std::slice::from_ref(&scan));
-        assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &|_, _| Ok(text.into())), 1);
+        assert_eq!(super::read_linked(&Places::under(&root), words, &projects, &sioul_core::letters::addressee_of, &|_, _| Ok(text.into())), 1);
         assert_eq!(Letters::load(&root).unwrap().list[0].project, "caf");
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1484,21 +1576,21 @@ mod tests {
         let written = Letter { id: "demo-letter-housing".into(), file: places.letters.named(&scan), received: Some(day), status: "new".into(), reading: Reading { sender: "Housing aid office".into(), ..Reading::default() }, ..Letter::default() };
         Letters::change_at(&places, |letters| letters.put(written.clone())).unwrap();
         assert_eq!(waiting(), ["Housing aid office"]);
-        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&scan), words, &[], &|_, _| panic!("read again beside its letter")), 1, "the letter takes the scan's trace");
+        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&scan), words, &[], &sioul_core::letters::addressee_of, &|_, _| panic!("read again beside its letter")), 1, "the letter takes the scan's trace");
         let letters = Letters::load_at(&places).unwrap();
         assert_eq!(letters.list.len(), 1);
         assert_eq!((letters.list[0].source.is_empty(), letters.list[0].reading.sender.as_str()), (false, "Housing aid office"), "what it says kept");
-        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&scan), words, &[], &read), 0, "known by its trace from then on");
+        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&scan), words, &[], &sioul_core::letters::addressee_of, &read), 0, "known by its trace from then on");
         assert_eq!(waiting(), ["Housing aid office"], "one letter on the Porch");
         // A scan linked from the inbox, not read yet: read once, into its letter.
         let linked = scan_at("linked.pdf", b"%PDF linked", three_days);
         super::link_in(&places, std::slice::from_ref(&linked));
-        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&linked), words, &[], &|_, _| panic!("read beside its linked letter")), 0);
-        assert_eq!(super::read_linked(&places, words, &[], &read), 1);
+        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&linked), words, &[], &sioul_core::letters::addressee_of, &|_, _| panic!("read beside its linked letter")), 0);
+        assert_eq!(super::read_linked(&places, words, &[], &sioul_core::letters::addressee_of, &read), 1);
         assert_eq!(Letters::load_at(&places).unwrap().list.len(), 2);
         // A scan read from the inbox, then linked: still one letter.
         let read_first = scan_at("read-first.pdf", b"%PDF read first", three_days);
-        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&read_first), words, &[], &read), 1);
+        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&read_first), words, &[], &sioul_core::letters::addressee_of, &read), 1);
         assert_eq!(super::link_in(&places, std::slice::from_ref(&read_first)), "");
         assert_eq!(Letters::load_at(&places).unwrap().list.len(), 3);
         // Never lost: a letter done with, or of another day, without a trace, does not stand for the scan there.
@@ -1507,13 +1599,14 @@ mod tests {
             let (_, its_day) = super::letter_id(&other);
             let before = Letter { id: format!("by-hand-{name}"), file: places.letters.named(&other), received: Some(its_day - jiff::ToSpan::days(days)), status: status.into(), ..Letter::default() };
             Letters::change_at(&places, |letters| letters.put(before.clone())).unwrap();
-            assert_eq!(super::read_inbox(&places, std::slice::from_ref(&other), words, &[], &read), 1, "{name} read as a letter of its own");
+            assert_eq!(super::read_inbox(&places, std::slice::from_ref(&other), words, &[], &sioul_core::letters::addressee_of, &read), 1, "{name} read as a letter of its own");
         }
         // Nor a letter read when the file held other bytes: the scan put there since is read too.
         let n = Letters::load_at(&places).unwrap().list.len();
         let replaced = scan_at("read-first.pdf", b"%PDF another letter under the same name", std::time::SystemTime::now() - std::time::Duration::from_secs(60));
-        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&replaced), words, &[], &read), 1);
+        assert_eq!(super::read_inbox(&places, std::slice::from_ref(&replaced), words, &[], &|_| "Léa MARTIN".into(), &read), 1);
         assert_eq!(Letters::load_at(&places).unwrap().list.len(), n + 1);
+        assert_eq!(Letters::load_at(&places).unwrap().list.iter().filter(|l| l.reading.addressee == "Léa MARTIN").count(), 1, "whom the household says it is for");
         let _ = std::fs::remove_dir_all(&base);
     }
 

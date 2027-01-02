@@ -148,6 +148,10 @@ CardFrame {
     property var invite: null
     // The sender's contact, by file; empty when the sender is not one.
     property string senderContact: ""
+    // Several people's cards hold its address: the one to open is chosen (SenderCard.qml).
+    property bool senderSeveral: false
+    // The contacts changed since the sender was looked for.
+    property bool senderStale: false
     // The site this message announces ("a new item in your secure mailbox"), when it is one of yours.
     readonly property var announces: reader.reading && reader.reading.from_address ? JSON.parse(reader.sioul.siteForSender(reader.reading.from_address) || "null") : null
     // The message, as what new things are tied to.
@@ -158,7 +162,7 @@ CardFrame {
             title: reader.reading ? reader.reading.subject : "",
             name: reader.reading ? reader.reading.from_name : "",
             address: reader.reading && reader.reading.from_address ? reader.reading.from_address : "",
-            known: reader.senderContact !== "",
+            known: reader.senderContact !== "" || reader.senderSeveral,
             // How far its sender is proven: a payment from it says to check it first when not.
             trust: reader.item ? reader.item.trust_level || "" : "",
             // The project whose conversation it cites without being its: « Link to… » opens on it.
@@ -216,7 +220,7 @@ CardFrame {
     readonly property ActionFolds folds: ActionFolds {
         // One bar, one line, on a computer too (the cards' design, 16 December 2026): what has no room waits in ⋮.
         folding: true
-        actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
+        actions: [replyButton, replyAllButton, forwardButton, contactButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // What the bar leaves beside the type's mark, its « ? » and ✕, less ⋮ and the two gaps around
         // the space between the two groups.
         room: reader.barRoom - moreButton.implicitWidth - 2 * actionRow.spacing
@@ -370,6 +374,8 @@ CardFrame {
         reader.reading = null
         reader.invite = null
         reader.senderContact = ""
+        reader.senderSeveral = false
+        reader.senderStale = false
         reader.unread = false
         reader.readHereOnly = false
         reader.marked = false
@@ -380,9 +386,52 @@ CardFrame {
             reader.sioul.readMessage(reader.key)
     }
 
+    // The contacts changed while the message is open (one made, renamed, taken back, deleted, come
+    // from another device): its sender looked for again among them, off the window's thread, so
+    // that « Contact card » opens the card they have now, or offers one when they have none.
+    readonly property ActsOff acts: ActsOff {
+        sioul: reader.sioul
+    }
+    function findSender() {
+        if (reader.reading === null || !reader.reading.from_address)
+            return
+        const key = reader.key
+        reader.acts.act("sender-card", { verb: "find", email: reader.reading.from_address, name: reader.reading.from_name || "" }, () => "{}", answer => {
+            if (key === reader.key && reader.reading !== null && answer.key !== undefined) {
+                reader.senderContact = answer.key
+                reader.senderSeveral = answer.key === "" && (answer.holders || []).length > 0
+            }
+        })
+    }
+    // Once for all the changes that come together, and only for a message in view: each look
+    // reads every address book.
+    readonly property Timer senderLook: Timer {
+        interval: 200
+        running: reader.senderStale && reader.visible
+        onTriggered: {
+            reader.senderStale = false
+            reader.findSender()
+        }
+    }
+    function contactWritten(text) {
+        const written = JSON.parse(text || "{}")
+        if (written.kind === "contact" && !written.problem)
+            reader.senderStale = true
+    }
+
     Connections {
         target: reader.sioul
+        ignoreUnknownSignals: true
 
+        function onThingMade(token, answer) {
+            reader.contactWritten(answer)
+        }
+        function onThingWritten(token, answer) {
+            reader.contactWritten(answer)
+        }
+        function onContactsChanged() {
+            reader.senderStale = true
+        }
         // The message read (`readMessage`): shown if it is still the one asked
         // for; read again (opened with the security key), its words only change.
         function onMessageRead(key, reading, invitation) {
@@ -406,6 +455,7 @@ CardFrame {
                 return
             // Found with the message, off the window's thread (every address book is read for it).
             reader.senderContact = reader.reading && reader.reading.sender_contact ? reader.reading.sender_contact : ""
+            reader.senderSeveral = reader.reading !== null && reader.reading.sender_several === true
             reader.flagged = reader.reading ? reader.reading.flagged : false
             // Marked read off the window's thread (`opened`); read here only, said by `messageOpened`.
             if (reader.reading)
@@ -528,7 +578,7 @@ CardFrame {
                 // The actions shown, side by side, ⋮ included: the space between the two
                 // groups takes the rest of a line they fit on, nothing once they wrap.
                 readonly property real used: {
-                    const shown = [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton, moreButton].filter(b => b.visible)
+                    const shown = [replyButton, replyAllButton, forwardButton, contactButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton, moreButton].filter(b => b.visible)
                     return shown.reduce((sum, b) => sum + b.implicitWidth, 0) + shown.length * actionRow.spacing
                 }
 
@@ -569,6 +619,26 @@ CardFrame {
                     iconName: "mail-forward"
                     label: reader.sioul.text("ui-forward")
                     onClicked: reader.window.compose("forward", reader.key)
+                }
+                // The sender's contact card, or where to put them (SenderCard.qml). Never for a
+                // message whose sender is usurped or unwanted: its address would become one of
+                // someone you know; a card that is theirs already still opens.
+                ActionButton {
+                    id: contactButton
+
+                    objectName: "act:contact"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 2
+                    offered: reader.reading !== null && (reader.senderContact !== "" || reader.senderSeveral || (reader.signKind === "" && !reader.gated && !!reader.reading.from_address))
+                    iconName: reader.theme.kindIcons["contact"] || ""
+                    label: reader.sioul.text("sender-contact")
+                    onClicked: {
+                        if (reader.senderContact !== "")
+                            reader.window.openCard({ kind: "contact", srcKey: reader.senderContact })
+                        else
+                            reader.window.openSender({ email: reader.reading.from_address, name: reader.reading.from_name || "", unproven: reader.reading.sender_judgeable === false })
+                    }
                 }
                 // Something new tied to it, of any kind a person makes (AddMenu.qml):
                 // a task for what it asks, its sender as a contact, its attachment as a
@@ -765,11 +835,6 @@ CardFrame {
                 window: reader.window
                 kindIcons: reader.theme.kindIcons
                 source: reader.source
-                // The sender made a contact here: ⋮ opens it from now on, and Add… offers a blank one.
-                onMade: kind => {
-                    if (kind === "contact" && reader.senderContact === "" && reader.reading && reader.reading.from_address)
-                        reader.senderContact = reader.sioul.contactFor(reader.reading.from_address)
-                }
             }
         }
     }
@@ -873,14 +938,6 @@ CardFrame {
             onTriggered: reader.window.ruleFromMail(reader.key)
         }
         MenuSeparator {}
-        // The sender's own contact, when they are one (one not yet is Add… ▸ The sender, to your contacts).
-        MenuItem {
-            objectName: "act:contact"
-            visible: reader.reading !== null && reader.senderContact !== ""
-            height: visible ? implicitHeight : 0
-            text: reader.sioul.text("ui-open-contact")
-            onTriggered: reader.window.openContact(reader.senderContact)
-        }
         // How the sender reaches you (PersonSheet.qml): their list and why, the
         // list chosen for them, Always through, Blocked, each channel at each time. A
         // sender nothing proves is theirs is weighed as a stranger: said, not offered.

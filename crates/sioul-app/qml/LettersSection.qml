@@ -95,6 +95,8 @@ ColumnLayout {
             return
         section.forAsked = ""
         section.problem = JSON.parse(text || "{}").problem || ""
+        if (recordForm.form)
+            recordForm.form.readWhom(section.problem)
         section.reload()
     }
     // A letter's task, its appointment and its Done, made by the forms' thread, never the
@@ -133,6 +135,11 @@ ColumnLayout {
         }
     }
 
+    // Who sent a received letter, for SenderButton.qml; null for one of your own.
+    function senderOf(letter) {
+        return (letter.state || "received") === "received" && letter.waiting !== true && (letter.sender || "") !== "" ? { letter: letter.id, tie: "sioul:letter/" + letter.id } : null
+    }
+
     // A letter's tags changed on their own (TagsDialog.qml): its card has no form.
     function editTags(letter) {
         tagsDialog.now().edit(letter.sender, "letter", letter.tags || [], text => {
@@ -141,6 +148,12 @@ ColumnLayout {
                 section.reload()
             return problem
         })
+    }
+
+    // « Correct… » (LetterRecordForm.qml): what a scan says, put right, on a card or a filed row.
+    function correct(letter) {
+        section.problem = ""
+        recordForm.now().edit(letter.id)
     }
 
     spacing: 8
@@ -207,6 +220,18 @@ ColumnLayout {
                         font.pixelSize: 12
                         color: section.theme.muted
                     }
+                }
+                // What it is about, as its record or its text says it.
+                CopyText {
+                    objectName: "letterSubject"
+                    visible: text !== ""
+                    sioul: section.sioul
+                    theme: section.theme
+                    copyButton: false
+                    Layout.fillWidth: true
+                    text: card.modelData.subject || ""
+                    wrapMode: Text.Wrap
+                    color: section.theme.text
                 }
                 Repeater {
                     model: card.modelData.lines
@@ -292,10 +317,24 @@ ColumnLayout {
                         text: section.sioul.text("letters-reply")
                         onClicked: section.replyWanted(card.modelData)
                     }
+                    // Who sent it, in your contacts, with the address its letterhead gives (SenderCard.qml).
+                    SenderButton {
+                        sioul: section.sioul
+                        theme: section.theme
+                        window: section.window
+                        who: section.senderOf(card.modelData)
+                    }
                     Button {
                         text: section.sioul.text("letters-scan")
                         // Its path made an address: a "#" or "%" in a scan's name stays in it; Windows' paths too.
                         onClicked: Qt.openUrlExternally(typeof section.sioul.openableUrl === "function" ? section.sioul.openableUrl(card.modelData.file) : section.theme.fileUrl(card.modelData.file))
+                    }
+                    Button {
+                        objectName: "letterCorrect"
+                        visible: card.modelData.corrects === true
+                        flat: true
+                        text: section.sioul.text("letters-correct")
+                        onClicked: section.correct(card.modelData)
                     }
                     Button {
                         objectName: "letterTask"
@@ -388,6 +427,24 @@ ColumnLayout {
             TagsDialog {
                 sioul: section.sioul
                 theme: section.theme
+            }
+        }
+    }
+
+    Later {
+        id: recordForm
+
+        sourceComponent: Component {
+            LetterRecordForm {
+                sioul: section.sioul
+                theme: section.theme
+                choosable: (section.shown.choices || []).length > 1
+                onSaved: section.reload()
+                onWhomWanted: letter => {
+                    forMenu.letter = letter
+                    forMenu.popup()
+                }
+                onRefused: why => section.problem = why
             }
         }
     }

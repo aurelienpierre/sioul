@@ -53,10 +53,22 @@ Dialog {
     readonly property bool keyboardUp: safe.safeArea !== null && safe.safeArea.bottom > 100
     readonly property real formRoom: safe.roomHeight - 2 * safe.safeGap - safe.topPadding - safe.bottomPadding - (safe.footer ? safe.footer.implicitHeight : 0)
     readonly property bool titleAway: safe.keyboardUp && safe.formRoom - (safe.header ? safe.header.implicitHeight : 0) < safe.fieldRoom && !safe.typedIn(safe.header)
-    readonly property bool footAway: safe.titleAway && safe.formRoom < safe.fieldRoom && !safe.atEnd && safe.scrolling !== null && !safe.typedIn(safe.footer)
+    // Only for a form longer than its room, which a drag to its end then gives back its buttons.
+    readonly property bool footAway: safe.titleAway && safe.formRoom < safe.fieldRoom && !safe.atEnd && safe.scrolling !== null && safe.scrolling.contentHeight > safe.formRoom + (safe.footer ? safe.footer.implicitHeight : 0) && !safe.typedIn(safe.footer)
     // What scrolls in it, when its form does; scrolled to its end since the keyboard went to this field.
-    readonly property Flickable scrolling: (safe.contentItem as Flickable) ?? (safe.contentItem as ScrollView)?.contentItem as Flickable ?? null
+    readonly property Flickable scrolling: (safe.contentItem as Flickable) ?? (safe.contentItem as ScrollView)?.contentItem as Flickable ?? safe.scrollIn(safe.contentItem)
     property bool atEnd: false
+
+    // The form's own scrolling area, laid in the content rather than being it; a list beside
+    // fields is one of the form's parts, never the form.
+    function scrollIn(content): Flickable {
+        for (const child of content ? content.children : []) {
+            const area = (child as Flickable) ?? (child as ScrollView)?.contentItem as Flickable
+            if (area && !(area instanceof ListView))
+                return area
+        }
+        return null
+    }
 
     // The keyboard is in `part`, its title or its foot.
     function typedIn(part): bool {

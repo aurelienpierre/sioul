@@ -503,7 +503,8 @@ pub const ARCHIVE_CLIENTS: &str = "clients.protect.archive_by_itself";
 /// For how long the person keeps a client's file after the last contact, in years (0: not set).
 pub const KEEP_CLIENTS: &str = "clients.protect.kept_years";
 
-/// Whether theirs is a health profession bound by secrecy: asked once a keeping time is set, the only thing it changes.
+/// Whether theirs is a health profession bound by secrecy: asked once a keeping time is set or a
+/// health mark exists (`clients::protect::asks_health_profession`); a yes refuses an erase before the keeping time is over.
 pub const HEALTH_PROFESSION: &str = "clients.protect.health_profession";
 
 /// The tabs of Settings, in the order the page shows them (ParametersPage.qml's
@@ -686,8 +687,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
                 args.set("count", i64::from(n));
                 args
             })) } }).collect();
-            if kept > 0 {
-                b.push(HEALTH_PROFESSION, "clients-health", Kind::Bool, SettingValue::Bool(protect.health_profession()));
+            // Three answers, so that one not given is never taken for a no.
+            if crate::clients::protect::asks_health_profession(&config.clients) {
+                let s = b.push(HEALTH_PROFESSION, "clients-health", Kind::Choice, SettingValue::Text(protect.health_profession.clone()));
+                s.choices = [("", "set-clients-health-none"), ("yes", "clients-yes"), ("no", "clients-no")].into_iter().map(|(id, word)| Choice { value: SettingValue::Text(id.into()), label: tr.text(word, None) }).collect();
             }
         }
         // The Bookmarks page's own: its categories' looks.
@@ -2304,7 +2307,8 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
         },
         HEALTH_PROFESSION => match value {
             SettingValue::Bool(on) => crate::config::set_toml_literal(config_path, HEALTH_PROFESSION, if *on { "\"yes\"" } else { "\"no\"" }),
-            _ => Err(format!("{key}: true or false expected")),
+            SettingValue::Text(said) if matches!(said.as_str(), "" | "yes" | "no") => crate::config::set_toml_literal(config_path, HEALTH_PROFESSION, &format!("\"{said}\"")),
+            _ => Err(format!("{key}: yes, no or nothing expected")),
         },
         _ if key.starts_with("project.") && key.ends_with(".routes") => {
             let id = key.trim_start_matches("project.").trim_end_matches(".routes");
@@ -2775,11 +2779,19 @@ mod tests {
         let set = |key: &str, value: SettingValue| apply(&path, &Config::load(&path).unwrap(), key, &value);
         assert_eq!((row(KEEP_CLIENTS).unwrap().value, row(HEALTH_PROFESSION).is_none()), (SettingValue::Int(0), true));
         set(KEEP_CLIENTS, SettingValue::Int(20)).unwrap();
-        assert_eq!((row(KEEP_CLIENTS).unwrap().value, row(HEALTH_PROFESSION).unwrap().value), (SettingValue::Int(20), SettingValue::Bool(false)));
-        set(HEALTH_PROFESSION, SettingValue::Bool(true)).unwrap();
+        assert_eq!((row(KEEP_CLIENTS).unwrap().value, row(HEALTH_PROFESSION).unwrap().value), (SettingValue::Int(20), SettingValue::Text(String::new())), "not answered is no answer");
+        set(HEALTH_PROFESSION, SettingValue::Text("yes".into())).unwrap();
         let protect = Config::load(&path).unwrap().clients.protect;
         assert!(protect.health_profession() && protect.kept_years == 20);
-        assert!(set(KEEP_CLIENTS, SettingValue::Int(-1)).is_err() && set(HEALTH_PROFESSION, SettingValue::Int(1)).is_err());
+        assert!(set(KEEP_CLIENTS, SettingValue::Int(-1)).is_err() && set(HEALTH_PROFESSION, SettingValue::Int(1)).is_err() && set(HEALTH_PROFESSION, SettingValue::Text("perhaps".into())).is_err());
+        // Without a keeping time: once a health mark exists, in the template or on a thing of a file, and while an answer stands.
+        for (written, asks) in [("", false), ("[clients.folder.x]\nname = \"X\"\n", false), ("[clients.folder.x]\nname = \"X\"\nhealth = true\n", true), ("[clients.kind.k]\nname = \"K\"\nhealth = true\n", true), ("[clients.kind.k]\nname = \"K\"\n[clients.kind.k.field.f]\nname = \"F\"\ntype = \"line\"\nhealth = true\n", true), ("[clients.protect]\nhealth_profession = \"no\"\n", true)] {
+            std::fs::write(&path, written).unwrap();
+            assert_eq!(row(HEALTH_PROFESSION).is_some(), asks, "{written}");
+        }
+        std::fs::write(&path, "").unwrap();
+        crate::clients::protect::health_first_used(&path, &Config::load(&path).unwrap().clients.protect).unwrap();
+        assert_eq!(row(HEALTH_PROFESSION).unwrap().value, SettingValue::Text(String::new()), "asked, not answered");
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

@@ -72,6 +72,14 @@ impl Day {
         let after = rows(&view, &plan, &self.tasks, &self.events, &self.now);
         Ok(outcome(&after, &asked, &plan, &settings, &self.tasks, &self.now).1)
     }
+
+    /// `put`, and what it took from the other tasks asked for today.
+    fn put_losing(&mut self, uid: &str, to: &str) -> Vec<Lost> {
+        let before = self.rows();
+        self.put(uid, to).unwrap();
+        let (_, plan, _) = self.laid();
+        lost(&before, &self.rows(), uid, &plan, &self.tasks, &self.now)
+    }
 }
 
 /// A task moved takes its place and no hour: every hour follows, and nothing is pinned.
@@ -235,4 +243,89 @@ fn dropped_on_the_hours() {
     assert_eq!(day.said(), ["09:00 b", "10:30 dentist", "11:35 a"]);
     day.put("a", &format!("at {}", on("09:05"))).unwrap();
     assert_eq!(day.said(), ["09:00 a", "09:35 b", "10:30 dentist"]);
+}
+
+/// A move that puts another task past the hour it is asked by, or out of the day it is asked for,
+/// names it.
+#[test]
+fn what_a_move_takes_from_others_is_named() {
+    let due = |uid: &str, estimate: u32, due: &str| Task { due: due.into(), ..task(uid, estimate) };
+    let mut day = Day::of(vec![due("due", 60, "2026-10-05"), task("a", 90), task("e", 120)], vec![event("meeting", "11:30", "16:00")]);
+    assert_eq!(day.said()[0], "09:00 due");
+    assert_eq!(day.put_losing("e", "before due"), [Lost { title: "due".into(), late: None }], "{:?}", day.said());
+    let mut day = Day::of(vec![due("soon", 30, "2026-10-05T09:30"), task("long", 90)], vec![]);
+    assert_eq!(day.said(), ["09:00 soon", "09:35 long"]);
+    assert_eq!(day.put_losing("long", "before soon"), [Lost { title: "soon".into(), late: Some((on("09:30"), on("11:05"))) }], "{:?}", day.said());
+    // Nothing asked for today: nothing to name.
+    let mut day = Day::of(vec![task("a", 30), task("b", 60)], vec![]);
+    assert!(day.put_losing("b", "before a").is_empty());
+}
+
+/// A task made since, that one of the order waits for, is laid just before it.
+#[test]
+fn what_the_order_waits_for_comes_with_it() {
+    let mut day = Day::of(vec![task("a", 30), task("b", 30), task("c", 30)], vec![]);
+    day.put("c", "before a").unwrap();
+    day.tasks.push(task("new", 20));
+    day.tasks[1] = waits(task("b", 30), "new");
+    assert_eq!(day.said(), ["09:00 c", "09:35 a", "10:10 new", "10:35 b"]);
+}
+
+/// An appointment that is over is no place to go to, and it is said as such.
+#[test]
+fn what_is_over_is_no_place() {
+    let mut day = Day::of(vec![task("a", 30), task("b", 30)], vec![event("over", "09:00", "10:00")]);
+    day.now = at("2026-10-05T11:00");
+    assert_eq!(day.put("b", "before over.ics"), Err(Stays::Nowhere));
+}
+
+/// Every move taken back, in any order, leaves the plan's own order; a move whose order another
+/// device took back holds nothing, and the next one starts a new order.
+#[test]
+fn with_no_move_left_the_order_is_the_plan_s() {
+    let day = Day::of(vec![task("a", 30), task("b", 30), task("c", 30)], vec![]);
+    let (rows, mut hand) = (day.rows(), Hand::default());
+    let one = hand.add(&asked(&rows, &hand, "c", &To::Before("a".into()), 0).unwrap(), 1);
+    let two = hand.add(&asked(&rows, &hand, "b", &To::Before("a".into()), 0).unwrap(), 2);
+    let mut orphan = hand.clone();
+    hand.take_back(&one);
+    assert!(!hand.now().is_empty());
+    hand.take_back(&two);
+    assert!(hand.is_empty() && hand.now().is_empty());
+    orphan.order.clear();
+    assert!(orphan.now().is_empty());
+    orphan.add(&asked(&rows, &orphan, "b", &To::Before("a".into()), 0).unwrap(), 3);
+    assert_eq!(orphan.now().order, ["b", "a", "c"]);
+}
+
+/// Now offers the day's other tasks while what a task was put after is not over, then that task.
+#[test]
+fn now_waits_for_what_a_task_was_put_after() {
+    let mut day = Day::of(vec![task("a", 30), task("b", 30)], vec![event("dentist", "09:35", "10:30")]);
+    assert_eq!(day.said(), ["09:00 a", "09:35 dentist", "10:35 b"]);
+    day.put("a", "after dentist.ics").unwrap();
+    assert_eq!(day.laid().1.next.as_deref(), Some("b"), "{:?}", day.said());
+    day.now = at("2026-10-05T10:31");
+    assert_eq!(day.laid().1.next.as_deref(), Some("a"), "{:?}", day.said());
+}
+
+/// Why a task stays is true: what keeps its place beside it, and the task it waits for.
+#[test]
+fn why_it_stays_is_true() {
+    let mut day = Day::of(vec![task("form", 30), waits(task("send", 30), "form"), task("other", 30)], vec![]);
+    day.put("send", "before form").unwrap();
+    assert_eq!(day.put("send", "earlier"), Err(Stays::HeldBy { other: "form".into(), sooner: true }), "{:?}", day.said());
+    let mut day = Day::of(vec![task("a", 30), task("b", 30), waits(task("c", 30), "b"), waits(task("d", 30), "c")], vec![]);
+    day.put("b", "before a").unwrap();
+    assert_eq!(day.said(), ["09:00 b", "09:35 a", "10:10 c", "10:45 d"]);
+    assert_eq!(day.put("d", "before a"), Ok(Outcome::Waits("c".into())), "{:?}", day.said());
+}
+
+/// An appointment's identifier that an address writes another way holds what comes after it.
+#[test]
+fn any_appointment_holds_what_comes_after_it() {
+    let dentist = Occurrence { uid: "a/b== #1".into(), ..event("dentist", "10:30", "11:30") };
+    let mut day = Day::of(vec![task("a", 30), task("b", 30)], vec![dentist]);
+    assert_eq!(day.put("a", "after dentist.ics"), Ok(Outcome::There));
+    assert_eq!(day.said(), ["09:00 b", "10:30 dentist", "11:35 a"]);
 }

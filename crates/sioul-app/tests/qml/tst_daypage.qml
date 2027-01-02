@@ -244,6 +244,21 @@ Item {
             verify(!find(page, "dayGrip:zz-a").visible)
         }
 
+        // Dropped above an appointment that is over: before the first thing still to come.
+        function test_a_drag_over_what_is_over_goes_before_what_is_to_come() {
+            const placed = JSON.parse(ordered()).placed
+            placed.unshift({ kind: "event", uri: "sioul:event/zz-over", key: "/c/zz-over.ics", title: "Zz over", start: 1798016400, end: 1798018200, all_day: false, done: false })
+            mock.pageText = ordered({ placed: placed })
+            const page = made()
+            const grip = find(page, "dayGrip:zz-c")
+            const top = grip.mapFromItem(page, 0, 0).y
+            mousePress(grip, 5, grip.height / 2)
+            for (let i = 1; i <= 6; ++i)
+                mouseMove(grip, 5, grip.height / 2 + (top - grip.height / 2) * i / 6)
+            mouseRelease(grip, 5, top)
+            compare(mock.moves, ["zz-c before zz-a"])
+        }
+
         // The same by the keyboard and by the menu; « Plan again » in ⋮ once a hand ordered the day.
         function test_keys_and_menu_change_the_place_in_the_day() {
             mock.pageText = ordered()
@@ -357,6 +372,8 @@ Item {
             compare(page.wordsOf(shop), "day-row-by:" + page.clock(base + 36000) + " · day-row-minutes:30 · day-row-later")
             // Its moment said (T7): the same words as Now's fold.
             compare(page.wordsOf(Object.assign({}, shop, { put_back_said: "after Oven, 09:15" })), "day-row-by:" + page.clock(base + 36000) + " · day-row-minutes:30 · after Oven, 09:15")
+            // Laid past the hour it is asked by: said on its row.
+            compare(page.wordsOf(Object.assign({}, shop, { by: shop.start + 60, put_back: false })), "day-row-past:" + page.clock(shop.start + 60) + " · day-row-minutes:30")
             compare(page.hourOf(page.rows.find(r => r.key === "zz-unfit")), "–", "a task the hours do not hold")
             compare(page.wordsOf(page.rows.find(r => r.key === "/c/zz-dentist.ics")), "day-row-until:" + page.clock(base + 9000))
             // The line's hour changed: it moves.

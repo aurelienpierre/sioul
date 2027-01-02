@@ -19,7 +19,7 @@
 // with ten seconds to undo; neither touches the phone's notification. The
 // rest is in the row's menu (⋮, a right click, a long press, the Menu key or
 // Shift+F10): Mark as read in the app, with its warning, how they reach you,
-// add to your contacts, block; a text's row, Add ▸ and Link to…, made from
+// their contact card (or where to add them, SenderCard.qml), block; a text's row, Add ▸ and Link to…, made from
 // its newest text, as a message's row offers them.
 
 pragma ComponentBehavior: Bound
@@ -191,8 +191,7 @@ ColumnLayout {
             more.push({ id: "texts", text: section.sioul.text("replies-open-texts"), icon: "sioul-texts" })
         if (line.dial !== "") {
             more.push({ id: "sheet", text: section.sioul.text("attention-sheet-sender"), icon: "" })
-            if (!line.known)
-                more.push({ id: "contact", text: section.sioul.text("calls-add-contact"), icon: "contact-new" })
+            more.push({ id: "contact", text: section.sioul.text("sender-contact"), icon: section.theme.kindIcons["contact"] })
             more.push({ id: "block", text: section.sioul.text("calls-block"), icon: "dialog-cancel" })
         }
         return more
@@ -221,7 +220,7 @@ ColumnLayout {
         } else if (id === "sheet") {
             section.window.openPersonSheet("", JSON.stringify(["tel:" + line.dial]))
         } else if (id === "contact") {
-            section.window.newContactWith(line.number)
+            section.window.openSender({ phone: line.dial, name: line.who || "" })
         } else if (id === "block") {
             blockAsk.number = line.dial
             blockAsk.ask(section.sioul.text("phonemsgs-block-title"), section.sioul.textWith("phonemsgs-block-ask", "number", line.number), section.sioul.text("calls-block"))
@@ -275,6 +274,11 @@ ColumnLayout {
             mainText: section.sioul.text("ui-open")
             mainIcon: "sioul-texts"
             // Its newest text, as Add… and Link to… in its menu make things from it (docs/texts.md, "A text is an object").
+            more: notice.modelData.address && String(notice.modelData.conversation).indexOf(",") < 0 ? [{ id: "contact", text: section.sioul.text("sender-contact"), icon: section.theme.kindIcons["contact"] }] : []
+            onChosen: id => {
+                if (id === "contact")
+                    section.window.openSender({ text: notice.modelData.address, tie: notice.modelData.address })
+            }
             source: notice.modelData.address ? { uri: notice.modelData.address, kind: "text", key: notice.modelData.address, title: notice.modelData.who || "" } : null
             window: section.window
             onOpened: section.window.openTexts(notice.modelData.conversation)

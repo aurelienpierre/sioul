@@ -3,7 +3,9 @@
 
 // Recents' picture of Sioul (RecentsGuard.qml): off while a health card is
 // open, back once it closes, said once at each change; said at once when
-// Sioul opens on one; nothing said while none is. Run by tools/qml-test.sh.
+// Sioul opens on one; nothing said while none is. What counts of a client's
+// file is ClientsPage.qml's `fileShown` (tst_clients.qml), and main.qml's guard
+// holds it. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtTest

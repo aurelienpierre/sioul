@@ -415,6 +415,7 @@ fn two_devices_changing_two_settings_at_once_keep_both() {
         ("two tags of one type", "[looks.topic.bank]\nicon = \"view-bank\"\n", "[looks.topic.health]\ncolour = \"#c0392b\"\n"),
         ("two sites", "[[site]]\nid = \"s1\"\nname = \"Bank\"\n", "[[site]]\nid = \"s2\"\nname = \"Taxes\"\n"),
         ("two days off", "[[time_off]]\nfrom = \"2026-12-24\"\nuntil = \"2026-12-26\"\n", "[[time_off]]\nfrom = \"2027-01-01\"\nuntil = \"2027-01-02\"\n"),
+        ("the places of two kinds of record", "[clients.kind.visit]\nplace = 2\n", "[clients.kind.order]\nplace = 3\n"),
         ("two keys of one table", "[agenda]\nday_start = 8\n", "[agenda]\nnew_event = \"cloud/family\"\n"),
     ];
     cases.extend(by_hand.iter().map(|(what, a, b)| (what.to_string(), *a, *b)));

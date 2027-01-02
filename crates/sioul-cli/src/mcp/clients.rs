@@ -364,17 +364,20 @@ pub fn client_template(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text, data: json!({ "template": template_json(settings) }) });
     }
     let path = writable_config(s)?;
-    client_template_in(s, &path, args)
+    // A folder, a kind or a field added may be one the files name already, marked on another device.
+    let named = if matches!(action.as_str(), "add-folder" | "add-kind" | "add-field") { sioul_core::clients::file::in_use(door(s)?.as_ref()).map_err(|e| e.to_string())? } else { template::InUse::default() };
+    client_template_in(s, &path, args, &named)
 }
 
-/// `client_template`'s changes on the configuration at `path` (the sealed one, or a test's own).
-pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
+/// `client_template`'s changes on the configuration at `path` (the sealed one, or a test's own);
+/// `named`: what the clients' files name.
+pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args, named: &template::InUse) -> Result<Answer, String> {
     let action = args.needed("action")?;
     if !TEMPLATE_ACTIONS.contains(&action.as_str()) {
         return Err(format!("“action” is one of {}.", TEMPLATE_ACTIONS.join(", ")));
     }
     if args.has("health") {
-        return Err("A health mark is read only to agents: what it marks is kept from agents with it, and agents never change their own access. The person sets it in Settings ▸ Clients.".into());
+        return Err("A health mark is read only to agents: what it marks is kept from agents with it, and agents never change their own access. The person sets it on the Clients page.".into());
     }
     let text = |name: &str| args.text(name).map(Option::unwrap_or_default);
     let needed = |name: &str| args.needed(name);
@@ -384,16 +387,16 @@ pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args) -> Resul
         path,
         || -> Result<template::Evolved, String> {
             match action.as_str() {
-                "add-folder" => template::add_folder(path, &needed("name")?, &text("parent")?),
+                "add-folder" => template::add_folder_beside(path, &needed("name")?, &text("parent")?, named, template::Named::Refuse),
                 "rename-folder" => template::rename_folder(path, &needed("id")?, &needed("name")?),
                 "remove-folder" => template::remove_folder(path, &needed("id")?),
                 "bring-back-folder" => template::bring_back_folder(path, &needed("id")?),
-                "add-kind" => template::add_kind(path, &needed("name")?),
+                "add-kind" => template::add_kind_beside(path, &needed("name")?, named, template::Named::Refuse),
                 "rename-kind" => template::rename_kind(path, &needed("kind")?, &needed("name")?),
                 "archive-kind" => template::archive_kind(path, &needed("kind")?),
                 "bring-back-kind" => template::bring_back_kind(path, &needed("kind")?),
                 "set-kind" => template::set_kind(path, &needed("kind")?, &template::KindChange { health: None, appointments: switch("appointments")?, default: switch("default")?, line: args.text("line")?, place: place()? }),
-                "add-field" => template::add_field(path, &needed("kind")?, &needed("name")?, &needed("type")?),
+                "add-field" => template::add_field_beside(path, &needed("kind")?, &needed("name")?, &needed("type")?, named, template::Named::Refuse),
                 "rename-field" => template::rename_field(path, &needed("kind")?, &needed("field")?, &needed("name")?),
                 "retype-field" => template::retype_field(path, &needed("kind")?, &needed("field")?, &needed("type")?),
                 "remove-field" => template::remove_field(path, &needed("kind")?, &needed("field")?),

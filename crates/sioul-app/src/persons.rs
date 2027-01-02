@@ -22,7 +22,7 @@ pub(crate) fn own_names(config: &Config) -> Vec<String> {
 }
 
 /// The papers of the wallet, none when there is no notes folder or it does not read.
-fn papers_of(config: &Config) -> Vec<Paper> {
+pub(crate) fn papers_of(config: &Config) -> Vec<Paper> {
     config.records_root().and_then(|root| Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default()
 }
 
@@ -980,6 +980,17 @@ pub(crate) fn letter_persons(store: &Persons, local: &LocalLinks, own: &[String]
     let ids = store.letter_for(&letter.id, &letter.reading.addressee, local, own);
     let names: Vec<String> = ids.iter().filter(|id| *id != ME).map(|id| store.name_of(id, &you())).filter(|n| !n.is_empty()).collect();
     let said = if names.is_empty() { String::new() } else { say("letter-for", &[("names", names.join(", "))]) };
+    (ids, said)
+}
+
+/// Whom a letter is for, as « Correct… » says it: the persons' ids, and their names, you
+/// among them; nobody here, the name its address block bears.
+pub(crate) fn letter_whom(letter: &sioul_core::letters::Letter) -> (Vec<String>, String) {
+    let store = store();
+    let local = LocalLinks::load(&LocalLinks::default_path());
+    let ids = store.letter_for(&letter.id, &letter.reading.addressee, &local, &own_names(&load_config()));
+    let names: Vec<String> = ids.iter().map(|id| store.name_of(id, &you())).filter(|n| !n.is_empty()).collect();
+    let said = if names.is_empty() { letter.reading.addressee.clone() } else { names.join(", ") };
     (ids, said)
 }
 

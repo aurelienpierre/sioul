@@ -343,7 +343,7 @@ Item {
         if (!row.done && (row.asked_said || "") !== "")
             words.push(row.asked_said)
         if (!row.done && row.dated && row.by > 0)
-            words.push(page.sioul.textWith("day-row-by", "hour", page.clock(row.by)))
+            words.push(page.sioul.textWith(row.start > 0 && row.end > row.by ? "day-row-past" : "day-row-by", "hour", page.clock(row.by)))
         if (row.minutes > 0)
             words.push(page.sioul.textWith("day-row-minutes", "minutes", String(row.minutes)))
         if (!row.done && row.put_back)
@@ -390,6 +390,9 @@ Item {
         for (let i = 0; i < page.rows.length; ++i) {
             const row = page.rows[i]
             if (row.type !== "placed" || (row.rank !== 1 && row.rank !== 2) || row.done)
+                continue
+            // What is over holds no place: above it is before the first thing still to come.
+            if (row.kind === "event" && row.end > 0 && row.end <= Date.now() / 1000)
                 continue
             const item = list.itemAtIndex(i)
             if (item) {

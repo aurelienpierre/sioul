@@ -96,8 +96,12 @@ ColumnLayout {
         id: acts
 
         // Its acts side by side at their ease, measured on what is offered, folded or not
-        // (« Faites », which folds to its icon, counted at its words' width).
-        readonly property real wanted: [projectAct, kindAct, importanceAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, bar.hasTasks ? 110 : 0)
+        // (« Faites », which folds to its icon, counted at its words' width), ⋮ with them.
+        readonly property real wanted: [projectAct, kindAct, areaAct, categoryAct, dateAct, statusAct, listAct, deleteAct].filter(a => a.offered).reduce((sum, a) => sum + a.implicitWidth + acts.spacing, moreActs.implicitWidth + (bar.hasTasks ? Math.max(110, doneWords.width + 64) : 0))
+        readonly property TextMetrics doneWords: TextMetrics {
+            font: doneAct.font
+            text: doneAct.text
+        }
 
         visible: bar.any || bar.selecting
         Layout.fillWidth: true
@@ -205,14 +209,14 @@ ColumnLayout {
                 }
             }
         }
-        // How important they are: one word for every task picked.
+        // How important they are: one word for every task picked. In ⋮ alone, so that the others keep their words.
         Button {
             id: importanceAct
 
             readonly property bool offered: bar.hasTasks
 
             objectName: "batchImportance"
-            visible: importanceAct.offered && !bar.folded
+            visible: false
             enabled: bar.ready
             text: bar.sioul.text("task-importance") + " ▾"
             onClicked: importanceMenu.popup()

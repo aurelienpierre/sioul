@@ -2678,18 +2678,28 @@ Item {
             compare(mock.calls.filter(c => c.what === "saveTask" && c.uid === "").map(c => c.edit.priority), [1])
         }
 
-        // On a phone, the pill of a normal task is its icon alone, its word kept for screen readers.
+        // On a phone, a normal task's importance is in ⋮, its pill there once it says something else.
         function test_a_normal_task_s_importance_takes_little_room_on_a_phone() {
             const host = phoneHost()
             try {
                 host.show({ kind: "step", owner: "t60" })
                 wait(50)
                 const pill = root.find(host.taskPanel, "taskImportance")
-                verify(pill.visible && pill.word === "")
-                verify(pill.Accessible.name !== "")
+                verify(!pill.visible)
+                const more = host.taskPanel.menu("more")
+                more.open()
+                tryVerify(() => more.visible)
+                const line = root.all(more.contentItem, c => c.objectName === "taskDetail:importance")[0]
+                verify(line !== undefined && line.visible && line.height > 0)
+                line.triggered()
+                more.close()
+                const menu = host.taskPanel.menu("importance")
+                tryVerify(() => menu.visible)
+                menu.close()
                 host.taskPanel.detail = Object.assign({}, host.taskPanel.detail, { edit: Object.assign({}, host.taskPanel.detail.edit, { priority: 1 }) })
                 wait(10)
                 compare(pill.word, "task-importance-important")
+                verify(pill.visible && !line.visible)
             } finally {
                 leavePhone()
             }
@@ -3648,7 +3658,7 @@ Item {
             root.all(form.footer, c => c.objectName === "letterDatesSave")[0].clicked()
             const asked = mock.calls.filter(c => c.what === "letterDates")
             compare(asked.length, 1, JSON.stringify(mock.calls))
-            compare(asked[0].id + " " + asked[0].edit.deadline, "caf-1 2096-11-03")
+            compare(asked[0].id + " " + asked[0].edit.deadline + " " + asked[0].edit.was.deadline, "caf-1 2096-11-03 2096-10-30")
             verify(shell.agendaAsked > 0, "the agenda's marks follow")
             // With its task: Edit opens the task's card.
             mock.letterTask = "t7"

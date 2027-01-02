@@ -106,8 +106,13 @@ ColumnLayout {
         const values = count.valuesOf(field)
         return { field: field.id, op: count.opsOf(field)[0], value: values.length > 0 ? values[0].id : "" }
     }
+    // One whose operation its field can't answer any more (its type changed) takes one it can.
     function changeWhere(at, what) {
-        count.change({ where: count.question.where.map((w, i) => i === at ? Object.assign({}, w, what) : w) })
+        const changed = Object.assign({}, count.question.where[at], what)
+        const field = count.fields.find(f => f.id === changed.field)
+        if (field && count.opsOf(field).indexOf(changed.op) < 0)
+            changed.op = count.opsOf(field)[0]
+        count.change({ where: count.question.where.map((w, i) => i === at ? changed : w) })
     }
     function show(key) {
         if (count.opened === key) {
@@ -429,7 +434,9 @@ ColumnLayout {
             readonly property var condition: count.question.where[where.index] || ({ field: "", op: "", value: "" })
             readonly property var field: count.fields.find(f => f.id === where.condition.field) || ({ id: "", name: "", type: "", unit: "", choices: [] })
             readonly property var values: count.valuesOf(where.field)
-            readonly property var ops: count.opsOf(where.field)
+            readonly property var fits: count.opsOf(where.field)
+            // As it was kept, beside those its field can answer now.
+            readonly property var ops: ["is", "holds", "at-least", "at-most"].filter(o => o === where.condition.op && where.fits.indexOf(o) < 0).concat(where.fits)
 
             objectName: "countWhere"
             Layout.fillWidth: true
@@ -472,15 +479,15 @@ ColumnLayout {
                 id: typed
 
                 objectName: "countTyped"
-                visible: where.ops[0] !== "is"
+                visible: where.fits[0] !== "is"
                 width: 160
                 given: [where.condition.value]
-                inputMethodHints: where.ops[0] === "holds" ? Qt.ImhNone : Qt.ImhFormattedNumbersOnly
+                inputMethodHints: where.fits[0] === "holds" ? Qt.ImhNone : Qt.ImhFormattedNumbersOnly
                 Accessible.name: count.sioul.textWith("clients-count-value", "field", where.field.name)
                 onEditingFinished: if (typed.text !== where.condition.value) count.changeWhere(where.index, { value: typed.text })
             }
             Label {
-                visible: text !== "" && where.ops[0] !== "is"
+                visible: text !== "" && where.fits[0] !== "is"
                 height: 32
                 verticalAlignment: Text.AlignVCenter
                 text: where.field.unit || ""

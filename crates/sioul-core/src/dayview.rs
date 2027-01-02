@@ -968,7 +968,7 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
     let past_end = |uid: &str| -> Option<i64> {
         let (key, start) = settings.hand.past(uid)?;
         if let Some(id) = key.strip_prefix("sioul:event/") {
-            return timed.iter().filter(|e| e.uid == id && (start == 0 || e.start == start)).map(|e| e.end + i64::from(e.margins.after) * 60).max();
+            return timed.iter().filter(|e| crate::links::event_uri(&e.uid).strip_prefix("sioul:event/") == Some(id) && (start == 0 || e.start == start)).map(|e| e.end + i64::from(e.margins.after) * 60).max();
         }
         let need = key.strip_prefix("need:")?;
         settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().find(|k| k.key == need).map(|k| k.end)
@@ -977,7 +977,7 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
     // Where a step of that order may start at the soonest; None for any other, and for a loose one.
     let floor_of = |uid: &str, laid: &BTreeMap<&str, i64>| -> Option<i64> {
         let place = *hand_at.get(uid).filter(|_| !loose.contains(uid))?;
-        let task = settings.hand.past(uid).and_then(|(key, _)| key.strip_prefix("sioul:task/")).and_then(|id| laid.get(id));
+        let task = settings.hand.past(uid).filter(|(key, _)| key.starts_with("sioul:task/")).and_then(|(key, _)| laid.iter().find(|(one, _)| crate::links::task_uri(one) == key).map(|(_, end)| end));
         let after = settings.hand.after(uid).and_then(|id| laid.get(id));
         let before = paced.borrow().iter().filter(|(k, _)| *k < place).map(|(_, end)| *end).max();
         Some(task.copied().into_iter().chain(after.copied()).chain(before).chain(floors.get(uid).copied()).max().unwrap_or(i64::MIN))
@@ -1032,6 +1032,33 @@ fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: 
     let hour_of = |task: &Task, planned: &Planned| chain_hour.get(task.uid.as_str()).copied().or_else(|| due_at(task, planned));
     let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| by_hours.contains(s.task.uid.as_str()));
     by_hour.sort_by_key(|s| (hour_of(s.task, s.planned), depth(s.task.uid.as_str())));
+    // What the steps of today's order by hand wait for and that order does not know (made since):
+    // each just before the first that waits for it.
+    let (ordered, others) = {
+        let waits = |uid: &str| ordered.iter().chain(&others).find(|s| s.task.uid == uid).map_or(&[][..], |s| s.planned.waits_for.as_slice());
+        let (mut asked_by, mut known): (Vec<Vec<String>>, BTreeSet<String>) = (Vec::new(), BTreeSet::new());
+        for step in &ordered {
+            let (mut front, mut before) = (vec![step.task.uid.clone()], Vec::new());
+            while let Some(uid) = front.pop() {
+                for w in waits(&uid) {
+                    if others.iter().any(|s| s.task.uid == *w) && known.insert(w.clone()) {
+                        before.push(w.clone());
+                        front.push(w.clone());
+                    }
+                }
+            }
+            asked_by.push(before);
+        }
+        let (awaited, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| known.contains(&s.task.uid));
+        let mut awaited: Vec<Option<Step>> = awaited.into_iter().map(Some).collect();
+        let mut out: Vec<Step> = Vec::new();
+        for (step, before) in ordered.into_iter().zip(asked_by) {
+            // Among themselves as the plan has them: what waits comes after.
+            out.extend(awaited.iter_mut().filter(|s| s.as_ref().is_some_and(|s| before.contains(&s.task.uid))).filter_map(Option::take));
+            out.push(step);
+        }
+        (out, others)
+    };
     // Chores next, in « Ménage »'s hours, as the plan gave them those first (`Settings::chores_first`):
     // the work and admin that may share them go around. One that waits for a step of the day that is
     // not a chore keeps its place among the others.

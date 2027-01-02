@@ -47,6 +47,44 @@ Item {
     }
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: restMade; NeedDayForm { sioul: mock; theme: testTheme } }
+    // A form whose scrolling area is laid in its content, as the event's is.
+    Component {
+        id: laidMade
+
+        SafeDialog {
+            id: laid
+
+            property int fields: 7
+
+            title: "An event"
+            parent: Overlay.overlay
+            width: 500
+            modal: true
+
+            ScrollView {
+                anchors.fill: parent
+                implicitHeight: laidForm.implicitHeight
+                contentWidth: availableWidth
+
+                ColumnLayout {
+                    id: laidForm
+
+                    width: parent.width
+
+                    Repeater {
+                        model: laid.fields
+
+                        TextField { Layout.fillWidth: true }
+                    }
+                }
+            }
+            footer: DialogFoot {
+                sioul: mock
+                theme: testTheme
+                mainText: "ui-save"
+            }
+        }
+    }
     // A card whose fields and buttons scroll together, as the forms inside a page or a card do.
     Component {
         id: cardMade
@@ -172,6 +210,32 @@ Item {
             tryVerify(() => inside(window, save, 0, window.height - 240), 5000)
             fields[1].forceActiveFocus()
             tryVerify(() => !save.visible)
+        }
+
+        // The event's shape: its buttons give way too; a form of one field keeps them, as no drag
+        // would bring them back.
+        function test_a_form_laid_in_its_content() {
+            const window = phone(800, 360)
+            covered(window, 0)
+            for (const [count, foot] of [[7, false], [1, true]]) {
+                const dialog = createTemporaryObject(laidMade, window.contentItem, { fields: count })
+                dialog.open()
+                tryVerify(() => dialog.opened)
+                const save = found(dialog.footer, i => i.text === "ui-save")[0]
+                const field = found(dialog.contentItem, i => i.visible && i instanceof TextField)[0]
+                covered(window, 240)
+                field.forceActiveFocus()
+                wait(200)
+                compare(save.visible, foot, count + " fields")
+                if (!foot) {
+                    const view = dialog.contentItem.mapToItem(window.Overlay.overlay, 0, 0).y
+                    verify(inside(window, field, view, view + dialog.contentItem.height), "its field whole")
+                }
+                covered(window, 0)
+                tryVerify(() => save.visible)
+                dialog.close()
+                tryVerify(() => !dialog.visible)
+            }
         }
 
         // The buttons scroll with the fields: brought in sight with the field where both hold, the field

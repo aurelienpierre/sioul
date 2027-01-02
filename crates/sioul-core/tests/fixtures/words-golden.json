@@ -1328,6 +1328,11 @@
    "numero client",
    "account number"
   ],
+  "letters.subjects": [
+   "objet",
+   "subject",
+   "re"
+  ],
   "papers.kinds.passport": [
    "passeport",
    "passport"

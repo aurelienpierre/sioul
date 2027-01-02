@@ -322,7 +322,7 @@ fn every_field_of_an_invoice_is_read_and_written_through_mcp() {
 
 /// A file put in a client's file by an agent, as their page attaches one: closed until the
 /// person opens clients' files, and always for a client kept from agents; its bytes whole,
-/// its source left; the folder by its name, a health one's mark taken; a file among Sioul's
+/// its source left; the folder by its name, a health one's mark read from it, never written; a file among Sioul's
 /// own, or with fields, refused, nothing written; its Undo takes it out whole.
 #[test]
 fn an_agent_puts_a_file_in_a_client_s_file_only_where_it_is_let_in() {
@@ -356,7 +356,7 @@ fn an_agent_puts_a_file_in_a_client_s_file_only_where_it_is_let_in() {
     let done = ask(&s, json!({ "folder": "Care" })).unwrap();
     assert_eq!((done.data["file"].as_str(), done.data["folder"].as_str()), (Some("statement.pdf"), Some("care")));
     let made = held().remove(0);
-    assert!(made.health && made.media == "application/pdf", "{made:?}");
+    assert!(!made.health && made.folder == "care" && file::holds_health(&door, &client.id, &s.config.clients).unwrap() && made.media == "application/pdf", "{made:?}");
     assert_eq!(file::attachment_bytes(&door, &client.id, &made.id).unwrap(), b"%PDF whole \x00\xff");
     assert!(source.is_file(), "copied: the source stays");
     let said = sioul_core::agentwrites::since(0).0.pop().unwrap();
@@ -439,8 +439,15 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     // The template, on a configuration of the test's own.
     let path = home().root.join("config/sioul/config-template.toml");
     std::fs::write(&path, std::fs::read_to_string(&home().config).unwrap()).unwrap();
-    let template = |map: Value| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
-    template(json!({ "action": "add-kind", "name": "Session notes" })).unwrap();
+    let named = sioul_core::clients::template::InUse { folders: ["consents".to_string()].into(), records: [("call".to_string(), Default::default()), ("session-notes".to_string(), ["about".to_string()].into())].into() };
+    let free = Default::default();
+    let with = |map: Value, named| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)), named);
+    let template = |map: Value| with(map, &named);
+    for name in ["Call", "Session notes"] {
+        let why = template(json!({ "action": "add-kind", "name": name })).err().expect("refused");
+        assert!(why.contains("the person alone adds it") && sioul_core::config::Config::load(&path).unwrap().clients.kind.is_empty(), "{why}");
+    }
+    with(json!({ "action": "add-kind", "name": "Session notes" }), &free).unwrap();
     let kind = sioul_core::config::Config::load(&path).unwrap().clients.kind.into_iter().find(|(_, k)| k.name == "Session notes").map(|(id, _)| id).expect("the kind made");
     template(json!({ "action": "set-kind", "kind": kind, "appointments": true, "line": "{mood}" })).unwrap();
     template(json!({ "action": "add-field", "kind": kind, "name": "Mood", "type": "line" })).unwrap();
@@ -451,6 +458,45 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     template(json!({ "action": "set-field", "kind": kind, "field": field, "shown": true, "unit": "min" })).unwrap();
     template(json!({ "action": "add-folder", "name": "Letters" })).unwrap();
     assert!(sioul_core::config::Config::load(&path).unwrap().clients.folder.values().any(|f| f.name == "Letters"));
+    let why = template(json!({ "action": "add-folder", "name": "Consents" })).err().expect("refused");
+    assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.folder.contains_key("consents"), "{why}");
+    let why = template(json!({ "action": "add-field", "kind": kind, "name": "About", "type": "line" })).err().expect("refused");
+    assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.kind[&kind].field.contains_key("about"), "{why}");
+    // A type that would make what is written say something else: refused, in words, here and by the setting itself.
+    template(json!({ "action": "add-field", "kind": kind, "name": "Skin", "type": "choice" })).unwrap();
+    let why = template(json!({ "action": "retype-field", "kind": kind, "field": "skin", "type": "line" })).err().expect("refused");
+    assert!(why.contains("Add a new field instead"), "{why}");
+    let set = |map: Value| super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map))).err().expect("refused");
+    for (key, value) in [(format!("clients.kind.{kind}.field.skin.type"), json!("line")), (format!("clients.kind.{kind}.field.skin.retyped"), json!(0)), (format!("clients.kind.{kind}.field.skin"), json!({ "type": "line" }))] {
+        let why = set(json!({ "key": key, "value": value }));
+        assert!(why.contains("client_template"), "{key}: {why}");
+    }
+    // A list's choices, and what a mark counts on beside itself: nothing goes around the template's tool.
+    let choices = format!("clients.kind.{kind}.field.skin.choice");
+    template(json!({ "action": "add-choice", "kind": kind, "field": "skin", "name": "Dry" })).unwrap();
+    template(json!({ "action": "add-folder", "name": "Signed", "parent": "letters" })).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    for (key, value) in [
+        (choices.clone(), json!({})),
+        (choices.clone(), Value::Null),
+        (format!("{choices}.dry"), json!({})),
+        (format!("{choices}.dry"), Value::Null),
+        ("clients.folder.signed.parent".into(), json!("")),
+        ("clients.folder.signed.parent".into(), Value::Null),
+        ("clients.folder.letters.place".into(), json!("x")),
+        (format!("clients.kind.{kind}.place"), json!("x")),
+        (format!("clients.kind.{kind}.field.skin.place"), json!("x")),
+        ("clients.folder.new.name".into(), json!("New")),
+        ("clients.kinds_version".into(), json!(0)),
+        ("clients.folders_version".into(), json!(0)),
+    ] {
+        let why = set(json!({ "key": key, "value": value }));
+        assert!(why.contains("client_template") && why.contains("Nothing was changed"), "{key}: {why}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written, "{key} = {value}");
+    }
+    // A name stays any agent's to change, as the tool does.
+    super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": "clients.folder.letters.name", "value": "Mail" })))).unwrap();
+    assert_eq!(sioul_core::config::Config::load(&path).unwrap().clients.folder["letters"].name, "Mail");
     let health = template(json!({ "action": "set-kind", "kind": kind, "health": false })).err().expect("refused");
     assert!(health.contains("read only"), "{health}");
     let before = std::fs::read_to_string(&path).unwrap();
