@@ -430,7 +430,7 @@ fn under(at: &str, to: &str) -> String {
 pub struct Sources<'a> {
     pub contacts: &'a [crate::contacts::Contact],
     pub events: &'a [crate::agenda::EventRef],
-    pub invoices: &'a [crate::invoice::Invoice],
+    pub invoices: &'a [crate::invoice::for_clients::Named],
     pub projects: &'a [crate::projects::Project],
     pub supply_moves: &'a [crate::supplies::Move],
     /// The profiles of `sioul-clients.toml`: a client's billing name while its profile is there.
@@ -605,8 +605,7 @@ impl Index {
         };
         // Invoices: their client (its address, or an older invoice's card), their lines' rows.
         for invoice in sources.invoices {
-            let other = if invoice.number.is_empty() { crate::links::draft_uri(&invoice.draft) } else { crate::links::invoice_uri(&invoice.number) };
-            let day = day_of_text(&invoice.date);
+            let (other, day) = (invoice.address.clone(), invoice.day);
             let client = super::address::Address::parse(&invoice.client_ref)
                 .and_then(|a| resolve(a.client()))
                 .or_else(|| card_of_address(&invoice.client_ref).and_then(|_| card_key(&invoice.client_ref)).and_then(|k| index.card_client.get(&k).cloned()))
@@ -614,8 +613,8 @@ impl Index {
             if let Some(client) = &client {
                 index.add(Tie { client: client.clone(), at: super::address::client_uri(client), other: other.clone(), how: TieHow::Invoice, kept: KeptIn::Invoice, day, title: invoice.number.clone(), shown: None, rid: String::new() });
             }
-            for line in invoice.lines.iter().filter(|l| !l.row.is_empty()) {
-                if let Some((client, at)) = row_or_client(&index, &line.row) {
+            for row in &invoice.rows {
+                if let Some((client, at)) = row_or_client(&index, row) {
                     index.add(Tie { client, at, other: other.clone(), how: TieHow::InvoiceLine, kept: KeptIn::InvoiceLine, day, title: invoice.number.clone(), shown: None, rid: String::new() });
                 }
             }
@@ -830,7 +829,7 @@ pub struct ClientTies {
 
 /// Every client and its ties, for the global tie index; none while the store
 /// is not open in this program.
-pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::Invoice]) -> Vec<ClientTies> {
+pub fn for_tie_index(loaded: &crate::links::Loaded, invoices: &[crate::invoice::for_clients::Named]) -> Vec<ClientTies> {
     let Ok(door) = super::door::opened() else { return Vec::new() };
     let Ok(read) = super::record::every(door.as_ref()) else { return Vec::new() };
     let profiles = loaded.places.as_ref().and_then(|p| super::Clients::read_file(&p.records).ok()).unwrap_or_default();

@@ -34,6 +34,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
+use crate::clients::for_invoices;
 use crate::extensions::reply::{InvoiceItem, InvoiceKind, InvoiceSet};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -656,25 +657,19 @@ pub fn set_refused(dir: &Path, device: &str, address: &str, other: &str, on: boo
 }
 
 /// A client tied to an external invoice by the person, in the client's tie
-/// files (`clients::ties::tie`), with its day and what it is; every other
+/// files (`for_invoices::tie_invoice`), with its day and what it is; every other
 /// client tied to it by hand untied first: one client an invoice. Through
 /// `door`.
-pub fn tie_client(door: &dyn crate::clients::door::Door, record: &Record, client: &str, others: &[String]) -> Result<(), String> {
-    use crate::clients::address::Address;
-    let address = record.address();
-    for other in others.iter().filter(|o| o.as_str() != client) {
-        crate::clients::ties::untie(door, &Address::Client { id: other.clone() }, &address).map_err(|e| e.to_string())?;
-    }
+pub fn tie_client(door: &dyn for_invoices::Door, record: &Record, client: &str, others: &[String]) -> Result<(), String> {
     let title = if record.number.is_empty() { crate::extensions::category(&record.extension) } else { format!("{} {}", crate::extensions::category(&record.extension), record.number) };
-    crate::clients::ties::tie(door, &Address::Client { id: client.to_string() }, &address, &crate::clients::ties::Said { day: record.day(), title, ..Default::default() }).map_err(|e| e.to_string())
+    for_invoices::tie_invoice(door, client, &record.address(), record.day(), title, others)
 }
 
 /// Where a client's tie to an external invoice is kept, as a path Sioul's
 /// files reach it by (the clients' tie files, `clients::ties::tie_name`,
 /// sealed with the store): what an agent's change is said with, for Undo.
 pub fn client_tie_file(client: &str, address: &str) -> PathBuf {
-    let at = crate::clients::address::client_uri(client);
-    crate::config::data_dir().join("clients").join(client).join("ties").join(format!("{}.toml", crate::clients::ties::tie_name(&at, address)))
+    for_invoices::tie_file(client, address)
 }
 
 /// A tie a rule found (`ties::FOUND`, Sioul's links) taken apart: the
@@ -689,8 +684,8 @@ pub fn untie_found(address: &str, other: &str) -> Result<bool, String> {
 }
 
 /// The person's client untied from an external invoice: whether a tie was there.
-pub fn untie_client(door: &dyn crate::clients::door::Door, record: &Record, client: &str) -> Result<bool, String> {
-    crate::clients::ties::untie(door, &crate::clients::address::Address::Client { id: client.to_string() }, &record.address()).map_err(|e| e.to_string())
+pub fn untie_client(door: &dyn for_invoices::Door, record: &Record, client: &str) -> Result<bool, String> {
+    for_invoices::untie_invoice(door, client, &record.address())
 }
 
 #[cfg(test)]

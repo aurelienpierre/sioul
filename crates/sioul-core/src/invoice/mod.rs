@@ -16,12 +16,15 @@
 //! euros, the EPC payment QR code (`epc`), kept beside its record with its
 //! SHA-256 (`kept`) and given back as it is when printed again. The date or
 //! period of the service is said on it, as French law asks
-//! (service-public.gouv.fr, sheet F31808).
+//! (service-public.gouv.fr, sheet F31808). Clients ask invoices through
+//! `for_clients` alone, and invoices ask clients through
+//! `clients::for_invoices` (docs/clients.md, "The door with invoices").
 
 pub mod cii;
 pub mod edit;
 pub mod epc;
 pub mod external;
+pub mod for_clients;
 pub mod html;
 pub mod ids;
 pub mod kept;

@@ -8,7 +8,7 @@ use super::*;
 use crate::config::{IdSetting, LineSetting, TaxSetting};
 use crate::invoice::record::Status;
 use crate::invoice::{all_in, draft_in, drafts_in, find_in, html, remove_draft, save_draft};
-use crate::clients::{Clients, Profile};
+use crate::clients::for_invoices::{Clients, Profile, resolve};
 use crate::contacts::{Contact, Labeled};
 use crate::timelog::{self, Session};
 use std::path::PathBuf;
@@ -302,7 +302,7 @@ fn an_older_table_keeps_its_words() {
 
 /// What EN 16931 refuses is said before issue: a unit price below zero, a
 /// unit Sioul does not know, a country that is none; a country in words is
-/// read as its code (`clients::country`), its zone with it.
+/// read as its code (`party::country`), its zone with it.
 #[test]
 fn checks_hold_what_the_standard_refuses() {
     let s = french("franchise");
@@ -1032,9 +1032,9 @@ fn where_a_client_is() {
     liable.ids.push(IdSetting { kind: "vat".into(), value: crate::invoice::ids::vat_fr_of(SIREN).unwrap(), printed: true });
     let client_of = |address: &str| {
         let card = Contact { uid: "c-1".into(), name: "Léa Exemple".into(), addresses: vec![Labeled { label: String::new(), value: address.into() }], ..Contact::default() };
-        crate::clients::resolve("sioul:contact/c-1", &Clients::default(), std::slice::from_ref(&card)).0
+        resolve("sioul:contact/c-1", &Clients::default(), std::slice::from_ref(&card)).0
     };
-    assert_eq!(crate::clients::resolve("Garage Exemple SARL", &Clients::default(), &[]).0.kind, "business", "a name alone");
+    assert_eq!(resolve("Garage Exemple SARL", &Clients::default(), &[]).0.kind, "business", "a name alone");
     let monaco = client_of("1 avenue de l’Exemple\n98000 Monaco\nMonaco");
     assert_eq!((monaco.kind.as_str(), monaco.address.country.as_str()), ("business", "MC"), "a card without an organisation");
     let mut draft = fresh("fr");

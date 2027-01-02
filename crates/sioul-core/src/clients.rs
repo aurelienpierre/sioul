@@ -22,6 +22,9 @@
 //! the options that protect (`protect`), keeping and erasing (`keep`), an
 //! extension's people (`extension`), the move from these profiles
 //! (`moving`), what the view shows (`view`), all through the store's door (`door`).
+//! Invoices ask all this through `for_invoices` alone, and clients ask
+//! invoices through `invoice::for_clients` (docs/clients.md, "The door with
+//! invoices").
 
 pub mod address;
 pub mod appointment;
@@ -32,6 +35,7 @@ pub mod door;
 mod error;
 pub mod extension;
 pub mod file;
+pub mod for_invoices;
 pub mod keep;
 pub mod merging;
 pub mod moving;
@@ -49,7 +53,9 @@ pub use error::Error;
 pub use record::{Billing, Client as ClientRecord};
 
 use crate::contacts::Contact;
-use crate::invoice::{Address, Client, Identifier};
+use crate::party::{Address, Identifier, Party};
+/// The countries, which an address says: `party`'s, under the names they had here.
+pub use crate::party::{Country, country, country_unsaid};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use toml_edit::{ArrayOfTables, DocumentMut, Item};
@@ -135,8 +141,8 @@ impl Default for Profile {
 
 impl Profile {
     /// The client as an invoice freezes it.
-    pub fn client(&self) -> Client {
-        Client { kind: self.kind.clone(), name: self.name.clone(), address: self.address.clone(), delivery: self.delivery.clone(), ids: self.ids.clone(), email: self.email.clone() }
+    pub fn client(&self) -> Party {
+        Party { kind: self.kind.clone(), name: self.name.clone(), address: self.address.clone(), delivery: self.delivery.clone(), ids: self.ids.clone(), email: self.email.clone() }
     }
 }
 
@@ -523,7 +529,7 @@ pub fn remove(file: &Path, id: &str) -> Result<bool, String> {
 /// "consumer" bills a person. The draft says the kind, so that a profile
 /// can change it. The profile comes back too, for its language, currency
 /// and terms.
-pub fn resolve<'a>(reference: &str, clients: &'a Clients, contacts: &[Contact]) -> (Client, Option<&'a Profile>) {
+pub fn resolve<'a>(reference: &str, clients: &'a Clients, contacts: &[Contact]) -> (Party, Option<&'a Profile>) {
     let reference = reference.trim();
     let uid = reference.strip_prefix("sioul:contact/").map(crate::notes::decode);
     let by_address = crate::contacts::card_key(reference).is_some();
@@ -577,16 +583,16 @@ pub fn resolve<'a>(reference: &str, clients: &'a Clients, contacts: &[Contact]) 
     }
     match contact {
         Some(card) => (
-            Client {
+            Party {
                 kind: "business".into(),
                 name: card_name(card),
                 address: card_address(&card.addresses.first().map(|a| a.value.clone()).unwrap_or_default()),
                 email: card.emails.first().map(|e| e.value.clone()).unwrap_or_default(),
-                ..Client::default()
+                ..Party::default()
             },
             None,
         ),
-        None => (Client { kind: "business".into(), name: reference.to_string(), ..Client::default() }, None),
+        None => (Party { kind: "business".into(), name: reference.to_string(), ..Party::default() }, None),
     }
 }
 
@@ -612,71 +618,6 @@ pub fn card_address(text: &str) -> Address {
         address.country = found.code.to_string();
     }
     address
-}
-
-/// Whether an address without a country says none Sioul can read: its last
-/// line is no postal line (no digit, so no postcode), and names no country
-/// Sioul knows ("Narnia", "Québec"): where it is cannot be told. An address
-/// whose last line is postal is written for the issuer's own post.
-pub fn country_unsaid(address: &Address) -> bool {
-    if !address.country.trim().is_empty() || !address.postcode.trim().is_empty() || !address.city.trim().is_empty() {
-        return false;
-    }
-    address.lines.iter().rev().find(|l| !l.trim().is_empty()).is_some_and(|last| !last.chars().any(|c| c.is_ascii_digit()) && country(last).is_none())
-}
-
-/// A country invoices know (ISO 3166-1): its code, and its name in English and in French.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Country {
-    pub code: &'static str,
-    pub en: &'static str,
-    pub fr: &'static str,
-}
-
-impl Country {
-    /// Its name as an invoice in `language` prints it: French, else English.
-    pub fn name(&self, language: &str) -> &'static str {
-        if language.starts_with("fr") { self.fr } else { self.en }
-    }
-}
-
-/// Every country with its names (`data/countries.tsv`, from the iso-codes
-/// project): code, English name, French name, other names.
-const COUNTRIES: &str = include_str!("../data/countries.tsv");
-
-/// The country `text` names: a code ("BE", "BEL"), or a name in English,
-/// French, German, Spanish, Italian, Dutch, Portuguese or the country's own
-/// languages ("Belgique", "Deutschland", "Maroc", "日本"); None for any other
-/// text. The one table of countries: an invoice's checks, its zone and its
-/// Factur-X data read it too.
-pub fn country(text: &str) -> Option<&'static Country> {
-    static TABLE: std::sync::OnceLock<(Vec<Country>, std::collections::HashMap<String, usize>)> = std::sync::OnceLock::new();
-    let (list, names) = TABLE.get_or_init(|| {
-        let mut list = Vec::new();
-        let mut names = std::collections::HashMap::new();
-        for line in COUNTRIES.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
-            let mut fields = line.split('\t');
-            let (Some(code), Some(en), Some(fr)) = (fields.next(), fields.next(), fields.next()) else { continue };
-            let others = fields.next().unwrap_or("");
-            let at = list.len();
-            for name in [code, en, fr].into_iter().chain(others.split('|')) {
-                names.entry(folded_name(name)).or_insert(at);
-            }
-            list.push(Country { code, en, fr });
-        }
-        (list, names)
-    });
-    let key = folded_name(text);
-    if key.is_empty() {
-        return None;
-    }
-    names.get(&key).map(|at| &list[*at])
-}
-
-/// A name as countries are looked up: folded, its ends' spaces and dots taken off.
-fn folded_name(text: &str) -> String {
-    let folded: String = crate::text::fold(text.trim()).into_iter().collect();
-    folded.split_whitespace().collect::<Vec<_>>().join(" ").trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string()
 }
 
 /// A card's name as invoices print it: its organisation, then the person.

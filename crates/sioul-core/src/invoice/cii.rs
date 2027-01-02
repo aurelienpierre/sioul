@@ -68,7 +68,7 @@ pub enum Without {
     /// Lines outside the scope of VAT beside others: EN 16931 has an
     /// invoice either outside it whole or not at all (BR-O-11 to 14).
     OutsideMixed,
-    /// The client's or the delivery's country, not one of ISO 3166-1 (`clients::country`).
+    /// The client's or the delivery's country, not one of ISO 3166-1 (`party::country`).
     ClientCountry,
     /// A line's price below zero (BR-27) or its unit outside Sioul's (`units`).
     Lines,
@@ -343,10 +343,10 @@ fn address(out: &mut Out, address: &Address, country: &str) -> Done {
 }
 
 /// A country as ISO 3166-1 writes it, from its code or its name
-/// (`clients::country`: "Belgique" is BE, "UK" GB, "EL" GR); None for a
+/// (`party::country`: "Belgique" is BE, "UK" GB, "EL" GR); None for a
 /// text that names none.
 fn code(text: &str) -> Option<&'static str> {
-    crate::clients::country(text).map(|c| c.code)
+    crate::party::country(text).map(|c| c.code)
 }
 
 /// The country an address is in, as ISO 3166-1 writes it: its own (`without`

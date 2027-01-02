@@ -227,6 +227,11 @@ python3 tools/check-store-door.py > "$out/store-door.log" 2>&1
 status=$?
 echo "$(date +%H:%M:%S) $(tail -1 "$out/store-door.log")"
 [[ $status -eq 0 ]] || { head -5 "$out/store-door.log"; failed+=(store-door); }
+# Clients and invoices ask each other only through their doors (docs/clients.md).
+python3 tools/check-modules.py > "$out/modules.log" 2>&1
+status=$?
+echo "$(date +%H:%M:%S) $(tail -1 "$out/modules.log")"
+[[ $status -eq 0 ]] || { head -5 "$out/modules.log"; failed+=(modules); }
 
 # 5. The QML.
 python3 tools/check-plain-text.py > "$out/plain-text.log" 2>&1

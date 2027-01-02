@@ -58,9 +58,7 @@ fn with_base<T>(shared: &Shared, door: &dyn Door, f: impl FnOnce(&Base, &Clients
     let read = record::every(door).map_err(|e| words(&e))?;
     let every: Vec<ClientRecord> = read.items.into_iter().filter(|c| !hidden.contains(&c.uri())).collect();
     let profiles = profiles()?;
-    let folder = sioul_core::invoice::folder();
-    let mut invoices = sioul_core::invoice::all_in(&folder);
-    invoices.extend(sioul_core::invoice::drafts_in(&folder));
+    let invoices = sioul_core::invoice::for_clients::all();
     let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, invoices: &invoices, projects: &loaded.projects, profiles: Some(&profiles), ..Sources::default() };
     // The joined ones too: what still names one is tied to the client it joined.
     let index = Index::build(door, &every, &sources);

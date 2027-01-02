@@ -124,7 +124,7 @@ pub fn timed(line: &Line) -> bool {
 pub struct Context<'a> {
     pub settings: &'a InvoiceSettings,
     pub records: &'a [Invoice],
-    pub clients: &'a crate::clients::Clients,
+    pub clients: &'a crate::clients::for_invoices::Clients,
     pub contacts: &'a [crate::contacts::Contact],
     pub fallback: &'a str,
     pub today: Date,
@@ -391,7 +391,7 @@ mod tests {
     fn the_editor_s_lines_become_the_record_s() {
         let s = settings("liable");
         let today = day("2026-11-17");
-        let clients = crate::clients::Clients::default();
+        let clients = crate::clients::for_invoices::Clients::default();
         let cx = Context { settings: &s, records: &[], clients: &clients, contacts: &[], fallback: "en", today };
         let mut draft = draft_for(&s, "Studio Lumen", today);
         draft.lines.push(Line { sessions: vec!["s1".into()], ..Line::of_time("Build the site", 90, 6000, "S", 2000) });
@@ -443,7 +443,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let s = settings("liable");
         let today = day("2026-11-17");
-        let clients = crate::clients::Clients::default();
+        let clients = crate::clients::for_invoices::Clients::default();
         let cx = Context { settings: &s, records: &[], clients: &clients, contacts: &[], fallback: "en", today };
         let mut draft = draft_for(&s, "Studio Lumen", today);
         draft.lines.push(Line { quantity: 1000, unit: "C62".into(), price: 50_000, base: 1, ..Line::of_time("Design", 0, 0, "S", 2000) });
@@ -471,7 +471,7 @@ mod tests {
     #[test]
     fn a_line_s_own_tax_fits_the_scheme() {
         let today = day("2026-11-17");
-        let clients = crate::clients::Clients::default();
+        let clients = crate::clients::for_invoices::Clients::default();
         let liable = settings("liable");
         let cx = Context { settings: &liable, records: &[], clients: &clients, contacts: &[], fallback: "en", today };
         let mut draft = draft_for(&liable, "Studio Lumen", today);
@@ -512,7 +512,7 @@ mod tests {
         let issued = |number: &str, kind: Kind, client: &str, currency: &str, total: i64| Invoice { kind, number: number.into(), date: "2026-10-01".into(), currency: currency.into(), client_ref: client.into(), client: self::client(client), totals: crate::invoice::Totals { with_tax: total, due: total, ..Default::default() }, ..Invoice::default() };
         let credit = Invoice { corrects: Some(Cited { number: "2026-010".into(), date: "2026-10-01".into(), amount: 30_000 }), ..issued("2026-012", Kind::CreditNote, "Studio Lumen", "EUR", 10_000) };
         let records = vec![issued("2026-010", Kind::Deposit, "Studio Lumen", "EUR", 30_000), issued("2026-011", Kind::Deposit, "Silkworks Studio", "EUR", 50_000), issued("2026-013", Kind::Deposit, "Studio Lumen", "USD", 20_000), credit];
-        let clients = crate::clients::Clients::default();
+        let clients = crate::clients::for_invoices::Clients::default();
         let cx = Context { settings: &s, records: &records, clients: &clients, contacts: &[], fallback: "en", today };
         let mut draft = draft_for(&s, "Studio Lumen", today);
         draft.lines.push(Line { quantity: 1000, unit: "C62".into(), price: 100_000, base: 1, ..Line::of_time("Site", 0, 0, "E", 0) });

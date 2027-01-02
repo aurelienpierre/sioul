@@ -33,7 +33,7 @@ tree, untracked files included), it says what it runs and why, then runs it
   or name a file that names it; a change that mentions an icon adds the
   window's icons test;
 - Fluent files and code add `tools/check-messages.py`; Rust files
-  `tools/check-store-door.py`; QML files `tools/check-plain-text.py`
+  `tools/check-store-door.py` and `tools/check-modules.py`; QML files `tools/check-plain-text.py`
   and `tools/check-kept-rows.py`; word packs `tools/check-word-packs.py`;
 - the website, the notes (docs/, *.md), Android's own files and the other
   tools run nothing.
@@ -128,6 +128,7 @@ NOTHING = [
 CHECKS = [
     (re.compile(r"\.(rs|qml|js|ftl)$|^tools/check-messages\.py$"), ["python3", "tools/check-messages.py"]),
     (re.compile(r"^crates/.*\.rs$|^tools/check-store-door\.py$"), ["python3", "tools/check-store-door.py"]),
+    (re.compile(r"^crates/.*\.rs$|^tools/(check-modules\.py|modules-allowed\.txt)$"), ["python3", "tools/check-modules.py"]),
     (re.compile(r"^crates/sioul-app/qml/.*\.qml$|^tools/check-plain-text\.py$"), ["python3", "tools/check-plain-text.py"]),
     (re.compile(r"^crates/sioul-app/qml/.*\.qml$|^tools/check-kept-rows\.py$"), ["python3", "tools/check-kept-rows.py"]),
     (re.compile(r"^crates/sioul-core/data/words/|^tools/check-word-packs\.py$|^tools/word-packs-kept\.toml$"), ["python3", "tools/check-word-packs.py"]),

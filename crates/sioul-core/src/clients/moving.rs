@@ -35,7 +35,7 @@ use super::record::{self, Billing, Client};
 use super::ties::{self, Said};
 use super::{Clients, Error, Profile};
 use crate::agenda::EventRef;
-use crate::invoice::Invoice;
+use crate::invoice::for_clients::{self, Named, Readdressed};
 use crate::projects::Project;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -90,7 +90,7 @@ pub struct Moved {
 /// clients there already (here, or arrived from another device): a profile
 /// is found by the client that names it, then by its card, before one is
 /// made; a card a client holds makes none. **One card, one client.**
-pub fn plan(profiles: &Clients, drafts: &[Invoice], issued: &[Invoice], projects: &[Project], events: &[EventRef], existing: &[Client]) -> Plan {
+pub fn plan(profiles: &Clients, drafts: &[Named], issued: &[Named], projects: &[Project], events: &[EventRef], existing: &[Client]) -> Plan {
     let mut out = Plan::default();
     let listed: Vec<&Client> = existing.iter().filter(|c| c.listed()).collect();
     let holder = |out: &Plan, uid: &str| -> Option<String> {
@@ -247,7 +247,7 @@ pub fn apply(door: &dyn Door, plan: &Plan, gate: Option<Gate>) -> Result<Moved, 
         done.push(key);
     }
     if let Some(gate) = gate {
-        let now = crate::invoice::drafts_in(gate.invoices);
+        let now = for_clients::Drafts::listed(gate.invoices);
         for change in &plan.drafts {
             let key = format!("draft:{}", change.draft);
             if before.contains_key(&key) {
@@ -261,12 +261,10 @@ pub fn apply(door: &dyn Door, plan: &Plan, gate: Option<Gate>) -> Result<Moved, 
             if record::find(door, target)?.is_none() {
                 continue;
             }
-            let Some(mut draft) = now.iter().find(|d| d.draft == change.draft && d.copy_of.is_empty()).cloned() else { continue };
-            if draft.client_ref != change.client_ref {
-                draft.client_ref = change.client_ref.clone();
-                draft.contact = change.contact.clone();
-                crate::invoice::save_draft(gate.invoices, &draft).map_err(Error::draft)?;
-                moved.drafts += 1;
+            match for_clients::readdress_draft(&now, &change.draft, &change.client_ref, &change.contact).map_err(Error::draft)? {
+                Readdressed::NotADraft => continue,
+                Readdressed::Already => {}
+                Readdressed::Written => moved.drafts += 1,
             }
             done.push(key);
         }
@@ -378,9 +376,9 @@ pub fn run(config: &crate::config::Config, loaded: &crate::links::Loaded, door: 
         Some(root) => Clients::read_file(root).map_err(Error::profiles)?,
         None => Clients::default(),
     };
-    let folder = crate::invoice::folder();
-    let drafts = crate::invoice::drafts_in(&folder);
-    let issued = crate::invoice::all_in(&folder);
+    let folder = for_clients::folder();
+    let drafts = for_clients::drafts_in(&folder);
+    let issued = for_clients::issued_in(&folder);
     // Clients erased here or on another device first: whatever is left of them goes.
     super::keep::apply_erased(door)?;
     let existing = record::every(door)?.items;
@@ -396,7 +394,8 @@ mod tests {
     use super::*;
     use crate::clients::door::Memory;
     use crate::contacts::{Contact, Labeled};
-    use crate::invoice::Address;
+    use crate::invoice::Invoice;
+    use crate::party::Address;
 
     fn profile(id: &str, contact: &str, name: &str, kind: &str) -> Profile {
         Profile { id: id.into(), contact: contact.into(), name: name.into(), kind: kind.into(), language: "fr".into(), address: Address { lines: vec!["1 rue de l'Exemple".into()], postcode: "75002".into(), city: "Paris".into(), country: "FR".into() }, ..Profile::default() }
@@ -436,8 +435,8 @@ mod tests {
         let issued = vec![invoice("d-0", "2026-001", "sioul:contact/c-lumen"), invoice("d-9", "2026-002", "robin")];
         let projects = vec![Project { id: "site".into(), title: "Site".into(), client: Some("sioul:contact/c-proj".into()), ..Project::default() }, Project { id: "named".into(), title: "Named".into(), client: Some("Garage Exemple".into()), ..Project::default() }];
         let event = EventRef { uid: "e-1".into(), summary: "Meeting".into(), start: 1_764_756_000, links: vec![crate::tasks::Link { uri: "sioul:contact/c-lumen".into(), ..Default::default() }], ..EventRef::default() };
-        let p = plan(&profiles, &drafts, &issued, &projects, std::slice::from_ref(&event), &[]);
-        assert_eq!(p, plan(&profiles, &drafts, &issued, &projects, std::slice::from_ref(&event), &[]), "the same on every device");
+        let p = plan(&profiles, &for_clients::named(&drafts), &for_clients::named(&issued), &projects, std::slice::from_ref(&event), &[]);
+        assert_eq!(p, plan(&profiles, &for_clients::named(&drafts), &for_clients::named(&issued), &projects, std::slice::from_ref(&event), &[]), "the same on every device");
         // Lumen (by its card), Robin (by its profile), Sam (a draft's card), Léa (a project's card); a name alone makes none.
         assert_eq!(p.clients.len(), 4, "{:?}", p.clients.keys());
         let lumen = record::card_id("c-lumen");
@@ -465,7 +464,7 @@ mod tests {
         assert_eq!((profiles.get("lumen").unwrap().address.city.as_str(), record::find(&here, &lumen).unwrap().unwrap().billing.address.city.as_str()), ("Lyon", ""), "written where it lives");
         assert_eq!(Clients::read_file(&records).unwrap().with_clients(&record::list(&here).unwrap().items).list.iter().filter(|c| c.contact == "sioul:contact/c-lumen").count(), 1, "never listed twice");
         // An issued invoice naming the profile's id (0.1.0, a profile without a card) is tied to its client.
-        let index = ties::Index::build(&here, &record::list(&here).unwrap().items, &ties::Sources { invoices: &issued, profiles: Some(&profiles), ..Default::default() });
+        let index = ties::Index::build(&here, &record::list(&here).unwrap().items, &ties::Sources { invoices: &for_clients::named(&issued), profiles: Some(&profiles), ..Default::default() });
         assert_eq!(index.clients_of("sioul:invoice/2026-002"), vec![(profile_id("robin"), None)]);
         assert_eq!(index.clients_of("sioul:invoice/2026-001"), vec![(lumen.clone(), None)]);
         let before: Vec<_> = before.into_iter().enumerate().map(|(i, mut b)| {
@@ -499,7 +498,7 @@ mod tests {
         assert!(Clients::read_file(&records).unwrap().list.is_empty(), "the profiles left the file");
         let lumen_c = record::find(&here, &lumen).unwrap().unwrap();
         assert_eq!((lumen_c.billing.name.as_str(), lumen_c.billing.address.city.as_str(), lumen_c.profile.as_str()), ("Studio Lumen SARL", "Lyon", "lumen"), "adopted, the profile's id kept");
-        let after_drafts = crate::invoice::drafts_in(&invoices);
+        let after_drafts = for_clients::drafts_in(&invoices);
         let d1 = after_drafts.iter().find(|d| d.draft == "d-1").unwrap();
         assert_eq!((d1.client_ref.as_str(), d1.contact.as_str()), (format!("sioul:client/{lumen}").as_str(), "c-lumen"));
         assert_eq!(after_drafts.iter().find(|d| d.draft == "d-4").unwrap().client_ref, "Someone by name");
@@ -622,17 +621,17 @@ mod tests {
         let ana = Contact { uid: "c-ana".into(), name: "Ana Exemple".into(), ..Contact::default() };
         let draft = invoice("d-ana", "", "sioul:contact/c-ana");
         crate::invoice::save_draft(&dir, &draft).unwrap();
-        let drafts = crate::invoice::drafts_in(&dir);
+        let drafts = for_clients::drafts_in(&dir);
         apply(&door, &plan(&Clients::default(), &drafts, &[], &[], &[], &[]), None).unwrap();
         let id = record::card_id("c-ana");
         crate::clients::keep::erase(&door, &id, &crate::clients::template::Settings::default(), &Default::default(), "2026-11-28".parse().unwrap(), None).unwrap();
         // Its key lost from `moved.toml`, the plan points the draft at the erased id again.
         door.write(MOVED, b"[moved]\n", crate::clients::door::Expect::Any).unwrap();
-        let again = plan(&Clients::default(), &crate::invoice::drafts_in(&dir), &[], &[], &[], &record::every(&door).unwrap().items);
+        let again = plan(&Clients::default(), &for_clients::drafts_in(&dir), &[], &[], &[], &record::every(&door).unwrap().items);
         assert!(again.drafts.iter().any(|d| d.client_ref == crate::clients::client_uri(&id)));
         let moved = apply(&door, &again, Some(Gate { invoices: &dir, profiles: None })).unwrap();
         assert_eq!((moved.drafts, moved.erased), (0, 1), "nothing rewritten, the erased id left erased");
-        let after = crate::invoice::drafts_in(&dir);
+        let after = for_clients::drafts_in(&dir);
         assert_eq!(after[0].client_ref, "sioul:contact/c-ana", "it bills the card as it did");
         let (billed, _) = crate::clients::resolve(&after[0].client_ref, &Clients::default().with_clients(&record::list(&door).unwrap().items), &[ana]);
         assert_eq!(billed.name, "Ana Exemple", "never an address as the name");
@@ -649,8 +648,8 @@ mod tests {
         let door = Memory::new();
         let declined = Client { id: "x-set".into(), cards: vec!["c-x".into()], declined: Some("2026-12-20".parse().unwrap()), ..Client::default() };
         let projects = vec![Project { id: "p".into(), title: "P".into(), client: Some("sioul:contact/c-x".into()), ..Project::default() }];
-        let drafts = vec![invoice("d-x", "", "sioul:contact/c-x")];
-        let issued = vec![invoice("d-0", "2026-001", "sioul:contact/c-x")];
+        let drafts = for_clients::named(&[invoice("d-x", "", "sioul:contact/c-x")]);
+        let issued = for_clients::named(&[invoice("d-0", "2026-001", "sioul:contact/c-x")]);
         let event = EventRef { uid: "e-x".into(), summary: "Meeting".into(), start: 1_764_756_000, links: vec![crate::tasks::Link { uri: "sioul:contact/c-x".into(), ..Default::default() }], ..EventRef::default() };
         let p = plan(&Clients::default(), &drafts, &issued, &projects, std::slice::from_ref(&event), std::slice::from_ref(&declined));
         assert!(p.clients.is_empty(), "{:?}", p.clients);
@@ -670,7 +669,7 @@ mod tests {
     #[test]
     fn an_older_device_reads_drafts_only_before_the_gate() {
         let profiles = Clients { list: vec![profile("lumen", "sioul:contact/c-lumen", "Studio Lumen SARL", "business")] };
-        let p = plan(&profiles, &[invoice("d-1", "", "sioul:contact/c-lumen")], &[], &[], &[], &[]);
+        let p = plan(&profiles, &for_clients::named(&[invoice("d-1", "", "sioul:contact/c-lumen")]), &[], &[], &[], &[]);
         let older = |reference: &str| crate::clients::resolve(reference, &profiles, &[]).0.name;
         assert_eq!(older("sioul:contact/c-lumen"), "Studio Lumen SARL", "before the gate");
         assert!(older(&p.drafts[0].client_ref).starts_with("sioul:client/"), "after it, an older device would print the address");

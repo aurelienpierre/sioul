@@ -38,7 +38,7 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     exit 1
 fi
 
-for check in check-messages.py check-store-door.py check-plain-text.py check-kept-rows.py check-word-packs.py "affected-tests.py --check"; do
+for check in check-messages.py check-store-door.py check-modules.py check-plain-text.py check-kept-rows.py check-word-packs.py "affected-tests.py --check"; do
     # shellcheck disable=SC2086
     python3 tools/$check > /dev/null || { echo "tools/$check found something: run it to read it." >&2; exit 1; }
 done

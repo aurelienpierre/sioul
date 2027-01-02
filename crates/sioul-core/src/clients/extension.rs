@@ -33,7 +33,7 @@ use super::door::{Door, Expect};
 use super::record::{self, Client};
 use super::{Error, Read};
 use crate::extensions::reply::{ContactSet, Person};
-use crate::invoice::{Address, Identifier};
+use crate::party::{Address, Identifier};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -194,7 +194,7 @@ pub fn billing_digest(client: &Client, parts: &str) -> String {
         }
         text.push('\n');
     }
-    crate::invoice::kept::sha256(text.as_bytes())
+    crate::ids::sha256(text.as_bytes())
 }
 
 /// The client `id`'s billing identity filled from what its service said

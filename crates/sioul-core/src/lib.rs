@@ -446,6 +446,7 @@ pub mod possible;
 pub mod presets;
 pub mod processors;
 pub mod papers;
+pub mod party;
 // PDF forms read, filled, signed and flattened (docs/pdf-forms.md).
 pub mod pdfform;
 pub mod persons;

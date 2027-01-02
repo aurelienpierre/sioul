@@ -1025,7 +1025,7 @@ mod tests {
         let c = record::make(&door, "", &["c-1".into()], Billing::default()).unwrap();
         file::write_description(&door, &c.id, "x", None, &s).unwrap();
         ties::tie(&door, &Address::Client { id: c.id.clone() }, "sioul:event/e-1", &Said { day: Some("2026-11-03".parse().unwrap()), title: "Facial".into(), ..Said::default() }).unwrap();
-        let invoice = crate::invoice::Invoice { number: "2026-014".into(), date: "2026-11-03".into(), client_ref: c.uri(), ..Default::default() };
+        let invoice = crate::invoice::for_clients::Named { address: "sioul:invoice/2026-014".into(), number: "2026-014".into(), day: Some("2026-11-03".parse().unwrap()), client_ref: c.uri(), ..Default::default() };
         let invoices = vec![invoice];
         let clients = record::list(&door).unwrap().items;
         let index = ties::Index::build(&door, &clients, &Sources { invoices: &invoices, ..Sources::default() });

@@ -203,8 +203,8 @@ pub fn currency_of(s: &InvoiceSettings, client_currency: &str) -> String {
 /// The currency `client` (a project's client, as invoices name it) is billed in: its
 /// profile's, else as `currency_of` says. What a project's rate and its time left to bill
 /// are said in, in the window and to agents alike.
-pub fn client_currency(s: &InvoiceSettings, client: &str, clients: &crate::clients::Clients, contacts: &[crate::contacts::Contact]) -> String {
-    let (_, profile) = crate::clients::resolve(client, clients, contacts);
+pub fn client_currency(s: &InvoiceSettings, client: &str, clients: &crate::clients::for_invoices::Clients, contacts: &[crate::contacts::Contact]) -> String {
+    let (_, profile) = crate::clients::for_invoices::resolve(client, clients, contacts);
     currency_of(s, profile.map_or("", |p| p.currency.as_str()))
 }
 
@@ -225,7 +225,7 @@ pub fn terms_of(s: &InvoiceSettings, client_days: Option<u32>, client_end_of_mon
 
 /// The client's country, as a code: its address's (a profile's, or a
 /// card's last line naming one: `clients::card_address`; "Belgique" is BE,
-/// "UK" GB: `clients::country`), else its VAT number's prefix ("BE0…";
+/// "UK" GB: `party::country`), else its VAT number's prefix ("BE0…";
 /// Greece's EL, Northern Ireland's XI); empty when neither says. A country
 /// Sioul does not know stays as written, and a required check asks for it
 /// (`checks`).
@@ -238,21 +238,21 @@ pub fn client_country(client: &Client) -> String {
     match prefix.as_str() {
         "EL" => "GR".into(),
         "XI" => "GB".into(),
-        p if p.len() == 2 && crate::clients::country(p).is_some() => p.to_string(),
+        p if p.len() == 2 && crate::party::country(p).is_some() => p.to_string(),
         _ => String::new(),
     }
 }
 
-/// A country as a code (`clients::country`: "France" is FR, "UK" GB, "EL"
+/// A country as a code (`party::country`: "France" is FR, "UK" GB, "EL"
 /// GR); one Sioul does not know as written, in capitals.
 fn country_code(written: &str) -> String {
-    crate::clients::country(written).map_or_else(|| written.trim().to_uppercase(), |c| c.code.to_string())
+    crate::party::country(written).map_or_else(|| written.trim().to_uppercase(), |c| c.code.to_string())
 }
 
 /// Where the client is, from the issuer: "domestic", "eu", "abroad", by
 /// their VAT territories (`presets::zone`: Monaco is France's); or
 /// "unknown" when nothing tells: no address at all, or one whose last
-/// line names a country Sioul does not know (`clients::country_unsaid`).
+/// line names a country Sioul does not know (`party::country_unsaid`).
 /// An address written without a country line is one written for the
 /// issuer's own post.
 pub fn zone_of(issuer: &Issuer, client: &Client) -> &'static str {
@@ -260,7 +260,7 @@ pub fn zone_of(issuer: &Issuer, client: &Client) -> &'static str {
     if !country.is_empty() {
         return presets::zone(&country_code(&issuer.address.country), &country);
     }
-    if client.address.is_empty() || crate::clients::country_unsaid(&client.address) { "unknown" } else { "domestic" }
+    if client.address.is_empty() || crate::party::country_unsaid(&client.address) { "unknown" } else { "domestic" }
 }
 
 /// How a line is taxed: its category, rate, the words saying why it bears
@@ -339,8 +339,8 @@ pub fn blank(s: &InvoiceSettings, client: Client, client_ref: &str, language: &s
 /// profile, its contact, or a name): the profile's language, currency,
 /// terms and purchase order, else the settings'; `fallback` is the
 /// window's language.
-pub fn for_client(s: &InvoiceSettings, reference: &str, clients: &crate::clients::Clients, contacts: &[crate::contacts::Contact], fallback: &str, today: Date) -> Invoice {
-    let (client, profile) = crate::clients::resolve(reference, clients, contacts);
+pub fn for_client(s: &InvoiceSettings, reference: &str, clients: &crate::clients::for_invoices::Clients, contacts: &[crate::contacts::Contact], fallback: &str, today: Date) -> Invoice {
+    let (client, profile) = crate::clients::for_invoices::resolve(reference, clients, contacts);
     let language = language_of(s, profile.map_or("", |p| p.language.as_str()), fallback);
     let currency = currency_of(s, profile.map_or("", |p| p.currency.as_str()));
     let terms = terms_of(s, profile.and_then(|p| p.terms_days), profile.and_then(|p| p.end_of_month));
@@ -876,7 +876,7 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
     if zone == "domestic" && placing && client_country(&draft.client).is_empty() && !draft.client.address.is_empty() {
         let mut args = crate::i18n::args();
         let home = presets::vat_territory(&issuer.address.country);
-        args.set("country", crate::clients::country(&home).map_or(home.clone(), |c| c.name(&language).to_string()));
+        args.set("country", crate::party::country(&home).map_or(home.clone(), |c| c.name(&language).to_string()));
         say(false, tr.text("invoice-check-client-country-assumed", Some(&args)));
     }
     // A deposit is deducted for its own client, in its own currency, while
@@ -1025,7 +1025,7 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
     }
     let delivery = draft.client.delivery.as_ref().map(|d| d.country.clone()).unwrap_or_default();
     for (country, id) in [(&issuer.address.country, "invoice-check-own-country"), (&draft.client.address.country, "invoice-check-client-country-unknown"), (&delivery, "invoice-check-delivery-country")] {
-        if !country.trim().is_empty() && crate::clients::country(country).is_none() {
+        if !country.trim().is_empty() && crate::party::country(country).is_none() {
             let mut args = crate::i18n::args();
             args.set("country", country.trim().to_string());
             say(true, tr.text(id, Some(&args)));
@@ -1097,7 +1097,7 @@ pub struct Numbering {
 pub struct Steps<'a> {
     pub time: Option<&'a Path>,
     pub ledger: Option<(&'a Path, &'a str)>,
-    pub clients: Option<(&'a crate::clients::Clients, &'a [crate::contacts::Contact])>,
+    pub clients: Option<(&'a crate::clients::for_invoices::Clients, &'a [crate::contacts::Contact])>,
 }
 
 /// A draft's client made again from its profile, or its contact's card,
@@ -1106,12 +1106,12 @@ pub struct Steps<'a> {
 /// credit note keeps the client of the invoice it credits, as it was; a
 /// client written as a name alone, or whose profile and card are gone,
 /// stays as the draft has it.
-pub fn refresh_client(draft: &mut Invoice, clients: &crate::clients::Clients, contacts: &[crate::contacts::Contact]) {
+pub fn refresh_client(draft: &mut Invoice, clients: &crate::clients::for_invoices::Clients, contacts: &[crate::contacts::Contact]) {
     let reference = draft.client_ref.trim();
     if draft.kind == Kind::CreditNote || reference.is_empty() {
         return;
     }
-    let (client, profile) = crate::clients::resolve(reference, clients, contacts);
+    let (client, profile) = crate::clients::for_invoices::resolve(reference, clients, contacts);
     let named_only = Client { kind: client.kind.clone(), name: reference.to_string(), ..Client::default() };
     if profile.is_some() || client != named_only {
         draft.client = client;
@@ -1256,7 +1256,7 @@ pub fn issue(dir: &Path, id: &str, s: &InvoiceSettings, day: Date, numbering: &N
         refresh_client(&mut invoice, clients, contacts);
     }
     // For a client whose file holds a health mark: kept from agents, its file named by its number alone.
-    invoice.health = invoice.health || crate::clients::protect::health_at_issue(&crate::clients::door::opening(), &invoice.client_ref, &invoice.contact, steps.clients.map(|(clients, _)| clients));
+    invoice.health = invoice.health || crate::clients::for_invoices::health_at_issue(&crate::clients::for_invoices::opening(), &invoice.client_ref, &invoice.contact, steps.clients.map(|(clients, _)| clients));
     invoice.date = day.to_string();
     // Its deposits as they are now: what is left of each after its credit notes.
     recite(&mut invoice, &records);

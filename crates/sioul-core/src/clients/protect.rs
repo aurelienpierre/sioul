@@ -216,8 +216,8 @@ pub fn kept_for_agents(config: &crate::config::Config, loaded: &crate::links::Lo
 /// `kept_for_agents` with the store as it stands (`door::opening`).
 pub fn kept_for_agents_in(opening: &super::door::Opening, config: &crate::config::Config, loaded: &crate::links::Loaded, consent: &crate::consent::Consent) -> BTreeSet<String> {
     let protect = &config.clients.protect;
-    let invoices = crate::invoice::all_in(&crate::invoice::folder());
-    let health: Vec<String> = invoices.iter().filter(|i| i.health).map(|i| if i.number.is_empty() { crate::links::draft_uri(&i.draft) } else { crate::links::invoice_uri(&i.number) }).collect();
+    let invoices = crate::invoice::for_clients::issued_in(&crate::invoice::for_clients::folder());
+    let health: Vec<String> = invoices.iter().filter(|i| i.health).map(|i| i.address.clone()).collect();
     let every_card = |health: Vec<String>| -> BTreeSet<String> { loaded.contacts.iter().map(|c| crate::links::contact_uri(&c.uid)).chain(health).collect() };
     let profiles = config.records_root().and_then(|r| super::Clients::read_file(&r).ok());
     let door = match opening {

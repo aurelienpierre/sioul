@@ -88,12 +88,12 @@ jobs:
           fetch-depth: 0
 
       # Those that read the files alone, in seconds: a word missing in a
-      # language, a file call outside the store's door, one person's words, a
-      # file the map of the tests does not know.
+      # language, a file call outside the store's door, a module that goes around
+      # another's door, one person's words, a file the map of the tests does not know.
       - name: Checks of the sources
         run: |
           failed=0
-          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-kept-rows.py --self-test" check-kept-rows.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check" "check-libraries.py --self-test"; do
+          for check in "check-messages.py --self-test" check-messages.py check-store-door.py "check-modules.py --self-test" check-modules.py check-plain-text.py "check-kept-rows.py --self-test" check-kept-rows.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check" "check-libraries.py --self-test"; do
             echo "== $check"
             python3 tools/$check || failed=1
           done

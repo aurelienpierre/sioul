@@ -41,7 +41,7 @@ use super::door::{Door, Expect};
 use super::template::FolderDef;
 use super::{Error, Read};
 use crate::contacts::Contact;
-use crate::invoice::{Address, Identifier};
+use crate::party::{Address, Identifier};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -313,7 +313,7 @@ impl Client {
     /// Who an invoice bills, as a draft freezes it at issue: its billing
     /// identity, its name and address from the billing card where the
     /// identity leaves them empty (as a profile did, `super::resolve`).
-    pub fn invoice_client(&self, profiles: &super::Clients, contacts: &[Contact]) -> crate::invoice::Client {
+    pub fn invoice_client(&self, profiles: &super::Clients, contacts: &[Contact]) -> crate::party::Party {
         let card = self.billing_card(contacts);
         let contact = card.map(|c| crate::links::contact_uri(&c.uid)).unwrap_or_default();
         let mut billing = self.billing_of(profiles);

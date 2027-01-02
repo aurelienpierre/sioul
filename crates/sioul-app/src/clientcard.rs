@@ -479,7 +479,8 @@ fn billed(at: &Where, lives: &Lives, named: &Named, here: &Invoices, contacts: &
     let Lives::Store(c) = lives else { return Ok(false) };
     let door = at.door.ok_or_else(gone)?;
     let every = record::every(door).map_err(|e| words(&e))?.items;
-    let sources = clients::ties::Sources { contacts, invoices: here.all.as_slice(), profiles: Some(profiles), ..clients::ties::Sources::default() };
+    let invoices = sioul_core::invoice::for_clients::named(&here.all);
+    let sources = clients::ties::Sources { contacts, invoices: &invoices, profiles: Some(profiles), ..clients::ties::Sources::default() };
     let index = clients::ties::Index::build(door, &every, &sources);
     Ok(index.of_client(&c.id).iter().any(|t| t.how == clients::ties::TieHow::Invoice))
 }

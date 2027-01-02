@@ -91,6 +91,11 @@ jobs:
       - name: The sealed store's door
         run: python3 tools/check-store-door.py
 
+      # Clients and invoices ask each other only through their doors: the list
+      # of what goes around them only shrinks (tools/check-modules.py, docs/clients.md).
+      - name: The modules' doors
+        run: python3 tools/check-modules.py --self-test && python3 tools/check-modules.py
+
       # No shipped word that looks like one person's (docs/words.md, the third rule).
       - name: Word packs
         run: python3 tools/check-word-packs.py --self-test && python3 tools/check-word-packs.py

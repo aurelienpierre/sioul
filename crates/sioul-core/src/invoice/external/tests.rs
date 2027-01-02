@@ -279,7 +279,7 @@ fn a_client_is_tied_in_the_client_s_tie_files() {
     assert_eq!(index(&door).clients_of(&r.address()).into_iter().map(|(c, _)| c).collect::<Vec<_>>(), vec![marie.id.clone()], "one client an invoice");
     assert!(untie_client(&door, &r, &marie.id).unwrap());
     assert!(index(&door).clients_of(&r.address()).is_empty());
-    assert!(client_tie_file(&marie.id, &r.address()).ends_with(format!("{}.toml", crate::clients::ties::tie_name(&crate::clients::address::client_uri(&marie.id), &r.address()))));
+    assert!(client_tie_file(&marie.id, &r.address()).ends_with(format!("{}.toml", crate::clients::ties::tie_name(&marie.uri(), &r.address()))));
 }
 
 /// An external invoice's address reads as an invoice in Sioul's links.

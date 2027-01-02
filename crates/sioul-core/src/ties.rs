@@ -588,7 +588,7 @@ impl Sources {
             SourcePart::Agendas => (self.agendas, self.taken, self.children) = agenda_ties(config, &loaded.events, &self.persons),
             SourcePart::Calls => (self.calls, self.call_tasks) = call_sources(config, loaded),
             SourcePart::Invoices => self.invoices = crate::invoice::all_in(&crate::invoice::folder()),
-            SourcePart::Clients => self.clients = crate::clients::ties::for_tie_index(loaded, &self.invoices),
+            SourcePart::Clients => self.clients = crate::clients::ties::for_tie_index(loaded, &crate::invoice::for_clients::named(&self.invoices)),
             // Bookmarks live in the sealed store: none while it is not open, or on a profile without one.
             SourcePart::Bookmarks => self.bookmarks = crate::bookmarks::opened().ok().and_then(|door| crate::bookmarks::list(door.as_ref()).ok()).map(|listed| listed.bookmarks).unwrap_or_default(),
             SourcePart::Supplies => self.supplies = config.records_root().and_then(|r| crate::supplies::List::load(&r).ok()).map(|list| list.supplies).unwrap_or_default(),

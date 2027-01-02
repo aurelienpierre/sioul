@@ -30,7 +30,6 @@ use crate::files::Probe as _;
 use super::pdf::{self, Options};
 use super::record::Invoice;
 use crate::i18n::Translator;
-use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// The folder, among the invoices, where what an issue stopped halfway left is set aside.
@@ -53,9 +52,7 @@ fn pending(dir: &Path, number: &str) -> PathBuf {
 }
 
 /// The SHA-256 of `bytes`, in hexadecimal.
-pub fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
-}
+pub use crate::ids::sha256;
 
 /// The SHA-256 of the file at `path`, read again only when its size or its
 /// modification time changed since (the window's list asks it of every

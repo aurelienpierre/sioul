@@ -30,6 +30,9 @@
 //! **Conflicts** (`Conflict`), each a quiet line on the invoice's card.
 
 use super::Record;
+use crate::clients::for_invoices;
+/// What matching reads of clients, as their side gives it.
+pub use crate::clients::for_invoices::{AroundAppointment as Appointment, AroundClient as Client, AroundProject as Project};
 use jiff::civil::Date;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -102,34 +105,6 @@ impl Conflict {
     }
 }
 
-/// A client as matching reads it: its id, its name as shown, its cards'
-/// UIDs, and the mark of the extension's person it came from ("" none).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Client {
-    pub id: String,
-    pub name: String,
-    pub cards: Vec<String>,
-    pub mark: String,
-}
-
-/// A project for a client, as matching reads it.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Project {
-    /// Its address (`sioul:project/<id>`).
-    pub address: String,
-    /// The client it is for (its id), "" none.
-    pub client: String,
-    pub open: bool,
-}
-
-/// An appointment of a client: its address and its day.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Appointment {
-    pub address: String,
-    pub client: String,
-    pub day: Date,
-}
-
 /// What the rest of Sioul says, read once for every external invoice of a view.
 #[derive(Debug, Clone, Default)]
 pub struct World {
@@ -182,7 +157,7 @@ pub const FOUND: &str = "found";
 
 /// A client's address (`sioul:client/<id>`).
 pub fn client_address(id: &str) -> String {
-    crate::clients::address::client_uri(id)
+    for_invoices::client_uri(id)
 }
 
 /// The client the customer's proof names: the client the customer became
@@ -222,7 +197,7 @@ pub fn appointments(world: &World, client: &str, record: &Record) -> Vec<String>
 pub fn client_of(record: &Record, world: &World) -> Option<String> {
     let address = record.address();
     let refused = |id: &str| world.refused.contains(&(address.clone(), client_address(id)));
-    world.hand_client.get(&address).cloned().or_else(|| found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(crate::clients::address::PREFIX).to_string()).filter(|c| !refused(c))).or_else(|| proven_client(record, world).filter(|c| !refused(c)))
+    world.hand_client.get(&address).cloned().or_else(|| found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(for_invoices::PREFIX).to_string()).filter(|c| !refused(c))).or_else(|| proven_client(record, world).filter(|c| !refused(c)))
 }
 
 /// The address a rule found for `address`, of a kind (by its prefix).
@@ -253,7 +228,7 @@ pub fn ties(record: &Record, world: &World, others: &[Record], pdf: Option<&[u8]
     let mut out = Ties::default();
     // The client: the person's word, else a rule's, else proof offered, else a name offers.
     let proven = proven_client(record, world);
-    let found_client = found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(crate::clients::address::PREFIX).to_string());
+    let found_client = found_of(world, &address, "sioul:client/").map(|c| c.trim_start_matches(for_invoices::PREFIX).to_string());
     out.client = match (world.hand_client.get(&address), &found_client, &proven) {
         (Some(tied), _, _) => Tie::Hand(tied.clone()),
         (None, Some(found), _) if !refused(&client_address(found)) => Tie::Found(found.clone()),
@@ -313,36 +288,9 @@ pub fn ties(record: &Record, world: &World, others: &[Record], pdf: Option<&[u8]
 /// files), Sioul's own numbers and whether `pattern` gives numbers of the
 /// service's shape.
 pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Record], pattern: Option<&crate::invoice::series::Pattern>) -> World {
-    use crate::clients::ties::{Index, Sources, TieHow};
-    let mut world = World::default();
     let addresses: BTreeSet<String> = records.iter().map(Record::address).collect();
-    if let Ok(door) = crate::clients::door::opened()
-        && let Ok(read) = crate::clients::record::every(door.as_ref())
-    {
-        let clients: Vec<&crate::clients::record::Client> = read.items.iter().filter(|c| c.listed()).collect();
-        world.clients = clients.iter().map(|c| Client { id: c.id.clone(), name: c.shown_name(&loaded.contacts), cards: c.cards.clone(), mark: c.mark.clone() }).collect();
-        let sources = Sources { contacts: &loaded.contacts, events: &loaded.events, projects: &loaded.projects, ..Sources::default() };
-        let index = Index::build(door.as_ref(), &read.items, &sources);
-        let open: BTreeSet<String> = loaded.projects.iter().filter(|p| p.is_current()).map(|p| crate::links::project_uri(&p.id)).collect();
-        for client in &clients {
-            for tie in index.of_client(&client.id) {
-                match tie.how {
-                    TieHow::Project => world.projects.push(Project { address: tie.other.clone(), client: client.id.clone(), open: open.contains(&tie.other) }),
-                    TieHow::Appointment => {
-                        if let Some(day) = tie.day {
-                            world.appointments.push(Appointment { address: tie.other.clone(), client: client.id.clone(), day });
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        for address in &addresses {
-            if let Some((client, _)) = index.clients_of(address).into_iter().next() {
-                world.hand_client.insert(address.clone(), client);
-            }
-        }
-    }
+    let around = for_invoices::Around::read(loaded, &addresses);
+    let mut world = World { clients: around.clients, projects: around.projects, appointments: around.appointments, hand_client: around.tied, ..World::default() };
     for extension in records.iter().map(|r| r.extension.as_str()).collect::<BTreeSet<&str>>() {
         world.cards.extend(crate::extensions::cards::uids_by_mark(extension, true));
     }
@@ -362,7 +310,7 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
                 continue;
             }
             // A client tied by Link, in Sioul's links: the person's client too.
-            if let Some(id) = other.strip_prefix(crate::clients::address::PREFIX) {
+            if let Some(id) = other.strip_prefix(for_invoices::PREFIX) {
                 world.hand_client.entry(this.clone()).or_insert_with(|| id.to_string());
             } else {
                 hand.entry(this.clone()).or_default().insert(other.clone());

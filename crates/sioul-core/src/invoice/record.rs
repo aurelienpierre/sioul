@@ -16,6 +16,8 @@
 //! life is written in place, every other line kept as it is.
 
 use crate::money::Money;
+/// What clients and invoices write the same way, under the names invoices give them.
+pub use crate::party::{Address, Identifier, Party as Client};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -122,59 +124,6 @@ impl Status {
     }
 }
 
-/// A postal address, structured (BG-5, BG-8, BG-15), with its ISO 3166-1 country.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Address {
-    /// Street lines.
-    #[serde(default)]
-    pub lines: Vec<String>,
-    #[serde(default)]
-    pub postcode: String,
-    #[serde(default)]
-    pub city: String,
-    #[serde(default)]
-    pub country: String,
-}
-
-impl Address {
-    /// An address written on lines, as an envelope has it: kept as lines.
-    pub fn from_text(text: &str) -> Address {
-        Address { lines: text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), ..Address::default() }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.lines.iter().all(|l| l.trim().is_empty()) && self.postcode.trim().is_empty() && self.city.trim().is_empty()
-    }
-
-    /// The address on lines: its street, then postcode and city; its
-    /// country, when it is not `home`'s, by its name in `language` (G17).
-    pub fn text(&self, home: &str, language: &str) -> String {
-        let mut out: Vec<String> = self.lines.iter().filter(|l| !l.trim().is_empty()).cloned().collect();
-        let town = [self.postcode.trim(), self.city.trim()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
-        if !town.is_empty() {
-            out.push(town);
-        }
-        if !self.country.trim().is_empty() && !self.country.trim().eq_ignore_ascii_case(home.trim()) {
-            out.push(crate::clients::country(&self.country).map_or_else(|| self.country.trim().to_uppercase(), |c| c.name(language).to_string()));
-        }
-        out.join("\n")
-    }
-}
-
-/// An identifier: its kind (a preset's: "siren", "vat", "steuernummer"), its
-/// value, and whether it is printed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Identifier {
-    pub kind: String,
-    pub value: String,
-    #[serde(default = "printed")]
-    pub printed: bool,
-}
-
-fn printed() -> bool {
-    true
-}
-
 /// A bank account to pay into (BG-17).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Bank {
@@ -235,47 +184,6 @@ impl Issuer {
     /// The identifier of `kind`, when it has one.
     pub fn id(&self, kind: &str) -> Option<&str> {
         self.ids.iter().find(|i| i.kind == kind && !i.value.trim().is_empty()).map(|i| i.value.as_str())
-    }
-}
-
-/// Who the invoice is for, as it was at issue (BG-7).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Client {
-    /// "business", "consumer", "public".
-    #[serde(default = "business")]
-    pub kind: String,
-    /// As printed; an organisation and a person on two lines.
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub address: Address,
-    /// Where goods go, when not the address (BG-15).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delivery: Option<Address>,
-    #[serde(default)]
-    pub ids: Vec<Identifier>,
-    /// Where its invoices are mailed.
-    #[serde(default)]
-    pub email: String,
-}
-
-fn business() -> String {
-    "business".into()
-}
-
-impl Client {
-    pub fn id(&self, kind: &str) -> Option<&str> {
-        self.ids.iter().find(|i| i.kind == kind && !i.value.trim().is_empty()).map(|i| i.value.as_str())
-    }
-
-    /// Billed as a business (or a public body): the late-payment lines apply.
-    pub fn is_business(&self) -> bool {
-        self.kind != "consumer"
-    }
-
-    /// Its first line: the organisation, else the person.
-    pub fn first_line(&self) -> &str {
-        self.name.lines().next().unwrap_or("")
     }
 }
 
@@ -885,5 +793,110 @@ mod tests {
         assert_eq!(days.net(), 125_000);
         assert_eq!(Terms { days: 30, end_of_month: false }.due("2026-11-16".parse().unwrap()).to_string(), "2026-12-16");
         assert_eq!(Terms { days: 30, end_of_month: true }.due("2026-11-16".parse().unwrap()).to_string(), "2026-12-31");
+    }
+
+    /// A draft and an issued record, in a file: the bytes written before the
+    /// client's identity had a module of its own, read and written again the same.
+    #[test]
+    fn a_draft_and_a_record_are_written_as_they_always_were() {
+        let draft = r#"format = 2
+kind = 380
+draft = "d-1"
+series = ""
+number = ""
+date = "2026-11-03"
+period_from = ""
+period_to = ""
+due = ""
+currency = "EUR"
+language = ""
+project = ""
+project_title = ""
+client_ref = "sioul:client/c-1"
+contact = "card-1"
+deposits = []
+order = ""
+notes = []
+penalty_rate = 0
+file = ""
+file_sha256 = ""
+record_sha256 = ""
+
+[terms]
+days = 0
+end_of_month = false
+
+[client]
+kind = "consumer"
+name = """
+Studio Lumen
+Anna Exemple"""
+email = "anna@example.org"
+
+[client.address]
+lines = ["1 rue de l’Exemple"]
+postcode = "75002"
+city = "Paris"
+country = "FR"
+
+[client.delivery]
+lines = []
+postcode = ""
+city = "Lyon"
+country = ""
+
+[[client.ids]]
+kind = "siren"
+value = "904 123 452"
+printed = false
+
+[issuer]
+preset = ""
+legal_form = ""
+regime = ""
+name = ""
+trade_name = ""
+ids = []
+scheme = ""
+mention = ""
+options = []
+capital = ""
+banks = []
+payment = ""
+insurance = ""
+email = ""
+
+[issuer.address]
+lines = []
+postcode = ""
+city = ""
+country = ""
+
+[[lines]]
+description = "Work"
+quantity = 60000
+unit = "MIN"
+price = 6000
+base = 60
+category = "S"
+rate = 2000
+nature = "service"
+amount = 6000
+row = "sioul:client/c-1/db/visit/r-1"
+
+[totals]
+lines = 0
+without_tax = 0
+tax = 0
+with_tax = 0
+deposits = 0
+due = 0
+breakdown = []
+"#;
+        let read: Invoice = toml::from_str(draft).unwrap();
+        assert_eq!(toml::to_string(&read).unwrap(), draft);
+        assert_eq!((read.client.first_line(), read.client_ref.as_str(), read.lines[0].row.as_str()), ("Studio Lumen", "sioul:client/c-1", "sioul:client/c-1/db/visit/r-1"));
+        let issued = draft.replacen("number = \"\"", "number = \"2026-001\"", 1).replacen("contact = \"card-1\"", "contact = \"card-1\"\nhealth = true", 1);
+        assert_eq!(toml::to_string(&toml::from_str::<Invoice>(&issued).unwrap()).unwrap(), issued);
     }
 }

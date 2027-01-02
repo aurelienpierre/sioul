@@ -1,0 +1,16 @@
+# What a file names of a module kept apart from its own, around the door meant
+# for it (tools/check-modules.py, docs/clients.md, "The door with invoices").
+# In sioul-core, tests alone: what one must build or read of the other side.
+# In the window and the command line, what is left of before the doors.
+# This list only shrinks.
+crates/sioul-app/src/clientcard.rs	sioul_app::invoices	2
+crates/sioul-app/src/clientcard.rs	sioul_core::invoice	12
+crates/sioul-app/src/invoices.rs	sioul_app::clientcard	5
+crates/sioul-app/src/invoices.rs	sioul_core::clients	44
+crates/sioul-cli/src/invoices.rs	sioul_core::clients	4
+crates/sioul-cli/src/mcp/clients.rs	sioul_core::invoice	1
+crates/sioul-cli/src/mcp/external.rs	sioul_core::clients	7
+crates/sioul-cli/src/mcp/invoices.rs	sioul_core::clients	1
+crates/sioul-core/src/clients/moving.rs	sioul_core::invoice	4
+crates/sioul-core/src/invoice/external/tests.rs	sioul_core::clients	9
+crates/sioul-core/src/invoice/life/tests.rs	sioul_core::clients	3
