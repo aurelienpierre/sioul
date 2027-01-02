@@ -96,7 +96,7 @@ ColumnLayout {
         section.forAsked = ""
         section.problem = JSON.parse(text || "{}").problem || ""
         if (recordForm.form)
-            recordForm.form.readWhom()
+            recordForm.form.readWhom(section.problem)
         section.reload()
     }
     // A letter's task, its appointment and its Done, made by the forms' thread, never the

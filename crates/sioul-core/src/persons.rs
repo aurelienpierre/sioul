@@ -1968,6 +1968,16 @@ pub fn own_names(config: &crate::config::Config, store: &Persons) -> Vec<String>
     out
 }
 
+/// Whom a letter just read is addressed to (`letters::addressee_among`), the household as the
+/// store at `path` has it now: you, those here, and those gone whose record keeps them from
+/// agents. A store that does not read, or was lost, knows nobody: every name stays.
+pub fn letter_addressee(text: &str, path: &Path, config: &crate::config::Config, papers: &[Paper]) -> String {
+    let Some(mut store) = Persons::read(path).ok().filter(|store| !store.lost) else { return crate::letters::addressee_among(text, None) };
+    let own = own_names(config, &store);
+    store.read_names(&config.agenda.calendars, papers, &own);
+    crate::letters::addressee_among(text, Some(&|name| !store.addressed(name, &own).is_empty() || store.names_gone_kept(name)))
+}
+
 /// The name a message from an account goes out with: the account's own
 /// (Settings ▸ Accounts) when it has one, else the name you go by on your
 /// page (`Person::written_name`), else none (the address alone).
@@ -2761,6 +2771,41 @@ mod tests {
         let papers_kept: Vec<String> = kept.iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(u)).collect();
         assert_eq!(papers_kept, ["joint", "lea-id", "odile-card", "stranger"]);
         assert!(kept.contains(&uri(&lea)) && !kept.contains(&uri(&odile)) && !kept.contains(&uri(ME)));
+    }
+
+    /// A letter's head with two addresses: the household's block is whom it is for, a person kept
+    /// from agents here or gone included; a store that does not read keeps both names, so that
+    /// the letter is kept from agents once it reads again.
+    #[test]
+    fn a_letter_read_names_the_household_s_block() {
+        let dir = std::env::temp_dir().join(format!("sioul-letter-addressee-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE);
+        let config = crate::config::Config::default();
+        let text = ["Madame Anne DURAND", "12 rue Haute", "99100 VALBOURG"].iter().zip(["Léa MARTIN", "3 rue des Exemples", "99200 MONTFICTIF"]).map(|(a, b)| format!("{a:<50}{b}")).collect::<Vec<_>>().join("\n");
+        let addressee = || letter_addressee(&text, &path, &config, &[]);
+        assert_eq!(addressee(), crate::letters::addressee_of(&text), "nobody yet: the rule as it is");
+        let mut store = Persons { names_read: NAMES_READ, ..Persons::default() };
+        let lea = store.put(Person { name: "Léa".into(), full_name: "Léa Martin".into(), relation: "child".into(), agents: false, ..Person::default() });
+        let kept = |store: &Persons, addressee: &str| !store.kept_letters(&[("one".into(), addressee.into())], &LocalLinks::default(), &[]).is_empty();
+        std::fs::write(&path, toml::to_string(&store).unwrap()).unwrap();
+        assert_eq!(addressee(), "Léa MARTIN");
+        assert!(kept(&store, &addressee()));
+        // Gone while kept from agents: still theirs.
+        let mut gone = store.clone();
+        gone.gone_records.insert(lea.clone(), Gone::of(store.get(&lea).unwrap()));
+        gone.persons.clear();
+        std::fs::write(&path, toml::to_string(&gone).unwrap()).unwrap();
+        assert_eq!(addressee(), "Léa MARTIN");
+        assert!(kept(&gone, &addressee()));
+        // The store does not read: both names, kept all the same.
+        std::fs::write(&path, "persons = [broken").unwrap();
+        let both = addressee();
+        assert!(both.contains("Anne DURAND") && both.contains("Léa MARTIN"), "{both}");
+        assert!(kept(&store, &both));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "persons = [broken", "never written over");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A person's health reaches agents by their own switch (the owner's

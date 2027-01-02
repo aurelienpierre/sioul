@@ -457,6 +457,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let text = match read {
         Ok(text) => {
             letter.reading = letters::read(&looked, &text, received);
+            letter.reading.addressee = sioul_core::persons::letter_addressee(&text, &sioul_core::persons::Persons::default_path(), &s.config, &papers_kept(&places));
             // The reading understands letters received: of one sent or a draft, the person's own,
             // only its reference and its subject count (an amount, a date asked or a sender read there would be the person's figures).
             if state != State::Received {

@@ -267,6 +267,14 @@ Item {
             compare(last().why, { date: "2026-12-15", words: "by 15 December" })
             compare([put("amount").now, put("dated").now, put("subject").now], ["90,00", "2026-11-03", "Your meter"])
             mock.reply({ problem: "" })
+            // Read again, then emptied: what was emptied is the value it had.
+            const emptied = make({ fields: Object.assign(opened().fields, { reference: { was: "", shown: "", check: false } }) })
+            part(emptied, "letterRecordAgain").clicked()
+            mock.reply({ problem: "", fields: { reference: { shown: "R-2000", check: false } } })
+            part(emptied, "letterRecordReference").text = ""
+            part(emptied, "letterRecordRight").clicked()
+            compare(put("reference"), { field: "reference", was: "", shown: "R-2000", now: "" })
+            mock.reply({ problem: "" })
             // A text not here is said.
             const other = make()
             part(other, "letterRecordAgain").clicked()
@@ -311,6 +319,15 @@ Item {
             compare(JSON.parse(mock.chosen[0].json), { letter: "f", persons: "[]" })
             mock.thingWritten(mock.chosen[0].token, "{}")
             tryVerify(() => last().verb === "whom")
+            // Not written: said in the form, over the page.
+            mock.reply({ persons: ["lea"], for: "Léa" })
+            forButton().clicked()
+            tryVerify(() => menuItem() !== null && menuItem().visible)
+            mouseClick(menuItem())
+            tryVerify(() => mock.chosen.length === 2)
+            mock.thingWritten(mock.chosen[1].token, JSON.stringify({ problem: "The ties do not read" }))
+            const shows = (item, words) => item.text === words && item.visible || Array.from(item.children || []).some(child => shows(child, words))
+            tryVerify(() => shows(Overlay.overlay, "The ties do not read"))
         }
     }
 }

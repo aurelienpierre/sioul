@@ -22,7 +22,7 @@ pub(crate) fn own_names(config: &Config) -> Vec<String> {
 }
 
 /// The papers of the wallet, none when there is no notes folder or it does not read.
-fn papers_of(config: &Config) -> Vec<Paper> {
+pub(crate) fn papers_of(config: &Config) -> Vec<Paper> {
     config.records_root().and_then(|root| Wallet::load(&root).ok()).map(|w| w.papers).unwrap_or_default()
 }
 

@@ -4,7 +4,7 @@
 // « Correct… » on a letter read from a scan (docs/porch.md, "Paper letters"): who sent it, their
 // address, its subject, what it is, its dates, its amount and its reference, each as its record
 // holds it. Whom it is for is only shown, with the card's « For… » to choose the persons. Save writes the fields changed alone, and the person has then said
-// them; « Everything is right » says every field shown. « Read again » puts what its kept text says
+// them; « Everything is right » says every field shown that is not empty. « Read again » puts what its kept text says
 // now in the fields nobody confirmed and nobody typed in here; nothing is written before Save. Read
 // and written off the window's thread (`actOff` "letter-record", `letters::record_act`). Beside a
 // field: « to check » where its value is a guess or an agent's, nothing otherwise.
@@ -138,10 +138,11 @@ SafeDialog {
         return ""
     }
 
-    // Chosen with « For… » while the form is open: whom it is for now.
-    function readWhom() {
+    // Chosen with « For… » while the form is open: whom it is for now, and what went wrong.
+    function readWhom(problem) {
         if (!form.opened)
             return
+        form.problem = problem || ""
         const opening = form.opening
         form.actsOff.act("letter-record", { verb: "whom", id: form.letterId }, () => "{}", answer => {
             if (answer.persons !== undefined && opening === form.opening)
@@ -193,7 +194,11 @@ SafeDialog {
             return
         Qt.inputMethod.commit()
         form.problem = ""
-        const puts = form.fields.map(field => ({ field: field, was: form.record.fields[field].was, shown: form.record.fields[field].shown, now: form.now(field) }))
+        // A field emptied here counts as changed, one that « Read again » had filled too.
+        const puts = form.fields.map(field => {
+            const now = form.now(field)
+            return { field: field, was: form.record.fields[field].was, shown: now.trim() === "" && form.values[field] !== "" ? form.values[field] : form.record.fields[field].shown, now: now }
+        })
         form.ask({ verb: "save", id: form.letterId, all: all, puts: puts, why: form.why }, answer => {
             if ((answer.problem || "") !== "") {
                 form.problem = answer.problem

@@ -266,7 +266,7 @@ fn has_event(shared: &Shared, letters: &Letters, letter: &Letter) -> bool {
     let zone = sioul_core::zone::current();
     let removed = crate::mail::hidden_pim(shared).0;
     crate::dated::event_standing(shared, letters, letter, &sioul_core::tasks::all(&zone), &zone).is_some()
-        || sioul_core::dated::event_made(&letter.id, &sioul_core::agenda::event_refs(), None, &|key| removed.contains(std::path::Path::new(key))).is_some()
+        || sioul_core::dated::event_made(letters, letter, &sioul_core::agenda::event_refs(), None, &|key| removed.contains(std::path::Path::new(key))).is_some()
 }
 
 /// A letter's subject as its card shows it: its record's, else the one its
@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(unsave_in(&places, "r1", &was, &now), tr().text("undo-too-late", None));
         // Everything is right: the subject its text says is written then.
         let (_, right) = save_in(&places, &sent(&form, &[], true), "fr").unwrap();
-        assert_eq!((right.reading.subject.as_str(), right.said_now().len(), right.reading.amount), ("Relevé de votre compteur", 9, before.reading.amount));
+        assert_eq!((right.reading.subject.as_str(), right.said_now().len(), right.reading.amount), ("Relevé de votre compteur", 7, before.reading.amount), "all but the two its record holds nothing of, {right:?}");
         assert_eq!(right.reading.sender_address, "12 rue des Tilleuls\n99100 VALBOURG");
         let again = Letters::load_at(&places).unwrap();
         assert!(opened(&again, again.get("r1").unwrap(), words, "fr", &|_| false, false)["fields"].as_object().unwrap().values().all(|f| f["check"] == false));

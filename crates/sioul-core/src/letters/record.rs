@@ -308,7 +308,8 @@ impl Letters {
     /// The fields of a letter put right: under the list's lock, over the
     /// letter as it is then, each field changed in the form written and
     /// said by the person; with `all_right`, each field shown is said, as
-    /// it is. A field that changed elsewhere since the form opened refuses
+    /// it is, but one shown empty: nothing there says that it has none.
+    /// A field that changed elsewhere since the form opened refuses
     /// the whole, nothing written. The letter before, then after: the same
     /// when there was nothing to write, and the file is left as it is.
     ///
@@ -318,7 +319,7 @@ impl Letters {
     /// never said on their own. The addressee is left as it is: whom a
     /// letter is for is chosen among the persons (`Field::SHOWN`).
     pub fn correct_at(places: &Places, looked: &Words, id: &str, puts: &[Put], all_right: bool) -> Result<(Letter, Letter), Refused> {
-        let asked: Vec<&Put> = puts.iter().filter(|p| !matches!(p.field, Field::Addressee | Field::Why) && (all_right || p.now != p.shown)).collect();
+        let asked: Vec<&Put> = puts.iter().filter(|p| !matches!(p.field, Field::Addressee | Field::Why) && (p.now != p.shown || (all_right && !p.now.trim().is_empty()))).collect();
         let why = puts.iter().find(|p| p.field == Field::Why).map(|p| p.now.trim());
         Letters::put_right(places, id, |letter| {
             let mut elsewhere = Vec::new();
@@ -665,8 +666,13 @@ mod tests {
         // Everything is right: each field shown, as it is; a proposal shown is written.
         let all: Vec<Put> = Field::SHOWN.into_iter().map(|f| put(f, &kept.reading.value(f), &kept.reading.value(f))).map(|p| if p.field == Field::Subject { Put { shown: "Relevé".into(), now: "Relevé".into(), ..p } } else { p }).collect();
         let (_, right) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &all, true).unwrap();
-        assert!(Field::SHOWN.into_iter().all(|f| right.is_said(f)) && right.by_agent.is_empty() && !right.is_said(Field::Why) && !right.is_said(Field::Addressee), "{right:?}");
+        // A field shown empty is not said to be nothing; the amount, emptied before, still is.
+        assert!(Field::SHOWN.into_iter().all(|f| right.is_said(f) != (right.reading.holds_nothing(f) && f != Field::Amount)) && right.by_agent.is_empty() && !right.is_said(Field::Why) && !right.is_said(Field::Addressee), "{right:?}");
         assert_eq!(right.reading, Reading { subject: "Relevé".into(), ..kept.reading.clone() });
+        assert!(right.reading.holds_nothing(Field::SenderAddress), "{right:?}");
+        // A field emptied in the form is, whatever its record held.
+        let (_, none) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[Put { field: Field::SenderAddress, was: String::new(), shown: "12 rue Haute\n69006 LYON".into(), now: String::new() }], true).unwrap();
+        assert!(none.is_said(Field::SenderAddress) && none.reading.holds_nothing(Field::SenderAddress));
         // A proposal taken out is said to be nothing.
         Letters::change(&root, |letters| letters.put(letter.clone())).unwrap();
         let (_, none) = Letters::correct_at(&places, Words::builtin_ref(), "a1", &[Put { field: Field::Subject, was: String::new(), shown: "Relevé".into(), now: String::new() }], false).unwrap();
