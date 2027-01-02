@@ -245,6 +245,12 @@ fn an_invoice_after_the_dates_known_prints_no_old_law() {
     let (page, advice) = said(&mut draft, &s, "2028-07-01");
     assert!(page.contains("au taux de refinancement de la BCE majoré de 10 points"), "{page}");
     assert!(!page.contains("12,9") && page.contains("art. L.233-3") && !page.contains("293 B") && advice.contains("majoré de 10 points") && !advice.contains("L.233-3"), "{page}\n{advice}");
+    // A line of one's own: with the rule it reads well, with a number of its own nothing is said.
+    s.lines = vec![crate::config::LineSetting { id: "penalties".into(), text: "Pénalités : { $rate }.".into(), ..Default::default() }];
+    assert!(said(&mut draft, &s, "2028-07-01").0.contains("Pénalités : taux de refinancement de la BCE majoré de 10 points."));
+    s.lines[0].text = "Pénalités : 15 %.".into();
+    assert!(!said(&mut draft, &s, "2028-07-01").1.contains("majoré"));
+    s.lines.clear();
     // One's own mention and rate stay.
     s.penalty_rate = Some(14.0);
     for tax in &mut s.tax {
@@ -1253,7 +1259,7 @@ fn the_late_payment_rate_reads_as_the_invoice_prints_it() {
     assert!(said.starts_with(&tr.percent_bp(bp)) && (note.is_empty() || said.contains(note)), "{said}");
     // A half-year whose rate isn't known yet: the rule alone, never an old number.
     let later: Date = "2027-07-01".parse().unwrap();
-    assert_eq!((penalty_on(&usual, later), rate_words(&usual, preset(&usual), 0, &tr).as_str()), (0, "refinancement de la BCE majoré de 10 points"));
+    assert_eq!((penalty_on(&usual, later), rate_words(&usual, preset(&usual), 0, &tr).as_str()), (0, "taux de refinancement de la BCE majoré de 10 points"));
     let own = InvoiceSettings { preset: "fr".into(), penalty_rate: Some(12.0), ..InvoiceSettings::default() };
     assert_eq!((penalty_on(&own, day), penalty_on(&own, later)), (1200, 1200));
     assert_eq!(rate_words(&own, preset(&own), penalty_on(&own, day), &tr), tr.percent_bp(1200), "yours alone, no note");

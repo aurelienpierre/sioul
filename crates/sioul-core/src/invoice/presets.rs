@@ -550,7 +550,7 @@ impl Preset {
     /// The lowest rate a contract may set on `day`, in basis points.
     pub fn penalty_floor_on(&self, day: Date) -> Option<i64> {
         let penalty = self.penalty.as_ref()?;
-        (penalty.floor_times > 0).then(|| on(&penalty.legal, day).map(|l| l.rate * penalty.floor_times)).flatten()
+        (penalty.floor_times > 0 && penalty.known_until.is_none_or(|known| day <= known)).then(|| on(&penalty.legal, day).map(|l| l.rate * penalty.floor_times)).flatten()
     }
 
     /// The income regime `id`, when the preset has it.
@@ -665,6 +665,7 @@ mod tests {
         // Not known yet: never an old rate.
         let after = last.tomorrow().unwrap();
         assert_eq!((micro.penalty_on(last), micro.penalty_on(after), micro.penalty_until(after)), (Some(1290), None, None));
+        assert_eq!(micro.penalty_floor_on(after), None);
         // The franchise's mention: the CGI's article while it is valid, then the new code's.
         assert_eq!(micro.mention_on("franchise", "2028-06-30".parse().unwrap()), "TVA non applicable, article 293 B du CGI");
         assert_eq!(micro.mention_on("franchise", "2028-07-01".parse().unwrap()), "TVA non applicable, art. L.233-3 du code des impositions sur les biens et services");

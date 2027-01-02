@@ -33,12 +33,17 @@ use std::path::Path;
 /// franchise: no preset chosen, its VAT line citing article 293 B of the CGI,
 /// or L. 233-3 of the CIBS, which takes its place.
 fn older_french(s: &InvoiceSettings) -> bool {
-    s.preset.trim().is_empty() && (cites_293b(&s.vat) || s.vat.split_whitespace().collect::<String>().to_uppercase().contains("L.233-3"))
+    s.preset.trim().is_empty() && (cites_293b(&s.vat) || cites_233_3(&s.vat))
 }
 
 /// Whether a VAT mention cites article 293 B of the CGI.
 fn cites_293b(mention: &str) -> bool {
     mention.split_whitespace().collect::<String>().to_uppercase().contains("293B")
+}
+
+/// Whether it cites article L. 233-3 of the CIBS.
+fn cites_233_3(mention: &str) -> bool {
+    mention.split(|c: char| c.is_whitespace() || c == '.').collect::<String>().to_uppercase().contains("L233-3")
 }
 
 /// The preset the settings name, or the one an older table means: France
@@ -641,7 +646,7 @@ pub fn refresh(draft: &mut Invoice, s: &InvoiceSettings, day: Date) {
 /// them (review 39 R39-5: Settings showed the preset's rate where the invoice printed yours).
 pub fn rate_words(s: &InvoiceSettings, preset: &Preset, bp: i64, tr: &Translator) -> String {
     let percent = tr.percent_bp(bp);
-    // A preset's rate not known for that half-year: its rule alone, « refinancement de la BCE majoré de 10 points ».
+    // A preset's rate not known for that half-year: its rule alone, « taux de refinancement de la BCE majoré de 10 points ».
     if bp <= 0 {
         return preset.penalty.as_ref().map(|p| p.rule.get(tr.language()).to_string()).unwrap_or_default();
     }
@@ -655,6 +660,8 @@ pub fn rate_words(s: &InvoiceSettings, preset: &Preset, bp: i64, tr: &Translator
 /// « … » (it showed the line's placeables as they are written: the real profile's review of
 /// 24 December 2026).
 pub fn filled_line(template: &str, rate: &str, capital: &str, form: &str) -> String {
+    // The rule alone says its own « taux de ».
+    let template = if rate.starts_with("taux de ") { template.replace("taux de { $rate }", "{ $rate }") } else { template.to_string() };
     template.replace("{ $rate }", rate).replace("{ $capital }", capital).replace("{ $form }", form)
 }
 
@@ -1051,7 +1058,7 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
     // A mention of your own that cites the CGI once the preset's no longer does.
     let (scheme, mention) = scheme_on(s, day);
     let law = preset.mention_on(&scheme, day);
-    if scheme == "franchise" && !law.is_empty() && cites_293b(&mention) && !cites_293b(law) && draft.kind != Kind::CreditNote {
+    if scheme == "franchise" && !law.is_empty() && cites_293b(&mention) && !cites_233_3(&mention) && !cites_293b(law) && draft.kind != Kind::CreditNote {
         let mut args = crate::i18n::args();
         args.set("mention", law.to_string());
         say(false, tr.text("invoice-check-mention-old", Some(&args)));
@@ -1059,7 +1066,7 @@ pub fn checks(draft: &Invoice, s: &InvoiceSettings, day: Date, records: &[Invoic
     // Its half-year is after the last one this Sioul knows: the rule is printed, with no number.
     if draft.penalty_rate == 0
         && draft.client.is_business()
-        && draft.notes.iter().any(|n| n.legal == "penalties")
+        && draft.notes.iter().any(|n| n.legal == "penalties" && preset.penalty.as_ref().is_some_and(|p| n.text.contains(p.rule.get(tr.language()))))
         && let Some(rule) = preset.penalty.as_ref().filter(|p| p.known_until.is_some_and(|known| day > known)).map(|p| p.rule.get(tr.language()))
     {
         let mut args = crate::i18n::args();

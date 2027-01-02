@@ -11564,6 +11564,7 @@ invoices-settings-penalty = Late-payment rate, in percent
 # $rate: "12.9% (ECB rate + 10 points)"; $until: a day with its year.
 invoices-settings-penalty-usual = Left empty, Sioul prints the law's rate: { $rate } until { $until }. An invoice already issued keeps its own.
 invoices-settings-penalty-yours = Your own rate, until you change it. Left empty, Sioul prints the law's: { $rate } until { $until }.
+invoices-settings-penalty-yours-unknown = Your own rate, until you change it. The law's for this half-year is not in this version of Sioul.
 invoices-settings-penalty-unknown = The law's rate for this half-year is not in this version of Sioul. Left empty, invoices say “at { $rule }”, with no number. To print one, write it here.
 invoices-settings-language-window = Sioul's language
 invoices-settings-pattern = Numbering

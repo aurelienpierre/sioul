@@ -402,9 +402,9 @@ known_until = "2027-06-30"
 floor_times = 3
 default_note.en = "ECB rate + 10 points"
 default_note.fr = "taux BCE + 10 points"
-# In place of the number, after "at" and « au taux de ».
+# In place of the number; « taux de { $rate } » drops its own « taux de » (`life::filled_line`).
 rule.en = "the ECB's refinancing rate plus 10 points"
-rule.fr = "refinancement de la BCE majoré de 10 points"
+rule.fr = "taux de refinancement de la BCE majoré de 10 points"
 reference = [
     { from = "2025-06-11", rate = 215 },
     { from = "2026-06-17", rate = 240 },

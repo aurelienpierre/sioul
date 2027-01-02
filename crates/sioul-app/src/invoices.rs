@@ -1739,6 +1739,7 @@ pub(crate) fn settings_view() -> String {
     let penalty_help = match preset.penalty_until(today) {
         _ if usual.is_empty() => String::new(),
         Some(until) => say(if penalty.as_ref() == Some(&usual) { "invoices-settings-penalty-usual" } else { "invoices-settings-penalty-yours" }, &[("rate", usual.clone()), ("until", sioul_core::books::long_day(tr, until))]),
+        None if s.penalty_rate.is_some_and(|p| p > 0.0) => tr.text("invoices-settings-penalty-yours-unknown", None),
         None => say("invoices-settings-penalty-unknown", &[("rule", usual.clone())]),
     };
     let lines: Vec<Value> = preset
