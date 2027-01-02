@@ -42,13 +42,19 @@ ColumnLayout {
     property var added: ({})
     onModelChanged: view.added = ({})
     property bool offeredOpen: false
+    // The words searched in the head: what they find in the offer is unfolded, folded by hand until
+    // other words. The person's own fold is left as it was, and is there again once they are cleared.
+    property string words: ""
+    property bool foundFolded: false
+    onWordsChanged: view.foundFolded = false
+    readonly property bool offeredShown: view.words !== "" ? !view.foundFolded : view.offeredOpen || view.empty
     property bool stoppedOpen: false
     readonly property var today: view.model.today || []
     readonly property var resting: view.model.resting || []
     readonly property var stopped: view.model.stopped || []
     readonly property var offered: view.model.offered || []
-    // Nothing taken yet: the offer is the whole page, open.
-    readonly property bool empty: view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
+    // Nothing taken yet, whatever the head leaves out: the offer is the whole page, open.
+    readonly property bool empty: view.model.any !== true && view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
 
     spacing: 6
 
@@ -243,10 +249,15 @@ ColumnLayout {
         Layout.fillWidth: true
         text: view.sioul.textWith("routine-tab-offered", "count", view.offered.length)
         font.bold: true
-        onClicked: view.offeredOpen = !view.offeredOpen
+        onClicked: {
+            if (view.words !== "")
+                view.foundFolded = !view.foundFolded
+            else
+                view.offeredOpen = !view.offeredOpen
+        }
     }
     Repeater {
-        model: (view.offeredOpen || view.empty) ? view.offered : []
+        model: view.offeredShown ? view.offered : []
 
         RowLayout {
             id: offeredRow
@@ -261,26 +272,32 @@ ColumnLayout {
                 spacing: 0
 
                 Label {
-                    // Its group, before its first row.
+                    // Its group, a heading before its first row.
+                    objectName: "routineGroup"
+                    Layout.fillWidth: true
                     visible: offeredRow.index === 0 || view.offered[offeredRow.index - 1].group !== offeredRow.modelData.group
                     text: offeredRow.modelData.group
                     textFormat: Text.PlainText
-                    color: view.theme.muted
-                    topPadding: 6
+                    color: view.theme.text
+                    font.bold: true
+                    wrapMode: Text.Wrap
+                    topPadding: 12
+                    bottomPadding: 4
+                    Accessible.role: Accessible.Heading
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.title
                     textFormat: Text.PlainText
                     color: view.theme.text
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
                 Label {
                     Layout.fillWidth: true
                     text: offeredRow.modelData.said
                     textFormat: Text.PlainText
                     color: view.theme.muted
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                 }
             }
             Label {
@@ -290,6 +307,8 @@ ColumnLayout {
             }
             Button {
                 objectName: "routineAdd"
+                // Beside its routine, never beside the heading above it.
+                Layout.alignment: Qt.AlignBottom
                 visible: view.added[offeredRow.modelData.id] !== true
                 text: view.sioul.text("routine-tab-add")
                 // One with a form opens it: the form says when it is taken (the bins' days first).

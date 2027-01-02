@@ -116,6 +116,47 @@ Item {
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
         }
 
+        // The groups are headings, each once, in the list's order, whole on a phone's width.
+        function test_the_groups_are_headings() {
+            const row = (id, title, group) => ({ id: id, title: title, group: group, said: "20 ou 40 min · tous les 14 jours depuis la dernière fois" })
+            const offered = [row("laundry", "Lessive à la machine", "Linge"), row("hand-laundry", "Lessive à la main", "Linge"), row("daily-clean", "Passer l’aspirateur ou le balai", "Ménage de tous les jours"), row("wash-floors", "Laver le sol", "Grand ménage, de temps en temps"), row("bathroom-sink", "Nettoyer la salle de bain (lavabo, miroir)", "Grand ménage, de temps en temps"), row("water-plants", "Arroser les plantes", "Maison")]
+            const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: offered, today_said: "" } })
+            waitForRendering(view)
+            const headings = all(view, i => i.objectName === "routineGroup" && i.visible)
+            compare(headings.map(h => h.text), ["Linge", "Ménage de tous les jours", "Grand ménage, de temps en temps", "Maison"])
+            for (const heading of headings) {
+                verify(heading.font.bold, heading.text + " reads as a heading")
+                compare(heading.lineCount, 1, heading.text + " on one line")
+                verify(heading.contentWidth <= heading.width && heading.mapToItem(view, heading.width, 0).x <= 412.5, heading.text + " fits")
+            }
+        }
+
+        // Something taken, the offer is folded: a search unfolds it, its heading folds it again until
+        // other words, and the person's own fold is back once the words are cleared.
+        function test_a_search_unfolds_the_offer() {
+            const view = createTemporaryObject(made, root, { model: root.two })
+            const shown = () => {
+                waitForRendering(view)
+                return find(view, "routineOffered_laundry") !== null
+            }
+            verify(!shown(), "folded")
+            view.words = "main"
+            verify(shown(), "what the words find is in sight")
+            // As the answer comes back: nothing taken holds the words.
+            view.model = Object.assign({}, root.two, { today: [], resting: [], stopped: [] })
+            verify(shown())
+            find(view, "routinesOffered").clicked()
+            verify(!shown(), "folded by hand")
+            view.words = "balai"
+            verify(shown(), "other words")
+            view.words = ""
+            view.model = root.two
+            verify(!shown(), "cleared: folded, as it was left")
+            // A domain ticked leaves every routine out: something is taken all the same.
+            view.model = Object.assign({}, root.two, { any: true, today: [], resting: [], stopped: [] })
+            verify(!shown(), "still folded")
+        }
+
         // The bins go through « Collectes »: their « Ajouter » asks the form, never takes them alone.
         function test_the_bins_open_their_form() {
             mock.calls = []
