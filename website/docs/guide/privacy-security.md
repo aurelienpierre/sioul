@@ -250,6 +250,7 @@ Fetching changes nothing on the server: no message is marked read by being fetch
 | Your Nextcloud (Murena's included) | the sharing folder's sealed files; to join through its sign-in, the questions of its login flow, then the app password it gave, given back when you cancel or stop sharing | only if Sioul keeps that folder in step itself, or fetches it from there as a backup; when you choose **Sign in to Murena** or **Sign in to another Nextcloud** |
 | ClamAV's update servers | a request for virus signatures | once a day, only when your system keeps none of its own |
 | Open Food Facts and its sister bases (beauty, pet food, other products) | a product's barcode number (EAN), with Sioul's name and version; they see this device's network address | only when you press **Look it up** on a supply, or **Use it** on a scanned code Sioul does not know yet; never a medicine's code, a shop's own or a book's ([Supplies](supplies.md#look-it-up)) |
+| The public list of France's medicines (base-donnees-publique.medicaments.gouv.fr) | a request for the whole list, the same for everyone, with Sioul's name and version; it sees this device's network address, never a box's code | once a month while Health is on, where your country is France; the Health page's ⚙ ▸ **Names of medicines** turns it off ([Supplies](supplies.md#a-medicines-boxes)) |
 
 Sioul has no analytics, no advertising and no update checks, and sends no crash reports: the report it leaves on your device when it stops on an error goes nowhere unless you copy it yourself.
 

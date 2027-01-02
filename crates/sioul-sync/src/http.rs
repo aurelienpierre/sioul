@@ -578,6 +578,7 @@ mod tests {
             ("scout", crate::scout::agent(), true, 0),
             ("shield", crate::shield_ai::agent(), !tests, 0),
             ("site check", crate::sitecheck::agent(), !tests, 5),
+            ("medicines' names", crate::medicine_list::agent(), !tests, 3),
         ];
         for (name, agent, https_only, redirects) in &agents {
             assert_eq!((agent.config().https_only(), agent.config().max_redirects()), (*https_only, *redirects), "{name}");

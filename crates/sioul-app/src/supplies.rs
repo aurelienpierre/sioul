@@ -158,7 +158,7 @@ fn counted_on(lines: &[&supplies::Move], today: jiff::civil::Date, zone: &jiff::
 }
 
 /// A day in words, "31 January 2027" (today's year left out), for an expiry.
-fn day_words(day: &str) -> String {
+pub(crate) fn day_words(day: &str) -> String {
     let today = sioul_core::zone::now().date();
     day.parse::<jiff::civil::Date>().map(|d| tr().day_in(d, today)).unwrap_or_default()
 }
@@ -770,6 +770,9 @@ struct CodeRead {
     /// A medicine's code no supply has, asked from Health: its medicines, to say which this box is.
     #[serde(skip_serializing_if = "Option::is_none")]
     which: Option<Vec<Followed>>,
+    /// That code in the official list of medicines: its name, and where it comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    listed: Option<crate::medicine_list::Listed>,
 }
 
 /// A box read a second time: its item, and the words that say so.
@@ -918,6 +921,7 @@ fn code_read_among(supply: &str, codes: &str, of_health: bool) -> String {
     let box_known = of_box.and_then(|s| healthsupplies::box_of_serial(s, &reading.serial)).map(|item| BoxKnown { item: item.id.clone(), words: box_there(&item.came_in) });
     let same_lot = reading.serial.trim().is_empty() && (!reading.batch.is_empty() || !reading.expiry.is_empty()) && of_box.is_some_and(|s| lot_at_home(&shelves, s, &reading));
     let which = (found.is_none() && sioul_core::barcodes::is_medicine(&reading.gtin) && (of_health || supply.is_empty() && crate::health::health_on())).then(|| crate::health::read().medicines.iter().map(|m| Followed { id: m.id.clone(), name: m.short_name() }).collect());
+    let listed = which.as_ref().and_then(|_: &Vec<Followed>| crate::medicine_list::listed(&reading.gtin));
     let list = &shelves;
     let unit = list.get(supply).or_else(|| product.as_ref().and_then(|p| list.get(&p.id))).map(|s| s.unit.trim().to_lowercase()).unwrap_or_default();
     let count = match (reading.count, reading.kilograms) {
@@ -950,7 +954,7 @@ fn code_read_among(supply: &str, codes: &str, of_health: bool) -> String {
         _ => {}
     }
     let can_look_up = reading.can_look_up();
-    json(&CodeRead { line: words.join(" · "), reading, product, count, can_look_up, nothing: false, box_known, same_lot, which })
+    json(&CodeRead { line: words.join(" · "), reading, product, count, can_look_up, nothing: false, box_known, same_lot, which, listed })
 }
 
 /// Whether a box of `supply` that holds something has the lot and the expiry `reading` says.
@@ -1218,7 +1222,9 @@ fn saved_fields(qt: &QtThread, shared: &Arc<Shared>, id: &str, change: &str) -> 
 /// (`Shelves::join_code`), or a supply is made for a medicine that has none,
 /// tied and named as it (`Shelves::add_for`), or, for another medicine
 /// (`medicine` "", its `name` typed), a supply of the health list is made
-/// with that name. No box is added: the card's own press does. (The
+/// with that name. A supply made takes from the official list what the box's
+/// label says (`healthsupplies::box_listed`); one already there keeps its own
+/// words. No box is added: the card's own press does. (The
 /// supply's id, what went wrong, and {title, read}: the code read again
 /// for that supply.)
 fn box_new(asked: &serde_json::Value) -> (String, String, serde_json::Value) {
@@ -1231,17 +1237,19 @@ fn box_new(asked: &serde_json::Value) -> (String, String, serde_json::Value) {
     }
     let (medicine, name) = (asked_text(asked, "medicine").trim().to_string(), asked_text(asked, "name").trim().to_string());
     let now = sioul_core::zone::now().timestamp().as_second();
+    let listed = || sioul_core::medicine_list::find(&sioul_core::medicine_list::path(), &gtin).and_then(|(named, _)| named);
     let made = if medicine.is_empty() {
         if name.is_empty() {
             return refused(tr().text("thing-gone", None));
         }
-        shelves.add(true, &Change { name: Some(name), ean: Some(gtin), ..Change::default() })
+        let of_box = listed().map(|l| healthsupplies::box_listed(&l, "")).unwrap_or_default();
+        shelves.add(true, &Change { name: Some(name), ean: Some(gtin.clone()), ..of_box })
     } else {
         let health = crate::health::read();
         let Some(medicine) = health.medicines.iter().find(|m| m.id == medicine) else { return refused(tr().text("thing-gone", None)) };
         match shelves.of_medicine(&medicine.id) {
             Some(there) => shelves.join_code(&there.id, &gtin).map(|()| there.id.clone()),
-            None => shelves.add_for(medicine, &gtin, "", now),
+            None => shelves.add_for_box(medicine, &gtin, "", listed().as_ref(), now),
         }
     };
     let id = match made {

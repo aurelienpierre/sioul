@@ -162,11 +162,20 @@ impl Shelves {
     /// amount counts nothing (a strength, "75 µg", or no number). Refused
     /// when the medicine has a supply already.
     pub fn add_for(&self, medicine: &Medicine, code: &str, unit: &str, now: i64) -> Result<String, Refused> {
+        self.add_for_box(medicine, code, unit, None, now)
+    }
+
+    /// `add_for`, with what the official list says of the box
+    /// (`medicine_list::find`): its label as the packaging, and how many a
+    /// full box holds, when that count is in the supply's unit. A medicine
+    /// whose amount counts something else keeps its own unit, and the count is asked.
+    pub fn add_for_box(&self, medicine: &Medicine, code: &str, unit: &str, listed: Option<&crate::medicine_list::Named>, now: i64) -> Result<String, Refused> {
         if let Some(there) = self.of_medicine(&medicine.id) {
             return Err(Refused::new("supplies-medicine-tied", there.name_shown()));
         }
         let unit = if unit.trim().is_empty() { unit_of(medicine).unwrap_or_default() } else { unit.trim().to_string() };
-        let change = Change { name: Some(medicine.short_name()), unit: Some(unit).filter(|u| !u.is_empty()), ean: Some(code.to_string()).filter(|c| !c.trim().is_empty()), medicine: Some(medicine.id.clone()), medicine_since: Some(now), ..Change::default() };
+        let of_box = listed.map(|l| box_listed(l, &unit)).unwrap_or_default();
+        let change = Change { name: Some(medicine.short_name()), unit: Some(unit).filter(|u| !u.is_empty()).or(of_box.unit), ean: Some(code.to_string()).filter(|c| !c.trim().is_empty()), medicine: Some(medicine.id.clone()), medicine_since: Some(now), per_pack: of_box.per_pack, packaging: of_box.packaging, ..Change::default() };
         self.add(true, &change)
     }
 
@@ -460,6 +469,14 @@ fn is_strength(word: &str) -> bool {
     // "mg/ml", "UI/ml", "µg/h": a strength by what stands before the slash.
     let word = word.split_once('/').map_or(word.as_str(), |(before, _)| before);
     word.contains('%') || matches!(word, "mg" | "µg" | "μg" | "mcg" | "ug" | "g" | "kg" | "ng" | "ui" | "iu" | "u" | "mui" | "miu" | "mmol" | "µmol" | "meq" | "ppm")
+}
+
+/// What the official list says of a box, as a new supply's fields: its label
+/// as the packaging; its count as what a full box holds, with its unit, when
+/// the supply counts nothing yet (`unit` "") or counts the same.
+pub fn box_listed(listed: &crate::medicine_list::Named, unit: &str) -> Change {
+    let counted = listed.units().filter(|(_, word)| unit.trim().is_empty() || unit_word(unit) == unit_word(word));
+    Change { packaging: Some(listed.label.clone()).filter(|l| !l.is_empty()), per_pack: counted.as_ref().map(|(n, _)| n.to_string()), unit: counted.map(|(_, word)| word), ..Change::default() }
 }
 
 /// The word a medicine's own amount counts: "2 tablets" gives "tablets",
