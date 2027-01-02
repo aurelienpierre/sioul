@@ -495,6 +495,62 @@ fn the_default_kind_changes_hands_whole() {
     assert_eq!(default(), ("a".into(), "a".into()), "its Undo gives it back to the one that had it");
 }
 
+/// The default mark given by another device to a third kind before an Undo: that choice stands, one
+/// kind alone has it.
+#[test]
+fn an_undo_gives_the_default_mark_back_only_while_nobody_else_has_it() {
+    for (had, made, third) in [("a", "b", "c"), ("b", "a", "c"), ("c", "b", "a")] {
+        let path = config_file(&format!("default-undo-{had}"));
+        for name in ["A", "B", "C"] {
+            template::add_kind(&path, name).unwrap();
+        }
+        let to = |id: &str, on: bool| template::set_kind(&path, id, &template::KindChange { default: Some(on), ..Default::default() }).unwrap();
+        let marked = || settings(&path).kind.into_iter().filter(|(_, k)| k.default).map(|(id, _)| id).collect::<Vec<_>>();
+        to(had, true);
+        let done = to(made, true);
+        // What an exchange brings: the mark on the third, beside the one made here.
+        let text = std::fs::read_to_string(&path).unwrap();
+        let head = format!("[clients.kind.{third}]\n");
+        assert!(text.contains(&head), "{text}");
+        std::fs::write(&path, text.replace(&head, &format!("{head}default = true\n"))).unwrap();
+        template::undo(&path, &done).unwrap();
+        assert_eq!(marked(), [third]);
+    }
+}
+
+/// A number and an amount made words read the same on the page, in the search and in an export:
+/// with the unit, the euros. What is typed there since has none.
+#[test]
+fn a_figure_made_words_reads_alike_everywhere() {
+    let path = config_file("figure-words");
+    template::add_kind(&path, "Visit").unwrap();
+    for (name, kind) in [("Time", "number"), ("Price", "amount"), ("Note", "line")] {
+        template::add_field(&path, "visit", name, kind).unwrap();
+    }
+    template::set_field(&path, "visit", "time", &template::FieldChange { unit: Some("min".into()), ..Default::default() }).unwrap();
+    let door = Memory::new();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+    let row = file::add_row(&door, &client.id, "visit", "2026-11-03", fields(&[("time", 45.0.into()), ("price", "65.00".into())]), &settings(&path)).unwrap();
+    template::retype_field(&path, "visit", "time", "line").unwrap();
+    let price = template::retype_field(&path, "visit", "price", "text").unwrap();
+    let now = settings(&path);
+    let value = |row: &file::Row, field: &str| row.value(now.kind.get("visit"), field);
+    assert_eq!((value(&row, "time"), value(&row, "price")), (Value::Line("45 min".into()), Value::Text("65.00 €".into())));
+    // Another field saved: the same still.
+    let save = |field: &str, text: &str| file::change_row(&door, &client.id, "visit", &row.id, &RowChange { fields: vec![(field.into(), Some(text.into()))], ..Default::default() }, &now).unwrap();
+    assert_eq!(value(&save("note", "Hedge"), "price"), Value::Text("65.00 €".into()));
+    let clients = record::list(&door).unwrap().items;
+    for words in ["45 min", "65.00 €"] {
+        assert_eq!(super::search::search(&door, &clients, &[], &now, words).unwrap().items.len(), 1, "{words}");
+    }
+    let out = super::keep::export(&door, &client.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
+    let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
+    assert_eq!(rows["rows"][0]["fields"], serde_json::json!({ "Time": "45 min", "Price": "65.00 €", "Note": "Hedge" }));
+    assert_eq!(value(&save("price", "12.50"), "price"), Value::Text("12.50".into()), "typed as words since");
+    template::undo(&path, &price).unwrap();
+    assert_eq!((settings(&path).kind["visit"].field["price"].unit.as_str(), row.value(settings(&path).kind.get("visit"), "price")), ("", Value::Amount(crate::money::Money(6500))));
+}
+
 /// An Undo puts back what its change wrote and nothing else: what another device brought to the same
 /// folder or kind since stays, and what it changed there is not taken back.
 #[test]
@@ -836,9 +892,59 @@ fn what_leaves_a_marked_folder_stays_health() {
     }
 }
 
+/// A note and an attachment moved out of a folder this device does not know take no mark: its doubt
+/// would be one on the devices that know the folder is not marked. Into such a folder, out of a
+/// marked one, they take it.
+#[test]
+fn what_leaves_an_unknown_folder_takes_no_mark() {
+    let door = Memory::new();
+    let (on, off) = (marked("folder"), marked(""));
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    let note = file::write_note(&door, &client, &file::Note { folder: "plans".into(), text: "x".into(), ..Default::default() }, &off).unwrap().id;
+    let pdf = file::attach(&door, &client, "Plan.pdf", "plans", "", "application/pdf", b"%PDF", &off).unwrap().id;
+    let own = || (file::note(&door, &client, &note).unwrap().unwrap().health, file::attachments(&door, &client).unwrap().items[0].health);
+    assert!(file::holds_health(&door, &client, &on).unwrap() && !file::move_keeps_health(&door, &client, "plans", "", &on).unwrap());
+    assert_eq!(file::move_folder_contents(&door, &client, "plans", "", &on).unwrap(), 2);
+    assert_eq!((own(), file::holds_health(&door, &client, &on).unwrap()), ((false, false), false));
+    file::move_attachment(&door, &client, &pdf, "consents", &on).unwrap();
+    file::move_attachment(&door, &client, &pdf, "plans", &on).unwrap();
+    assert_eq!(own(), (false, true));
+}
+
+/// A folder added, or brought by a start, whose id a client's file names already while this
+/// template has none: what it holds stays health, the folder marked; for an agent, refused.
+#[test]
+fn a_folder_the_files_already_name_is_marked() {
+    let door = Memory::new();
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap().id;
+    let note = |folder: &str| file::write_note(&door, &client, &file::Note { folder: folder.into(), text: "x".into(), ..Default::default() }, &Settings::default()).unwrap();
+    let path = config_file("folder-named");
+    template::start_from(&path, "beauty", "en").unwrap();
+    let plain = settings(&path).folder.into_iter().find(|(_, f)| !f.health).map(|(id, _)| id).expect("a folder no start marks");
+    note(&plain);
+    note("letters");
+    record::change(&door, &client, &record::Change { own_folders: vec![("x-rays".into(), Some(template::FolderDef { name: "X-rays".into(), parent: "scans".into(), ..Default::default() }))], ..Default::default() }).unwrap();
+    note("x-rays");
+    let used = file::folders_in_use(&door).unwrap();
+    assert_eq!(used, [plain.as_str(), "letters", "scans"].map(str::to_string).into());
+    let path = config_file("folder-named-again");
+    let before = std::fs::read_to_string(&path).unwrap_or_default();
+    for name in ["Letters", "Scans"] {
+        assert_eq!(template::add_folder_beside(&path, name, "", &used, template::Named::Refuse), Err(template::FOLDER_NAMED.to_string()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), before);
+    }
+    template::add_folder_beside(&path, "Plans", "", &used, template::Named::Refuse).unwrap();
+    template::add_folder_beside(&path, "Letters", "", &used, template::Named::Mark).unwrap();
+    let (_, _, said) = template::start_from_beside(&path, "beauty", "en", &used).unwrap();
+    let now = settings(&path);
+    assert_eq!([now.folder["plans"].health, now.folder["letters"].health, now.folder[&plain].health], [false, true, true]);
+    assert_eq!(said, [now.folder[&plain].name.clone()]);
+    assert!(file::holds_health(&door, &client, &now).unwrap());
+}
+
 /// What this device's template does not have, or does not read, cannot be told free of a mark: the
-/// folder of a note or an attachment, the one it is in, a record's kind, a field it fills, and a
-/// record of a newer template. In the other version of each too. A folder of the client's own is known.
+/// folder of a note or an attachment, the one it is in, a record's kind, a field it fills. In the
+/// other version of each too. A folder of the client's own is known.
 #[test]
 fn what_the_template_cannot_tell_counts_as_health() {
     let plain = marked("");
@@ -861,7 +967,6 @@ fn what_the_template_cannot_tell_counts_as_health() {
         ("no parent", "note", without(&|s| drop(s.folder.remove("consents")))),
         ("no kind", "row", without(&|s| drop(s.kind.remove("visit")))),
         ("no field", "row", without(&|s| drop(s.kind.get_mut("visit").unwrap().field.remove("skin")))),
-        ("older", "row", without(&|s| s.kinds_version = 0)),
         ("a folder that does not read", "note", unread("place = 1", "place = \"x\"")),
         ("a kind that does not read", "row", unread("place = 1 # kind", "place = \"x\"")),
     ];
@@ -882,9 +987,13 @@ fn what_the_template_cannot_tell_counts_as_health() {
         assert!(!super::copies::hold_health(&door, &client, &plain, &BTreeMap::new()).unwrap(), "{what}");
         assert!(super::copies::hold_health(&door, &client, s, &BTreeMap::new()).unwrap(), "{why}: {what}, its other version");
     }
-    // At the file's root, or in a folder of the client's own, nothing is unknown.
+    // At the file's root, or in a folder of the client's own, nothing is unknown; nor by a version
+    // that went back while the template is whole.
     let door = Memory::new();
     let client = record::make(&door, "Robin Exemple", &[], Billing::default()).unwrap().id;
+    file::add_row(&door, &client, "visit", "2026-11-03", fields(&[("skin", "Dry".into())]), &Settings { kinds_version: 6, ..plain.clone() }).unwrap();
+    assert!(!file::holds_health(&door, &client, &Settings { kinds_version: 5, ..plain.clone() }).unwrap());
+    file::remove_row(&door, &client, "visit", &file::rows(&door, &client).unwrap().items[0].id).unwrap();
     record::change(&door, &client, &record::Change { own_folders: vec![("x-rays".into(), Some(template::FolderDef { name: "X-rays".into(), ..Default::default() }))], ..Default::default() }).unwrap();
     for folder in ["", "x-rays"] {
         file::write_note(&door, &client, &file::Note { folder: folder.into(), text: "x".into(), ..Default::default() }, &plain).unwrap();

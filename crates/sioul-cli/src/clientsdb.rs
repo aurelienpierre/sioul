@@ -65,15 +65,17 @@ fn unique(taken: &mut BTreeSet<String>, name: &str, fallback: &str) -> String {
 }
 
 /// A field's value as a cell: a choice by its name, a list of choices by
-/// their names, a date and a time as written, anything with parts as JSON.
-fn cell(def: Option<&FieldDef>, schema: u32, value: &toml::Value, names: &Names) -> rusqlite::types::Value {
+/// their names, words as the page says them (`words`, `Row::in_words`), a date
+/// and a time as written, anything with parts as JSON.
+fn cell(def: Option<&FieldDef>, words: Option<String>, value: &toml::Value, names: &Names) -> rusqlite::types::Value {
     use rusqlite::types::Value as V;
     let choice_name = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         // A supply by its name and quantity; an attachment by its name and where the export put it.
         (Some(FieldType::Supply), toml::Value::Table(t)) => V::Text(used(names, t.get("id").and_then(toml::Value::as_str).unwrap_or_default(), t.get("quantity").and_then(|q| q.as_float().or_else(|| q.as_integer().map(|n| n as f64))).unwrap_or(0.0))),
         (Some(FieldType::Attachment), toml::Value::String(id)) => V::Text(names.attachments.get(id).cloned().unwrap_or_else(|| id.clone())),
-        (_, toml::Value::String(text)) => V::Text(def.map_or_else(|| text.clone(), |d| file::kept_words(d, schema, text))),
+        _ if words.is_some() => words.map_or(V::Null, V::Text),
+        (_, toml::Value::String(text)) => V::Text(text.clone()),
         (Some(d), toml::Value::Array(ids)) if *d == FieldType::Choices || ids.iter().all(toml::Value::is_str) => V::Text(ids.iter().map(|v| v.as_str().map_or_else(|| v.to_string(), choice_name)).collect::<Vec<_>>().join(", ")),
         (_, toml::Value::Integer(n)) => V::Integer(*n),
         (_, toml::Value::Float(f)) => V::Real(*f),
@@ -107,7 +109,7 @@ fn table(kind: &str, settings: &Settings, rows: &[Row], taken: &mut BTreeSet<Str
             // What the row used (a treatment's products), by their names: "Cream × 2; Mask × 1".
             let supplies = r.supplies.iter().map(|s| used(names, &s.id, s.quantity)).collect::<Vec<_>>().join("; ");
             let mut cells = vec![rusqlite::types::Value::Text(r.id.clone()), rusqlite::types::Value::Text(r.when.clone()), rusqlite::types::Value::Integer(i64::from(r.health || file::row_health_by(settings, r).is_some())), if supplies.is_empty() { rusqlite::types::Value::Null } else { rusqlite::types::Value::Text(supplies) }];
-            cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, r.schema, v, names))));
+            cells.extend(fields.iter().map(|(id, f)| r.fields.get(*id).map_or(rusqlite::types::Value::Null, |v| cell(*f, f.and_then(|d| r.in_words(d, id)), v, names))));
             cells
         })
         .collect();
@@ -287,6 +289,14 @@ mod tests {
         write(&door, &again, &settings, &supplies).unwrap();
         let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
         assert!(csv.contains("2026-11-20T10:00:00+01:00,1,"), "{csv}");
+        // A number that became words keeps its unit, as the page says it.
+        let minutes = settings.kind.get_mut("treatment").unwrap().field.get_mut("minutes").unwrap();
+        (minutes.kind, minutes.unit, minutes.retyped) = (FieldType::Line, "min".into(), 3);
+        file::add_row(&door, &client.id, "treatment", "2026-11-23", fields(&[("care", "Peel".into()), ("minutes", 30.0.into())]), &settings).unwrap();
+        std::fs::remove_dir_all(&again).unwrap();
+        write(&door, &again, &settings, &supplies).unwrap();
+        let csv = std::fs::read_to_string(again.join(&client.id).join("records").join("Treatment.csv")).unwrap();
+        assert!(csv.contains("Peel,30 min,"), "{csv}");
         let _ = std::fs::remove_dir_all(&again);
         let _ = std::fs::remove_dir_all(&out);
     }

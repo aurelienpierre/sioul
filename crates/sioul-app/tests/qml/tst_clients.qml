@@ -152,7 +152,7 @@ Item {
                 mock.evolve(JSON.parse(json))
             // A record changed meanwhile: a mark goes over the version read alone.
             const stale = act === "row" && mock.rowNow !== "" && mock.calls[mock.calls.length - 1].args.generation !== undefined && mock.calls[mock.calls.length - 1].args.generation !== mock.rowNow
-            const answer = { kind: "client-file", act: act, id: stale ? "" : mock.wrote, problem: stale ? "Changed elsewhere." : mock.refuses }
+            const answer = { kind: "client-file", act: act, id: stale ? "" : mock.wrote, problem: stale ? "Changed elsewhere." : mock.refuses, changed: stale }
             if (act === "start")
                 answer.proposes = ["keep-tied", "stay-here", "keeping"]
             if (act === "erase-asks")
@@ -407,6 +407,26 @@ Item {
             tap(one(page, "countForget"))
             compare(mock.calls[0].act, "question-forget")
             compare(mock.calls[0].args.id, "q-1")
+        }
+        // A condition kept before its field changed type: shown as it was kept, and sent with an
+        // operation the field can answer as soon as its value, or the operation, is chosen again.
+        function test_a_kept_condition_its_field_cannot_answer_mends() {
+            const page = made()
+            page.tab = "count"
+            const count = one(page, "clientsCount")
+            tryVerify(() => count.fields.length > 0, 2000)
+            const kept = () => count.take({ kind: "treatment", where: [{ field: "price", op: "holds", value: "sixty" }] })
+            kept()
+            const op = one(page, "countOp")
+            compare([op.currentText, op.count], ["clients-count-holds", 3])
+            const typed = one(page, "countTyped")
+            typed.text = "60"
+            typed.editingFinished()
+            compare(JSON.stringify(count.question.where[0]), JSON.stringify({ field: "price", op: "at-least", value: "60" }))
+            compare(one(page, "countOp").count, 2)
+            kept()
+            choose(one(page, "countOp"), "clients-count-at-most")
+            compare(count.question.where[0].op, "at-most")
         }
         function test_nothing_to_count_shows_no_tab() {
             mock.counts = false
@@ -876,15 +896,40 @@ Item {
             tryCompare(box, "currentText", "Several choices")
             compare(all(skin, "templateTypeSays").length, 0)
         }
-        // One that keeps every value is changed at once.
-        function test_a_type_that_keeps_all_changes_at_once() {
+        // One that keeps every value has nothing to say, and waits to be confirmed all the same: an
+        // arrow pressed to look changes nothing. Pressed twice, it is asked once.
+        function test_a_type_that_keeps_all_is_confirmed_too() {
             mock.made.kinds[0].fields[2].type = "choice"
             mock.made.kinds[0].fields[2].keeps = ["choice", "choices"]
             templates()
-            const box = one(settingsOf(2), "templateType")
+            const skin = settingsOf(2)
+            const box = one(skin, "templateType")
             box.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Down)
+            compare([box.currentText, mock.calls.length, all(skin, "templateTypeSays").length], ["Several choices", 0, 0])
+            const change = one(skin, "templateRetype")
+            change.clicked()
             compare(last(), JSON.stringify({ what: "field", does: "type", "in": "treatment", id: "skin", type: "choices" }))
+            verify(!change.visible, "gone at its press")
+        }
+        // The unit's button goes at its press too; refused, it is back.
+        function test_a_unit_is_changed_once() {
+            templates()
+            const time = settingsOf(1)
+            const unit = one(time, "templateUnit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick("h")
+            keyClick(Qt.Key_Return)
+            const change = one(time, "templateUnitChange")
+            mock.refuses = "Not now."
+            change.clicked()
+            tryCompare(change, "visible", true)
+            compare([mock.calls.length, unit.text], [1, "h"])
+            mock.refuses = ""
+            change.clicked()
+            verify(!change.visible)
+            compare(mock.calls.length, 2)
         }
         // A type not offered here is shown as it is; each field is offered only what it can become.
         function test_a_type_not_offered_is_shown() {
@@ -1180,6 +1225,20 @@ Item {
 
         // A note of a marked folder filed in another: its box is ticked in sight, and goes with the Save; unticked there,
         // it is not health, and that is said too. Back in the folder, nothing of its own was asked.
+        function test_a_note_out_of_an_unknown_folder_ticks_nothing() {
+            mock.fileMore = { folders: [{ id: "", name: "", notes: [], files: [] }, { id: "plans", name: "plans", health_by: "Health, while…", health_unknown: true, notes: [{ id: "n-1", title: "First visit", day: "", health: true }], files: [] }, { id: "letters", name: "Letters", notes: [], files: [] }] }
+            mock.noteFolder = "plans"
+            const page = made()
+            page.open("c-1")
+            one(page, "clientNote")
+            page.openNote("c-1", "n-1", "")
+            tryCompare(one(overlay(), "clientNoteText"), "text", "Agreed.\n")
+            one(overlay(), "healthBy")
+            const folder = one(overlay(), "clientNoteFolder")
+            folder.currentIndex = 2
+            folder.activated(2)
+            verify(!one(overlay(), "healthBox").checked)
+        }
         function test_a_note_out_of_a_marked_folder_keeps_the_mark() {
             mock.fileMore = { folders: [{ id: "", name: "", notes: [], files: [] }, { id: "consents", name: "Consents", health_by: "Health, by its folder", notes: [{ id: "n-1", title: "First visit", day: "", health: true }], files: [] }, { id: "letters", name: "Letters", notes: [], files: [] }] }
             mock.noteFolder = "consents"
@@ -1264,28 +1323,57 @@ Item {
             compare(saved().health, undefined)
         }
 
-        // A mark taken off a record changed elsewhere meanwhile: refused, what was typed stays, and Save again writes it all
-        // over the record as it is now. Set on, it needs no version.
+        // A mark taken off a record changed elsewhere meanwhile: refused; what arrived shows where nothing was typed, what was
+        // typed stays, and the mark is ticked again, to be taken off over what is now in sight.
         function test_a_record_changed_elsewhere_is_saved_by_a_second_save() {
+            const held = (services, said, skin) => [{ id: "services", name: "Services", type: "line", unit: "", value: services, words: "", says: "", choices: [] }, { id: "said", name: "Said", type: "text", unit: "", value: said, words: "", says: "", choices: [] }, { id: "skin", name: "Skin", type: "choice", unit: "", value: [skin], words: "", says: "", choices: [{ id: "dry", name: "Dry" }, { id: "oily", name: "Oily" }] }, { id: "price", name: "Price", type: "line", unit: "", value: said, words: "", says: "", choices: [] }]
             mock.rowMore = { health: true, read: "5" }
+            mock.rowFields = held("Peeling", "Calm.", "dry")
             const page = made()
             page.openRow("c-1", "treatment", "r-1", null)
-            fields()
+            tryVerify(() => all(overlay(), "clientField").length === 4, 3000)
+            const fields = () => all(overlay(), "clientField")
             const services = all(fields()[0], "clientFieldLine")[0]
             services.text = "Peeling, a page of it"
             services.textEdited()
             const box = one(overlay(), "healthBox")
             tap(box)
-            mock.rowMore = { health: true, read: "6" }
+            mock.rowMore = { health: true, read: "6", day: "2026-11-05" }
+            mock.rowFields = held("Mask", "A diagnosis.", "oily")
             mock.rowNow = "6"
             pressed("dialogMain")
             tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
             compare([mock.calls[0].args.health, mock.calls[0].args.generation], [false, "5"])
             wait(60)
-            compare([services.text, box.checked], ["Peeling, a page of it", false], "what was typed and unticked stays")
+            compare([services.text, box.checked], ["Peeling, a page of it", true], "what was typed stays, the mark is back")
+            compare([one(fields()[1], "clientFieldText").written(), one(fields()[2], "clientFieldChoice").currentText, one(fields()[3], "clientFieldLine").text], ["A diagnosis.", "Oily", "A diagnosis."], "what arrived shows")
+            compare(one(overlay(), "clientRowDay").date, "2026-11-05")
+            tap(box)
             pressed("dialogMain")
             tryVerify(() => all(overlay(), "clientField").length === 0, 2000, "written")
             compare([mock.calls[1].args.health, mock.calls[1].args.generation, mock.calls[1].args.fields.services], [false, "6", "Peeling, a page of it"])
+            compare([Object.keys(mock.calls[1].args.fields), mock.calls[1].args.day], [["services"], undefined], "nothing that arrived is sent back")
+        }
+        // Refused for something else while the record moves: the version read stays the one in sight.
+        function test_another_refusal_reads_no_newer_version() {
+            mock.rowMore = { health: true, read: "5" }
+            const page = made()
+            page.openRow("c-1", "treatment", "r-1", null)
+            fields()
+            tap(one(overlay(), "healthBox"))
+            mock.rowMore = { health: true, read: "6" }
+            mock.refuses = "Not an amount."
+            mock.wrote = ""
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 1 && one(overlay(), "dialogMain").enabled, 2000)
+            wait(60)
+            verify(!one(overlay(), "healthBox").checked)
+            mock.refuses = ""
+            mock.rowNow = "6"
+            pressed("dialogMain")
+            tryVerify(() => mock.calls.length === 2, 2000)
+            compare(mock.calls[1].args.generation, "5")
+            tryVerify(() => one(overlay(), "healthBox").checked, 2000, "changed elsewhere: asked again")
         }
 
         // Ticked, then hidden by a marked field once filled: what was ticked goes with the Save.

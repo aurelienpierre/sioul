@@ -71,7 +71,7 @@ A figure about your patients or your clients is for you. Publishing it, or using
 
 The arrow at the end of a field's row opens its settings:
 
-- what it holds, and a number's unit. Sioul offers only the changes that keep the meaning of what is already written: a line can become a number, an amount or a day, and one choice can become several. For anything else, add a new field. If something may not fit, Sioul says so first: it stays **as written before**, and nothing of it is lost. If you change a unit, your past records read in the new one, and Sioul says that first too;
+- what it holds, and a number's unit. Sioul offers only the changes that keep the meaning of what is already written: a line can become a number, an amount or a day, and one choice can become several. For anything else, add a new field. Choose it, then press **Change the type**. If something may not fit, Sioul says so first: it stays **as written before**, and nothing of it is lost. If you change a unit, your past records read in the new one, and Sioul says that first too;
 - **In the record's line, on the client's page**: what you read of each record before you open it. While you choose no field, Sioul shows the first three that are filled in;
 - **Move up** and **Move down**: its place in the form;
 - the choices of a list: rename one, or remove it. A record that holds a choice you removed keeps it.
@@ -88,7 +88,7 @@ What is marked says **Health** on its line. What is in a marked folder, a record
 
 Once something is marked, **⚙** asks whether yours is a health profession bound by secrecy. If you answer no, the page of a client whose file holds a mark offers to note the day they agreed, on their card.
 
-**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times). If clients' files stay on this device, make those clients' invoices here: your other devices keep what they already had, and may not know what changed since. When you let the files travel again, what your other devices hold takes its place for anything changed on both sides; your version stays beside it, and you choose.
+**Care practice**, under **Start from a trade**, then shows three protections, each off until you turn it on. You find them again in [Settings ▸ AI agents](settings.md#ai-agents), in [Settings ▸ Sharing](settings.md#your-folder-and-sharing) (**Clients' files**) and under **⚙** (the keeping times). If clients' files stay on this device, make those clients' invoices here: your other devices keep what they already had, and may not know what changed since. When you let the files travel again, what your other devices hold takes its place for anything changed on both sides; your version stays beside it, and you choose. What you removed here comes back if they still hold it.
 
 ## Not there yet {#not-there-yet}
 

@@ -439,7 +439,7 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     // The template, on a configuration of the test's own.
     let path = home().root.join("config/sioul/config-template.toml");
     std::fs::write(&path, std::fs::read_to_string(&home().config).unwrap()).unwrap();
-    let template = |map: Value| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+    let template = |map: Value| super::super::clients::client_template_in(&s, &path, &super::super::tools::Args::of(&ask(map)), &["consents".to_string()].into());
     template(json!({ "action": "add-kind", "name": "Session notes" })).unwrap();
     let kind = sioul_core::config::Config::load(&path).unwrap().clients.kind.into_iter().find(|(_, k)| k.name == "Session notes").map(|(id, _)| id).expect("the kind made");
     template(json!({ "action": "set-kind", "kind": kind, "appointments": true, "line": "{mood}" })).unwrap();
@@ -451,6 +451,8 @@ fn every_field_of_a_client_is_read_and_written_through_mcp() {
     template(json!({ "action": "set-field", "kind": kind, "field": field, "shown": true, "unit": "min" })).unwrap();
     template(json!({ "action": "add-folder", "name": "Letters" })).unwrap();
     assert!(sioul_core::config::Config::load(&path).unwrap().clients.folder.values().any(|f| f.name == "Letters"));
+    let why = template(json!({ "action": "add-folder", "name": "Consents" })).err().expect("refused");
+    assert!(why.contains("the person alone adds it") && !sioul_core::config::Config::load(&path).unwrap().clients.folder.contains_key("consents"), "{why}");
     // A type that would make what is written say something else: refused, in words, here and by the setting itself.
     template(json!({ "action": "add-field", "kind": kind, "name": "Skin", "type": "choice" })).unwrap();
     let written = std::fs::read_to_string(&path).unwrap();

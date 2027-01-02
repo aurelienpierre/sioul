@@ -39,14 +39,19 @@ SafeDialog {
     function byFolder(id) {
         return (dialog.folders.find(f => f.id === id) || {}).health_by || ""
     }
-    // Out of the folder that made it health, the note keeps the mark as its own, ticked in sight.
+    // Marked as far as this device knows, and not only in doubt.
+    function marks(id) {
+        return dialog.byFolder(id) !== "" && dialog.folders.find(f => f.id === id).health_unknown !== true
+    }
+    // Out of the folder that made it health, the note keeps the mark as its own, ticked in sight;
+    // out of one this device does not know, nothing is ticked for it.
     function choose(folder) {
-        const was = dialog.healthBy
+        const was = dialog.marks(dialog.folder)
         dialog.folder = folder
         dialog.chosen = true
-        if (was !== "" && dialog.healthBy === "" && !dialog.health && dialog.byFolder(dialog.note.folder || "") !== "")
+        if (was && !dialog.marks(folder) && !dialog.health && dialog.marks(dialog.note.folder || ""))
             dialog.health = dialog.carried = true
-        else if (dialog.healthBy !== "" && dialog.carried)
+        else if (dialog.marks(folder) && dialog.carried)
             dialog.health = dialog.carried = false
     }
 

@@ -364,11 +364,14 @@ pub fn client_template(s: &Session, args: &Args) -> Result<Answer, String> {
         return Ok(Answer { text, data: json!({ "template": template_json(settings) }) });
     }
     let path = writable_config(s)?;
-    client_template_in(s, &path, args)
+    // A folder added may be one the files name already, marked on another device.
+    let named = if action == "add-folder" { sioul_core::clients::file::folders_in_use(door(s)?.as_ref()).map_err(|e| e.to_string())? } else { std::collections::BTreeSet::new() };
+    client_template_in(s, &path, args, &named)
 }
 
-/// `client_template`'s changes on the configuration at `path` (the sealed one, or a test's own).
-pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
+/// `client_template`'s changes on the configuration at `path` (the sealed one, or a test's own);
+/// `named`: the folders the clients' files name.
+pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args, named: &std::collections::BTreeSet<String>) -> Result<Answer, String> {
     let action = args.needed("action")?;
     if !TEMPLATE_ACTIONS.contains(&action.as_str()) {
         return Err(format!("“action” is one of {}.", TEMPLATE_ACTIONS.join(", ")));
@@ -384,7 +387,7 @@ pub(super) fn client_template_in(s: &Session, path: &Path, args: &Args) -> Resul
         path,
         || -> Result<template::Evolved, String> {
             match action.as_str() {
-                "add-folder" => template::add_folder(path, &needed("name")?, &text("parent")?),
+                "add-folder" => template::add_folder_beside(path, &needed("name")?, &text("parent")?, named, template::Named::Refuse),
                 "rename-folder" => template::rename_folder(path, &needed("id")?, &needed("name")?),
                 "remove-folder" => template::remove_folder(path, &needed("id")?),
                 "bring-back-folder" => template::bring_back_folder(path, &needed("id")?),

@@ -41,7 +41,7 @@ SafeDialog {
         if ((dialog.row.health_by || "") !== "")
             return dialog.row.health_by
         const filled = value => value !== null && value !== undefined && (Array.isArray(value) ? value.length > 0 : String(value).trim() !== "")
-        const by = dialog.row.fields.find(f => (f.health_by || "") !== "" && filled(Object.prototype.hasOwnProperty.call(dialog.changed, f.id) ? dialog.changed[f.id] : f.value))
+        const by = dialog.row.fields.find(f => (f.health_by || "") !== "" && filled(dialog.touched(f.id) ? dialog.changed[f.id] : f.value))
         return by !== undefined ? by.health_by : ""
     }
     readonly property bool readOnly: dialog.row !== null && dialog.row.read_only === true
@@ -50,16 +50,14 @@ SafeDialog {
         sioul: dialog.sioul
         onArrived: text => {
             // Read once: an answer made again while it is written never takes what was typed. Once
-            // more after a refusal, for the version and the mark there now alone.
+            // more when the record was changed elsewhere, for what arrived (`takeArrived`).
             if (!dialog.visible || dialog.row !== null && !dialog.rereads)
                 return
             const got = JSON.parse(text)
             if (dialog.rereads) {
                 dialog.rereads = false
-                if (!got.gone) {
-                    dialog.healthKept = got.health === true
-                    dialog.read = got.read || ""
-                }
+                if (!got.gone)
+                    dialog.takeArrived(got)
                 return
             }
             if (got.gone) {
@@ -103,6 +101,27 @@ SafeDialog {
         if (dialog.visible && !dialog.readOnly)
             dialog.firstWanted()
     }
+    function touched(id) {
+        return Object.prototype.hasOwnProperty.call(dialog.changed, id)
+    }
+    // The record as another device left it meanwhile: each thing not touched here shows it, what was
+    // typed stays. Marked, it is ticked again: taking the mark off is asked over what is in sight.
+    function takeArrived(got) {
+        const typed = f => {
+            const value = dialog.changed[f.id]
+            return Object.assign({}, f, { value: f.type === "choice" ? (value ? [value] : []) : value, says: "" })
+        }
+        if (dayField.date === dialog.day)
+            dayField.date = got.day
+        if (timeField.text.trim() === dialog.time)
+            timeField.text = got.time
+        dialog.day = got.day
+        dialog.time = got.time
+        dialog.healthKept = got.health === true
+        dialog.health = dialog.healthKept
+        dialog.read = got.read || ""
+        dialog.row = Object.assign({}, got, { fields: got.fields.map(f => dialog.touched(f.id) ? typed(f) : f) })
+    }
     function change(id, value) {
         const changed = Object.assign({}, dialog.changed)
         changed[id] = value
@@ -135,7 +154,7 @@ SafeDialog {
             if ((answer.id || "") !== "") {
                 dialog.healthKept = health
                 dialog.read = ""
-            } else if (asked.generation !== undefined) {
+            } else if (answer.changed === true) {
                 dialog.rereads = true
                 dialog.rowAsk.again(true)
             }
@@ -290,6 +309,14 @@ SafeDialog {
                         id: textEdit
 
                         property bool ready: false
+                        readonly property string holds: field.modelData.type === "text" && field.modelData.value !== null ? String(field.modelData.value) : ""
+
+                        // Shown, never taken for something typed.
+                        function fill() {
+                            textEdit.ready = false
+                            textEdit.show(textEdit.holds)
+                            textEdit.ready = true
+                        }
 
                         objectName: "clientFieldText"
                         visible: !field.fixed && field.modelData.type === "text"
@@ -299,10 +326,8 @@ SafeDialog {
                         Accessible.name: field.modelData.name
                         onTextChanged: if (textEdit.ready) dialog.change(field.modelData.id, textEdit.written())
                         onFinished: dialog.save()
-                        Component.onCompleted: {
-                            textEdit.show(field.modelData.type === "text" && field.modelData.value !== null ? String(field.modelData.value) : "")
-                            textEdit.ready = true
-                        }
+                        onHoldsChanged: if (textEdit.ready && !dialog.touched(field.modelData.id)) textEdit.fill()
+                        Component.onCompleted: textEdit.fill()
                     }
                     Loader {
                         active: !field.fixed && field.modelData.type === "day"

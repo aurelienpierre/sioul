@@ -178,6 +178,8 @@ pub struct FolderFile {
     pub says: String,
     /// What it holds is health by it, or by the folder it is in, in words; "" else.
     pub health_by: String,
+    /// So only because this device's template cannot tell: no mark is known.
+    pub health_unknown: bool,
     pub notes: Vec<NoteLine>,
     pub files: Vec<FileLine>,
 }
@@ -713,12 +715,12 @@ fn databases(base: &Base, id: &str, files: &BTreeMap<String, String>, history: &
 }
 
 /// What a record says of its health by its kind: marked, or one this device's template does not
-/// have as it was written; "" for none, and for what a field it fills says (`FieldView::health_by`).
+/// have; "" for none, and for what a field it fills says (`FieldView::health_by`).
 fn kind_words(base: &Base, row: &file::Row) -> String {
     let def = base.settings.kind.get(&row.kind);
     match file::row_health_by(base.settings, row) {
         Some(file::RowHealth::Kind) => base.say("clients-health-by-kind", "kind", def.map(|d| d.name.clone()).unwrap_or_default()),
-        Some(file::RowHealth::Unknown) if def.is_none() || row.schema > base.settings.kinds_version => base.tr.text("clients-health-unknown", None),
+        Some(file::RowHealth::Unknown) if def.is_none() => base.tr.text("clients-health-unknown", None),
         _ => String::new(),
     }
 }
@@ -741,7 +743,9 @@ fn folders(base: &Base, client: &Client, notes: Vec<file::NoteHead>, attachments
         ..FolderFile::default()
     }));
     for f in &mut out {
-        f.health_by = match file::folder_health_by(base.settings, &client.own_folders, &f.id) {
+        let by = file::folder_health_by(base.settings, &client.own_folders, &f.id);
+        f.health_unknown = by == Some(file::FolderHealth::Unknown);
+        f.health_by = match by {
             Some(file::FolderHealth::Marked) => base.tr.text("clients-health-by-folder", None),
             Some(file::FolderHealth::Unknown) => base.tr.text("clients-health-unknown", None),
             None => String::new(),
@@ -1131,7 +1135,7 @@ mod tests {
         marked.folder.get_mut("consents").unwrap().health = true;
         marked.kind.get_mut("treatment").unwrap().field.get_mut("skin").unwrap().health = true;
         let (said, asks, form, _, _, folder) = read(&marked, &clients());
-        assert_eq!((said, asks.as_str(), folder.health_by.as_str()), ((true, true, false), "profession", "Health, by its folder"));
+        assert_eq!((said, asks.as_str(), folder.health_by.as_str(), folder.health_unknown), ((true, true, false), "profession", "Health, by its folder", false));
         assert_eq!(form.fields.iter().map(|f| f.health_by.as_str()).collect::<Vec<_>>(), ["", "", "Health, by “Skin”"]);
         marked.kind.get_mut("treatment").unwrap().health = true;
         let (_, _, form, blank, ..) = read(&marked, &clients());
@@ -1144,9 +1148,15 @@ mod tests {
         let unknown = "Health, while this device does not have your whole template";
         let (said, asks, form, _, _, folder) = read(&short, &clients());
         assert_eq!((said, asks.as_str(), folder.health_by.as_str(), form.health_by.as_str()), ((true, true, false), "profession", unknown, ""));
+        assert!(folder.health_unknown);
         assert_eq!(form.fields.last().map(|f| (f.id.as_str(), f.health_by.as_str())), Some(("skin", unknown)));
         short.kind.remove("treatment");
         assert_eq!(read_row(&short, &clients()).health_by, unknown);
+
+        // A version gone back while the template is whole says nothing.
+        let back = Settings { kinds_version: 0, ..plain.clone() };
+        let (said, asks, form, ..) = read(&back, &clients());
+        assert_eq!((said, asks.as_str(), form.health_by.as_str()), ((false, false, false), "", ""));
 
         // Its own mark; then the question's answer, and the day they agreed.
         let generation = file::attachments(&door, &marie.id).unwrap().items[0].generation;
@@ -1449,7 +1459,12 @@ mod tests {
         assert_eq!(read(T::Line, "", "0.125", T::Number), number(0.125));
         assert_eq!(read(T::Line, "", "0.125", T::Amount), before("0.125"));
         assert_eq!(read(T::Line, "", "2026-11-03", T::Day), Day("2026-11-03".parse().unwrap()));
-        assert_eq!(read(T::Line, "", "2026-11-03 put off", T::Day), before("2026-11-03 put off"));
+        for words in ["2026-11-03 put off", "2026-11-03 2 sessions, bring the file", "2026-11-03 15 min late", "2026-11-03 15", "2026-11-03 10:30 late", "2026-11-03 10:30-11:30", "2026-11-03, 10:30"] {
+            assert_eq!(read(T::Line, "", words, T::Day), before(words), "no word is hidden");
+        }
+        for words in ["2026-11-03 10:30", "2026-11-03T10:30:00+01:00", "2026-11-03T10:30:00Z"] {
+            assert_eq!(read(T::Line, "", words, T::Day), Day("2026-11-03".parse().unwrap()), "{words}");
+        }
     }
 
     /// A field whose type changed before words and lists were kept apart: a word typed is never
@@ -1524,6 +1539,47 @@ mod tests {
         let out = crate::clients::keep::export(&door, &marie.id, &now, &crate::clients::Clients::default(), &[], &|id| id.to_string()).unwrap();
         let rows: serde_json::Value = serde_json::from_slice(&out.files.last().unwrap().1).unwrap();
         assert_eq!(rows["rows"][0]["fields"]["Correction"], "5");
+    }
+
+    /// Two fields of a record that were lists before words and lists were kept apart: what is typed
+    /// in one reads as typed while the other keeps its choice, in a new record too where the
+    /// template's version went back; and no longer once another device wrote something else there.
+    #[test]
+    fn what_is_typed_in_one_field_reads_so_whatever_the_other_holds() {
+        use file::Value::{AsWrittenBefore, Line};
+        let door = Memory::new();
+        let marie = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+        let of = |version: u32, kind: &str| {
+            let field = |id: &str| format!("[kind.visit.field.{id}]\nname = \"{id}\"\n{kind}\nchoice = {{ \"5\" = {{ name = \"-5\" }}, \"7\" = {{ name = \"7\" }}, calm = {{ name = \"Calm\" }} }}\n");
+            Settings::of(&toml::from_str(&format!("kinds_version = {version}\n[kind.visit]\nname = \"Visit\"\n{}{}", field("one"), field("two"))).unwrap())
+        };
+        let fields = |one: &str, two: &str| BTreeMap::from([("one".to_string(), toml::Value::from(one)), ("two".to_string(), toml::Value::from(two))]);
+        let (was, now) = (of(3, "type = \"choice\""), of(9, "type = \"line\"\nretyped = 8"));
+        let row = file::add_row(&door, &marie.id, "visit", "2026-11-03", fields("5", "7"), &was).unwrap();
+        let read = |row: &file::Row, settings: &Settings| ["one", "two"].map(|f| row.value(settings.kind.get("visit"), f));
+        let save = |two: Option<&str>| file::change_row(&door, &marie.id, "visit", &row.id, &file::RowChange { fields: vec![("two".into(), two.map(Into::into))], ..Default::default() }, &now).unwrap();
+        for word in ["5", "calm", "Hedge"] {
+            assert_eq!(read(&save(Some(word)), &now), [AsWrittenBefore("-5 (5)".into()), Line(word.into())]);
+        }
+        assert!(save(Some("calm")).typed.contains_key("two") && save(None).typed.is_empty(), "emptied, nothing of it stays");
+        // The type changed once more: what was typed since the first change still reads so.
+        save(Some("5"));
+        let text = of(12, "type = \"text\"\nretyped = 12");
+        let kept = file::row(&door, &marie.id, "visit", &row.id).unwrap().unwrap();
+        assert_eq!(read(&kept, &text)[1], file::Value::Text("5".into()));
+        // A device that still has the list chose there: its choice is not what was typed.
+        let path = file::row_path(&marie.id, "visit", &row.id);
+        let text = file::part_text(&door, &path).unwrap().unwrap();
+        assert!(text.contains("two = \"5\"\n\n[typed]"), "{text}");
+        let other = file::parse_row(&path, "visit", &row.id, &text.replacen("two = \"5\"\n\n[typed]", "two = \"calm\"\n\n[typed]", 1), 0).unwrap();
+        assert_eq!(read(&other, &now)[1], Line("Calm".into()));
+        // What is noted does not read: the record still opens.
+        assert!(file::parse_row(&path, "visit", &row.id, &text.replace("[typed]\ntwo = \"5\"", "[typed]\ntwo = 5"), 0).unwrap().typed.is_empty());
+        // A new record while the template's version is behind.
+        let behind = of(5, "type = \"line\"\nretyped = 8");
+        let new = file::add_row(&door, &marie.id, "visit", "2026-11-04", fields("5", "calm"), &behind).unwrap();
+        assert_eq!(read(&new, &behind), [Line("5".into()), Line("calm".into())]);
+        assert_eq!(file::row(&door, &marie.id, "visit", &new.id).unwrap().unwrap(), file::Row { generation: new.generation, ..new });
     }
 
     /// What a form holds, as a row keeps it: an amount typed in French, a duration, an emptied

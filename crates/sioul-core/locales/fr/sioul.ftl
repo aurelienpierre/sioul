@@ -15301,7 +15301,7 @@ clients-folder-no-longer = N’est plus dans votre modèle
 clients-folder-not-yet = Pas encore dans le modèle de cet appareil
 clients-value-as-written = tel qu’écrit avant
 clients-fields-newer = Champs d’un modèle plus récent
-clients-row-read-only = Écrite avec un modèle plus récent : mettez Sioul à jour sur cet appareil pour la changer.
+clients-row-read-only = Elle contient quelque chose que cet appareil ne connaît pas, comme un champ ou un choix : elle ne peut qu’être lue ici. Si un autre appareil a un Sioul plus récent, mettez celui-ci à jour.
 clients-from-extension = { $count ->
         [one] Un client de { $extension }.
        *[other] { $count } clients de { $extension }.
@@ -15325,7 +15325,7 @@ clients-agreed-note = Noter le jour de son accord
 clients-proposed = Des protections à activer si vous le souhaitez
 clients-propose-keep-tied = Garder des agents d’IA ce qui est lié à un client : ses fiches de contact, rendez-vous, messages, tâches et factures sont laissés hors de ce que les agents reçoivent.
 clients-propose-stay-here = Les dossiers des clients restent sur cet appareil : ils ne vont plus vers vos autres appareils, qui gardent ce qu’ils ont déjà, tel quel. Faites ici les factures de ces clients : un autre appareil peut ignorer ce qui a changé depuis.
-clients-share-again = Pour ce qui a changé ici entre-temps, ce que gardent vos autres appareils prend sa place. Votre version reste à côté, et vous choisissez sur la page du client.
+clients-share-again = Pour ce qui a changé ici entre-temps, ce que gardent vos autres appareils prend sa place. Votre version reste à côté, et vous choisissez sur la page du client. Ce que vous avez retiré ici revient s’ils le gardent encore.
 clients-propose-keeping = Durées de conservation et archivage automatique : Sioul archive un client de lui-même quand la durée choisie est passée depuis le dernier contact, et n’efface jamais rien de lui-même.
 clients-erase-says = Sur cet appareil, le dossier part tout de suite, avec ses versions précédentes. Vos autres appareils qui gardent vos clients le retirent, avec les leurs, à leur prochain échange ; celui dont la partie Dossiers des clients est désactivée le garde jusqu’à ce que vous l’y activiez, puis le retire. Ses copies scellées restent dans votre dossier de partage jusqu’à deux semaines, illisibles sans votre clé ; ce que votre hébergeur garde dans sa corbeille ou ses sauvegardes, et toute sauvegarde à vous, Sioul ne peut pas l’atteindre.
 clients-erase-kept-said = Par la durée de conservation que vous avez choisie, ce dossier devrait être gardé jusqu’au { $day }. Vous pouvez tout de même l’effacer.
@@ -15337,6 +15337,7 @@ clients-error-not-found = Il n’est plus là.
 clients-error-empty = Rien n’a été rempli, donc rien n’a été gardé.
 clients-error-not-here = Le dossier de ce client n’est pas sur cet appareil.
 clients-error-not-open = Ce que Sioul garde sur cet appareil n’est pas encore ouvert : cela s’ouvre avec votre session.
+clients-error-op = Une condition ne convient plus à ce que son champ contient : choisissez-la de nouveau.
 clients-error-other = Cela n’a pas pu être fait : { $why }
 
 # The Clients page (ClientsPage.qml, clientsview.rs; docs/clients.md, "The view").
@@ -15510,6 +15511,7 @@ clients-said-archived = Client archivé.
 clients-said-unarchived = Client sorti des archives.
 clients-said-tied = Rendez-vous lié au client.
 clients-said-template = Dossiers et fiches modifiés.
+clients-said-folder-health = Marqué Santé, car les dossiers de vos clients y contiennent déjà quelque chose venu d’un autre appareil : { $folder }
 clients-move-to = Déplacer vers : { $folder }
 clients-move-out = Sortir de son dossier
 clients-said-file-moved = Pièce jointe déplacée.

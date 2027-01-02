@@ -1088,6 +1088,8 @@ ColumnLayout {
                 onToggled: {
                     // Notes and papers: what would travel is said before they are switched on.
                     if (checked && (part.modelData.id === "notes" || part.modelData.id === "papers")) {
+                        // Let go first: pressed again while it asks, the switch is read again, off.
+                        panel.asking = ""
                         panel.asking = part.modelData.id
                         panel.estimate = ""
                         panel.sioul.shareEstimate(part.modelData.id)

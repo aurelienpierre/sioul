@@ -944,7 +944,7 @@ fn shares_json(s: &Session, row: Option<&sioul_sync::device_table::Row>) -> Valu
 /// One part this computer shares or not, as its switch in Settings ▸ Sharing ▸ What travels from
 /// this device: this computer's alone, since no device switches another's parts. Notes and papers
 /// are turned on in the window only, which knows whether a sync app or a server already carries
-/// them (`app::share::refused`). A part asks what it carries open to agents too (`part_refusal`).
+/// them (`app::share::refused`), and the clients' files too, which it says what comes back of. A part asks what it carries open to agents too (`part_refusal`).
 /// The window tells the other devices at its next exchange.
 fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &str) -> Result<Answer, String> {
     use sioul_sync::share;
@@ -964,6 +964,9 @@ fn set_part(s: &Session, id: &str, name: &str, here: bool, part: &str, value: &s
     }
     if on && matches!(part, "notes" | "papers") {
         return Err("Notes and papers are turned on in Sioul's window alone (Settings ▸ Sharing), which checks that no sync app carries them already. Nothing was changed.".into());
+    }
+    if on && part == share::CLIENT_FILES_PART {
+        return Err("The clients' files are turned on in Sioul's window alone (Settings ▸ Sharing), which says first whose version stands: kept on this computer, they may be so to protect them. Nothing was changed.".into());
     }
     let state = sioul_core::config::state_dir();
     let words = s.tr.text(&format!("share-part-{part}"), None);

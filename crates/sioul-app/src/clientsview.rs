@@ -517,7 +517,11 @@ fn row_saved(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
         let path = file::row_path(&client, &kind, &id);
         let before = file::part_text(door.as_ref(), &path).map_err(|e| words(&e))?;
         let change = file::RowChange { fields, when, health, read: health.and(generation(asked)), ..file::RowChange::default() };
-        file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings).map_err(|e| if e == Error::Changed { tr().text("clients-row-changed", None) } else { words(&e) })?;
+        match file::change_row(door.as_ref(), &client, &kind, &id, &change, &settings) {
+            // Said apart from any other refusal: the form then reads what arrived.
+            Err(Error::Changed) => return Ok((String::new(), json!({ "problem": tr().text("clients-row-changed", None), "changed": true }))),
+            done => done.map_err(|e| words(&e))?,
+        };
         write_part(qt, shared, &path, before, say("clients-said-row", &[("kind", def.name.clone())]), |_| {})?;
         let (_, failed) = tie_row(shared, door.as_ref(), &Address::Row { client, kind, row: id.clone() }, asked);
         return Ok((id, failed.map_or(Value::Null, |problem| json!({ "problem": problem }))));
@@ -895,21 +899,28 @@ fn tie_visit(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 /// nothing over what is there. The protections it proposes go back with the answer: the
 /// person turns each on by its own control, the start none.
 fn start(asked: &Value) -> Made {
-    let (info, _) = template::start_from(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language())?;
+    let (info, _, marked) = template::start_from_beside(&sioul_core::config::default_path(), &text(asked, "trade"), tr().language(), &named_folders()?)?;
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
-    Ok((info.id, json!({ "proposes": info.proposes })))
+    let said = if marked.is_empty() { String::new() } else { say("clients-said-folder-health", &[("folder", marked.join(", "))]) };
+    Ok((info.id, json!({ "proposes": info.proposes, "said": said })))
+}
+
+/// The folders the clients' files name: one this device's template has not is made marked health.
+fn named_folders() -> Result<BTreeSet<String>, String> {
+    file::folders_in_use(door()?.as_ref()).map_err(|e| words(&e))
 }
 
 /// One evolution of the templates at `path`: `what` ("folder", "kind", "field", "choice", a
 /// choice named by `choice` in its field `id`), `does` ("add", "rename", "remove", "back", "move"
 /// with `up`, and a setting's name with what it becomes); a removal hides, it never takes what a
-/// file holds. None when nothing was there to change (moved past an end of its list).
-fn evolved(path: &std::path::Path, asked: &Value) -> Result<Option<template::Evolved>, String> {
+/// file holds. None when it changed nothing (moved past an end of its list, pressed twice): no
+/// Undo is offered for it. `named`: the folders the clients' files name (`named_folders`).
+fn evolved(path: &std::path::Path, asked: &Value, named: &BTreeSet<String>) -> Result<Option<template::Evolved>, String> {
     use template::{FieldChange, KindChange};
     let (kind, id, name) = (text(asked, "in"), text(asked, "id"), text(asked, "name"));
     let (choice, on, up) = (text(asked, "choice"), asked["on"].as_bool(), asked["up"].as_bool().unwrap_or(false));
     match (text(asked, "what").as_str(), text(asked, "does").as_str()) {
-        ("folder", "add") => template::add_folder(path, &name, ""),
+        ("folder", "add") => template::add_folder_beside(path, &name, "", named, template::Named::Mark),
         ("folder", "rename") => template::rename_folder(path, &id, &name),
         ("folder", "remove") => template::remove_folder(path, &id),
         ("folder", "health") => template::mark_folder(path, &id, on == Some(true)),
@@ -937,16 +948,21 @@ fn evolved(path: &std::path::Path, asked: &Value) -> Result<Option<template::Evo
         ("choice", "back") => template::bring_back_choice(path, &kind, &id, &choice),
         _ => Err(tr().text("task-save-failed-unknown", None)),
     }
-    .map(Some)
+    .map(|done| Some(done).filter(|done| !done.keys.is_empty()))
 }
 
 /// `evolved` on the person's own templates, said with « Annuler ».
 fn evolve(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     let path = sioul_core::config::default_path();
-    let Some(done) = evolved(&path, asked)? else { return Ok((text(asked, "id"), Value::Null)) };
+    let adds_folder = asked["what"] == "folder" && asked["does"] == "add";
+    let named = if adds_folder { named_folders()? } else { BTreeSet::new() };
+    let Some(done) = evolved(&path, asked, &named)? else { return Ok((text(asked, "id"), Value::Null)) };
     sioul_core::changes::said(sioul_core::changes::Kind::Clients);
     let made = done.id.clone();
-    crate::mail::offer_back(qt, shared, tr().text("clients-said-template", None), move |_, _| {
+    // Marked as it is made: its id is one the files name.
+    let marked = load_config().clients.folder.get(&made).filter(|f| adds_folder && f.health).map(|f| f.name.clone());
+    let line = marked.map_or_else(|| tr().text("clients-said-template", None), |name| say("clients-said-folder-health", &[("folder", name)]));
+    crate::mail::offer_back(qt, shared, line, move |_, _| {
         let undone = template::undo(&path, &done);
         sioul_core::changes::said(sioul_core::changes::Kind::Clients);
         undone.err().map_or_else(String::new, |why| if why == template::CHANGED_SINCE { tr().text("person-undo-changed", None) } else { why })
@@ -1016,7 +1032,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(&path, "").unwrap();
-        let act = |asked: Value| evolved(&path, &asked).unwrap();
+        let act = |asked: Value| evolved(&path, &asked, &BTreeSet::from(["letters".to_string()])).unwrap();
         let shown = || {
             let read: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
             templates_of(&template::Settings::of(&read["clients"]))
@@ -1041,6 +1057,7 @@ mod tests {
         act(json!({ "what": "choice", "does": "remove", "in": "visit", "id": "skin", "choice": "calm" }));
         act(json!({ "what": "choice", "does": "back", "in": "visit", "id": "skin", "choice": "calm" }));
         act(json!({ "what": "field", "does": "unit", "in": "visit", "id": "time", "unit": "min" }));
+        assert_eq!(act(json!({ "what": "field", "does": "unit", "in": "visit", "id": "time", "unit": "min" })), None, "the same again: nothing to undo");
         act(json!({ "what": "field", "does": "shown", "in": "visit", "id": "time", "on": true }));
         act(json!({ "what": "field", "does": "move", "in": "visit", "id": "time", "up": true }));
         let now = shown();
@@ -1053,7 +1070,7 @@ mod tests {
         assert_eq!(types(&fields[2]), (json!(["choice", "choices"]), json!(["choice", "choices"])), "a list stays one");
         assert_eq!(types(&fields[1]), (json!(["line", "text", "number", "amount", "day"]), json!(["line", "text"])));
         assert_eq!(types(&fields[0]), (json!(["line", "text", "number"]), json!(["line", "text", "number"])), "minutes are no amount");
-        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" })).is_err());
+        assert!(evolved(&path, &json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "line" }), &BTreeSet::new()).is_err());
         assert_eq!((&now["kinds"][0]["line_chosen"], &now["kinds"][1]["line_chosen"]), (&json!(false), &json!(true)));
         // The health marks: a folder's, which the folders in it say they have by it, a kind's, a field's; each taken off as well.
         act(json!({ "what": "folder", "does": "add", "name": "Consents" }));
@@ -1069,6 +1086,8 @@ mod tests {
         assert_eq!(marked(&shown()), [true, false, true, true, true]);
         mark(false);
         assert_eq!(marked(&shown()), [false; 5]);
+        act(json!({ "what": "folder", "does": "add", "name": "Letters" }));
+        assert_eq!(shown()["folders"].as_array().unwrap().iter().find(|f| f["id"] == "letters").unwrap()["health"], true, "one the files name already");
         act(json!({ "what": "field", "does": "type", "in": "visit", "id": "skin", "type": "choices" }));
         assert_eq!(shown()["kinds"][1]["fields"][2]["type"], "choices");
         // A type not offered is said as it is, and is no choice of another field.

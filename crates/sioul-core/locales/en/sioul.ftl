@@ -14812,7 +14812,7 @@ clients-folder-no-longer = No longer in your template
 clients-folder-not-yet = Not in this device's template yet
 clients-value-as-written = as written before
 clients-fields-newer = Fields of a newer template
-clients-row-read-only = Written with a newer template: update Sioul on this device to change it.
+clients-row-read-only = It holds something this device does not know, such as a field or a choice: it can only be read here. If another device has a newer Sioul, update this one.
 clients-from-extension = { $count ->
         [one] One client from { $extension }.
        *[other] { $count } clients from { $extension }.
@@ -14836,7 +14836,7 @@ clients-agreed-note = Note the day they agreed
 clients-proposed = Protections you can turn on
 clients-propose-keep-tied = Keep from AI agents what is tied to a client: their cards, appointments, messages, tasks and invoices are left out of what agents get.
 clients-propose-stay-here = Clients' files stay on this device: they no longer travel to your other devices, which keep what they already hold, as it was. Make these clients' invoices here: another device may not know what changed since.
-clients-share-again = For what changed here meanwhile, what your other devices hold takes its place. Your version stays beside it, and you choose on the client's page.
+clients-share-again = For what changed here meanwhile, what your other devices hold takes its place. Your version stays beside it, and you choose on the client's page. What you removed here comes back if they still hold it.
 clients-propose-keeping = Keeping times and archiving by itself: Sioul archives a client by itself once the time you set has passed since the last contact, and never erases anything by itself.
 clients-erase-says = On this device the file goes at once, with its earlier versions. Your other devices that hold your clients take it out, with theirs, when they next exchange; one whose part Clients' files is off keeps it until you turn the part on there, then takes it out. Its sealed copies stay in your sharing folder for up to two weeks, unreadable without your key; what your provider keeps in its own trash or backups, and any backup of yours, Sioul cannot reach.
 clients-erase-kept-said = By the keeping time you set, this file should be kept until { $day }. You can still erase it.
@@ -14848,6 +14848,7 @@ clients-error-not-found = It is no longer there.
 clients-error-empty = Nothing was filled in, so nothing was kept.
 clients-error-not-here = This client's file is not on this device.
 clients-error-not-open = What Sioul keeps on this device is not open yet: it opens with your session.
+clients-error-op = A condition no longer fits what its field holds: choose it again.
 clients-error-other = It could not be done: { $why }
 
 # The Clients page (ClientsPage.qml, clientsview.rs; docs/clients.md, "The view").
@@ -15021,6 +15022,7 @@ clients-said-archived = Client archived.
 clients-said-unarchived = Client out of the archive.
 clients-said-tied = Appointment tied to the client.
 clients-said-template = Folders and records changed.
+clients-said-folder-health = Marked Health, since your clients' files already hold something there from another device: { $folder }
 clients-move-to = Move to: { $folder }
 clients-move-out = Take out of its folder
 clients-said-file-moved = Attachment moved.

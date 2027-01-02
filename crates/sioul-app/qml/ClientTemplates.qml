@@ -53,6 +53,8 @@ SafeDialog {
                 dialog.refused()
             } else if (name === "start") {
                 dialog.proposes = answer.proposes || []
+                if ((answer.said || "") !== "")
+                    dialog.sioul.status = answer.said
             }
             dialog.templatesAsk.again()
         })
@@ -259,8 +261,12 @@ SafeDialog {
         property bool lineChosen: true
         // Its unit is written otherwise, and what is written would read in it: kept until said so.
         property bool unitAsks: false
-        // The type chosen, "" none: kept until the field has it.
+        property bool unitSent: false
+        // The type chosen, "" none: kept until the field has it. Chosen, it changes nothing by itself.
         property string wanted: ""
+        readonly property bool typeAsks: settings.wanted !== "" && settings.wanted !== settings.type
+        // Confirmed (the unit's, above, alike): asked once, however many presses.
+        property bool typeSent: false
         readonly property string type: settings.entry.type
         // Those it can become, and its own when it is none of those offered, shown as it is.
         readonly property var types: {
@@ -268,7 +274,7 @@ SafeDialog {
             return can.some(t => t.id === settings.type) ? can : [{ id: settings.type, name: settings.entry.type_words }].concat(can)
         }
         // Some of what is written may not read as the type chosen.
-        readonly property bool warns: settings.wanted !== "" && settings.wanted !== settings.type && (settings.entry.keeps || []).indexOf(settings.wanted) < 0
+        readonly property bool warns: settings.typeAsks && (settings.entry.keeps || []).indexOf(settings.wanted) < 0
 
         signal changed(string does, var more)
 
@@ -276,15 +282,21 @@ SafeDialog {
 
         onTypeChanged: {
             settings.wanted = ""
+            settings.typeSent = false
             settings.unitAsks = false
         }
-        onUnitChanged: settings.unitAsks = false
+        onUnitChanged: {
+            settings.unitAsks = false
+            settings.unitSent = false
+        }
 
         Connections {
             target: dialog
 
             function onRefused() {
                 settings.wanted = ""
+                settings.typeSent = false
+                settings.unitSent = false
             }
         }
 
@@ -307,8 +319,7 @@ SafeDialog {
                 Accessible.name: dialog.sioul.text("clients-field-type") + ": " + settings.entry.name
                 onActivated: index => {
                     settings.wanted = settings.types[index].id
-                    if (settings.wanted !== settings.type && !settings.warns)
-                        settings.changed("type", { type: settings.wanted })
+                    settings.typeSent = false
                 }
             }
             FormField {
@@ -323,6 +334,7 @@ SafeDialog {
                 onEditingFinished: {
                     const typed = unitField.text.trim()
                     settings.unitAsks = typed !== settings.unit && settings.unit !== ""
+                    settings.unitSent = false
                     if (typed !== settings.unit && !settings.unitAsks)
                         settings.changed("unit", { unit: typed })
                 }
@@ -339,9 +351,12 @@ SafeDialog {
         }
         Button {
             objectName: "templateRetype"
-            visible: settings.warns
+            visible: settings.typeAsks && !settings.typeSent
             text: dialog.sioul.text("clients-field-retype")
-            onClicked: settings.changed("type", { type: settings.wanted })
+            onClicked: {
+                settings.typeSent = true
+                settings.changed("type", { type: settings.wanted })
+            }
         }
         Label {
             objectName: "templateUnitSays"
@@ -354,9 +369,12 @@ SafeDialog {
         }
         Button {
             objectName: "templateUnitChange"
-            visible: settings.unitAsks && unitField.visible
+            visible: settings.unitAsks && !settings.unitSent && unitField.visible
             text: dialog.sioul.text("clients-field-unit-change")
-            onClicked: settings.changed("unit", { unit: unitField.text.trim() })
+            onClicked: {
+                settings.unitSent = true
+                settings.changed("unit", { unit: unitField.text.trim() })
+            }
         }
         WrapCheckBox {
             objectName: "templateShown"

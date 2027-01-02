@@ -235,8 +235,10 @@ fn switched_on_again_the_other_devices_version_stands_and_this_one_s_is_beside()
         now
     };
     let id = a_client_with_a_file(&desk_door);
+    let gone = file::write_note(&desk_door, &id, &file::Note { title: "Plan".into(), text: "Old.\n".into(), ..Default::default() }, &Settings::default()).unwrap().id;
     let now = rounds(NOW, 3, false);
     let now = rounds(now, 1, true);
+    assert!(file::remove_note(&desk_door, &id, &gone).unwrap());
     file::write_description(&desk_door, &id, "Prefers evenings.", None, &Settings::default()).unwrap();
     let note = file::write_note(&desk_door, &id, &file::Note { title: "Called".into(), text: "New.\n".into(), ..Default::default() }, &Settings::default()).unwrap().id;
     let now = rounds(now, 3, true);
@@ -249,6 +251,7 @@ fn switched_on_again_the_other_devices_version_stands_and_this_one_s_is_beside()
         let beside: Vec<_> = door.copies(&record::folder(&id)).unwrap().into_iter().filter(|p| p.contains("description")).map(|p| String::from_utf8(door.read_copy(&p).unwrap().unwrap()).unwrap()).collect();
         assert_eq!(beside, ["Prefers evenings."]);
         assert_eq!(file::note(door, &id, &note).unwrap().unwrap().text, "New.\n");
+        assert_eq!(file::note(door, &id, &gone).unwrap().unwrap().text, "Old.\n", "removed while it stayed: back, as the sentence says");
     }
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -15,7 +15,7 @@
 //! that what a file holds keeps its name and comes back with it.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// `[clients]`: the templates and the options that protect. Read leniently:
 /// a part that does not read is passed over, never the configuration refused.
@@ -192,6 +192,11 @@ impl FieldDef {
             (Number, Amount) | (Amount, Number) => self.in_euros(),
             _ => false,
         }
+    }
+
+    /// Whether it holds words: a line or a long text.
+    pub(super) fn in_words(&self) -> bool {
+        matches!(self.kind, FieldType::Line | FieldType::Text)
     }
 
     /// Whether its figures may be euros, as every amount is: no other unit is set.
@@ -388,7 +393,7 @@ fn differs(at: &mut Vec<String>, before: Option<&Item>, after: Option<&Item>, ou
         (None, None) => false,
     };
     if inside {
-        let keys: std::collections::BTreeSet<String> = [tables.0, tables.1].into_iter().flatten().flat_map(|t| t.iter().map(|(k, _)| k.to_string())).collect();
+        let keys: BTreeSet<String> = [tables.0, tables.1].into_iter().flatten().flat_map(|t| t.iter().map(|(k, _)| k.to_string())).collect();
         for key in keys {
             at.push(key.clone());
             differs(at, tables.0.and_then(|t| t.get(&key)), tables.1.and_then(|t| t.get(&key)), out);
@@ -513,15 +518,47 @@ fn clean(name: &str) -> Result<String, String> {
     if name.is_empty() { Err("a name is needed".into()) } else { Ok(name) }
 }
 
+/// What to do of a folder whose id a client's file, or a folder there, names
+/// already while the template has none of it: made on another device, it may
+/// be marked health there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named {
+    /// Made, marked health.
+    Mark,
+    /// Refused.
+    Refuse,
+}
+
+/// Why an agent's folder is refused (`Named::Refuse`).
+pub const FOLDER_NAMED: &str = "the clients' files already name a folder of this id, which this device's template does not have: it may be marked health on another device, so the person alone adds it, in Folders and records…. Nothing was changed.";
+
+/// Whether the clients' files (`used`, `file::folders_in_use`) or another
+/// folder name folder `id`, which the template does not have.
+fn named(folders: &dyn TableLike, used: &BTreeSet<String>, id: &str) -> bool {
+    used.contains(id) || folders.iter().any(|(_, f)| f.as_table_like().and_then(|t| t.get("parent")).and_then(Item::as_str) == Some(id))
+}
+
 /// A folder added to the tree (a top folder, or under one): it appears in every file, empty.
 pub fn add_folder(path: &Path, name: &str, parent: &str) -> Result<Evolved, String> {
+    add_folder_beside(path, name, parent, &BTreeSet::new(), Named::Mark)
+}
+
+/// `add_folder`, the folders the clients' files name being `used`.
+pub fn add_folder_beside(path: &Path, name: &str, parent: &str, used: &BTreeSet<String>, then: Named) -> Result<Evolved, String> {
     let name = clean(name)?;
     edit(path, "folder", |folders, _| {
         if !parent.is_empty() && !folders.get(parent).and_then(Item::as_table_like).is_some_and(|t| t.get("parent").and_then(Item::as_str).unwrap_or("").is_empty()) {
             return Err("a folder goes under a top folder".into());
         }
         let id = id_from(&name, "folder", &|id| folders.contains_key(id));
+        let named = named(folders, used, &id);
+        if named && then == Named::Refuse {
+            return Err(FOLDER_NAMED.into());
+        }
         let mut t = Table::new();
+        if named {
+            t.insert("health", toml_edit::value(true));
+        }
         t.insert("name", toml_edit::value(name.as_str()));
         if !parent.is_empty() {
             t.insert("parent", toml_edit::value(parent));
@@ -735,7 +772,7 @@ pub fn rename_field(path: &Path, kind: &str, field: &str, name: &str) -> Result<
 /// A field's type changed, where every value keeps what it says
 /// (`FieldDef::becomes`), else refused. What the new type can't read (words
 /// that are no number) is kept as written and reads "as written before"
-/// (`file::Value::AsWrittenBefore`). An amount made a number keeps its euros as its unit.
+/// (`file::Value::AsWrittenBefore`). An amount made a number, or words, keeps its euros as its unit.
 pub fn retype_field(path: &Path, kind: &str, field: &str, field_type: &str) -> Result<Evolved, String> {
     let to = kind_of_known(field_type)?;
     edit(path, "kind", |kinds, version| {
@@ -749,7 +786,7 @@ pub fn retype_field(path: &Path, kind: &str, field: &str, field_type: &str) -> R
         if was.kind != to {
             t.insert("type", toml_edit::value(to.id()));
             t.insert("retyped", toml_edit::value(i64::from(version)));
-            if was.kind == FieldType::Amount && to == FieldType::Number {
+            if was.kind == FieldType::Amount && was.in_euros() {
                 t.insert("unit", toml_edit::value("€"));
             }
         }
@@ -940,8 +977,17 @@ pub fn add_supply_choice(path: &Path, field: &str, name: &str) -> Result<String,
     })
 }
 
+/// Whether `at` is a kind's `default` mark while a kind none of `keys` is about
+/// has it: another device gave it since, and one kind at most has it.
+fn default_elsewhere(clients: &dyn TableLike, at: &[String], keys: &[KeyWas]) -> bool {
+    let mark = |id: &str| ["kind".to_string(), id.to_string(), "default".to_string()];
+    let [which, _, key] = at else { return false };
+    which == "kind" && key == "default" && read("kind", clients.get("kind").and_then(Item::as_table_like).unwrap_or(&Table::new())).kind.iter().any(|(id, k)| k.default && !keys.iter().any(|was| was.at == mark(id)))
+}
+
 /// An evolution undone: each key it changed put back while it is still as
-/// that change left it, nothing else touched; the version raised again (a
+/// that change left it, nothing else touched (the `default` mark only while no
+/// other kind was given it since); the version raised again (a
 /// version never goes back: rows written meanwhile keep theirs). Refused
 /// (`CHANGED_SINCE`) when none is, nothing written.
 pub fn undo(path: &Path, evolved: &Evolved) -> Result<Evolved, String> {
@@ -953,7 +999,7 @@ pub fn undo(path: &Path, evolved: &Evolved) -> Result<Evolved, String> {
     with_clients(path, |clients| {
         let mut keys = Vec::new();
         for was in &evolved.keys {
-            if !same(value_at(clients, &was.at).as_deref(), was.after.as_deref()) {
+            if !same(value_at(clients, &was.at).as_deref(), was.after.as_deref()) || was.before.is_some() && default_elsewhere(clients, &was.at, &evolved.keys) {
                 continue;
             }
             let value = was.before.as_ref().map(|t| t.parse::<DocumentMut>().map_err(|e| format!("{e}")).and_then(|d| d.get("x").cloned().ok_or_else(|| "nothing to undo".to_string()))).transpose()?;
@@ -1023,10 +1069,17 @@ pub fn starts(language: &str) -> Vec<StartInfo> {
 /// what the person has. Returns what it proposes (never set here) and the
 /// ids it wrote.
 pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo, Vec<String>), String> {
+    start_from_beside(path, trade, language, &BTreeSet::new()).map(|(info, written, _)| (info, written))
+}
+
+/// `start_from`, the folders the clients' files name being `used`: one of
+/// them is made marked health (`Named::Mark`). Returns their names too.
+pub fn start_from_beside(path: &Path, trade: &str, language: &str, used: &BTreeSet<String>) -> Result<(StartInfo, Vec<String>, Vec<String>), String> {
     let table = starts_table();
     let start = table.get(trade).and_then(toml::Value::as_table).ok_or_else(|| format!("no such start: {trade}"))?.clone();
     let info = starts(language).into_iter().find(|s| s.id == trade).ok_or("no such start")?;
     let mut written = Vec::new();
+    let mut marked = Vec::new();
     with_clients(path, |clients| {
         let folders_version = bump(clients, "folders_version");
         let kinds_version = bump(clients, "kinds_version");
@@ -1043,6 +1096,9 @@ pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo
                 t.insert("place", toml_edit::value(f.get("place").and_then(toml::Value::as_integer).unwrap_or(0) + largest_place(into)));
                 if f.get("health").and_then(toml::Value::as_bool) == Some(true) {
                     t.insert("health", toml_edit::value(true));
+                } else if named(into, used, id) {
+                    t.insert("health", toml_edit::value(true));
+                    marked.push(words(f.get("name"), language));
                 }
                 into.insert(id, Item::Table(t));
                 written.push(format!("folder.{id}"));
@@ -1091,7 +1147,7 @@ pub fn start_from(path: &Path, trade: &str, language: &str) -> Result<(StartInfo
         }
         Ok(((), true))
     })?;
-    Ok((info, written))
+    Ok((info, written, marked))
 }
 
 // ---------------------------------------------------------------- a file's folders
@@ -1121,7 +1177,7 @@ pub enum FolderState {
 /// The folders a file shows: the template's (its removed ones only where
 /// the file holds something), its own, and those it uses that this device
 /// does not know yet. `used`: the folder ids its notes and attachments name.
-pub fn folders_of(own: &BTreeMap<String, FolderDef>, settings: &Settings, used: &std::collections::BTreeSet<String>) -> Vec<FolderView> {
+pub fn folders_of(own: &BTreeMap<String, FolderDef>, settings: &Settings, used: &BTreeSet<String>) -> Vec<FolderView> {
     let mut out = Vec::new();
     for (id, f) in settings.folders() {
         let state = if f.removed == 0 {

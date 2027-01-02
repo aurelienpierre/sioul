@@ -374,8 +374,9 @@ pub struct Export {
 }
 
 /// A field's value as an export says it: a choice, a supply and an attachment
-/// by their names, everything else as it is kept.
-fn json(def: Option<&FieldDef>, schema: u32, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
+/// by their names, words as the page says them (`words`, `Row::in_words`),
+/// everything else as it is kept.
+fn json(def: Option<&FieldDef>, words: Option<String>, value: &toml::Value, supply: &dyn Fn(&str) -> String, files: &BTreeMap<String, String>) -> serde_json::Value {
     let choice = |id: &str| def.map_or(id, |d| d.choice_name(id)).to_string();
     match (def.map(|d| &d.kind), value) {
         (Some(FieldType::Supply), toml::Value::Table(t)) => {
@@ -383,7 +384,7 @@ fn json(def: Option<&FieldDef>, schema: u32, value: &toml::Value, supply: &dyn F
             serde_json::json!({ "name": supply(id), "quantity": t.get("quantity").and_then(|q| serde_json::to_value(q).ok()) })
         }
         (Some(FieldType::Attachment), toml::Value::String(id)) => files.get(id).unwrap_or(id).as_str().into(),
-        (Some(_), toml::Value::String(text)) => def.map_or_else(|| text.clone(), |d| file::kept_words(d, schema, text)).into(),
+        _ if words.is_some() => words.into(),
         (_, toml::Value::Array(ids)) => ids.iter().map(|v| v.as_str().map_or_else(|| serde_json::to_value(v).unwrap_or_default(), |id| choice(id).into())).collect(),
         _ => serde_json::to_value(value).unwrap_or(serde_json::Value::Null),
     }
@@ -478,7 +479,11 @@ pub fn export(door: &dyn Door, id: &str, settings: &Settings, profiles: &super::
             .items
             .iter()
             .map(|r| {
-                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), json(def.and_then(|k| k.field.get(f)), r.schema, v, supply, &files))).collect();
+                let said = |f: &String, v: &toml::Value| {
+                    let field = def.and_then(|k| k.field.get(f));
+                    json(field, field.and_then(|d| r.in_words(d, f)), v, supply, &files)
+                };
+                let fields: serde_json::Map<String, serde_json::Value> = r.fields.iter().map(|(f, v)| (names.get(f).unwrap_or(f).clone(), said(f, v))).collect();
                 let mut one = serde_json::json!({ "id": r.id, "when": r.when, "fields": fields });
                 if !r.supplies.is_empty() {
                     one["supplies"] = r.supplies.iter().map(|s| serde_json::json!({ "name": supply(&s.id), "quantity": s.quantity })).collect();
