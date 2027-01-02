@@ -294,6 +294,20 @@ Item {
             shell.cardHost = null
         }
 
+        // A routine taken, the offer is folded: the head's search brings what it finds into sight.
+        function test_the_search_unfolds_what_is_offered() {
+            root.compact = true
+            win.width = 412
+            win.height = 800
+            const tasks = JSON.parse(mock.tasks)
+            tasks.routines = { today: [], resting: [{ uid: "w", title: "Arroser", word: "quand je veux", play: null }], stopped: [], today_said: "", offered: [{ id: "hand-laundry", title: "Lessive à la main", group: "Linge", said: "25 min" }] }
+            mock.tasks = JSON.stringify(tasks)
+            const page = open("routines")
+            verify(named(page, "routineOffered_hand-laundry") === null, "folded")
+            page.search("main")
+            tryVerify(() => named(page, "routineOffered_hand-laundry") !== null, 1000, "in sight")
+        }
+
         // Review 23 R23-9: « Ménage » unticked holds (three domains kept), the four ticked are the
         // usual state (nothing kept).
         function test_household_unticked_holds() {
