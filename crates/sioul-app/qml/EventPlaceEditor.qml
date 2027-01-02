@@ -40,6 +40,11 @@ Popup {
     property bool mapOffered: true
     // An event's place (a task's: false): the person's places by label are written by their id.
     property bool forEvent: true
+    // A task's: a place is set, in words or not (« with a computer » has none), which « Anywhere »
+    // takes off; and another of the person's own places alone, `held` those it has already.
+    property bool placed: false
+    property bool ownOnly: false
+    property var held: []
 
     // Whose place it is, and whose it was as the editor opened, with the place then: what is
     // written is for that one alone, and only what was typed over that place. An editor opened and
@@ -62,10 +67,19 @@ Popup {
         editor.askedOf = editor.whose
         editor.was = editor.location
         field.text = editor.was
-        editor.suggestions = []
+        editor.suggestions = editor.was === "" ? editor.own() : []
         editor.open()
         if (editor.writable && editor.location === "")
             field.forceActiveFocus()
+    }
+
+    // With nothing typed, a task's editor lists the person's own places and « with a computer ».
+    function own() {
+        if (editor.forEvent || !editor.writable || typeof editor.sioul.placesNamed !== "function")
+            return []
+        const named = JSON.parse(editor.sioul.placesNamed("", false) || "[]").filter(c => editor.held.indexOf((c.place.mine || [])[0]) < 0)
+        const off = editor.placed && !editor.ownOnly ? [{ label: editor.sioul.text("task-place-anywhere"), off: true }] : []
+        return off.concat(named.slice(0, 12).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place })))
     }
 
     function commit() {
@@ -91,12 +105,20 @@ Popup {
             dialog.begin(asked, true)
             return
         }
-        field.text = found.value || found.label
+        // A place of the person's with no address has no words of its own.
+        field.text = found.off === true ? "" : found.value || (found.pointer !== undefined ? "" : found.label)
         editor.suggestions = []
         // Written here: closing has nothing more to write.
         editor.was = field.text.trim()
+        if (found.off === true) {
+            editor.placeWritten("", "")
+            editor.close()
+            return
+        }
         if (found.pointer !== undefined) {
             editor.pointerChosen(found.pointer, field.text.trim())
+            if (field.text === "")
+                editor.close()
             return
         }
         if (found.lat !== undefined && typeof editor.sioul.keepPoint === "function")
@@ -120,7 +142,7 @@ Popup {
             id: field
 
             objectName: "eventPlace"
-            visible: editor.writable
+            visible: editor.writable && !editor.ownOnly
             Layout.fillWidth: true
             placeholderText: editor.sioul.text("event-where")
             Accessible.name: editor.sioul.text("event-where")
@@ -150,7 +172,7 @@ Popup {
                         return
                     }
                     if (typed.length < 2) {
-                        editor.suggestions = []
+                        editor.suggestions = typed === "" ? editor.own() : []
                         return
                     }
                     if (typed.length >= 3 && editor.suggestSaid === "" && editor.sioul.suggestsAddresses() && editor.sioul.firstTime("suggest"))
@@ -195,7 +217,7 @@ Popup {
                 highlighted: suggestion.index === editor.at
                 Layout.fillWidth: true
                 text: editor.theme.plain(suggestion.modelData.label)
-                icon.name: suggestion.modelData.search === true ? "edit-find" : suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
+                icon.name: suggestion.modelData.search === true ? "edit-find" : suggestion.modelData.off === true ? "edit-delete-remove" : !editor.forEvent && ((suggestion.modelData.pointer || {}).mine || []).length > 0 ? "mark-location" : suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
                 onClicked: editor.choose(suggestion.modelData)
             }
         }

@@ -71,6 +71,16 @@ On your own page, for whoever would rather write than call: a sheet that says ho
 - **The sheet** joins a message, under **A paper**, or a letter, as a PDF page made from the note as it is then. When you write to someone for the first time, it comes first in that menu. Sioul never attaches it by itself.
 - **Show in large letters…**, on a phone, at the end of **Sentence ▾** and here: your sheet or one of your sentences alone on the screen, to hold out at a counter when speaking does not come. Nothing is said aloud.
 
+### Your places {#your-places}
+
+On your own page, your addresses are your places: home, work, a workshop, and any other you name. Under them, **What tells your devices that you are there** lists each place with what it is recognised by:
+
+- **Add the Wi-Fi network of this device**, pressed when you are there, gives that place the network this computer or phone is on. One press on a network's name takes it off. A network belongs to one place: given to another, it leaves the first.
+- On a phone, **This phone is there now: keep the position** keeps where that place is, when the phone knows it finely enough. Sioul then recognises the place without its network too.
+- On a phone, Android gives neither without the precise location. **Allow in Android…** asks it, and Sioul never asks by itself. If you refuse, everything else works, and you can still say where you are on [Now](tasks.md#where-you-are).
+
+Your tasks can then wait for the place where they can be done ([Where you are](tasks.md#where-you-are)).
+
 ## A contact {#a-contact}
 
 A contact opens on its card, on the right; on a phone, it takes the page:

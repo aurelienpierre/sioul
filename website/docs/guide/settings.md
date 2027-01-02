@@ -58,7 +58,7 @@ On a phone, and in a window as narrow, Settings opens on the list of its section
 - **Meals, rest and sleep**, under their own heading: your usual meals, naps and night, the alarm at waking, your [gestures of the day](health.md#a-gesture-of-the-day), the notice before each and how far **Later** moves one ([Meals, rest and sleep](health.md#meals-rest-and-sleep)). Every page follows them: what now is for, the plan, what reaches you. A day that differs is changed on the Health page, that day only. Leisure is every other time, neither work nor admin: there is nothing to set for it.
 - **Vacations and holidays**: your vacations, sick leave and other days off, quiet from the first day to the last, each with a word and its kind; then each calendar of public or school holidays you subscribed to, with its box to tick, **its days count as my days off** (ticked for public holidays, not for school holidays, until you change it), and **Subscribe to a calendar of holidays…** ([Vacations and holidays](hours.md#vacations-and-holidays)).
 
-Each day of each week is on or off, with one range of hours or several: **+** adds a range, **×** takes one away. What each kind of hours brings, and what waits: [Hours](hours.md).
+Each day of each week is on or off, with one range of hours or several: **+** adds a range, **×** takes one away. Once you have a place of your own ([Your places](contacts.md#your-places)), each range says where you usually spend it, and **At every other time, you usually are** says it for the rest ([Where you are](tasks.md#where-you-are)). What each kind of hours brings, and what waits: [Hours](hours.md).
 
 ## What reaches you {#what-reaches-you}
 

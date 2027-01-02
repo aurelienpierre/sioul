@@ -1340,7 +1340,7 @@ ColumnLayout {
                 function rangesOf(day) {
                     if (field.setting.kind !== "windows")
                         return []
-                    return field.value.map((w, at) => ({ at: at, day: w.day.toLowerCase(), start: w.start, end: w.end || "" })).filter(w => w.day === day).sort((a, b) => a.start.localeCompare(b.start))
+                    return field.value.map((w, at) => ({ at: at, day: w.day.toLowerCase(), start: w.start, end: w.end || "", place: w.place || "" })).filter(w => w.day === day).sort((a, b) => a.start.localeCompare(b.start))
                 }
 
                 function sorted(all) {
@@ -1378,8 +1378,16 @@ ColumnLayout {
                     const said = week.saidOf({ day: all[at].day, start: start, end: end })
                     if (one !== undefined && week.names.every(n => n.said !== said))
                         one.said = said
-                    all[at] = { day: all[at].day, start: start, end: end, minutes: 0 }
+                    all[at] = Object.assign({}, all[at], { start: start, end: end, minutes: 0 })
                     field.save(field.setting.key, week.sorted(all), field.value)
+                }
+
+                // Where one range is usually spent ("" unsaid), offered once a place is declared.
+                readonly property var places: field.setting.kind === "windows" ? field.setting.choices || [] : []
+                function setPlace(at, place) {
+                    const all = field.value.slice()
+                    all[at] = Object.assign({}, all[at], { place: place })
+                    field.save(field.setting.key, all, field.value)
                 }
 
                 // What an hour's field says: "24:00" ends a day; "" when it does not read, never written.
@@ -1492,6 +1500,24 @@ ColumnLayout {
                                         width: Math.min(implicitWidth, bounds.width)
                                         fields: [from, to]
                                         theme: field.theme
+                                    }
+                                    // Where it is usually spent (docs/tasks.md, "Where a task can be done").
+                                    PlainComboBox {
+                                        id: spent
+
+                                        readonly property int at: week.places.findIndex(c => c.value === range.modelData.place)
+
+                                        objectName: "hoursPlace"
+                                        visible: week.places.length > 0
+                                        width: Math.max(bounds.width, 160)
+                                        model: week.places.map(c => field.theme.plain(c.label))
+                                        currentIndex: spent.at
+                                        displayText: spent.at < 0 ? range.modelData.place : spent.currentText
+                                        Accessible.name: field.sioul.text("hours-range-place")
+                                        onActivated: index => {
+                                            if (week.places[index].value !== range.modelData.place)
+                                                week.setPlace(range.modelData.at, week.places[index].value)
+                                        }
                                     }
                                 }
                             }

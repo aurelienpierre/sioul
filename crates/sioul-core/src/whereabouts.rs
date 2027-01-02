@@ -7,8 +7,9 @@
 //!
 //! - **How it is known** (`How`), the first that holds: what the person said
 //!   (until the end of the hours it was said in, or until a device sees them
-//!   arrive elsewhere), what this device sees, what another of their devices
-//!   saw less than ten minutes ago, what their hours suppose, unknown.
+//!   arrive elsewhere), what this device sees, what their other devices saw
+//!   less than ten minutes ago when they agree, what their hours suppose,
+//!   unknown.
 //! - **What is said or seen filters, what is supposed orders.** A task that
 //!   names other places waits only when the person was seen or said
 //!   elsewhere; unknown changes nothing.
@@ -126,6 +127,16 @@ impl Book {
         self.places.iter().any(|p| !p.networks.is_empty())
     }
 
+    /// Whether a device can recognise one of them by anything: a network, or a point.
+    pub fn has_signs(&self) -> bool {
+        self.has_networks() || self.has_points()
+    }
+
+    /// Whether a position can say one of them: none is read otherwise.
+    pub fn has_points(&self) -> bool {
+        self.places.iter().any(|p| p.point.is_some())
+    }
+
     /// The place a token names ("home", "work", `me/<id>`), by its id; None for one not declared, or no longer.
     pub fn resolve(&self, token: &str) -> Option<&str> {
         let id = self.labels.get(token.trim()).map_or(token.trim(), String::as_str);
@@ -150,6 +161,16 @@ impl Book {
         names.sort();
         names.dedup();
         names
+    }
+
+    /// A place as the person reads it, by its token or its id: « Home » for theirs labelled so, its
+    /// own label else, « with a computer », « none of your places »; "" for one not declared.
+    pub fn said(&self, token: &str, tr: &crate::i18n::Translator) -> String {
+        match token.trim() {
+            AWAY => tr.text("where-away", None),
+            COMPUTER => tr.text("person-label-place-computer", None),
+            token => self.resolve(token).map(|id| label_said(self.label(id), tr)).unwrap_or_default(),
+        }
     }
 
     /// A place's label; "" for none.
@@ -187,6 +208,12 @@ impl Book {
     pub fn sees(&self, network: Option<&str>, position: Option<Position>) -> Option<&str> {
         network.and_then(|name| self.by_network(name)).or_else(|| position.and_then(|at| self.by_position(at)))
     }
+}
+
+/// A place's label as shown: « Home », « School » for Sioul's own, else the person's words.
+pub fn label_said(label: &str, tr: &crate::i18n::Translator) -> String {
+    let id = crate::persons::label_key(label);
+    if crate::persons::PLACE_LABELS.contains(&id.as_str()) { tr.text(&format!("person-label-place-{id}"), None) } else { label.trim().to_string() }
 }
 
 /// How it is known where the person is, the surest first.
@@ -348,15 +375,18 @@ impl File {
             }
             return;
         };
+        let mut begins = true;
         match self.seen.get_mut(id) {
             // Seen again within ten minutes of losing it: the same stay (a walk to the letterbox).
             Some(seen) if seen.place == place && (seen.lost == 0 || now - seen.lost < FRESH) => {
                 // A computer locked or asleep does not look, nor says that it lost the place: a
                 // sight after a while begins anew, and ends a word said since the last one. The
                 // stay goes on: nobody is told that they arrive because a computer wakes up.
-                if (now - seen.at).abs() > FRESH {
+                let woke = (now - seen.at).abs() > FRESH;
+                if woke {
                     seen.since = now;
                 }
+                begins = woke || seen.lost != 0;
                 if seen.lost != 0 || !(0..AGAIN).contains(&(now - seen.at)) {
                     (seen.at, seen.lost) = (now, 0);
                 }
@@ -365,7 +395,18 @@ impl File {
                 self.seen.insert(id.to_string(), Seen { place: place.to_string(), since: now, at: now, lost: 0 });
             }
         }
-        self.stays(place, now);
+        // A sight that goes on takes no stay that another device or the person's word holds: of two
+        // computers in use in two places, each arrives once.
+        if begins || !self.held_by_another(id, place, now) {
+            self.stays(place, now);
+        }
+    }
+
+    /// Whether the stay under way is at another place than `place`, where the person's word or a
+    /// device other than `id` says them now.
+    fn held_by_another(&self, id: &str, place: &str, now: i64) -> bool {
+        let Some(stay) = self.stay.as_ref().filter(|s| s.place != place) else { return false };
+        self.said.as_ref().is_some_and(|s| s.place == stay.place) || self.seen.iter().any(|(other, s)| other != id && s.place == stay.place && s.holds(now))
     }
 
     /// The stay at `place`: the one under way, else a new one from `now`.
@@ -385,7 +426,8 @@ impl File {
         (!moved).then_some(said)
     }
 
-    /// Where the person is by what was said or seen: this device's (`id`) sight before another's.
+    /// Where the person is by what was said or seen: this device's (`id`) sight before the others',
+    /// which say nothing when they disagree (a computer someone else uses at home).
     fn sure_at(&self, book: &Book, id: &str, now: i64) -> Option<Where> {
         let came = |place: &str, since: i64| self.stay.as_ref().filter(|s| s.place == place).map_or(since, |s| s.since);
         if let Some(said) = self.said_at(book, now) {
@@ -393,7 +435,11 @@ impl File {
         }
         let holds = |s: &&Seen| s.holds(now) && book.resolve_or_away(&s.place).is_some();
         let mine = self.seen.get(device(id)).filter(holds);
-        let seen = mine.or_else(|| self.seen.values().filter(holds).max_by_key(|s| (s.at, s.since)))?;
+        // Since the first of them that agree, whichever spoke last.
+        let seen = mine.or_else(|| self.seen.values().filter(holds).min_by_key(|s| s.since))?;
+        if mine.is_none() && self.seen.values().filter(holds).any(|s| book.resolve_or_away(&s.place) != book.resolve_or_away(&seen.place)) {
+            return None;
+        }
         Some(Where { place: seen.place.clone(), how: How::Seen, since: came(&seen.place, seen.since), until: 0 })
     }
 }
@@ -491,6 +537,23 @@ impl Stand {
     pub fn at(&self, now: &Zoned) -> Where {
         let supposed = || self.hours.usual(now).and_then(|p| self.book.resolve_or_away(p)).map(|place| Where { place: place.to_string(), how: How::Supposed, ..Where::default() });
         self.file.sure_at(&self.book, &self.device, now.timestamp().as_second()).or_else(supposed).unwrap_or_default()
+    }
+
+    /// The same person at a moment to come: what was said or seen now says nothing of it, their
+    /// hours alone suppose.
+    pub fn later(&self) -> Stand {
+        Stand { file: File::default(), ..self.clone() }
+    }
+
+    /// Until when what `at` says at `now` is sure, with nothing new said or seen (Unix seconds);
+    /// None when it is not.
+    pub fn sure_until(&self, now: &Zoned) -> Option<i64> {
+        let at = self.at(now);
+        match at.how {
+            How::Said => Some(at.until),
+            How::Seen => Some(now.timestamp().as_second() + FRESH),
+            _ => None,
+        }
     }
 
     /// `at`, with what a task's places are compared to.

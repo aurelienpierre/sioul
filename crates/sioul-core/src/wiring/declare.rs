@@ -159,6 +159,9 @@ pub enum Value {
     PaperKind,
     /// A person your admin is done for (`persons`), by id; "me" for you.
     Person,
+    /// One of the person's own places (`whereabouts::Book`), by its id (`me/<id>`), `away` for none
+    /// of them, or `computer` for where a task can be done; a label written by hand reads too.
+    Place,
     /// Words with inserts from the object: {sender}, {month}, {year}, {subject}, {file}.
     Pattern,
     /// A text of several lines with inserts (`REPLY_INSERTS`): an automatic reply's.
@@ -780,7 +783,8 @@ const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Va
 const CONTACT_TESTS: &[Test] = &[test("is", Value::Contact), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
 const WORDS: &[Test] = &[test("has-words", Value::Words)];
-const PLACE_TESTS: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text), test("exists", Value::None), test("missing", Value::None)];
+const PLACE_TESTS: &[Test] = &[test("is", Value::Place), test("is-not", Value::Place), test("exists", Value::None), test("missing", Value::None)];
+const SAME_PLACE: &[Test] = &[test("is", Value::Place), test("is-not", Value::Place)];
 const SAME_TEXT: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text)];
 
 const fn choice(id: &'static str, choices: &'static [Choice]) -> FieldDecl {
@@ -2038,7 +2042,7 @@ const PLACE: TypeDecl = TypeDecl {
     happened: Some(super::moments::place_happened),
     yours: true,
     events: &[event("you-arrive", WHERE), event("you-leave", WHERE)],
-    fields: &[later("place", SAME_TEXT, WHERE)],
+    fields: &[later("place", SAME_PLACE, WHERE)],
     actions: &[],
 };
 
@@ -3501,10 +3505,31 @@ pub struct Choices {
     pub paper_kinds: Vec<Pick>,
     /// Whom a paper is for: you first ("me"), then the persons your admin is done for.
     pub persons: Vec<Pick>,
+    /// The person's own places, then none of them, then with a computer.
+    pub places: Vec<PlacePick>,
+}
+
+/// One place a rule may name (`Value::Place`).
+#[derive(Debug, Clone, Serialize)]
+pub struct PlacePick {
+    /// `me/<id>`, `away` or `computer`.
+    pub id: String,
+    pub name: String,
+    /// What a rule written by hand may name it by (`Book::names`): the picker shows it chosen.
+    pub also: Vec<String>,
+    /// The one field that takes it; "" for both.
+    pub only: &'static str,
+}
+
+/// The places a rule may name, from `book`.
+pub fn place_picks(book: &crate::whereabouts::Book, tr: &Translator) -> Vec<PlacePick> {
+    let pick = |id: &str, only: &'static str| PlacePick { id: id.to_string(), name: book.said(id, tr), also: book.names(id), only };
+    book.places().iter().map(|p| pick(&p.id, "")).chain([pick(crate::whereabouts::AWAY, "place"), pick(crate::location::COMPUTER, super::objects::DONE_AT)]).collect()
 }
 
 /// The choices of the editor's values, as this device has them.
 pub fn choices(config: &crate::config::Config, store: Option<&crate::projects::ProjectStore>, rules: &super::store::Rules, tr: &Translator) -> Choices {
+    let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
     let named = |field: &str, list: &[Choice]| -> Vec<ChoiceOut> { list.iter().map(|c| ChoiceOut { id: c.id, name: choice_name(tr, field, c.id), available: available(c.phase), phase: c.phase }).collect() };
     let mut lists: Vec<ListChoice> = crate::tasks::lists().into_iter().map(|c| ListChoice { id: format!("{}/{}", c.account, c.id), name: c.name, read_only: c.read_only }).collect();
     lists.sort_by_key(|l| l.read_only);
@@ -3521,8 +3546,9 @@ pub fn choices(config: &crate::config::Config, store: Option<&crate::projects::P
         attachment_types: named("attachment-type", ATTACHMENT_KINDS),
         file_types: FILE_TYPES.iter().map(|t| Pick { id: (*t).to_string(), name: if *t == "any" { tr.text("rules-file-type-any", None) } else { choice_name(tr, "attachment-type", t) } }).collect(),
         paper_kinds: crate::papers::Kind::ALL.iter().map(|k| Pick { id: k.id().to_string(), name: tr.text(&format!("paper-kind-{}", k.id()), None) }).collect(),
+        places: place_picks(&crate::whereabouts::Book::of(&persons.me), tr),
         persons: std::iter::once(Pick { id: crate::persons::ME.to_string(), name: tr.text("rules-for-me", None) })
-            .chain(crate::persons::Persons::load(&crate::persons::Persons::default_path()).persons.into_iter().map(|p| Pick { id: p.id, name: p.name }))
+            .chain(persons.persons.into_iter().map(|p| Pick { id: p.id, name: p.name }))
             .collect(),
     }
 }

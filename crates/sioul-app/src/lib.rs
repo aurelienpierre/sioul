@@ -210,6 +210,8 @@ mod listcard;
 mod invoices;
 mod issues;
 mod hours;
+// Where the person is (docs/tasks.md, "Where a task can be done").
+mod here;
 mod nowkept;
 // A device joining the others through your Nextcloud's sign-in (docs/database.md).
 mod join;

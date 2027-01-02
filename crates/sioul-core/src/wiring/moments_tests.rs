@@ -484,3 +484,30 @@ fn a_condition_reads_where_a_task_can_be_done() {
     assert_eq!(yes("exists", &[]), [true, true, false]);
     assert_eq!(yes("missing", &[]), [false, false, true]);
 }
+
+/// The picker of places a rule's value offers: each of the person's by its id, its hand-written
+/// names known for the same; none of their places for where they are, with a computer for a task;
+/// said in words, a label written by hand as it is.
+#[test]
+fn a_rule_picks_one_of_the_person_s_places() {
+    use crate::persons::{Person, Place as Mine};
+    let mut me = Person::default();
+    me.places.insert("h".into(), Mine { label: "home".into(), city: "Exempleville".into(), ..Mine::default() });
+    me.places.insert("a".into(), Mine { label: "Atelier".into(), networks: vec!["Demo".into()], ..Mine::default() });
+    let book = crate::whereabouts::Book::of(&me);
+    let tr = crate::i18n::Translator::new("en");
+    let picks = crate::wiring::declare::place_picks(&book, &tr);
+    let said: Vec<(&str, &str, &str)> = picks.iter().map(|p| (p.id.as_str(), p.name.as_str(), p.only)).collect();
+    assert_eq!(said, [("me/a", "Atelier", ""), ("me/h", "Home", ""), ("away", "None of your places", "place"), ("computer", "With a computer", "done-at")]);
+    assert!(picks[1].also.contains(&"home".to_string()));
+    let mut names = crate::wiring::words::Names::default();
+    names.places.insert("me/a".into(), "Atelier".into());
+    let sentence = |value: &str| {
+        let rule = Rule { when: When { kind: "task".into(), event: "changes".into(), conditions: vec![condition("done-at", "is", &[value])], ..When::default() }, ..Rule::default() };
+        crate::wiring::words::sentence(&rule, &names, &tr)
+    };
+    for (value, words) in [("me/a", "Atelier"), ("home", "Home"), ("computer", "With a computer"), ("away", "None of your places"), ("Shed", "“Shed”")] {
+        assert!(sentence(value).contains(words), "{}", sentence(value));
+    }
+    assert!(!sentence("me/a").contains("me/a"));
+}

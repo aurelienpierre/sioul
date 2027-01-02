@@ -23,6 +23,17 @@
     <permission android:name="com.aurelienpierre.sioul.permission.SECURITY_KEY_BROADCAST" android:protectionLevel="signature" />
     <uses-permission android:name="com.aurelienpierre.sioul.permission.SECURITY_KEY_BROADCAST" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The person's own places recognised while Sioul shows (WhereRead.java;
+         docs/tasks.md, "Where a task can be done"): the Wi-Fi network's name,
+         which Android gives with the precise location alone, and the position.
+         Asked only when they press for it (WhereAsk), never in the background. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <!-- The sharing folder (and the notes) your sync app carries, read by their
          path: "All files access" from Android 11, the storage permission before. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
@@ -652,6 +663,13 @@
              contacts): never shown itself. -->
         <activity
             android:name="com.aurelienpierre.sioul.CallsSetup"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <!-- The person's own places: Android's question for the location (WhereAsk.java), never shown itself. -->
+        <activity
+            android:name="com.aurelienpierre.sioul.WhereAsk"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
             android:excludeFromRecents="true"

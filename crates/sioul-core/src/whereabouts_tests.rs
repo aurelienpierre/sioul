@@ -370,3 +370,56 @@ fn nothing_declared_changes_nothing() {
     }
 }
 
+
+/// Two computers in use in two places: each arrives once, and a device that sees nothing itself
+/// takes the word of neither; what both see, since the first of them, whichever spoke last.
+#[test]
+fn two_computers_in_two_places_disagree_and_arrive_once() {
+    let t = 1_800_000_000;
+    let now = |secs: i64| jiff::Timestamp::from_second(secs).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+    let phone = |file: &File| Stand { device: "phone".into(), ..stand(file.clone()) };
+    let mut file = File::default();
+    file.see("desk", Some("me/h"), t);
+    let mut stays = vec![file.stay.clone().unwrap().since];
+    for minute in 1..=15 {
+        for (id, place) in [("laptop", "me/w"), ("desk", "me/h")] {
+            file.see(id, Some(place), t + minute * MIN);
+            let since = file.stay.clone().unwrap().since;
+            if stays.last() != Some(&since) {
+                stays.push(since);
+            }
+        }
+    }
+    assert_eq!(stays, [t, t + MIN], "one arrival each");
+    assert_eq!(file.stay.as_ref().map(|s| s.place.as_str()), Some("me/w"));
+    let late = t + 15 * MIN;
+    assert_eq!(phone(&file).at(&now(late)).how, How::Unknown, "they disagree: {file:?}");
+    assert_eq!(stand(file.clone()).at(&now(late)).place, "me/h", "a device's own sight first");
+    // The laptop looks no more: the one left is believed, and takes the stay back.
+    file.see("desk", Some("me/h"), late + FRESH + MIN);
+    assert_eq!((phone(&file).at(&now(late + FRESH + MIN)).place.as_str(), file.stay.as_ref().map(|s| s.place.as_str())), ("me/h", Some("me/h")));
+    // The same sight said again changes nothing of the answer.
+    let mut file = File::default();
+    file.see("desk", Some("me/h"), t);
+    file.see("laptop", Some("me/h"), t + MIN);
+    let first = phone(&file).at(&now(t + MIN));
+    for minute in 2..=60 {
+        file.see(if minute % 2 == 0 { "desk" } else { "laptop" }, Some("me/h"), t + minute * MIN);
+        assert_eq!(phone(&file).at(&now(t + minute * MIN)), first, "{minute}");
+    }
+}
+
+/// How long what is sure lasts with nothing new, and what it says of a later moment: nothing.
+#[test]
+fn a_later_moment_supposes_alone() {
+    let t = 1_800_000_000;
+    let now = jiff::Timestamp::from_second(t).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+    let mut file = File::default();
+    assert_eq!(stand(file.clone()).sure_until(&now), None);
+    file.see("desk", Some("me/h"), t);
+    assert_eq!(stand(file.clone()).sure_until(&now), Some(t + FRESH));
+    file.say(Some("me/w"), t + 3600, t);
+    let here = stand(file);
+    assert_eq!(here.sure_until(&now), Some(t + 3600));
+    assert_eq!(here.later().at(&now).how, How::Unknown);
+}

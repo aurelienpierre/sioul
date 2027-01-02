@@ -359,6 +359,11 @@ pub mod qobject {
         #[qinvokable]
         fn person_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
+        /// « I am here » on Now (`here::say`): one of the person's places by its id, "away" for
+        /// none of them, "" to take back what they said. Written by the forms' thread; Now follows.
+        #[qinvokable]
+        fn say_place(self: &Sioul, place: &QString);
+
         /// A site's person, by id ("" nobody): the one you open it for; returns what went wrong, else "".
         #[qinvokable]
         fn set_site_for(self: Pin<&mut Sioul>, site: &QString, person: &QString) -> QString;
@@ -9074,11 +9079,16 @@ impl qobject::Sioul {
         QString::from(&crate::persons::set_agents_health(&id.to_string(), on))
     }
 
+    fn say_place(&self, place: &QString) {
+        crate::here::say(&self.qt_thread(), &self.shared(), place.to_string());
+    }
+
     fn person_act(&self, token: &QString, act: &QString, json: &QString) {
         let (qt, shared) = (self.qt_thread(), self.shared());
         // An agenda's person written: its name shows everywhere again, as an agenda's field
         // written (`set_agenda_field`; the window's `set_agenda_person` did it, review 63 R63-10).
-        let agenda = act.to_string() == "agenda-person";
+        // So are the places Now and the plan compare, once recognised otherwise.
+        let agenda = act.to_string() == "agenda-person" || act.to_string().starts_with("place-");
         // The persons' store written: the household and the pages read it again (`persons_changed`,
         // as a field written on the card says it), then the asker is told.
         // Said only when the act wrote: a refusal leaves the pages as they are, its words with
@@ -12287,6 +12297,8 @@ impl qobject::Sioul {
         if shared.agenda_job.deferred.swap(false, Ordering::SeqCst) {
             crate::agenda::show_agenda(&qt, &shared);
         }
+        // Where the phone is now, before the next minute.
+        crate::here::follow(&qt, &shared);
         // What now is for, asked while away (a change of the hours heard meanwhile).
         if shared.now_job.deferred.swap(false, Ordering::SeqCst) {
             crate::nowkept::ask(&qt, &shared);

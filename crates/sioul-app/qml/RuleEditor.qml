@@ -1020,7 +1020,7 @@ SafeDialog {
                             theme: form.theme
                             kind: form.valueKind(condition.field, condition.test)
                             between: condition.modelData.test === "between"
-                            things: condition.field && condition.field.choices ? condition.field.choices : form.choices[form.valueKind(condition.field, condition.test)] || []
+                            things: condition.field && condition.field.choices ? condition.field.choices : (form.choices[form.valueKind(condition.field, condition.test)] || []).filter(t => (t.only || "") === "" || t.only === condition.modelData.field)
                             value: condition.modelData.value || []
                             until: condition.modelData.until || ""
                             name: condition.field ? condition.field.name : ""

@@ -96,6 +96,8 @@ pub(crate) fn heard_from_agent(qt: &QtThread, shared: &Arc<Shared>, said: agentw
     let line = said.line.clone();
     // A change no Undo takes back (a note moved, a written letter marked as sent): said without one.
     if said.files.is_empty() {
+        // Where the person said they are, among them.
+        crate::work::place_moved(qt, shared);
         return crate::backend::tell(qt, shared, line);
     }
     mail::offer_back_quietly(qt, shared, line, move |qt, shared| put_back(qt, shared, &said, &accounts));

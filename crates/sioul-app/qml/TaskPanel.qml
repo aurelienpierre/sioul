@@ -3460,7 +3460,7 @@ CardFrame {
                     objectName: "taskAnotherPlace"
                     Layout.fillWidth: true
                     Layout.maximumWidth: implicitWidth
-                    visible: panel.edit !== null && !!panel.edit.place && (panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3
+                    visible: panel.edit !== null && !!panel.edit.place && (((panel.edit.place.contact || "") !== "" && (panel.edit.other_places || []).length < 3) || ((panel.edit.place.mine || []).length > 0 && panel.edit.place.mine.length < 4))
                     flat: true
                     enabled: panel.canEdit
                     icon.name: "list-add"
@@ -4374,12 +4374,14 @@ CardFrame {
                 writable: panel.canEdit
                 mapOffered: false
                 forEvent: false
+                placed: panel.edit !== null && panel.hasPlace(panel.edit.place)
                 onPlaceWritten: (place, geo) => panel.setPlace(place, null)
                 onPointerChosen: (place, words) => panel.setPlace(words, place)
             }
         }
     }
-    // The same editor for another possible place: a card alone, words name none.
+    // The same editor for another possible place: a card alone beside a card, words name none; one
+    // more of the person's own places beside theirs.
     Later {
         id: anotherPlaceEditor
 
@@ -4393,8 +4395,12 @@ CardFrame {
                 writable: panel.canEdit
                 mapOffered: false
                 forEvent: false
+                held: panel.edit !== null && panel.edit.place ? panel.edit.place.mine || [] : []
+                ownOnly: held.length > 0
                 onPointerChosen: (place, words) => {
-                    if (panel.edit !== null && (place.contact || "") !== "")
+                    if (ownOnly)
+                        panel.change("place", Object.assign({}, panel.edit.place, { mine: held.concat(place.mine || []) }))
+                    else if (panel.edit !== null && (place.contact || "") !== "")
                         panel.change("other_places", (panel.edit.other_places || []).concat([{ contact: place.contact, address: place.address || "", words: words }]))
                 }
             }

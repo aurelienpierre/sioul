@@ -8,7 +8,7 @@
 // a number; a text of several lines with its inserts (an automatic
 // reply's); a switch (yes or no); a choice among declared things (a recognised kind, a circle, a
 // kind of file) or among your own (a project, a topic, an address, a task
-// list, a model of task, a level of notice, a contact) as a drop-down,
+// list, a model of task, a level of notice, a contact, a place) as a drop-down,
 // what is not available yet greyed with "later". A test "between" gives a
 // second control for where it ends. "none" (a test such as "exists") shows
 // nothing. It says `edited(value, until)`, the value always a list; the
@@ -27,9 +27,10 @@ ColumnLayout {
     required property var theme
     // What the value is: "text", "words", "addresses", "domains", "choice", "days",
     // "time", "date", "size", "number", "topic", "project", "contact", "account",
-    // "list", "model", "level", "file-type", "paper-kind", "person", "pattern", "paragraph", "flag", "none".
+    // "list", "model", "level", "file-type", "paper-kind", "person", "place", "pattern", "paragraph", "flag", "none".
     property string kind: "text"
-    // What a choice chooses among: [{id, name, available}].
+    // What a choice chooses among: [{id, name, available}]; a place's `also` too, the other names a
+    // rule written by hand gives it.
     property var things: []
     // The value as the rule holds it: a list (any of them holds).
     property var value: []
@@ -45,7 +46,7 @@ ColumnLayout {
 
     readonly property bool typed: ["text", "words", "addresses", "domains", "size", "time", "pattern"].includes(slot.kind)
     readonly property bool listed: !slot.single && ["words", "addresses", "domains"].includes(slot.kind)
-    readonly property bool chosen: ["choice", "topic", "project", "contact", "account", "list", "model", "level", "file-type", "paper-kind", "person"].includes(slot.kind)
+    readonly property bool chosen: ["choice", "topic", "project", "contact", "account", "list", "model", "level", "file-type", "paper-kind", "person", "place"].includes(slot.kind)
     // Days by their ids, Monday first, when the core gives none.
     readonly property var days: slot.things.length > 0 ? slot.things : [1, 2, 3, 4, 5, 6, 0].map((d, i) => ({ id: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][i], name: Qt.locale(slot.sioul.text("qt-locale")).dayName(d, Locale.LongFormat), available: true }))
 
@@ -235,7 +236,7 @@ ColumnLayout {
     PlainComboBox {
         id: choice
 
-        readonly property int at: slot.things.findIndex(t => slot.value.length > 0 && t.id === slot.value[0])
+        readonly property int at: slot.things.findIndex(t => slot.value.length > 0 && (t.id === slot.value[0] || (t.also || []).includes(slot.value[0])))
 
         objectName: "ruleValueChoice"
         visible: slot.chosen

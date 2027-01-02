@@ -59,6 +59,8 @@ pub struct Names {
     pub budgets: BTreeMap<String, String>,
     /// The persons your admin is done for, by id ("me" is said as "you").
     pub persons: BTreeMap<String, String>,
+    /// The person's own places' labels as written, by `me/<id>`.
+    pub places: BTreeMap<String, String>,
     /// Papers' titles, by id: what a rule kept, named in its history.
     pub papers: BTreeMap<String, String>,
     /// Your other devices' names, by the name their record of acts is read
@@ -91,7 +93,11 @@ impl Names {
                 names.budgets.insert(budget.id, budget.title);
             }
         }
-        for person in crate::persons::Persons::load(&crate::persons::Persons::default_path()).persons {
+        let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+        for place in crate::whereabouts::Book::of(&persons.me).places() {
+            names.places.insert(place.id.clone(), place.label.clone());
+        }
+        for person in persons.persons {
             names.persons.insert(person.id, person.name);
         }
         if let Some(wallet) = config.places().and_then(|places| crate::papers::Wallet::load_at(&places).ok()) {
@@ -116,6 +122,18 @@ fn args<'a>(pairs: &[(&'a str, String)]) -> FluentArgs<'a> {
         out.set(*key, value.clone());
     }
     out
+}
+
+/// One of the person's places in words: Home, a label of theirs, none of their places, with a
+/// computer; one named by hand, or no longer declared, as it is written.
+fn place(names: &Names, tr: &Translator, value: &str) -> String {
+    use crate::whereabouts::label_said;
+    match value {
+        crate::whereabouts::AWAY => tr.text("where-away", None),
+        crate::location::COMPUTER => tr.text("person-label-place-computer", None),
+        _ if crate::location::LABELS.contains(&value) => label_said(value, tr),
+        _ => names.places.get(value).map_or_else(|| quoted(tr, value), |label| label_said(label, tr)),
+    }
 }
 
 /// Typed words in quotes: “avis”, « avis ».
@@ -258,6 +276,7 @@ fn values(field: &str, kind: Value, list: &[String], names: &Names, tr: &Transla
             Value::PaperKind => quoted(tr, &said(tr, &format!("paper-kind-{v}"), None).unwrap_or_else(|| v.to_string())),
             Value::Person if v == crate::persons::ME => tr.text("rule-for-me", None),
             Value::Person => named(&names.persons, v),
+            Value::Place => place(names, tr, v),
             Value::Pattern => quoted(tr, &inserts(tr, v)),
             Value::FileType => said(tr, &format!("rule-attachments-{v}"), None).unwrap_or_else(|| declare::choice_name(tr, "attachment-type", v)),
             _ => v.to_string(),

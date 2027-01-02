@@ -1046,9 +1046,16 @@ pub(crate) fn choices(shared: &Shared) -> String {
     contacts.sort_by_key(|c| c.name.to_lowercase());
     out.insert("contact", contacts);
     let mut value = serde_json::to_value(&out).unwrap_or_default();
+    value["place"] = place_choices(&given.places);
     value["models"] = serde_json::Value::Array(model_records(&given.models));
     value["supply"] = serde_json::Value::Array(supply_choices(&config));
     json(&value)
+}
+
+/// The person's own places a rule may name, each with the one field that takes it (`only`, "" for
+/// both) and what a rule written by hand names it by (`also`), which the editor shows chosen.
+fn place_choices(places: &[declare::PlacePick]) -> serde_json::Value {
+    places.iter().map(|p| serde_json::json!({ "id": p.id, "name": p.name, "available": true, "also": p.also, "only": p.only })).collect()
 }
 
 /// The models with what each holds, the general ones and each project's own

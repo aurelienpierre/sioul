@@ -618,8 +618,11 @@ QtObject {
         return JSON.stringify({ chips: chips, edit: edit })
     }
     // The places « @ » names (`capture::places_named`): a card with two addresses.
-    function placesNamed(word) {
+    // Nothing typed in a task's editor: the person's own places, then « with a computer ».
+    function placesNamed(word, event) {
         mock.calls.push({ what: "placesNamed", word: word })
+        if (word === "")
+            return JSON.stringify(event === false ? [{ typed: "", name: "Home", address: "12 Example Road", place: { mine: ["home"] } }, { typed: "", name: "Workshop", address: "", place: { mine: ["me/w"] } }, { typed: "", name: "With a computer", address: "", place: { mine: ["computer"] } }] : [])
         return JSON.stringify("example bakery".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Example bakery · shop", address: "3 High Street", place: { contact: "sioul:contact/b1", address: "shop" } }, { typed: "@" + word, name: "Example bakery · stall", address: "Market square", place: { contact: "sioul:contact/b1", address: "stall" } }] : [])
     }
     // « Chercher un lieu » (PlaceSearchDialog.qml) from a place's last row: « Où » read as the

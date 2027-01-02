@@ -339,6 +339,8 @@ pub(crate) fn page(id: &str) -> String {
         "usual_name": person.usual_name,
         "details": details(&person),
         "relation": person.relation().id(),
+        // What a device recognises the person's own places by (PlaceSigns.qml).
+        "signs": if me { crate::here::signs(&person) } else { serde_json::Value::Null },
         "line": if me { String::new() } else { line_of(&store, &person, today) },
         "born": person.born.map(|d| d.to_string()).unwrap_or_default(),
         "lives_with": person.lives_with == Some(true),
@@ -462,7 +464,8 @@ pub(crate) type Offer = std::sync::Arc<dyn Fn(String, Vec<sioul_core::agentwrite
 /// called: "end" {id, ending} (« Ends… », `saved` and `taken_out`), "keeps"
 /// {id, folder} (« What Sioul keeps… », `html`, `pdf`, `files`, `folder`), "agenda-person"
 /// {place, field, person}, "make-person-of" {name}, "letter-for" {letter, persons} (a JSON
-/// list of ids, as text). Told once made (`tell`): `token` and {kind "person", id, act,
+/// list of ids, as text); "place-…" {id, place, network}, what the person's own places are
+/// recognised by (`here::act`). Told once made (`tell`): `token` and {kind "person", id, act,
 /// problem, …what the act gives}, `problem` what went wrong, "" for nothing; an act that
 /// breaks is told too. "not-a-person" offers its « Annuler » (`offer`, review 62 R62-9).
 pub(crate) fn act_off(queue: &crate::eventwrites::Queue, token: String, act: String, json: String, tell: Tell, offer: Offer) {
@@ -498,6 +501,7 @@ fn act_now(act: &str, asked: &serde_json::Value, offer: &Offer) -> (String, Stri
         "agenda-person" => said(text("person"), set_agenda_person(&text("place"), &text("field"), &text("person"))),
         "make-person-of" => said(String::new(), make_person_of(&text("name"))),
         "letter-for" => said(text("letter"), set_letter_for(&text("letter"), &text("persons"))),
+        _ if act.starts_with("place-") => said(text("id"), crate::here::act(act, &text("place"), &text("network"))),
         _ => said(text("id"), tr().text("task-save-failed-unknown", None)),
     }
 }
