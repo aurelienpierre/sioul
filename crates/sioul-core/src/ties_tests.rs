@@ -769,3 +769,40 @@ fn what_changed_is_found_item_by_item() {
     assert_eq!(changed.notes, BTreeSet::from(["new.md".to_string()]));
     assert!(changed.drafts.is_empty() && !changed.contacts && !changed.projects);
 }
+
+/// An invoice's line that bills a record of a client's file, through to the
+/// clients' index (`invoice::for_clients::named`, `clients::ties::Index`): tied
+/// to that record from both ends, with the invoice's day and number; to the
+/// client alone once the record is gone; a line without one ties nothing.
+#[test]
+fn an_invoice_s_line_is_tied_to_the_record_it_bills() {
+    use crate::clients::door::Memory;
+    use crate::clients::template::{FieldDef, FieldType, KindDef, Settings};
+    use crate::clients::ties::{Index, Sources, TieHow};
+    use crate::clients::{file, record};
+    use crate::invoice::{Invoice, Line, for_clients::named};
+    let door = Memory::new();
+    let client = record::make(&door, "Marie Exemple", &[], Default::default()).unwrap();
+    let mut settings = Settings { kinds_version: 1, folders_version: 1, ..Settings::default() };
+    let mut kind = KindDef { name: "Visit".into(), ..KindDef::default() };
+    kind.field.insert("note".into(), FieldDef { name: "Note".into(), kind: FieldType::Text, ..FieldDef::default() });
+    settings.kind.insert("visit".into(), kind);
+    let row = file::add_row(&door, &client.id, "visit", "2026-11-03", [("note".to_string(), "Came".into())].into(), &settings).unwrap();
+    let uri = crate::clients::address::row_uri(&client.id, "visit", &row.id);
+    let line = |row: &str| Line { row: row.into(), ..Line::of_time("Visit", 60, 6000, "S", 2000) };
+    // Billed to a name alone: the line is what ties it.
+    let invoices = [
+        Invoice { number: "2026-014".into(), date: "2026-11-30".into(), client_ref: "Someone else".into(), lines: vec![line(""), line(&uri)], ..Invoice::default() },
+        Invoice { draft: "d-1".into(), lines: vec![line("")], ..Invoice::default() },
+    ];
+    let index = || Index::build(&door, &record::every(&door).unwrap().items, &Sources { invoices: &named(&invoices), ..Sources::default() });
+    let now = index();
+    let ties = now.ties_to("sioul:invoice/2026-014");
+    assert_eq!(ties.len(), 1, "{ties:?}");
+    assert_eq!((ties[0].at.as_str(), ties[0].how, ties[0].day, ties[0].title.as_str()), (uri.as_str(), TieHow::InvoiceLine, Some("2026-11-30".parse().unwrap()), "2026-014"));
+    assert_eq!(now.of_row(&uri).map(|t| t.other.as_str()).collect::<Vec<_>>(), ["sioul:invoice/2026-014"]);
+    assert_eq!(now.clients_of("sioul:invoice/2026-014"), [(client.id.clone(), Some(uri.clone()))]);
+    assert!(now.ties_to(&links::draft_uri("d-1")).is_empty());
+    assert!(file::remove_row(&door, &client.id, "visit", &row.id).unwrap());
+    assert_eq!(index().clients_of("sioul:invoice/2026-014"), [(client.id.clone(), None)], "its record gone: the client's");
+}

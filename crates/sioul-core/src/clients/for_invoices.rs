@@ -120,40 +120,79 @@ impl Around {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clients::door::Memory;
-    use crate::clients::record::{self, Billing};
+    use crate::clients::Error;
+    use crate::clients::door::{Expect, Memory, Opened};
+    use crate::clients::record::{self, Client};
 
-    /// What an external invoice is matched against: each client listed, its
-    /// name from its card; its projects, open or not; its appointments with a
-    /// day; the client an invoice is tied to, and none for one tied to nobody;
-    /// nothing when the clients' list does not open.
+    /// A store whose files do not open.
+    struct Shut;
+
+    impl Door for Shut {
+        fn read(&self, _: &str) -> Result<Option<Opened>, Error> {
+            Err(Error::NotOpen)
+        }
+        fn write(&self, _: &str, _: &[u8], _: Expect) -> Result<u64, Error> {
+            Err(Error::NotOpen)
+        }
+        fn remove(&self, _: &str) -> Result<bool, Error> {
+            Err(Error::NotOpen)
+        }
+        fn list(&self, _: &str) -> Result<Vec<String>, Error> {
+            Err(Error::NotOpen)
+        }
+        fn folders(&self, _: &str) -> Result<Vec<String>, Error> {
+            Err(Error::NotOpen)
+        }
+        fn purge(&self, _: &str) -> Result<bool, Error> {
+            Err(Error::NotOpen)
+        }
+        fn purge_under(&self, _: &str) -> Result<usize, Error> {
+            Err(Error::NotOpen)
+        }
+    }
+
+    /// What an external invoice is matched against: each client listed, in
+    /// the order of their ids, its name from its card, one joined into
+    /// another and one said « Not a client » left out; its projects, open or
+    /// not, one naming the joined client among them; its appointments with a
+    /// day; the client an invoice is tied to, the first by id when two are
+    /// (two devices that had not met), none for one tied to nobody; nothing
+    /// when the clients' list does not open.
     #[test]
     fn around_external_invoices() {
         let door = Memory::new();
-        let marie = record::make(&door, "", &["card-marie".into()], Billing::default()).unwrap();
-        let jean = record::make(&door, "Jean Exemple", &[], Billing::default()).unwrap();
-        let project = |id: &str, status: &str| crate::projects::Project { id: id.into(), title: id.into(), client: Some(marie.uri()), status: Some(status.into()), ..Default::default() };
+        for client in [
+            Client { id: "c-3".into(), cards: vec!["card-marie".into()], mark: "mark-1".into(), ..Client::default() },
+            Client { id: "c-2".into(), name: "Jean Exemple".into(), ..Client::default() },
+            Client { id: "c-1".into(), name: "Marie before".into(), joined: "c-3".into(), ..Client::default() },
+            Client { id: "c-4".into(), name: "Not one".into(), declined: Some("2026-11-01".parse().unwrap()), ..Client::default() },
+        ] {
+            record::make_as(&door, &client).unwrap();
+        }
+        let project = |id: &str, status: &str, client: &str| crate::projects::Project { id: id.into(), title: id.into(), client: Some(client_uri(client)), status: Some(status.into()), ..Default::default() };
         let loaded = crate::links::Loaded {
             contacts: vec![crate::contacts::Contact { uid: "card-marie".into(), name: "Marie Exemple".into(), ..Default::default() }],
-            projects: vec![project("site", "open"), project("old", "closed")],
+            projects: vec![project("site", "open", "c-3"), project("old", "closed", "c-1")],
             ..Default::default()
         };
-        let (tied, free) = ("sioul:invoice/external/ledger/1".to_string(), "sioul:invoice/external/ledger/2".to_string());
-        ties::tie(&door, &Address::Client { id: marie.id.clone() }, "sioul:event/e-1", &ties::Said { day: Some("2026-11-20".parse().unwrap()), ..Default::default() }).unwrap();
-        ties::tie(&door, &Address::Client { id: marie.id.clone() }, "sioul:event/e-2", &ties::Said::default()).unwrap();
-        tie_invoice(&door, &marie.id, &tied, None, "Ledger 1".into(), &[]).unwrap();
-        tie_invoice(&door, &jean.id, &tied, None, "Ledger 1".into(), &[marie.id.clone(), jean.id.clone()]).unwrap();
-        let around = Around::read_in(&door, &loaded, &[tied.clone(), free].into());
-        let mut names: Vec<&str> = around.clients.iter().map(|c| c.name.as_str()).collect();
-        names.sort_unstable();
-        assert_eq!(names, ["Jean Exemple", "Marie Exemple"]);
-        assert_eq!(around.clients.iter().find(|c| c.id == marie.id).unwrap().cards, ["card-marie"]);
-        let mut projects = around.projects.clone();
-        projects.sort_by(|a, b| a.address.cmp(&b.address));
-        assert_eq!(projects, [AroundProject { address: "sioul:project/old".into(), client: marie.id.clone(), open: false }, AroundProject { address: "sioul:project/site".into(), client: marie.id.clone(), open: true }]);
-        assert_eq!(around.appointments, [AroundAppointment { address: "sioul:event/e-1".into(), client: marie.id.clone(), day: "2026-11-20".parse().unwrap() }]);
-        assert_eq!(around.tied, [(tied.clone(), jean.id.clone())].into(), "one client an invoice");
-        assert!(untie_invoice(&door, &jean.id, &tied).unwrap());
-        assert!(!untie_invoice(&door, &jean.id, &tied).unwrap());
+        let [one, two, free] = ["1", "2", "3"].map(|n| format!("sioul:invoice/external/ledger/{n}"));
+        let day = Some("2026-11-20".parse().unwrap());
+        let marie = Address::Client { id: "c-3".into() };
+        ties::tie(&door, &marie, "sioul:event/e-1", &ties::Said { day, ..Default::default() }).unwrap();
+        ties::tie(&door, &marie, "sioul:event/e-2", &ties::Said::default()).unwrap();
+        tie_invoice(&door, "c-2", &one, day, "Ledger 1".into(), &[]).unwrap();
+        tie_invoice(&door, "c-3", &one, day, "Ledger 1".into(), &["c-2".into(), "c-3".into()]).unwrap();
+        tie_invoice(&door, "c-3", &two, day, "Ledger 2".into(), &[]).unwrap();
+        tie_invoice(&door, "c-2", &two, day, "Ledger 2".into(), &[]).unwrap();
+        let asked: BTreeSet<String> = [one.clone(), two.clone(), free].into();
+        let around = Around::read_in(&door, &loaded, &asked);
+        let client = |id: &str, name: &str, card: &str, mark: &str| AroundClient { id: id.into(), name: name.into(), cards: Some(card.to_string()).filter(|c| !c.is_empty()).into_iter().collect(), mark: mark.into() };
+        assert_eq!(around.clients, [client("c-2", "Jean Exemple", "", ""), client("c-3", "Marie Exemple", "card-marie", "mark-1")]);
+        assert_eq!(around.projects, [AroundProject { address: "sioul:project/site".into(), client: "c-3".into(), open: true }, AroundProject { address: "sioul:project/old".into(), client: "c-3".into(), open: false }]);
+        assert_eq!(around.appointments, [AroundAppointment { address: "sioul:event/e-1".into(), client: "c-3".into(), day: day.unwrap() }]);
+        assert_eq!(around.tied, [(one.clone(), "c-3".to_string()), (two, "c-2".to_string())].into(), "one client an invoice; of two, the first by id");
+        assert!(untie_invoice(&door, "c-3", &one).unwrap());
+        assert!(!untie_invoice(&door, "c-3", &one).unwrap());
+        assert_eq!(Around::read_in(&Shut, &loaded, &asked), Around::default(), "a list that does not open");
     }
 }

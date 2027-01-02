@@ -18,22 +18,36 @@ must build or read of the other side is counted in
 `tools/modules-allowed.txt`.
 
 The window and the command line (`crates/sioul-app/src`,
-`crates/sioul-cli/src`) have files of their own for each side, listed in the
-table. What those name today of the other side, its module in the core or its
-files beside them, is counted in the same list, by file, and only goes down.
+`crates/sioul-cli/src`) have files and folders of their own for each side,
+listed in the table. What those name today of the other side, its module in
+the core or its files beside them, is counted in the same list, by file, and
+only goes down. A file whose name says that it is of a side, and that the
+table does not name, is refused.
+
+Never, and no list allows it: a `*` of the other side (it would hide what is
+named), and a `pub use` of either side by a file of neither in the core (it
+would be a second door).
+
+What each door gives is listed too, name by name, its types' fields and
+functions included: a new one is refused until the list names it, so that a
+door is never widened unseen.
 
 Names are read as Rust reads them: `use` in one line or in many, grouped
 (`use crate::{clients, invoice}`), renamed (`as`), `crate::`, `super::`,
-`self::`, `sioul_core::`, and a name taken in by `use` and then written short.
-Comments, documentation comments and texts between quotes name nothing.
+`self::`, `sioul_core::`, a name taken in by `use` and then written short, one
+that a `*` brings, a path that serde is given between quotes. Comments,
+documentation comments and other texts between quotes name nothing. Not seen:
+the fields of a value that another module hands over, a name that a macro
+makes, a module read by `#[path]` or `include!`, a crate renamed.
 
-One line of the list: a file, the module it names and how many times, by
-tabs; `#` lines are comments. The check fails on a name that the list does
-not allow, on more than its count, and on fewer (lower its count).
+Two kinds of lines in the list, by tabs, `#` lines being comments: a file, the
+module it names and how many times; a door's file, `gives` and a name. More
+than a count, or a name not listed, is refused. Fewer passes, and is said, so
+that two branches that each lowered one line can meet: `--lower` writes it.
 
     tools/check-modules.py              the check
     tools/check-modules.py --self-test  that the check refuses and allows what it must
-    tools/check-modules.py --lower      write the lower counts a branch reached (never a higher one, never a new file)
+    tools/check-modules.py --lower      write the lower counts a branch reached, and take out what a door no longer gives (never a higher count, never a new line)
     tools/check-modules.py --init       the first list, from the sources as they are (refused once the list exists)
 """
 
@@ -52,34 +66,55 @@ CORE = "sioul-core"
 #   module  what the other side must not name, in the core (a path under `sioul_core`)
 #   door    the one child of `module` the other side may name
 #   core    its files in crates/sioul-core/src: a file, or a folder ending with "/"
-#   files   its files in the window and the command line, as paths under crates/
+#   word    what the name of a file of its own holds
+#   files   its files in the window and the command line, and the folders of
+#           their submodules (ending with "/", there or not), under crates/
 PAIRS = [
     (
         {
             "module": "clients",
             "door": "for_invoices",
             "core": ["clients.rs", "clients/"],
+            "word": "client",
             "files": [
                 "sioul-app/src/clientcard.rs",
+                "sioul-app/src/clientcard/",
                 "sioul-app/src/clientfiles.rs",
+                "sioul-app/src/clientfiles/",
                 "sioul-app/src/clientsview.rs",
+                "sioul-app/src/clientsview/",
                 "sioul-cli/src/clientsdb.rs",
+                "sioul-cli/src/clientsdb/",
                 "sioul-cli/src/mcp/clients.rs",
+                "sioul-cli/src/mcp/clients/",
             ],
         },
         {
             "module": "invoice",
             "door": "for_clients",
-            "core": ["invoice/", "einvoice.rs"],
+            "core": ["invoice/", "einvoice.rs", "einvoice_tests.rs"],
+            "word": "invoice",
             "files": [
                 "sioul-app/src/invoices.rs",
+                "sioul-app/src/invoices/",
                 "sioul-cli/src/invoices.rs",
+                "sioul-cli/src/invoices/",
                 "sioul-cli/src/mcp/external.rs",
+                "sioul-cli/src/mcp/external/",
                 "sioul-cli/src/mcp/invoices.rs",
+                "sioul-cli/src/mcp/invoices/",
             ],
         },
     ),
 ]
+
+# Files whose name holds a side's word and that are of neither, as paths under crates/.
+NEITHER = []
+
+# What serde is given between quotes that names a function or a type.
+SERDE = {"default", "with", "serialize_with", "deserialize_with", "skip_serializing_if", "from", "try_from", "into", "remote", "getter"}
+# What starts an item, and not a field, after its attributes.
+ITEM = {"fn", "struct", "enum", "union", "trait", "impl", "mod", "use", "const", "static", "type", "unsafe", "async", "extern", "macro_rules"}
 
 TOKEN = re.compile(
     r"""(?P<skip>\s+|//[^\n]*)
@@ -96,7 +131,7 @@ TOKEN = re.compile(
 
 
 def tokens(text):
-    """A source's names and signs, its comments and its texts left out."""
+    """A source's names and signs, its comments left out; a text is one token, a quote then what it holds."""
     out, at = [], 0
     while at < len(text):
         m = TOKEN.match(text, at)
@@ -113,13 +148,14 @@ def tokens(text):
                     at += 1
         elif kind == "raw":
             end = text.find('"' + m.group("hashes"), at)
+            out.append('"' + text[at : len(text) if end < 0 else end])
             at = len(text) if end < 0 else end + 1 + len(m.group("hashes"))
-            out.append('""')
         elif kind == "text":
+            begin = at
             while at < len(text) and text[at] != '"':
                 at += 2 if text[at] == "\\" else 1
+            out.append('"' + text[begin:at])
             at += 1
-            out.append('""')
         elif kind in ("name", "sep", "other"):
             out.append(m.group(kind).removeprefix("r#"))
     return out
@@ -139,8 +175,9 @@ def leaves(toks, at, prefix=()):
         elif t == "{":
             at += 1
             while at < len(toks) and toks[at] != "}":
-                inner, at = leaves(toks, at, tuple(path))
+                inner, end = leaves(toks, at, tuple(path))
                 found += inner
+                at = end if end > at else at + 1  # a macro's own sign: nothing was read
                 if at < len(toks) and toks[at] == ",":
                     at += 1
             return found, at + 1
@@ -172,28 +209,62 @@ def is_test_file(path):
     return name == "tests.rs" or name.endswith("_tests.rs") or "/tests/" in path
 
 
+def tests_only(attribute):
+    """Whether an attribute's item is compiled for tests alone."""
+    text = "".join(attribute)
+    return text == "#[test]" or (text.startswith(("#[cfg(", "#![cfg(")) and "test" in attribute and "not" not in attribute and "any" not in attribute)
+
+
+def chains(toks):
+    """The paths of two names or more among tokens."""
+    at = 0
+    while at < len(toks):
+        if is_name(toks[at]):
+            path = [toks[at]]
+            while at + 2 < len(toks) and toks[at + 1] == "::" and is_name(toks[at + 2]):
+                path.append(toks[at + 2])
+                at += 2
+            if len(path) > 1:
+                yield tuple(path)
+        at += 1
+
+
 def names(text, crate, module, tests=False):
-    """Every path a source names, from its crate's root (`("sioul_core", "invoice", "all_in")`), each with whether a test names it."""
+    """Every path a source names, from its crate's root (`("sioul_core", "invoice", "all_in")`), with whether a test names it and how: "", "use", "pub use"."""
     toks = tokens(text)
-    alias, paths = {}, []  # the names `use` gives; (path, module here, in tests, by use)
+    alias, globs, paths = {}, set(), []  # the names `use` and `mod` give; the modules a `*` opens; (path, module here, in tests, how)
     stack, here, test, pending = [], tuple(module), tests, None
-    at, marked = 0, False
+    at, marked, item, public = 0, False, False, False
     while at < len(toks):
         t = toks[at]
-        if t == "#" and toks[at + 1 : at + 2] == ["["]:
+        if t == "#" and (toks[at + 1 : at + 2] == ["["] or toks[at + 1 : at + 3] == ["!", "["]):
             depth, end = 0, at + 1
             while end < len(toks):
                 depth += {"[": 1, "]": -1}.get(toks[end], 0)
                 end += 1
-                if not depth:
+                if not depth and toks[end - 1] == "]":
                     break
-            marked = marked or "".join(toks[at:end]).startswith(("#[cfg(test)", "#[cfg(all(test,"))
+            attribute = toks[at:end]
+            if tests_only(attribute):
+                if attribute[1] == "!":
+                    test = True
+                else:
+                    marked = True
+            if "serde" in attribute:
+                for key, sign, value in zip(attribute, attribute[1:], attribute[2:]):
+                    if key in SERDE and sign == "=" and value[0] == '"':
+                        paths += [(path, here, test or marked, "") for path in chains(tokens(value[1:]))]
             at = end
+            item = False
             continue
-        if t == "mod" and at + 2 < len(toks) and is_name(toks[at + 1]) and toks[at + 2] == "{":
-            pending = (toks[at + 1], marked)
-            at += 2
-            continue
+        if t in ITEM:
+            item = True
+        if t == "mod" and at + 2 < len(toks) and is_name(toks[at + 1]) and toks[at + 2] in "{;":
+            alias.setdefault(toks[at + 1], set()).add((crate, *here, toks[at + 1]))
+            if toks[at + 2] == "{":
+                pending = (toks[at + 1], marked)
+                at += 2
+                continue
         if t == "{":
             stack.append((here, test))
             if pending:
@@ -203,19 +274,23 @@ def names(text, crate, module, tests=False):
                 test = True
             marked = False
         elif t == "}":
+            marked = False
             if stack:
                 here, test = stack.pop()
-        elif t == ";":
+        elif t == ";" or (t == "," and not item):
             marked = False
-        elif t == "use" and (at == 0 or toks[at - 1] != "::"):
-            begin = at + 1
-            at = begin
+        elif t == "use":
+            before = toks[:at][-5:]
+            public = before[-1:] == ["pub"] or (before[-1:] == [")"] and "pub" in before)
+            at += 1
             if toks[at : at + 1] == ["<"]:  # `impl Trait + use<'a>`
                 continue
-            found, at = leaves(toks, begin + (toks[begin : begin + 1] == ["::"]))
+            found, at = leaves(toks, at + (toks[at : at + 1] == ["::"]))
             for path, name in found:
-                paths.append((path, here, test or marked, True))
-                if name and name != "_":
+                paths.append((path, here, test or marked, "pub use" if public else "use"))
+                if path[-1] == "*":
+                    globs.add(absolute(path[:-1], crate, here))
+                elif name and name != "_":
                     alias.setdefault(name, set()).add(absolute(path, crate, here))
             marked = False
             continue
@@ -225,15 +300,19 @@ def names(text, crate, module, tests=False):
                 path.append(toks[at + 2])
                 at += 2
             if len(path) > 1:
-                paths.append((tuple(path), here, test or marked, False))
+                paths.append((tuple(path), here, test or marked, ""))
         at += 1
     out = []
-    for path, here, test, by_use in paths:
+    for path, here, test, how in paths:
         whole = {absolute(path, crate, here)}
-        # A module taken in by `use`, then written short: what it stands for. A type's own names are not.
-        if path[0] in alias and not (by_use and len(path) == 1) and path[0] not in ("crate", "self", "super"):
-            whole = {a + path[1:] for a in alias[path[0]] if a[-1][0].islower()} or {()}
-        out += [(w, test) for w in whole]
+        if path[0] not in ("crate", "self", "super"):
+            if path[0] in alias and not (how and len(path) == 1):
+                # A module taken in by `use`, then written short: what it stands for. A type's own names are not.
+                whole = {a + path[1:] for a in alias[path[0]] if a and a[-1][0].islower()} or {()}
+            elif path[0] != "sioul_core" and not (how and len(path) == 1):
+                # What a `*` brings: of any module it opens; in the core, of its root whatever opens it.
+                whole |= {g + path for g in globs} | ({("sioul_core",) + path} if crate == "sioul_core" else set())
+        out += [(w, test, how) for w in whole]
     return out
 
 
@@ -251,95 +330,170 @@ def absolute(path, crate, here):
     return tuple(path)
 
 
+def holds(entry, path):
+    return path == entry or (entry.endswith("/") and path.startswith(entry))
+
+
 def side_of(side, path):
     """Whether `path` (under crates/) is a file of `side`: "core", "own" (the window's, the command line's), None."""
     core = f"{CORE}/src/"
     if path.startswith(core):
-        inside = path[len(core) :]
-        return "core" if any(inside == c or (c.endswith("/") and inside.startswith(c)) for c in side["core"]) else None
-    return "own" if path in side["files"] else None
+        return "core" if any(holds(c, path[len(core) :]) for c in side["core"]) else None
+    return "own" if any(holds(f, path) for f in side["files"]) else None
+
+
+def unnamed(path):
+    """What to say of a file whose name says a side and that the table names in none; None for any other."""
+    if path in NEITHER or any(side_of(side, path) for pair in PAIRS for side in pair):
+        return None
+    for pair in PAIRS:
+        for side in pair:
+            if side["word"] in path.split("/src/", 1)[1]:
+                where = "core" if path.startswith(f"{CORE}/") else "files"
+                return f"crates/{path}: of no side, and its name says “{side['word']}”: add it to `{where}` of `{side['module']}` in PAIRS (tools/check-modules.py), or to NEITHER if it is of neither side"
+    return None
+
+
+# How a name around a door counts.
+PROGRAM = "in the core's program"  # refused
+STAR = "by a `*`"  # refused
+SECOND = "given again by `pub use`"  # refused
+COUNTED = "counted"  # as many as the list says
 
 
 def crossings(path, text):
-    """What a file under crates/ names of the other side of its pair, the door aside: {(module, in program code of the core): how many}."""
+    """What a file under crates/ names of the other side of its pair, the door aside, and what a file of neither gives again: {(module, how it counts): how many}."""
     folder = path.split("/", 1)[0]
     crate, under = CRATES[folder], path.split("/src/", 1)[1]
-    count = {}
+    count, read = {}, None
     for a, b in PAIRS:
+        neither = folder == CORE and not side_of(a, path) and not side_of(b, path)
         for mine, other in ((a, b), (b, a)):
-            where = side_of(mine, path)
+            where = "neither" if neither else side_of(mine, path)
             if not where:
                 continue
             targets = [("sioul_core", *other["module"].split("::"))]
             for file in other["files"] if where == "own" else []:
-                if file.startswith(folder + "/"):
-                    targets.append((crate, *module_of(file.split("/src/", 1)[1])))
-            for named, test in names(text, crate, module_of(under), is_test_file(under)):
+                target = (crate, *module_of(file.split("/src/", 1)[1].rstrip("/").removesuffix(".rs") + ".rs"))
+                if file.startswith(folder + "/") and target not in targets:
+                    targets.append(target)
+            read = names(text, crate, module_of(under), is_test_file(under)) if read is None else read
+            for named, test, how in read:
+                if neither and how != "pub use":
+                    continue
                 for n, target in enumerate(targets):
-                    short = where == "core" and named[: len(target) - 1] == target[1:]  # through a glob
-                    if named[: len(target)] != target and not short:
+                    rest = named[len(target) :]
+                    if named[: len(target)] != target or (n == 0 and rest[:1] == (other["door"],)):
                         continue
-                    rest = named[len(target) - (1 if short else 0) :]
-                    if n == 0 and rest[:1] == (other["door"],):
-                        continue
-                    key = ("::".join(target), where == "core" and not test)
+                    kind = SECOND if neither else STAR if how and rest[-1:] == ("*",) else PROGRAM if where == "core" and not test else COUNTED
+                    key = ("::".join(target), kind)
                     count[key] = count.get(key, 0) + 1
     return count
 
 
-def sources():
-    """The files of every side, as paths under crates/."""
-    found = []
+def gives(text):
+    """The public names of a door, outside its tests: what it declares, what it gives again, its types' fields and functions (`Named::address`)."""
+    toks, out = tokens(text), set()
+    stack, owner, start, at, marked, test = [], "", 0, 0, False, False
+    while at < len(toks):
+        t = toks[at]
+        if t == "#" and toks[at + 1 : at + 2] == ["["]:
+            end = at + toks[at:].index("]") + 1
+            marked = marked or tests_only(toks[at:end])
+            at = start = end
+            continue
+        if t == "{":
+            stack.append((owner, test))
+            test, marked = test or marked, False
+            head = toks[start:at]
+            if "impl" in head:
+                owner = ([x for x in head[head.index("for") + 1 if "for" in head else 1 :] if is_name(x)] or [""])[-1] + "::"
+            elif any(k in head for k in ("struct", "enum", "trait", "union", "mod")):
+                owner = next(head[n + 1] for n, x in enumerate(head) if x in ("struct", "enum", "trait", "union", "mod")) + "::"
+            start = at + 1
+        elif t == "}":
+            owner, test = stack.pop() if stack else ("", False)
+            start, marked = at + 1, False
+        elif t == ";":
+            start, marked = at + 1, False
+        elif t == "pub" and not (test or marked):
+            n = at + 1
+            if toks[n] == "(":
+                n += toks[n:].index(")") + 1
+            if toks[n] == "use":
+                found, at = leaves(toks, n + 1)
+                out |= {owner + (name or "::".join(path)) for path, name in found}
+                continue
+            while toks[n] in ("async", "unsafe", "extern", "const", "static", "mut") and is_name(toks[n + 1]) and toks[n + 2] != ":" or toks[n][0] == '"':
+                n += 1
+            if toks[n] in ("fn", "struct", "enum", "union", "trait", "type", "mod", "const", "static"):
+                n += 1
+            out.add(owner + toks[n])
+        at += 1
+    return out
+
+
+def files():
+    """Every Rust source of the crates read, as a path under crates/."""
     for folder in CRATES:
         for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, "crates", folder, "src")):
             dirnames.sort()
             for name in sorted(filenames):
-                path = os.path.relpath(os.path.join(dirpath, name), os.path.join(ROOT, "crates")).replace(os.sep, "/")
-                if name.endswith(".rs") and any(side_of(side, path) for pair in PAIRS for side in pair):
-                    found.append(path)
-    return found
+                if name.endswith(".rs"):
+                    yield os.path.relpath(os.path.join(dirpath, name), os.path.join(ROOT, "crates")).replace(os.sep, "/")
+
+
+def doors():
+    return [f"{CORE}/src/{side['module'].replace('::', '/')}/{side['door']}.rs" for pair in PAIRS for side in pair]
 
 
 def missing():
     """The table's files that are not there: a file renamed would leave the check without a word."""
-    out = []
-    for pair in PAIRS:
-        for side in pair:
-            door = f"{CORE}/src/{side['module'].replace('::', '/')}/{side['door']}.rs"
-            for file in [f"{CORE}/src/{c}" for c in side["core"]] + side["files"] + [door]:
-                if not os.path.exists(os.path.join(ROOT, "crates", file)):
-                    out.append(f"crates/{file}: named in the table of tools/check-modules.py, and not there")
-    return out
+    wanted = [f"{CORE}/src/{c}" for pair in PAIRS for side in pair for c in side["core"]] + [f for pair in PAIRS for side in pair for f in side["files"] if not f.endswith("/")] + doors()
+    return [f"crates/{f}: named in the table of tools/check-modules.py, and not there" for f in wanted if not os.path.exists(os.path.join(ROOT, "crates", f))]
 
 
 def read_list():
-    allowed = {}
+    """The counts by (file, module), and the names listed by door."""
+    allowed, given = {}, {}
     with open(LIST, encoding="utf-8") as f:
         for number, line in enumerate(f, 1):
             line = line.rstrip("\n")
             if not line.strip() or line.startswith("#"):
                 continue
             parts = line.split("\t")
-            if len(parts) != 3 or not parts[2].isdigit():
-                sys.exit(f"{LIST}:{number}: a file, a module and a count, by tabs: {line!r}")
-            allowed[(parts[0], parts[1])] = int(parts[2])
-    return allowed
+            if len(parts) == 3 and parts[1] == "gives":
+                given.setdefault(parts[0], set()).add(parts[2])
+            elif len(parts) == 3 and parts[2].isdigit():
+                allowed[(parts[0], parts[1])] = int(parts[2])
+            else:
+                sys.exit(f"{LIST}:{number}: a file, a module and a count, or a door, `gives` and a name, by tabs: {line!r}")
+    return allowed, given
 
 
 HEADER = """# What a file names of a module kept apart from its own, around the door meant
 # for it (tools/check-modules.py, docs/clients.md, "The door with invoices").
 # In sioul-core, tests alone: what one must build or read of the other side.
 # In the window and the command line, what is left of before the doors.
-# This list only shrinks.
+# These counts only shrink.
 """
 
 
-def write_list(counts):
+GIVES = """
+# What each door gives, name by name: a new one is added here, by hand, for both
+# sides to see.
+"""
+
+
+def write_list(counts, given):
     with open(LIST, "w", encoding="utf-8") as f:
         f.write(HEADER)
         for path, module in sorted(counts):
             if counts[(path, module)] > 0:
                 f.write(f"{path}\t{module}\t{counts[(path, module)]}\n")
+        f.write(GIVES)
+        for door in sorted(given):
+            f.writelines(f"{door}\tgives\t{name}\n" for name in sorted(given[door]))
 
 
 def door_for(path, module):
@@ -352,13 +506,15 @@ def door_for(path, module):
 
 
 def judge(found, allowed):
-    """What is wrong, a line each. `found`: {(file, module, in the core's program code): how many}."""
-    problems, counted = [], {}
-    for (path, module, program), count in sorted(found.items()):
-        if program:
-            problems.append(f"{path}: {count} × {module}: ask {door_for(path, module)}")
-        else:
+    """What is refused, and what only asks for lower counts, a line each. `found`: {(file, module, how it counts): how many}."""
+    problems, notes, counted = [], [], {}
+    for (path, module, kind), count in sorted(found.items()):
+        if kind == COUNTED:
             counted[(path, module)] = count
+        elif kind == SECOND:
+            problems.append(f"{path}: {module} {kind}: a second door; each side asks through its own")
+        else:
+            problems.append(f"{path}: {count} × {module} {kind}: ask {door_for(path, module)}")
     for (path, module), count in sorted(counted.items()):
         most = allowed.get((path, module), 0)
         if count > most:
@@ -366,14 +522,25 @@ def judge(found, allowed):
     for (path, module), count in sorted(allowed.items()):
         now = counted.get((path, module), 0)
         if now < count:
-            problems.append(f"{path}: {now} × {module}, {count} listed: lower its count (tools/check-modules.py --lower)")
-    return problems
+            notes.append(f"{path}: {now} × {module}, {count} listed: tools/check-modules.py --lower writes it")
+    return problems, notes
+
+
+def judge_doors(now, given):
+    """The same of what the doors give: {a door's file: its names}."""
+    problems, notes = [], []
+    for door in sorted(now.keys() | given.keys()):
+        have, listed = now.get(door, set()), given.get(door, set())
+        problems += [f"{door}: gives {name}, not listed: a door is widened by both sides, with its line in tools/modules-allowed.txt" for name in sorted(have - listed)]
+        notes += [f"{door}: {name} is listed and no longer given: tools/check-modules.py --lower takes it out" for name in sorted(listed - have)]
+    return problems, notes
 
 
 def self_test():
     clients, invoice, window = "sioul-core/src/clients/moving.rs", "sioul-core/src/invoice/life.rs", "sioul-app/src/clientcard.rs"
-    program, test, own = ("sioul_core::invoice", True), ("sioul_core::invoice", False), ("sioul_core::invoice", False)
-    of_clients = ("sioul_core::clients", True)
+    program, star, second = (("sioul_core::invoice", kind) for kind in (PROGRAM, STAR, SECOND))
+    test = own = ("sioul_core::invoice", COUNTED)
+    of_clients = ("sioul_core::clients", PROGRAM)
     cases = [
         # Refused: every way of writing it.
         (clients, "fn f() { crate::invoice::all_in(&d); }", {program: 1}),
@@ -381,7 +548,7 @@ def self_test():
         (clients, "use crate::{\n    agenda,\n    invoice::{\n        self,\n        Line,\n    },\n};", {program: 2}),
         (clients, "use crate::{agenda, invoice};\nfn f() { invoice::folder(); }", {program: 2}),
         (clients, "use crate::invoice as bills;\nfn f() { bills::folder(); }", {program: 2}),
-        (clients, "use crate::invoice::*;", {program: 1}),
+        (clients, "use crate::invoice::*;", {star: 1}),
         (clients, "fn f() { super::super::invoice::folder(); }", {program: 1}),
         (clients, "use sioul_core::invoice::Invoice;\nfn f(i: &[sioul_core::invoice::Invoice]) {}", {program: 2}),
         (clients, "use crate::*;\nfn f() { invoice::folder(); }", {program: 1}),
@@ -403,11 +570,38 @@ def self_test():
         (clients, "fn f() {}\n#[cfg(test)]\nmod tests {\n    use super::*;\n    use crate::invoice::Invoice;\n    fn f() { crate::invoice::save_draft(); }\n}", {test: 2}),
         ("sioul-core/src/clients/files_tests.rs", "use crate::invoice::Invoice;", {test: 1}),
         # The window: counted by file, its own file of the other side too.
-        (window, "use sioul_core::invoice::{Address, Invoice};\nfn f() { crate::invoices::checked(c); sioul_core::invoice::for_clients::all(); }", {own: 2, ("sioul_app::invoices", False): 1}),
+        (window, "use sioul_core::invoice::{Address, Invoice};\nfn f() { crate::invoices::checked(c); sioul_core::invoice::for_clients::all(); }", {own: 2, ("sioul_app::invoices", COUNTED): 1}),
         (window, "use sioul_core::invoice;\nfn f() { invoice::folder(); }", {own: 2}),
         (window, "fn f() { crate::invoice::x(); }", {}),
-        ("sioul-cli/src/mcp/invoices.rs", "use super::clients::shown;\nfn f() { sioul_core::clients::Clients::load(r); }", {("sioul::mcp::clients", False): 1, ("sioul_core::clients", False): 1}),
+        ("sioul-cli/src/mcp/invoices.rs", "use super::clients::shown;\nfn f() { sioul_core::clients::Clients::load(r); }", {("sioul::mcp::clients", COUNTED): 1, ("sioul_core::clients", COUNTED): 1}),
         ("sioul-app/src/backend.rs", "use sioul_core::{clients, invoice};", {}),
+        # A `*`: of the other side, refused even in a test; of a module above it, what it brings is counted.
+        (window, "use sioul_core::invoice::external::*;\nuse crate::invoices::*;", {star: 1, ("sioul_app::invoices", STAR): 1}),
+        (clients, "#[cfg(test)]\nmod tests { use crate::invoice::*; }", {star: 1}),
+        (clients, "use crate::invoice::for_clients::*;", {}),
+        (window, "use sioul_core::*;\nfn f() { invoice::save_draft(d); }", {own: 1}),
+        (window, "use crate::*;\nfn f() { invoices::checked(c); invoice::x(); }", {("sioul_app::invoices", COUNTED): 1}),
+        # What serde is given between quotes; any other text names nothing.
+        (clients, "struct S {\n    #[serde(default = \"crate::invoice::x\")]\n    a: u8,\n}", {program: 1}),
+        (clients, "#[serde(rename = \"crate::invoice::x\")]\nstruct S; #[doc = \"crate::invoice::x\"] struct T;", {}),
+        # A file of neither side: it may name both, never give them again.
+        ("sioul-core/src/books/mod.rs", "pub use crate::invoice::{Invoice as Bill, all_in as bills};", {second: 2}),
+        ("sioul-core/src/books/mod.rs", "use crate::clients;\npub(crate) use clients::resolve;", {("sioul_core::clients", SECOND): 1}),
+        ("sioul-core/src/books/mod.rs", "use crate::invoice::Invoice;\npub use crate::party::Party;\npub fn f() { crate::invoice::folder(); }", {}),
+        # A macro's own signs end.
+        (clients, "macro_rules! m { ($($x:ident),*) => { use crate::{$($x),*}; } }\nfn f() { crate::invoice::folder(); }", {program: 1}),
+        # Tests, by any of their marks; a mark ends with its field.
+        (clients, "#[cfg(all(unix, test))]\nmod t { use crate::invoice::Invoice; }", {test: 1}),
+        (clients, "#[test]\nfn f() { crate::invoice::folder(); }\nfn g() { crate::invoice::folder(); }", {test: 1, program: 1}),
+        (clients, "#[cfg(test)]\nfn f(a: A, b: B) { crate::invoice::folder(); }", {test: 1}),
+        (clients, "#[cfg(not(test))]\nfn f() { crate::invoice::folder(); }", {program: 1}),
+        (clients, "#[cfg(any(test, unix))]\nfn f() { crate::invoice::folder(); }", {program: 1}),
+        (clients, "struct S {\n    #[cfg(test)]\n    a: u8,\n    b: u8,\n}\nfn f() { crate::invoice::folder(); }", {program: 1}),
+        (clients, "struct S {\n    #[cfg(test)]\n    a: u8\n}\nfn f() { crate::invoice::folder(); }", {program: 1}),
+        # A module of its own by the other side's name.
+        ("sioul-core/src/invoice/mod.rs", "mod clients;\nfn f() { clients::x(); }", {}),
+        # A submodule of a window file.
+        ("sioul-app/src/invoices/list.rs", "use sioul_core::clients::Clients;\nfn f() { crate::clientcard::card::x(); }", {("sioul_core::clients", COUNTED): 1, ("sioul_app::clientcard", COUNTED): 1}),
     ]
     failed = 0
     for path, text, expected in cases:
@@ -415,18 +609,50 @@ def self_test():
         if got != expected:
             failed += 1
             print(f"self-test: {path}: {text!r}\n  expected {expected}\n  got      {got}")
-    a, m = f"crates/{window}", "sioul_core::invoice"
+    a, m, core = f"crates/{window}", "sioul_core::invoice", f"crates/{clients}"
     for found, allowed, wrong in [
-        ({(a, m, False): 2}, {(a, m): 2}, 0),
-        ({(a, m, False): 3}, {(a, m): 2}, 1),
-        ({(a, m, False): 1}, {(a, m): 2}, 1),
-        ({(a, m, False): 1}, {}, 1),
-        ({}, {(a, m): 2}, 1),
-        ({(f"crates/{clients}", m, True): 1}, {(f"crates/{clients}", m): 1}, 2),
+        ({(a, m, COUNTED): 2}, {(a, m): 2}, (0, 0)),
+        ({(a, m, COUNTED): 3}, {(a, m): 2}, (1, 0)),
+        ({(a, m, COUNTED): 1}, {(a, m): 2}, (0, 1)),
+        ({(a, m, COUNTED): 1}, {}, (1, 0)),
+        ({}, {(a, m): 2}, (0, 1)),
+        ({(a, m, STAR): 1}, {(a, m): 2}, (1, 1)),
+        ({(core, m, PROGRAM): 1}, {(core, m): 1}, (1, 1)),
+        ({("crates/sioul-core/src/books/mod.rs", m, SECOND): 1}, {}, (1, 0)),
     ]:
-        if len(judge(found, allowed)) != wrong:
+        got = tuple(len(lines) for lines in judge(found, allowed))
+        if got != wrong:
             failed += 1
             print(f"self-test: {found} with {allowed}: {judge(found, allowed)}")
+    for path, refused in [
+        ("sioul-app/src/invoices/list.rs", False),
+        ("sioul-app/src/clientnew.rs", True),
+        ("sioul-cli/src/mcp/tests/invoice_lines.rs", True),
+        ("sioul-app/src/backend.rs", False),
+        (clients, False),
+        ("sioul-core/src/books/invoices.rs", True),
+    ]:
+        if bool(unnamed(path)) != refused:
+            failed += 1
+            print(f"self-test: unnamed {path}: {unnamed(path)}")
+    door = """
+        pub use super::{Invoice, all_in as every};
+        #[derive(Debug)]
+        pub struct Named { /// Its address.
+            pub address: String, hidden: u8 }
+        impl Named { fn of() {} pub fn day(&self) -> Option<Date> { None } }
+        impl From<Named> for Other { fn from(n: Named) -> Other { x } }
+        pub const fn named() {} pub const MOST: usize = 1; pub(crate) enum Done { No }
+        #[cfg(test)] mod tests { pub fn stand_in() {} }
+    """
+    expected = {"Invoice", "every", "Named", "Named::address", "Named::day", "named", "MOST", "Done"}
+    if gives(door) != expected:
+        failed += 1
+        print(f"self-test: a door gives {sorted(gives(door))}, expected {sorted(expected)}")
+    for now, listed, wrong in [({"d": {"a"}}, {"d": {"a"}}, (0, 0)), ({"d": {"a", "b"}}, {"d": {"a"}}, (1, 0)), ({"d": {"a"}}, {"d": {"a", "b"}}, (0, 1)), ({"d": {"a"}}, {}, (1, 0))]:
+        if tuple(len(lines) for lines in judge_doors(now, listed)) != wrong:
+            failed += 1
+            print(f"self-test: doors {now} with {listed}: {judge_doors(now, listed)}")
     print("check-modules --self-test:", f"{failed} wrong" if failed else "ok")
     return 1 if failed else 0
 
@@ -438,30 +664,47 @@ def main(args):
     if gone:
         print("\n".join(gone))
         return 1
-    found = {}
-    for path in sources():
+    found, given_now, problems = {}, {}, []
+    again = re.compile(r"\bpub\b(?:\s*\([^)]*\))?\s+use\b")
+    for path in files():
+        side = any(side_of(side, path) for pair in PAIRS for side in pair)
+        if not side:
+            said = unnamed(path)
+            if said:
+                problems.append(said)
+            if not path.startswith(f"{CORE}/"):
+                continue
         with open(os.path.join(ROOT, "crates", path), encoding="utf-8") as f:
-            for (module, program), count in crossings(path, f.read()).items():
-                found[(f"crates/{path}", module, program)] = count
-    counted = {(p, m): n for (p, m, program), n in found.items() if not program}
+            text = f.read()
+        if path in doors():
+            given_now[f"crates/{path}"] = gives(text)
+        if side or again.search(text):
+            for (module, kind), count in crossings(path, text).items():
+                found[(f"crates/{path}", module, kind)] = count
+    counted = {(p, m): n for (p, m, kind), n in found.items() if kind == COUNTED}
     if args == ["--init"]:
         if os.path.exists(LIST):
-            sys.exit(f"{LIST} exists: the list only shrinks (--lower).")
-        write_list(counted)
+            sys.exit(f"{LIST} exists: its counts only shrink (--lower).")
+        write_list(counted, given_now)
         print(f"{len({p for p, _ in counted})} files, {sum(counted.values())} names listed.")
         return 0
-    allowed = read_list()
+    allowed, given = read_list()
     if args == ["--lower"]:
-        write_list({key: min(count, counted.get(key, 0)) for key, count in allowed.items()})
-        allowed = read_list()
+        write_list({key: min(count, counted.get(key, 0)) for key, count in allowed.items()}, {door: names & given_now.get(door, set()) for door, names in given.items()})
+        allowed, given = read_list()
         args = []
     if args:
         sys.exit(__doc__)
-    problems = judge(found, allowed)
+    notes = []
+    for refused, lower in (judge(found, allowed), judge_doors(given_now, given)):
+        problems += refused
+        notes += lower
+    if notes:
+        print("\n".join(notes))
     if problems:
         print("\n".join(problems))
         return 1
-    print(f"Every module asks through its door: {sum(counted.values())} names around one in {len({p for p, _ in counted})} files, as listed.")
+    print(f"Every module asks through its door: {sum(counted.values())} names around one in {len({p for p, _ in counted})} files, none more than listed.")
     return 0
 
 

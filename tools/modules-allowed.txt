@@ -2,7 +2,7 @@
 # for it (tools/check-modules.py, docs/clients.md, "The door with invoices").
 # In sioul-core, tests alone: what one must build or read of the other side.
 # In the window and the command line, what is left of before the doors.
-# This list only shrinks.
+# These counts only shrink.
 crates/sioul-app/src/clientcard.rs	sioul_app::invoices	2
 crates/sioul-app/src/clientcard.rs	sioul_core::invoice	12
 crates/sioul-app/src/invoices.rs	sioul_app::clientcard	5
@@ -14,3 +14,57 @@ crates/sioul-cli/src/mcp/invoices.rs	sioul_core::clients	1
 crates/sioul-core/src/clients/moving.rs	sioul_core::invoice	4
 crates/sioul-core/src/invoice/external/tests.rs	sioul_core::clients	9
 crates/sioul-core/src/invoice/life/tests.rs	sioul_core::clients	3
+
+# What each door gives, name by name: a new one is added here, by hand, for both
+# sides to see.
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::appointments
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::clients
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::projects
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::read
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::read_in
+crates/sioul-core/src/clients/for_invoices.rs	gives	Around::tied
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundAppointment
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundAppointment::address
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundAppointment::client
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundAppointment::day
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundClient
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundClient::cards
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundClient::id
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundClient::mark
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundClient::name
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject::address
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject::client
+crates/sioul-core/src/clients/for_invoices.rs	gives	AroundProject::open
+crates/sioul-core/src/clients/for_invoices.rs	gives	Clients
+crates/sioul-core/src/clients/for_invoices.rs	gives	Door
+crates/sioul-core/src/clients/for_invoices.rs	gives	Opening
+crates/sioul-core/src/clients/for_invoices.rs	gives	PREFIX
+crates/sioul-core/src/clients/for_invoices.rs	gives	Profile
+crates/sioul-core/src/clients/for_invoices.rs	gives	client_uri
+crates/sioul-core/src/clients/for_invoices.rs	gives	health_at_issue
+crates/sioul-core/src/clients/for_invoices.rs	gives	opening
+crates/sioul-core/src/clients/for_invoices.rs	gives	resolve
+crates/sioul-core/src/clients/for_invoices.rs	gives	tie_file
+crates/sioul-core/src/clients/for_invoices.rs	gives	tie_invoice
+crates/sioul-core/src/clients/for_invoices.rs	gives	untie_invoice
+crates/sioul-core/src/invoice/for_clients.rs	gives	Drafts
+crates/sioul-core/src/invoice/for_clients.rs	gives	Drafts::listed
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::address
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::client_ref
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::contact
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::copy_of
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::day
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::draft
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::health
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::number
+crates/sioul-core/src/invoice/for_clients.rs	gives	Named::rows
+crates/sioul-core/src/invoice/for_clients.rs	gives	Readdressed
+crates/sioul-core/src/invoice/for_clients.rs	gives	all
+crates/sioul-core/src/invoice/for_clients.rs	gives	drafts_in
+crates/sioul-core/src/invoice/for_clients.rs	gives	folder
+crates/sioul-core/src/invoice/for_clients.rs	gives	issued_in
+crates/sioul-core/src/invoice/for_clients.rs	gives	named
+crates/sioul-core/src/invoice/for_clients.rs	gives	readdress_draft
