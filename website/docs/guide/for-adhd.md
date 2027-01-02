@@ -73,7 +73,7 @@ Without an agent, **New ▾ ▸ A task** takes one line each, and nothing else n
 A few minutes, not a second planning time. Play "Today's course", or go through it from memory:
 
 1. **How is today?** At the top of the Tasks page: **Clear**, **Haze** or **Fog**. Only you know. A hazy day keeps less for today, a foggy one shows only small steps. [How is today?](tasks.md#how-is-today)
-2. **Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step to another time if the day is wrong; it is pinned there. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)
+2. **Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step sooner or later if the day is wrong; the hours follow. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)
 3. **Start the first step**, from **Now**. From here on, you are doing.
 
 What does not belong here: moving next week's tasks, making new projects, reading every task. If the week changed a lot, write one line for the next planning time ("Housing: the landlord's visit moved everything") and keep to today.

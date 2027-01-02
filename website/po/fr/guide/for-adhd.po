@@ -290,8 +290,8 @@ msgstr "**Comment est aujourd’hui ?** En haut de la page Tâches : **Clair
 
 #. item
 #: docs/guide/for-adhd.md:76
-msgid "**Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step to another time if the day is wrong; it is pinned there. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)"
-msgstr "**Regardez la journée**, dans Tâches ▸ **La journée** : vos rendez-vous à leurs heures et les étapes que le plan donne aujourd’hui, dans les heures qui leur reviennent. Glissez une étape à une autre heure si la journée ne va pas ; elle y est fixée. Si un plan qui bouge au fil de la journée vous dérange, **Stable** (Tâches ⚙ ▸ **Comment le plan suit les changements**) garde l’ordre du jour tel qu’il a été planifié d’abord ; **Refaire le plan** le planifie à nouveau. [La journée](tasks.md#the-day), [Le plan](tasks.md#the-plan)"
+msgid "**Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step sooner or later if the day is wrong; the hours follow. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)"
+msgstr "**Regardez la journée**, dans Tâches ▸ **La journée** : vos rendez-vous à leurs heures et les étapes que le plan donne aujourd’hui, dans les heures qui leur reviennent. Glissez une étape plus tôt ou plus tard si la journée ne va pas ; les heures suivent. Si un plan qui bouge au fil de la journée vous dérange, **Stable** (Tâches ⚙ ▸ **Comment le plan suit les changements**) garde l’ordre du jour tel qu’il a été planifié d’abord ; **Refaire le plan** le planifie à nouveau. [La journée](tasks.md#the-day), [Le plan](tasks.md#the-plan)"
 
 #. item
 #: docs/guide/for-adhd.md:77

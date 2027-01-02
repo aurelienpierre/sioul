@@ -99,6 +99,9 @@ pub(crate) struct PageShown {
     /// d'étapes, 2 h 40 de place. » (tasks-availability §4.6); "" otherwise.
     #[serde(default)]
     pub by_hour: String,
+    /// Today's order is one set by hand (`work::put_in_day`): « Refaire le plan » forgets it.
+    #[serde(default)]
+    pub by_hand: bool,
 }
 
 /// A day as its head says it: « Aujourd'hui, mercredi 23 décembre »,
@@ -226,6 +229,7 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
         enter: config.days_enter.clone().filter(|e| e == "task").unwrap_or_else(|| "line".into()),
         problem: String::new(),
         by_hour,
+        by_hand: shown.as_ref().is_some_and(|s| !s.settings().hand.is_empty()),
     };
     let Some(dir) = days_dir(&config, &told) else {
         page.problem = tr().text("error-no-store", None);

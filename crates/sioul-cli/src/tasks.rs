@@ -312,6 +312,7 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
+        settings.hand = today.by_hand();
         // As the window plans: "Not now" after the day's other steps, or after its moment (T7).
         settings.later = today.later.clone();
         if !today.until.is_empty() {

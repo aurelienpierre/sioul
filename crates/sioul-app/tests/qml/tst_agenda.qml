@@ -72,6 +72,8 @@ Item {
         property string asideGiven: ""
         function setOverlapAside(key) { mock.asideGiven = key }
         function setTaskAt(uid, at) { return "" }
+        property var moves: []
+        function moveInDay(uid, to) { mock.moves = mock.moves.concat([uid + " " + to]) }
         // The agenda filter's word: what the page asked, last.
         property var turned: null
         function turnAgendas(ids, on) { mock.turned = { ids: JSON.parse(ids), on: on }; return "" }
@@ -1163,6 +1165,26 @@ Item {
             verify(root.all(page, o => o.text === "\u2610\u00a0doctor" && o.visible).length === 1, "the box before its title")
             verify(root.all(page, o => o.text === "dentist" && o.visible).length === 1, "none where nothing waits")
             verify(root.all(page, o => o.Accessible && String(o.Accessible.name).indexOf("doctor, agenda-to-prepare") === 0).length === 1, "said to screen readers")
+        }
+
+        // A step's menu on the hours: « Earlier » and « Later » for one of today's the plan lays,
+        // not for a pinned one nor for another day's.
+        function test_a_step_s_menu_changes_its_place_in_the_day() {
+            const page = test.createTemporaryObject(pageComponent, root, { width: 1000, height: 860, modes: ["day"], mode: "day" })
+            test.waitForRendering(page)
+            const step = { kind: "step", owner: "letter", title: "Letter", certainty: "planned", mover: "order", date: shell.today }
+            const inMenu = name => root.all(page.Overlay.overlay, o => o.objectName === name)[0] || null
+            page.menuRow(step)
+            tryVerify(() => inMenu("stepEarlier") !== null && inMenu("stepEarlier").visible)
+            const rows = ["stepEarlier", "stepLater"].map(name => inMenu(name))
+            compare(rows.map(row => row !== null), [true, true])
+            rows.forEach(row => row.triggered())
+            compare(mock.moves, ["letter earlier", "letter later"])
+            page.menuRow(Object.assign({}, step, { certainty: "held", mover: "pin" }))
+            verify(!page.stepTarget.ordered)
+            page.menuRow(Object.assign({}, step, { date: "2099-01-06" }))
+            verify(!page.stepTarget.ordered)
+            keyClick(Qt.Key_Escape)
         }
 
         // The Day's short blocks (review of 24 November 2026): a card shorter than a line
