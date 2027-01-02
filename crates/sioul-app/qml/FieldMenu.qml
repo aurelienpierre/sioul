@@ -9,11 +9,13 @@
 // none: the field report of 8 December 2026). What cannot be done is shown
 // greyed: nothing to cut or copy without a selection, a password's text
 // never copied or cut, nothing changed in a field that is read only.
+// Kept inside the window's safe area as every menu is (SioulMenu.qml): above
+// a phone's keyboard, which is up for a field being typed in, and as it comes.
 
 import QtQuick
 import QtQuick.Controls.Basic
 
-Menu {
+SioulMenu {
     id: menu
 
     // The field (a TextField or a TextArea, or anything with their editing calls).

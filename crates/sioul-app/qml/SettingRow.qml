@@ -1436,51 +1436,62 @@ ColumnLayout {
                                 list: weekday.ranges
                                 keyOf: range => week.nameOf(range)
 
-                                delegate: Row {
+                                delegate: Column {
                                     id: range
 
                                     required property int rowKey
                                     readonly property var modelData: rangeRows.entry(range.rowKey)
 
-                                    spacing: 4
+                                    spacing: 2
 
-                                    ClockField {
-                                        id: from
+                                    Row {
+                                        id: bounds
 
-                                        theme: field.theme
-                                        sioul: field.sioul
-                                        given: [range.modelData.start]
-                                        Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
-                                        onEditingFinished: {
-                                            const start = week.hourOf(from)
-                                            if (start !== "" && start !== range.modelData.start)
-                                                week.setRange(range.modelData.at, start, week.hourOf(to) || range.modelData.end)
+                                        spacing: 4
+
+                                        ClockField {
+                                            id: from
+
+                                            theme: field.theme
+                                            sioul: field.sioul
+                                            given: [range.modelData.start]
+                                            Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
+                                            onEditingFinished: {
+                                                const start = week.hourOf(from)
+                                                if (start !== "" && start !== range.modelData.start)
+                                                    week.setRange(range.modelData.at, start, week.hourOf(to) || range.modelData.end)
+                                            }
+                                        }
+                                        Label {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "–"
+                                            color: field.theme.muted
+                                        }
+                                        ClockField {
+                                            id: to
+                                            // An end: Up stops at 23:55 (ClockField's `end`).
+                                            end: true
+
+                                            theme: field.theme
+                                            sioul: field.sioul
+                                            given: [range.modelData.end]
+                                            Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
+                                            onEditingFinished: {
+                                                const end = week.hourOf(to)
+                                                if (end !== "" && end !== range.modelData.end)
+                                                    week.setRange(range.modelData.at, week.hourOf(from) || range.modelData.start, end)
+                                            }
+                                        }
+                                        RemoveButton {
+                                            visible: weekday.ranges.length > 1
+                                            what: field.sioul.text("hours-range-remove")
+                                            onClicked: week.removeRange(range.modelData.at)
                                         }
                                     }
-                                    Label {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "–"
-                                        color: field.theme.muted
-                                    }
-                                    ClockField {
-                                        id: to
-                                        // An end: Up stops at 23:55 (ClockField's `end`).
-                                        end: true
-
+                                    ClockWrong {
+                                        width: Math.min(implicitWidth, bounds.width)
+                                        fields: [from, to]
                                         theme: field.theme
-                                        sioul: field.sioul
-                                        given: [range.modelData.end]
-                                        Accessible.name: field.sioul.text("weekday-" + (weekday.index + 1))
-                                        onEditingFinished: {
-                                            const end = week.hourOf(to)
-                                            if (end !== "" && end !== range.modelData.end)
-                                                week.setRange(range.modelData.at, week.hourOf(from) || range.modelData.start, end)
-                                        }
-                                    }
-                                    RemoveButton {
-                                        visible: weekday.ranges.length > 1
-                                        what: field.sioul.text("hours-range-remove")
-                                        onClicked: week.removeRange(range.modelData.at)
                                     }
                                 }
                             }
