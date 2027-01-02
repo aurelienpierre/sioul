@@ -111,6 +111,9 @@ Item {
         function extensionBook(id, contactSet, choice) {
             mock.asked = mock.asked.concat(["book " + id + " " + contactSet + " " + choice])
         }
+        function extensionClients(id, contactSet, mine) {
+            mock.asked = mock.asked.concat(["clients " + id + " " + contactSet + " " + mine])
+        }
         // An extension's log, the newest first (`extensions::log_json`); what was copied.
         property var logLines: []
         property string copied: ""
@@ -469,6 +472,24 @@ Item {
             find(tab, "extensionBookName:clients").text = "Clients here"
             mouseClick(find(tab, "extensionBookMake:clients"))
             compare(mock.asked, ["book timetable clients new:cloud/Salon clients", "book timetable clients new:local/Clients here"], "the one already chosen, and Choose…, ask nothing")
+        }
+
+        // A set whose people are your clients says it, with the way out of it and back on the same
+        // line, by the keyboard too; a set the extension says nothing of has no such line.
+        function test_a_set_of_clients_is_taken_back_and_again() {
+            const offers = said => [offer({ id: "salon", name: "Salon", installed: true, enabled: true, signedIn: true, sets: [{ id: "clients", name: "Clients", line: "In Clients.", warn: false, place: "", clients: said }, { id: "staff", name: "Staff", line: "In Staff.", warn: false, place: "", clients: null }] })]
+            const tab = make(offers({ line: "These people are your clients", button: "They are not my clients", mine: false }))
+            const button = () => find(tab, "extensionClients:clients")
+            verify(button().visible && !find(tab, "extensionClients:staff").visible)
+            compare(button().Accessible.name, "They are not my clients: Clients")
+            button().forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            compare(mock.asked, ["clients salon clients false"])
+            mock.extensions = JSON.stringify(Object.assign(JSON.parse(mock.extensions), { offers: offers({ line: "These people are not your clients. 2 stay.", button: "They are my clients", mine: true }) }))
+            tryCompare(button(), "text", "They are my clients")
+            compare(find(tab, "extensionClientsLine:clients").text, "These people are not your clients. 2 stay.")
+            mouseClick(button())
+            compare(mock.asked[1], "clients salon clients true")
         }
 
         // Reported on 3 December 2026: a choice in a combo box sent the whole page back

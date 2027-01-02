@@ -4,7 +4,8 @@
 //! The clients' files on invented data: the file's parts, every evolution
 //! of the templates, ties from both ends.
 
-use super::door::{Door, Expect, Memory};
+use super::Error;
+use super::door::{Door, Expect, Memory, Opened};
 use super::file::{self, RowChange, Value};
 use super::record::{self, Billing};
 use super::template::{self, FolderState, Settings};
@@ -110,6 +111,14 @@ fn a_description_is_written_over_what_was_read_alone() {
     assert!(file::description(&door, &client.id).unwrap().is_none());
 }
 
+/// One client's folder emptied into another: how many things went.
+fn emptied(door: &Memory, id: &str, from: &str, to: &str, s: &Settings) -> usize {
+    let mut out = super::folders::Moving::default();
+    file::move_folder_contents(door, id, from, to, s, &mut out).unwrap();
+    assert_eq!(out.stayed, 0);
+    out.moved.len()
+}
+
 /// Every evolution of the folder tree: added (everywhere, empty), renamed
 /// (id stays), removed while a file holds something (stays there only),
 /// unknown to an older device.
@@ -137,7 +146,7 @@ fn the_folder_tree_evolves_without_rewriting_files() {
     let client = record::make(&door, "", &[], Billing::default()).unwrap();
     file::write_note(&door, &client.id, &file::Note { folder: "pictures".into(), text: "x".into(), ..Default::default() }, &s).unwrap();
     file::attach(&door, &client.id, "a.jpg", "pictures", "", "image/jpeg", b"jpg", &s).unwrap();
-    assert_eq!(file::move_folder_contents(&door, &client.id, "pictures", "consents", &s).unwrap(), 2);
+    assert_eq!(emptied(&door, &client.id, "pictures", "consents", &s), 2);
     assert!(file::notes(&door, &client.id).unwrap().items.iter().all(|n| n.folder == "consents"));
     assert!(file::attachments(&door, &client.id).unwrap().items.iter().all(|a| a.folder == "consents"));
     // One attachment alone, out of its folder and into another: health by the folder while it is there,
@@ -878,7 +887,7 @@ fn what_leaves_a_marked_folder_stays_health() {
         let own = || (file::note(&door, &client, &note).unwrap().unwrap().health, file::attachments(&door, &client).unwrap().items[0].health);
         let go = |from: &str, to: &str| {
             if whole {
-                assert_eq!(file::move_folder_contents(&door, &client, from, to, &on).unwrap(), 2);
+                assert_eq!(emptied(&door, &client, from, to, &on), 2);
             } else {
                 file::move_attachment(&door, &client, &pdf, to, &on).unwrap();
             }
@@ -904,7 +913,7 @@ fn what_leaves_an_unknown_folder_takes_no_mark() {
     let pdf = file::attach(&door, &client, "Plan.pdf", "plans", "", "application/pdf", b"%PDF", &off).unwrap().id;
     let own = || (file::note(&door, &client, &note).unwrap().unwrap().health, file::attachments(&door, &client).unwrap().items[0].health);
     assert!(file::holds_health(&door, &client, &on).unwrap() && !file::move_keeps_health(&door, &client, "plans", "", &on).unwrap());
-    assert_eq!(file::move_folder_contents(&door, &client, "plans", "", &on).unwrap(), 2);
+    assert_eq!(emptied(&door, &client, "plans", "", &on), 2);
     assert_eq!((own(), file::holds_health(&door, &client, &on).unwrap()), ((false, false), false));
     file::move_attachment(&door, &client, &pdf, "consents", &on).unwrap();
     file::move_attachment(&door, &client, &pdf, "plans", &on).unwrap();
@@ -1163,4 +1172,58 @@ fn a_mark_made_on_one_of_two_devices_stays() {
             assert_eq!((file::part_text(&door, &path).unwrap().unwrap(), door.read_copy(&copy).unwrap()), (ours, Some(theirs.into_bytes())), "{case}");
         }
     }
+}
+
+/// A store that refuses to write what ends with `refused`, the rest as `Memory` does.
+struct Full {
+    inner: Memory,
+    refused: std::sync::Mutex<&'static str>,
+}
+
+impl Door for Full {
+    fn read(&self, path: &str) -> Result<Option<Opened>, Error> {
+        self.inner.read(path)
+    }
+    fn write(&self, path: &str, bytes: &[u8], expect: Expect) -> Result<u64, Error> {
+        let refused = *self.refused.lock().unwrap();
+        if !refused.is_empty() && path.ends_with(refused) {
+            return Err(Error::Io("no room".into()));
+        }
+        self.inner.write(path, bytes, expect)
+    }
+    fn remove(&self, path: &str) -> Result<bool, Error> {
+        self.inner.remove(path)
+    }
+    fn list(&self, folder: &str) -> Result<Vec<String>, Error> {
+        self.inner.list(folder)
+    }
+    fn folders(&self, under: &str) -> Result<Vec<String>, Error> {
+        self.inner.folders(under)
+    }
+    fn purge(&self, path: &str) -> Result<bool, Error> {
+        self.inner.purge(path)
+    }
+    fn purge_under(&self, folder: &str) -> Result<usize, Error> {
+        self.inner.purge_under(folder)
+    }
+}
+
+/// A file that can't be added whole leaves nothing of it: not its bytes alone, not a description
+/// said as not added. One from a site says so, and only it.
+#[test]
+fn a_file_not_added_whole_leaves_nothing() {
+    let door = Full { inner: Memory::new(), refused: std::sync::Mutex::new("") };
+    let client = record::make(&door, "Marie Exemple", &[], Billing::default()).unwrap();
+    let s = Settings { folders_version: 1, ..Default::default() };
+    let files = || door.list(&format!("{}/files", record::folder(&client.id))).unwrap();
+    for refused in [".meta.toml", "/client.toml"] {
+        *door.refused.lock().unwrap() = refused;
+        assert!(file::attach(&door, &client.id, "Plan.pdf", "", "", "application/pdf", b"%PDF", &s).is_err(), "{refused}");
+        assert_eq!(files(), Vec::<String>::new(), "{refused}");
+    }
+    *door.refused.lock().unwrap() = "";
+    file::attach(&door, &client.id, "Plan.pdf", "", "", "application/pdf", b"%PDF", &s).unwrap();
+    file::attach_from_site(&door, &client.id, "Order.pdf", "", "application/pdf", b"%PDF", &s).unwrap();
+    let marks: Vec<(String, bool)> = { let mut all: Vec<_> = file::attachments(&door, &client.id).unwrap().items.into_iter().map(|a| (a.name, a.from_site)).collect(); all.sort(); all };
+    assert_eq!(marks, [("Order.pdf".to_string(), true), ("Plan.pdf".to_string(), false)]);
 }

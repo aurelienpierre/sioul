@@ -283,6 +283,9 @@ fn put_in_file(s: &Session, door: &dyn Door, args: &Args, client: &Client, loade
         Some(named) => view::folder_names(client, settings).into_iter().find(|f| f.id == named || f.name == named).ok_or_else(|| format!("No folder “{}” in their file: client_template lists them.", one_line(&named)))?.id,
     };
     let name = sioul_core::downloads::clean_name(&source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    if crate::files::metadata(&source).map_err(|e| e.to_string())?.len() > file::LARGEST {
+        return Err(s.say("download-client-large", &[]));
+    }
     let bytes = crate::files::read(&source).map_err(|e| e.to_string())?;
     let made = file::attach(door, &client.id, &name, &folder, "", sioul_core::compose::mime_of(&name), &bytes, settings).map_err(|e| e.to_string())?;
     let after = file::part_text(door, &file::attachment_paths(&client.id, &made.id).1).map_err(|e| e.to_string())?;

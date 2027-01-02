@@ -35,7 +35,7 @@ use sioul_core::vdir::{self, Collection, Kind};
 use sioul_core::{agenda, contacts, lines, maildir};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::Ordering;
 
 /// Where new notes go in the notes folder, unless the configuration says otherwise.
@@ -2192,13 +2192,94 @@ pub(crate) fn rename_note(qt: &QtThread, shared: &Arc<Shared>, path: &str, name:
 }
 
 /// The notes renamed or moved whose names elsewhere have still to follow, in the order it was
-/// done: each batch, the path before and the one now.
-static MOVED_NOTES: Mutex<std::collections::VecDeque<Vec<(String, String)>>> = Mutex::new(std::collections::VecDeque::new());
+/// done, one batch for each act. None until read from `moved_path`, where it
+/// is kept: Sioul stopped before they followed, the next start takes them up (`follow_left`).
+static MOVED_NOTES: Mutex<Option<MovedNotes>> = Mutex::new(None);
+
+type MovedNotes = std::collections::VecDeque<MovedBatch>;
+
+/// Notes moved by one act.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct MovedBatch {
+    /// The path before and the one now.
+    notes: Vec<(String, String)>,
+    /// All but the clients' ties followed already: these wait for their files to open.
+    clients_wait: bool,
+}
+
+/// Where `MOVED_NOTES` is kept, on this device.
+fn moved_path() -> PathBuf {
+    sioul_core::config::state_dir().join("notes-moved.json")
+}
+
+/// The batches kept at `path`. A file that does not read is set aside, never written over.
+fn moved_kept(path: &Path) -> MovedNotes {
+    match crate::files::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+            eprintln!("sioul: the notes moved that have still to be followed do not read, set aside: {e}");
+            let _ = crate::files::rename(path, path.with_extension("unread"));
+            MovedNotes::new()
+        }),
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("sioul: the notes moved that have still to be followed: {e}");
+            }
+            MovedNotes::new()
+        }
+    }
+}
+
+/// `moved` kept at `path`; no file once there is none.
+fn keep_moved(path: &Path, moved: &MovedNotes) {
+    let done = if moved.is_empty() {
+        match crate::files::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    } else {
+        serde_json::to_string(moved).map_err(std::io::Error::other).and_then(|text| sioul_core::filelock::replace(path, text.as_bytes()))
+    };
+    if let Err(e) = done {
+        eprintln!("sioul: the notes moved are not kept: {e}");
+    }
+}
+
+/// `MOVED_NOTES` given to `f`, kept again when it says that it changed it.
+fn with_moved(f: &mut dyn FnMut(&mut MovedNotes) -> bool) {
+    let mut held = MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let moved = held.get_or_insert_with(|| moved_kept(&moved_path()));
+    if f(moved) {
+        keep_moved(&moved_path(), moved);
+    }
+}
+
+/// What a stop, or clients' files that did not open, left to follow (`MOVED_NOTES`), followed
+/// once they are open, or there are none here.
+pub(crate) fn follow_left(qt: &QtThread, shared: &Arc<Shared>) {
+    let mut left = false;
+    with_moved(&mut |moved| {
+        left = !moved.is_empty();
+        false
+    });
+    if left {
+        let (qt, shared) = (qt.clone(), Arc::clone(shared));
+        crate::spawn_named("notes", move || {
+            let left = follow_notes(&qt, &shared);
+            if !left.is_empty() {
+                tell(&qt, &shared, left);
+            }
+        });
+    }
+}
 
 /// `moved` put in the order its followers are written in (`follow_notes`), on the thread that
 /// moved them: a folder renamed twice is followed from its first name to its second, then its third.
 fn notes_to_follow(moved: Vec<(String, String)>) {
-    MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push_back(moved);
+    with_moved(&mut |waiting| {
+        waiting.push_back(MovedBatch { notes: moved.clone(), clients_wait: false });
+        true
+    });
 }
 
 /// What names the notes moved (`notes_to_follow`) follows them, one batch after another, one
@@ -2207,21 +2288,57 @@ fn notes_to_follow(moved: Vec<(String, String)>) {
 fn follow_notes(qt: &QtThread, shared: &Arc<Shared>) -> String {
     static FOLLOWING: Mutex<()> = Mutex::new(());
     let _one = FOLLOWING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    follow_each(
+        with_moved,
+        || matches!(sioul_core::clients::door::opening(), sioul_core::clients::door::Opening::Wait),
+        |moved| retarget_notes(qt, shared, &loaded(shared), moved),
+        |moved| {
+            let said = clients_follow(moved);
+            links_changed(qt, shared);
+            said
+        },
+    )
+}
+
+/// The batches `kept` holds followed in their order, each by `beside`, then by `clients` unless
+/// their files wait (`wait`): it then stays, for `clients` alone. Each is let go once followed:
+/// stopped before, it is followed again, which changes nothing twice. The last words of `clients`.
+fn follow_each(
+    kept: impl Fn(&mut dyn FnMut(&mut MovedNotes) -> bool),
+    wait: impl Fn() -> bool,
+    beside: impl Fn(&[(String, String)]),
+    clients: impl Fn(&[(String, String)]) -> String,
+) -> String {
     let mut problem = String::new();
     loop {
-        let Some(moved) = MOVED_NOTES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).pop_front() else { return problem };
-        let said = retarget_notes(qt, shared, &loaded(shared), &moved);
+        let waits = wait();
+        let mut next = None;
+        kept(&mut |moved| {
+            next = moved.iter().position(|b| !(waits && b.clients_wait)).map(|at| (at, moved[at].clone()));
+            false
+        });
+        let Some((at, batch)) = next else { return problem };
+        if !batch.clients_wait {
+            beside(&batch.notes);
+        }
+        if waits {
+            kept(&mut |moved| {
+                moved[at].clients_wait = true;
+                true
+            });
+            continue;
+        }
+        let said = clients(&batch.notes);
         if !said.is_empty() {
             problem = said;
         }
-        links_changed(qt, shared);
+        kept(&mut |moved| moved.remove(at).is_some());
     }
 }
 
 /// What names the notes by their addresses follows them to their new paths: the tasks' links
-/// (changed, then sent), the clients' own ties, and those Sioul keeps itself. What could not, in
-/// words, "" for nothing.
-fn retarget_notes(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, moved: &[(String, String)]) -> String {
+/// (changed, then sent), and those Sioul keeps itself. The clients' own: `clients_follow`.
+fn retarget_notes(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, moved: &[(String, String)]) {
     let uris: Vec<(String, String)> = moved.iter().map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
     let now = |uri: &str| uris.iter().find(|(from, _)| from == uri).map(|(_, to)| to.clone());
     // The phone's list cards that show them follow them.
@@ -2254,6 +2371,12 @@ fn retarget_notes(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded, moved: &
         }
         changed
     });
+    links_changed(qt, shared);
+}
+
+/// The clients' own ties to notes moved follow them. What could not, in words, "" for nothing.
+fn clients_follow(moved: &[(String, String)]) -> String {
+    let uris: Vec<(String, String)> = moved.iter().map(|(from, to)| (notes::uri_of(from), notes::uri_of(to))).collect();
     match linked::follow_here(&uris) {
         Ok(_) => String::new(),
         Err(e) => {
@@ -6902,6 +7025,40 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Notes moved are kept in a file until what names them followed: one left by a stop is
+    /// followed at the next start, one whose clients' files wait keeps their part alone, in
+    /// order, and a file that does not read is set aside.
+    #[test]
+    fn notes_moved_and_not_followed_are_followed_at_the_next_start() {
+        sioul_core::config::stand_ins_only();
+        let folder = sioul_core::config::data_dir().join(format!("notes-moved-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("notes-moved.json");
+        let batch = |from: &str, to: &str| MovedBatch { notes: vec![(from.into(), to.into())], clients_wait: false };
+        keep_moved(&path, &MovedNotes::from([batch("a.md", "b.md"), batch("b.md", "c.md")]));
+        let said = Mutex::new(Vec::<String>::new());
+        let follow = |waits: bool| {
+            // As a start reads it: from its file.
+            let kept = |f: &mut dyn FnMut(&mut MovedNotes) -> bool| {
+                let mut moved = moved_kept(&path);
+                if f(&mut moved) {
+                    keep_moved(&path, &moved);
+                }
+            };
+            let note = |who: &str, moved: &[(String, String)]| said.lock().unwrap().push(format!("{who} {} {}", moved[0].0, moved[0].1));
+            follow_each(kept, || waits, |m| note("beside", m), |m| { note("clients", m); String::new() });
+            std::mem::take(&mut *said.lock().unwrap())
+        };
+        assert_eq!(follow(true), ["beside a.md b.md", "beside b.md c.md"]);
+        assert_eq!(moved_kept(&path).iter().filter(|b| b.clients_wait).count(), 2, "the clients' part waits");
+        assert_eq!(follow(false), ["clients a.md b.md", "clients b.md c.md"]);
+        assert!(!path.exists() && follow(false).is_empty(), "nothing is left, nor its file");
+        std::fs::write(&path, "{ cut").unwrap();
+        assert!(moved_kept(&path).is_empty());
+        assert_eq!(std::fs::read_to_string(path.with_extension("unread")).unwrap(), "{ cut", "set aside as it is");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     /// Each act of the Notes page's tree, then its Undo as the window makes
     /// it, puts the notes back as they were: a folder made taken out again

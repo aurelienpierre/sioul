@@ -648,12 +648,13 @@ pub(crate) fn sessions_since() -> i64 {
     since_in(&crate::config::state_dir().join("rules").join("sessions-since"))
 }
 
-/// The moment a file of the rules' state says, written now when there is none.
-fn since_in(path: &Path) -> i64 {
-    if let Some(at) = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()) {
+/// The moment a file of the rules' state says, written now when there is none, and when it
+/// says one later than now: a clock set ahead then would silence what waits for it until that day.
+pub(super) fn since_in(path: &Path) -> i64 {
+    let now = crate::zone::now().timestamp().as_second();
+    if let Some(at) = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse().ok()).filter(|at| *at <= now) {
         return at;
     }
-    let now = crate::zone::now().timestamp().as_second();
     // Written whole (a temporary file renamed over it): a reader at the same
     // moment (the window and the watcher starting together) never finds it
     // empty and takes its own now for a first run. Not written (a read-only

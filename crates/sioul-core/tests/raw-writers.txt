@@ -711,11 +711,13 @@ sioul-core/src/mailmoved.rs	save	1	crate::files::rename(&beside, path)
 
 # sioul-core/src/mailcache.rs: each mail folder's index, a cache in the cache folder (written whole, its new lines added beside it, under its lock), and the older single index removed once: no item.
 sioul-core/src/mailcache.rs	index_root_in	1	crate::files::remove_file(&older)
+sioul-core/src/mailcache.rs	index_root_in	1	crate::files::remove_dir_all(&before)
 sioul-core/src/mailcache.rs	write_whole	1	crate::files::write_whole(path, &beside, text)
 sioul-core/src/mailcache.rs	write_whole	1	crate::files::remove_file(more_path(path))
 sioul-core/src/mailcache.rs	add_beside	1	crate::files::append_lines(&more, &text)
 sioul-core/src/mailcache.rs	add_beside	1	crate::files::rewrite_lines(&more, &more.with_extension("more.new"), &text)
 sioul-core/src/mailcache.rs	look	2	write_whole(&index, &header, &all)
+sioul-core/src/mailcache.rs	look	1	write_whole(&index, &header, &known.values().chain(&added).collect::<Vec<_>>())
 
 # sioul-core/src/mailnote.rs: notes on mail: no item.
 sioul-core/src/mailnote.rs	save	1	crate::files::write_whole(path, &temporary, text)
@@ -1467,6 +1469,14 @@ sioul-core/src/sealed/moving.rs	remove_old_locks	1	std::fs::remove_file(&place)
 # sioul-app/src/storegate.rs: a sealed paper's, letter's or note's file, or a client's attachment, copied in clear into the runtime folder (else Sioul's cache) for another program to open, and those copies taken away at the next start: no item.
 sioul-app/src/storegate.rs	copied	1	crate::files::write(&copy, bytes)
 sioul-app/src/storegate.rs	forget_opened	1	sioul_core::filelock::remove_dir_wiping(&folder)
+# sioul-core/src/clients/keep.rs: the day the word on files past their time was seen (state): no item.
+sioul-core/src/clients/keep.rs	past_word_seen	1	crate::filelock::replace(path, today.to_string().as_bytes())
+
+# sioul-app/src/work.rs: the notes moved whose links have still to follow (state), one that does not read set aside: no item.
+sioul-app/src/work.rs	keep_moved	1	crate::files::remove_file(path)
+sioul-app/src/work.rs	keep_moved	1	sioul_core::filelock::replace(path, text.as_bytes())
+sioul-app/src/work.rs	moved_kept	1	crate::files::rename(path, path.with_extension("unread"))
+
 # sioul-app/src/work.rs: a voice memo recorded in clear beside a sealed notes folder, sealed into its place, at its end or at the next start: no item.
 sioul-app/src/work.rs	memo_settled	1	crate::files::rename(&beside, &place)
 sioul-app/src/work.rs	settle_memos_left	1	crate::files::rename(&beside, &place)

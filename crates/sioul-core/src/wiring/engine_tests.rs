@@ -1924,3 +1924,20 @@ fn the_task_of_a_refused_payment_is_a_message_s_as_it_arrives() {
     assert_eq!(closes.problem(), None);
     assert_eq!(closes.needed(), declare::PAID_AFTER);
 }
+
+/// A moment of the rules' state later than now (a clock set ahead then) is written again as now:
+/// what waits for it waits no longer than from today.
+#[test]
+fn a_moment_still_to_come_is_written_again_as_now() {
+    let folder = std::env::temp_dir().join(format!("sioul-since-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("presets-since");
+    let now = crate::zone::now().timestamp().as_second();
+    std::fs::write(&path, (now + 86_400).to_string()).unwrap();
+    let read = since_in(&path);
+    assert!((now..now + 60).contains(&read), "{read}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), read.to_string());
+    std::fs::write(&path, (now - 86_400).to_string()).unwrap();
+    assert_eq!(since_in(&path), now - 86_400, "one of the past stays");
+    std::fs::remove_dir_all(&folder).unwrap();
+}

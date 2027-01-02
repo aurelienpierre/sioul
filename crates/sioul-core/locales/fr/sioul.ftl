@@ -15339,6 +15339,22 @@ clients-from-extension = { $count ->
     }
 clients-set-theirs = Ces personnes sont vos clients
 clients-set-not-mine = Ce ne sont pas mes clients
+clients-set-mine = Ce sont mes clients
+clients-set-away = Ces personnes ne sont pas vos clients.
+clients-set-stay = { $count ->
+    [one] Une reste parmi vos clients : vous gardez quelque chose à son sujet, ou une facture porte son nom.
+   *[other] { $count } restent parmi vos clients : vous gardez quelque chose à leur sujet, ou une facture porte leur nom.
+}
+clients-set-said-gone = { $count ->
+    [0] Aucune de ces personnes ne quitte vos clients.
+    [one] Une personne n’est plus parmi vos clients. Sa fiche de contact reste.
+   *[other] { $count } personnes ne sont plus parmi vos clients. Leurs fiches de contact restent.
+}
+clients-set-said-back = { $count ->
+    [0] Ces personnes sont vos clients.
+    [one] Une personne est de nouveau parmi vos clients.
+   *[other] { $count } personnes sont de nouveau parmi vos clients.
+}
 clients-not-a-client = Pas un client
 clients-lock-screen = Sioul : à propos d’un client
 clients-health = Santé
@@ -15432,6 +15448,7 @@ clients-unread = { $n ->
     [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
    *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
 }
+clients-unread-agents = D’ici là, les agents d’IA ne voient aucun de vos contacts ni leurs courriels : impossible de savoir qui vous leur cachez.
 clients-unread-which = Abîmé : { $which }.
 clients-unread-folder = celui gardé dans { $folder }
 clients-maybe-unread = Peut-être un client dont la fiche ne s’ouvre pas sur cet appareil.
@@ -15477,6 +15494,7 @@ clients-folder-new = Un nouveau dossier
 clients-day = Jour
 clients-hour = Heure
 clients-history = Historique
+clients-part-gone = Ce n’est plus dans le dossier du client.
 clients-templates = Dossiers et fiches…
 clients-start-from = Partir d’un métier
 clients-fields = Ses réglages et ses champs
@@ -15496,6 +15514,15 @@ clients-kind-default = Celle qu’ouvre « Écrire la séance »
 clients-move-up = Monter
 clients-move-down = Descendre
 clients-template-back = Remettre
+clients-folder-holds = { $clients ->
+    [one] { $things ->
+        [one] Une note ou une pièce jointe s’y trouve encore, dans le dossier d’un client.
+       *[other] { $things } notes et pièces jointes s’y trouvent encore, dans le dossier d’un client.
+    }
+   *[other] { $things } notes et pièces jointes s’y trouvent encore, dans les dossiers de { $clients } clients.
+}
+clients-folder-holds-unread = Ce qu’il contient encore ne se lit pas pour l’instant.
+clients-folder-move-all = Tout déplacer
 clients-type-line = Une ligne
 clients-type-text = Un texte
 clients-type-number = Un nombre
@@ -15553,6 +15580,14 @@ clients-said-part-health = Marqué Santé, car les dossiers de vos clients y con
 clients-move-to = Déplacer vers : { $folder }
 clients-move-out = Sortir de son dossier
 clients-said-file-moved = Pièce jointe déplacée.
+clients-said-folder-moved = { $count ->
+    [one] Une chose déplacée : { $folder }.
+   *[other] { $count } choses déplacées : { $folder }.
+}
+clients-folder-stayed = { $count ->
+    [one] Une chose est restée où elle était : elle a changé entre-temps, ou ne s’ouvre pas ici.
+   *[other] { $count } choses sont restées où elles étaient : elles ont changé entre-temps, ou ne s’ouvrent pas ici.
+}
 clients-join = Même client que…
 clients-join-who = Quel client est aussi { $name } ?
 clients-join-find = Partie du nom
@@ -15584,6 +15619,8 @@ clients-kept-over = { $n ->
     [one] Un client archivé a dépassé les { $years } ans pendant lesquels vous gardez un dossier. L’effacer dépend de vous.
    *[other] { $n } clients archivés ont dépassé les { $years } ans pendant lesquels vous gardez un dossier. Les effacer dépend de vous.
 }
+clients-file-stays-here = trop grand pour vos autres appareils : reste sur celui-ci
+clients-over-show = Voir les archivés
 clients-kept-past = au-delà du temps où vous gardez
 clients-freed-missing = { $n ->
     [one] Ce client était réuni avec un autre, effacé sur un autre appareil. Un élément de son dossier n’a pas été retrouvé : il reviendra ici s’il parvient à cet appareil.

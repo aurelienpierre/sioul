@@ -204,6 +204,46 @@ SafeDialog {
             }
         }
     }
+    // What the clients' files still hold in a folder taken out, and all of it moved at once.
+    component EmptyLine: ColumnLayout {
+        id: emptying
+
+        required property var entry
+        readonly property var places: [{ id: "", name: dialog.sioul.text("clients-no-folder") }].concat(dialog.shown.folders.filter(f => !f.removed))
+        // The one chosen, by its id: the list can change under it.
+        property string to: ""
+
+        spacing: 2
+
+        Label {
+            objectName: "templateHeld"
+            Layout.fillWidth: true
+            text: emptying.entry.held
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dialog.theme.muted
+        }
+        Flow {
+            visible: emptying.entry.moves === true
+            Layout.fillWidth: true
+            spacing: 4
+
+            PlainComboBox {
+                objectName: "templateMoveTo"
+                width: Math.min(260, emptying.width)
+                model: emptying.places.map(f => dialog.theme.plain(f.name))
+                currentIndex: Math.max(0, emptying.places.findIndex(f => f.id === emptying.to))
+                Accessible.name: dialog.sioul.text("clients-folder") + ": " + emptying.entry.name
+                onActivated: index => emptying.to = emptying.places[index].id
+            }
+            Button {
+                objectName: "templateMoveAll"
+                text: dialog.sioul.text("clients-folder-move-all")
+                Accessible.name: text + ": " + emptying.entry.name
+                onClicked: dialog.act("folder-empty", { id: emptying.entry.id, to: emptying.places.some(f => f.id === emptying.to) ? emptying.to : "" })
+            }
+        }
+    }
     // Its place among the others, by one at a time.
     component MoveLine: Flow {
         id: moving
@@ -770,6 +810,15 @@ SafeDialog {
                         onRenamed: name => dialog.evolve("folder", "rename", { id: folder.modelData.id, name: name })
                         onRemoveAsked: dialog.evolve("folder", "remove", { id: folder.modelData.id })
                         onBackAsked: dialog.evolve("folder", "back", { id: folder.modelData.id })
+                    }
+                    Loader {
+                        active: (folder.modelData.held || "") !== ""
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.leftMargin: dialog.theme.indent
+                        sourceComponent: EmptyLine {
+                            entry: folder.modelData
+                        }
                     }
                     Loader {
                         active: folder.open

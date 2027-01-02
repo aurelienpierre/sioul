@@ -15,7 +15,7 @@ use sioul_core::clients::address::Address;
 use sioul_core::clients::door::{Door, Opening};
 use sioul_core::clients::ties::{Index, Said, Sources};
 use sioul_core::clients::view::{self, Base};
-use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, keep, record, template, ties};
+use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, folders, keep, record, template, ties};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -83,6 +83,23 @@ pub(crate) fn archive_by_itself(shared: &Shared, door: &dyn Door, today: jiff::c
     with_base(shared, door, |base, _, _| keep::archive_by_itself(base.door, base.clients, base.index, base.settings, base.events, &projects.projects, today))
 }
 
+/// The clients an extension's set made out of the lists, or back (`mine`), the setting being written:
+/// what is said of it. With nothing of a client's kept here, there is none to take out.
+pub(crate) fn set_is_mine(shared: &Shared, extension: &str, set: &str, mine: bool) -> Result<String, String> {
+    use sioul_core::clients::extension as sets;
+    let Ok(door) = clients::door::opened() else { return Ok(tr().text(if mine { "clients-set-theirs" } else { "clients-set-away" }, None)) };
+    let said = if mine {
+        let back = sets::undecline_set(door.as_ref(), extension, set).map_err(|e| words(&e))?;
+        say("clients-set-said-back", &[("count", back.to_string())])
+    } else {
+        let away = with_base(shared, door.as_ref(), |base, _, _| sets::decline_set(base.door, extension, set, base.index, base.today))?;
+        let gone = say("clients-set-said-gone", &[("count", away.gone.to_string())]);
+        if away.stay == 0 { gone } else { format!("{gone} {}", say("clients-set-stay", &[("count", away.stay.to_string())])) }
+    };
+    sioul_core::changes::said(sioul_core::changes::Kind::Clients);
+    Ok(said)
+}
+
 /// The last day clients came to an appointment, noted beside their records (`clientfiles::note_due`).
 pub(crate) fn note_came(shared: &Shared, door: &dyn Door, today: jiff::civil::Date) -> Result<usize, String> {
     with_base(shared, door, |base, _, _| Ok(keep::note_came(base.door, base.clients, base.index, today)))
@@ -122,7 +139,8 @@ fn which_unread(shared: &Shared, door: &dyn Door) -> String {
 }
 
 /// The page (`ask("clients-view")`): `{state, problem, word, visits, clients,
-/// archived, unread, starts, kinds}`; `state`: "open", "none" (no store on this
+/// archived, over, over_word, unread, starts, kinds}`; `over_word`: `over` is
+/// said at the head of the page, once a year (`keep::past_word_due`); `state`: "open", "none" (no store on this
 /// device: the billing profiles alone) or "wait" (its store not open yet).
 pub(crate) fn view(shared: &Shared) -> String {
     let config = load_config();
@@ -134,9 +152,10 @@ pub(crate) fn view(shared: &Shared) -> String {
                 out["clients"] = json!(page.clients);
                 out["archived"] = json!(page.archived);
                 out["over"] = json!(page.over);
+                out["over_word"] = json!(!page.over.is_empty() && keep::past_word_due(&keep::past_seen_path(), today()));
                 out["unread"] = json!(page.unread);
                 if !page.unread.is_empty() {
-                    out["unread"] = json!(format!("{} {}", page.unread, which_unread(shared, door.as_ref())).trim_end());
+                    out["unread"] = json!(format!("{} {} {}", page.unread, which_unread(shared, door.as_ref()), say("clients-unread-agents", &[])).replace("  ", " "));
                 }
                 match rows {
                     Ok(rows) => out["clients"].as_array_mut().into_iter().for_each(|list| list.extend(rows.iter().cloned())),
@@ -312,9 +331,27 @@ pub(crate) fn counted_behind(shared: &Shared, asked: &str) -> String {
 pub(crate) fn templates() -> String {
     let settings = load_config().clients;
     let mut out = templates_of(&settings);
+    say_held(&mut out, || folders::holding(door()?.as_ref()).map_err(|e| words(&e)));
     out["tied_kept"] = json!(settings.protect.keep_tied);
     out["stays_here"] = json!(!crate::share::shares("clients"));
     out.to_string()
+}
+
+/// What the clients' files still hold in each folder taken out of the template, said under its row
+/// (`held`: "" nothing). The files are read only when there is such a folder.
+fn say_held(shown: &mut Value, holding: impl FnOnce() -> Result<folders::Holding, String>) {
+    let gone = |f: &Value| f["removed"] == true;
+    let Some(all) = shown["folders"].as_array_mut().filter(|all| all.iter().any(gone)) else { return };
+    let held = holding().inspect_err(|e| eprintln!("sioul: clients: what the folders taken out hold is not read: {e}"));
+    for folder in all.iter_mut().filter(|f| gone(f)) {
+        let id = folder["id"].as_str().unwrap_or_default();
+        let (line, moves) = match &held {
+            Ok(held) => held.folders.get(id).map_or((String::new(), false), |h| (say("clients-folder-holds", &[("things", h.things.to_string()), ("clients", h.clients.to_string())]), true)),
+            Err(_) => (tr().text("clients-folder-holds-unread", None), false),
+        };
+        folder["held"] = json!(line);
+        folder["moves"] = json!(moves);
+    }
 }
 
 /// The types a field can be given here: a supply and an attachment are not yet.
@@ -397,6 +434,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, asked: &str) -
         "tie" => tie_visit(qt, shared, &asked),
         "start" => start(&asked),
         "template" => evolve(qt, shared, &asked),
+        "over-seen" => keep::past_word_seen(&keep::past_seen_path(), today()).map(|()| (String::new(), Value::Null)).map_err(|e| e.to_string()),
+        "folder-empty" => empty_folder(qt, shared, &asked),
         _ => Err(tr().text("task-save-failed-unknown", None)),
     };
     let (id, problem, more) = match made {
@@ -633,10 +672,15 @@ fn remove(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
 
 /// One file added to a client's file, under its own name, its bytes untouched: the one way in
 /// of a file chosen on the page (`attach`) and of a file a site offered (`file_download`).
-fn attached(door: &dyn Door, client: &str, folder: &str, name: &str, path: &Path) -> Result<file::Attachment, String> {
+fn attached(door: &dyn Door, client: &str, folder: &str, name: &str, path: &Path, from_site: bool) -> Result<file::Attachment, String> {
     // Never the file's name nor its path in what is said to a log; here it is the person's own page.
-    let bytes = crate::files::read(path).map_err(|e| format!("{name}: {e}"))?;
-    file::attach(door, client, name, folder, "", sioul_core::compose::mime_of(name), &bytes, &load_config().clients).map_err(|e| words(&e))
+    let said = |e: std::io::Error| format!("{name}: {e}");
+    if crate::files::metadata(path).map_err(said)?.len() > file::LARGEST {
+        return Err(format!("{name}: {}", tr().text("download-client-large", None)));
+    }
+    let bytes = crate::files::read(path).map_err(said)?;
+    let (media, settings) = (sioul_core::compose::mime_of(name), load_config().clients);
+    if from_site { file::attach_from_site(door, client, name, folder, media, &bytes, &settings) } else { file::attach(door, client, name, folder, "", media, &bytes, &settings) }.map_err(|e| words(&e))
 }
 
 /// What a file a site offered became in a client's file, for its Undo.
@@ -654,7 +698,7 @@ pub(crate) fn file_download(held: &Path, name: &str, client: &str, folder: &str)
     let door = door()?;
     // The client it was joined into meanwhile holds its file now.
     let client = file::written_on(door.as_ref(), client).map_err(|e| words(&e))?;
-    let made = attached(door.as_ref(), &client, folder, name, held)?;
+    let made = attached(door.as_ref(), &client, folder, name, held, true)?;
     let after = file::part_text(door.as_ref(), &file::attachment_paths(&client, &made.id).1).ok().flatten().unwrap_or_default();
     Ok(Filed { client, file: made.id, after })
 }
@@ -694,7 +738,7 @@ fn attach(asked: &Value) -> Made {
     for url in asked["files"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         let chosen = crate::chosen::take(url)?;
         let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let made = attached(door.as_ref(), &client, &folder, &name, chosen.path())?;
+        let made = attached(door.as_ref(), &client, &folder, &name, chosen.path(), false)?;
         if made.media == "application/pdf"
             && let Some(found) = sioul_sync::ocr::own_text(chosen.path())
         {
@@ -716,6 +760,24 @@ fn move_attachment(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     file::move_attachment(door.as_ref(), &client, &id, &folder, &load_config().clients).map_err(|e| words(&e))?;
     write_part(qt, shared, &path, before, tr().text("clients-said-file-moved", None), |_| {})?;
     Ok((id, Value::Null))
+}
+
+/// Everything the clients' files hold in a folder taken out of the template (`id`) moved to another
+/// (`to`, "" in no folder), with one « Annuler » for all. What stayed is said, in the move and in its Undo.
+fn empty_folder(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
+    let (id, to) = (text(asked, "id"), text(asked, "to"));
+    let settings = load_config().clients;
+    let done = folders::move_all(door()?.as_ref(), &id, &to, &settings).map_err(|e| words(&e))?;
+    let stayed = |n: usize| if n == 0 { String::new() } else { say("clients-folder-stayed", &[("count", n.to_string())]) };
+    let left = stayed(done.stayed);
+    if !done.moved.is_empty() {
+        let name = settings.folder.get(&to).map_or_else(|| tr().text("clients-no-folder", None), |f| f.name.clone());
+        crate::mail::offer_back(qt, shared, say("clients-said-folder-moved", &[("count", done.moved.len().to_string()), ("folder", name)]), move |_, _| match door() {
+            Ok(door) => stayed(folders::put_back(door.as_ref(), &done, &load_config().clients)),
+            Err(e) => e,
+        });
+    }
+    Ok((id, if left.is_empty() { Value::Null } else { json!({ "problem": left }) }))
 }
 
 /// An attachment marked as health, or no longer (`on`), over what the page read of it
@@ -742,29 +804,38 @@ fn join(asked: &Value) -> Made {
 }
 
 /// An attachment's name and bytes.
-fn attachment(asked: &Value) -> Result<(String, Vec<u8>), String> {
+fn attachment(asked: &Value) -> Result<(file::Attachment, Vec<u8>), String> {
     let door = door()?;
     let (client, id) = (text(asked, "client"), text(asked, "id"));
     let found = file::attachments(door.as_ref(), &client).map_err(|e| words(&e))?.items.into_iter().find(|a| a.id == id).ok_or_else(|| words(&Error::NotFound))?;
     let bytes = file::attachment_bytes(door.as_ref(), &client, &id).map_err(|e| words(&e))?;
-    Ok((found.name, bytes))
+    Ok((found, bytes))
 }
 
 /// An attachment opened by the system's program: a copy in clear in the
 /// session's own folder, gone at the next start (`storegate::openable_bytes`);
-/// a program or a script never opens.
+/// a program or a script never opens. One that came from a site is marked so, as where it is saved.
 fn open(asked: &Value) -> Made {
-    let (name, bytes) = attachment(asked)?;
+    let (file::Attachment { name, from_site, .. }, bytes) = attachment(asked)?;
     if sioul_core::links::is_program(&name) {
         return Err(say("clients-file-program", &[("name", name)]));
     }
     let copy = crate::storegate::openable_bytes(&text(asked, "id"), &name, &bytes).ok_or_else(|| tr().text("clients-file-not-opened", None))?;
+    if from_site {
+        crate::backend::mark_from_outside(&copy);
+    }
     Ok((text(asked, "id"), json!({ "url": crate::backend::file_url(&copy) })))
 }
 
 fn save_as(asked: &Value) -> Made {
-    let (name, bytes) = attachment(asked)?;
-    let saved = crate::chosen::save(&text(asked, "to"), &name, &bytes, |path| sioul_core::filelock::replace(path, &bytes).map_err(|e| e.to_string()))?;
+    let (file::Attachment { name, from_site, .. }, bytes) = attachment(asked)?;
+    let saved = crate::chosen::save(&text(asked, "to"), &name, &bytes, |path| {
+        sioul_core::filelock::replace(path, &bytes).map_err(|e| e.to_string())?;
+        if from_site {
+            crate::backend::mark_from_outside(path);
+        }
+        Ok(())
+    })?;
     Ok((text(asked, "id"), json!({ "said": saved })))
 }
 
@@ -1059,6 +1130,27 @@ mod tests {
         let found = |opens: &str, kind: &str, id: &str| view::FoundRow { client: "c-1".into(), opens: opens.into(), kind: kind.into(), id: id.into(), ..Default::default() };
         assert!(waits(&found("note", "", "n-1"), &hidden) && waits(&found("row", "visit", "r-1"), &hidden) && waits(&found("", "file", "f-1"), &hidden));
         assert!(!waits(&found("note", "", "n-2"), &hidden) && !waits(&found("", "", ""), &hidden));
+    }
+
+    /// A folder taken out says what the clients' files still hold in it, or that it can't be read,
+    /// never as if it were empty; with no such folder, no file is read.
+    #[test]
+    fn a_folder_taken_out_says_what_it_holds() {
+        let held = |removed: bool, answer: Result<folders::Holding, String>| {
+            let mut shown = json!({ "folders": [{ "id": "plans", "removed": false }, { "id": "old", "removed": removed }] });
+            say_held(&mut shown, || {
+                assert!(removed, "read for nothing");
+                answer
+            });
+            (shown["folders"][0]["held"].clone(), shown["folders"][1]["held"].clone(), shown["folders"][1]["moves"].clone())
+        };
+        let holds = |folder: &str, things, clients| Ok(folders::Holding { folders: [(folder.to_string(), folders::Held { things, clients })].into(), unread: 0 });
+        assert_eq!(held(false, holds("old", 3, 2)), (Value::Null, Value::Null, Value::Null));
+        let (plans, old, moves) = held(true, holds("old", 3, 2));
+        assert!(plans.is_null() && old.as_str().unwrap().contains('3') && old.as_str().unwrap().contains('2') && moves == true, "{old}");
+        assert_eq!(held(true, holds("plans", 1, 1)), (Value::Null, json!(""), json!(false)));
+        let (_, unread, moves) = held(true, Err("x".into()));
+        assert!(!unread.as_str().unwrap().is_empty() && moves == false);
     }
 
     /// « Dossiers et fiches… » gives each setting a control changes as it is: a field's type with

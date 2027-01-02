@@ -397,7 +397,7 @@ pub fn message_ids(dir: &Path) -> std::collections::BTreeSet<String> {
 pub fn forget_account(account: &crate::config::Account) -> Result<Vec<PathBuf>, String> {
     let mut gone = forget_account_under(account, &crate::config::data_dir().join("mail"), &crate::shield::AiCache::path(&account.id))?;
     // What each message said, kept per folder (`mailcache`): a cache of that mail.
-    if let Some(index) = crate::mailcache::account_dir(&account.id).filter(|dir| dir.present_dir()) {
+    for index in [crate::mailcache::account_dir(&account.id), crate::mailcache::older_account_dir(&account.id)].into_iter().flatten().filter(|dir| dir.present_dir()) {
         crate::files::remove_dir_all(&index).map_err(|e| format!("{}: {e}", index.display()))?;
         gone.push(index);
     }
