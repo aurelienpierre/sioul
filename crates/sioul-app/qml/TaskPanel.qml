@@ -3533,7 +3533,13 @@ CardFrame {
                     property string wrong: ""
                     // Another task shown, its own hours.
                     readonly property string whose: panel.uid
-                    onWhoseChanged: {
+                    onWhoseChanged: officeTimes.giveUp()
+                    onVisibleChanged: {
+                        if (!officeTimes.visible)
+                            officeTimes.giveUp()
+                    }
+
+                    function giveUp() {
                         officeTimes.wrong = ""
                         for (const field of [opens, closes, opensAgain, closesAgain])
                             field.kept.giveUp()
@@ -3554,14 +3560,19 @@ CardFrame {
 
                     function save() {
                         officeTimes.wrong = ""
-                        if ([opens, closes].concat(lunch.checked ? [opensAgain, closesAgain] : []).some(field => !officeTimes.reads(field)))
+                        // Beside one that does not read, the others are written with the hour kept for it.
+                        const kept = officeTimes.parts || []
+                        const all = [opens, closes].concat(lunch.checked ? [opensAgain, closesAgain] : []).map((field, i) => officeTimes.reads(field) ? field.text : kept[i + 3] || "")
+                        if (all.indexOf("") >= 0)
                             return
                         const from = officeTimes.days[fromDay.currentIndex]
                         const to = officeTimes.days[toDay.currentIndex]
-                        let hours = opens.text + "-" + closes.text
+                        let hours = all[0] + "-" + all[1]
                         if (lunch.checked)
-                            hours += ", " + opensAgain.text + "-" + closesAgain.text
-                        panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
+                            hours += ", " + all[2] + "-" + all[3]
+                        const times = (from === to ? from : from + "-" + to) + " " + hours
+                        if (officeTimes.wrong === "" || times !== officeTimes.stored)
+                            panel.change("office_times", times)
                     }
 
                     // Hours typed on the task, an older task's (places §3: no longer offered, still followed and shown).

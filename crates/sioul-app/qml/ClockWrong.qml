@@ -16,7 +16,7 @@ Label {
 
     objectName: "clockWrong"
     visible: said.text !== ""
-    text: (said.fields.find(field => field !== null && field.wrong !== "") || { wrong: "" }).wrong
+    text: (said.fields.find(field => field !== null && field.visible && field.wrong !== "") || { wrong: "" }).wrong
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     color: said.theme.warm

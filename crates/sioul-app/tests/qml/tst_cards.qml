@@ -3246,6 +3246,18 @@ Item {
             field.textEdited()
             field.editingFinished()
             compare(mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.office_times), ["mo-fr 09:00-18h30"])
+            // Beside one that does not read, a right hour is written, with the hour kept for the other.
+            panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { office_times: "mo-fr 09:00-17:00" }) })
+            const opening = root.all(panel, i => i instanceof FormField && i.text === "09:00")[0]
+            mock.calls = []
+            field.text = "9:3"
+            field.textEdited()
+            field.editingFinished()
+            opening.text = "08:00"
+            opening.textEdited()
+            opening.editingFinished()
+            compare(mock.calls.filter(c => c.what === "saveTask").map(c => c.edit.office_times), ["mo-fr 08:00-17:00"])
+            compare(field.text, "9:3")
         }
 
         // « Do at… » on a phone: an hour half typed is refused in the form, in words, never pinned.

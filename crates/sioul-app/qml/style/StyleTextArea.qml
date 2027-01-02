@@ -83,11 +83,14 @@ T.TextArea {
                 firstHold.typedIn = control.activeFocus
         }
         onLongPressed: {
-            if (firstHold.typedIn)
+            const menu = control.T.ContextMenu.menu
+            if (firstHold.typedIn || (menu !== null && menu.visible))
                 return
             const at = firstHold.point.position
             control.forceActiveFocus(Qt.MouseFocusReason)
-            control.cursorPosition = control.positionAt(at.x, at.y)
+            // A word the system selected at the same press stays selected.
+            if (control.selectedText === "")
+                control.cursorPosition = control.positionAt(at.x, at.y)
             control.makeMenu()
             control.T.ContextMenu.menu.popup(control, at.x, at.y)
         }

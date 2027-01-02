@@ -267,6 +267,7 @@ Popup {
                 objectName: "eventEndTime"
                 visible: !allDay.checked
                 end: true
+                midnight: false
                 theme: editor.theme
                 sioul: editor.sioul
                 Accessible.name: editor.sioul.text("event-ends")

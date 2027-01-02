@@ -92,11 +92,14 @@ T.TextField {
                 firstHold.typedIn = control.activeFocus
         }
         onLongPressed: {
-            if (firstHold.typedIn)
+            const menu = control.T.ContextMenu.menu
+            if (firstHold.typedIn || (menu !== null && menu.visible))
                 return
             const at = firstHold.point.position
             control.forceActiveFocus(Qt.MouseFocusReason)
-            control.cursorPosition = control.positionAt(at.x - control.leftPadding, at.y - control.topPadding)
+            // A word the system selected at the same press stays selected.
+            if (control.selectedText === "")
+                control.cursorPosition = control.positionAt(at.x - control.leftPadding, at.y - control.topPadding)
             control.showMenu(at.x, at.y)
         }
     }
