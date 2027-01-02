@@ -173,7 +173,7 @@ An invitation that its organizer changed or cancelled since says so, and offers 
 
 ### Attachments {#attachments}
 
-Attachments are folded under the message, one line each with their kind, name and size, and its buttons **Open**, **Save** and **Keep in papers**.
+Attachments are folded under the message, one line each with their kind, name and size, and its buttons **Open**, **Save** and **Keep in papers**; a PDF, a picture or an electronic invoice has **File as an invoice…** too.
 
 - **Your system's antivirus checks each one before it opens or is saved**: on Windows, Windows' own (Microsoft Defender, or the one you installed), named above the attachments when Windows names it; ClamAV on Linux and macOS when it is installed. When it finds a threat, nothing opens and the copy is deleted.
 - **A program, a script, a shortcut or an installer is never started from a mail**, checked or not: save it if you trust it, and run it yourself.

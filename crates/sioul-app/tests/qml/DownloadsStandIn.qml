@@ -93,7 +93,7 @@ QtObject {
             waits: "download-waits",
             program: program,
             caution: program ? "download-program files.example.org" : "",
-            places: [place("downloads", true), place("folder", true), place("notes", note && !program), place("papers", !program), place("letters", scan && !program), place("client", mock.clientStore)],
+            places: [place("downloads", true), place("folder", true), place("notes", note && !program), place("papers", !program), place("letters", scan && !program), place("client", mock.clientStore), place("invoice", !program && /\.(pdf|xml|png|jpg)$/i.test(name))],
             first: mock.first,
             folder: "/stand-in/Shared"
         })

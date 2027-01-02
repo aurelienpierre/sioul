@@ -37,7 +37,7 @@ QtObject {
         } else if (item.kind === "letter") {
             kind = "letter"
             key = item.key || tail("sioul:letter/")
-        } else if (item.kind === "invoice") {
+        } else if (item.kind === "invoice" && !/^sioul:(external|filed)-invoice\//.test(uri)) {
             kind = "invoice"
             key = item.key || tail("sioul:invoice/")
         } else if (item.kind === "budget" && /^sioul:budget\/[^/]+\/\d+$/.test(uri)) {

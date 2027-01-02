@@ -8,7 +8,7 @@
 //! nowhere else; its card (DownloadCard.qml) shows what `offer` says of the
 //! file: its name made one plain file name (with its type's extension when
 //! it had none), its size, the host it comes from, a word of caution for a
-//! program, the six places and which of them can take it, the one chosen
+//! program, the seven places and which of them can take it, the one chosen
 //! last for this site first. Then:
 //!
 //! - **Save** (`start`): the place checked and kept for the site; the status
@@ -25,12 +25,15 @@
 //!   `letters::add_one`); a client's file by its own (an attachment sealed in
 //!   it, in the folder picked, nothing of it read:
 //!   `clientsview::file_download`), with « Annuler », which takes it out and
-//!   gives its question back; the held file waits for those seconds. The status line says it, and one notice names it,
+//!   gives its question back; the held file waits for those seconds; the
+//!   invoices by theirs (its original kept as it came, then read:
+//!   `invoices::filed::keep`), with the same « Annuler », and its card opens,
+//!   to check what was read. The status line says it, and one notice names it,
 //!   both adding that it was not checked, and why, when the antivirus found
 //!   it too big or none answered; the notice is about an opaque id
 //!   (`sioul:download/<id>`, never the file's path): Open, and Show in its
-//!   folder for the system's folders; in Sioul for Notes, Papers, Letters
-//!   and a client's page (neither the file nor the client named). Never opened by itself. A place that refuses the file (full,
+//!   folder for the system's folders; in Sioul for Notes, Papers, Letters,
+//!   an invoice's card and a client's page (neither the file nor the client named). Never opened by itself. A place that refuses the file (full,
 //!   closed, not its type) keeps it held: the card asks again, saying why
 //!   (`download_refused`).
 //! - **Failed or cut** (`failed`): its held folder taken away; said in the
@@ -44,7 +47,8 @@
 //! Once placed, the rules hooked on "a site offers a file" act on it
 //! (`arrivals::site_file`): kept as a paper too when one says so (preset
 //! G.3), with the antivirus's answer the card's file had; never on one put in a
-//! client's file, whose copy elsewhere would be outside what protects it.
+//! client's file, whose copy elsewhere would be outside what protects it, nor on
+//! one filed as an invoice, which is kept whole there.
 //!
 //! The rules (the name's cleaning, programs, hosts, the memory per site) are
 //! the core's (`sioul_core::downloads`).
@@ -162,6 +166,10 @@ fn refusal(config: &Config, place: Place, name: &str, mime: &str, bytes: u64) ->
         // Read whole to be sealed: never a file larger than the memory of a phone takes.
         Place::Client if bytes > CLIENT_BYTES => Some(tr().text("download-client-large", None)),
         Place::Client => client_refusal(&sioul_core::clients::door::opening()),
+        // Its content is looked at when it is filed.
+        Place::Invoice if program || !crate::invoices::filed::kind_fits(name) => Some(tr().text("download-invoice-kind", None)),
+        Place::Invoice if bytes > sioul_core::invoice::filed::LARGEST as u64 => Some(say("download-invoice-large", &[("most", (sioul_core::invoice::filed::LARGEST >> 20).to_string())])),
+        Place::Invoice => None,
     }
 }
 
@@ -174,7 +182,7 @@ fn client_refusal(opening: &Opening) -> Option<String> {
     }
 }
 
-/// The six places, each with its line and whether it can take a file named `name` now.
+/// The seven places, each with its line and whether it can take a file named `name` now.
 fn places_of(config: &Config, name: &str, mime: &str, bytes: u64) -> Vec<PlaceView> {
     Place::ALL
         .into_iter()
@@ -187,6 +195,7 @@ fn places_of(config: &Config, name: &str, mime: &str, bytes: u64) -> Vec<PlaceVi
                 Place::Papers => tr().text("download-papers-about", None),
                 Place::Letters => tr().text("download-letters-about", None),
                 Place::Client => tr().text("download-client-about", None),
+                Place::Invoice => tr().text("download-invoice-about", None),
             });
             PlaceView { id: place.id(), label: tr().text(&format!("download-place-{}", place.id()), None), detail, enabled: refused.is_none() }
         })
@@ -355,6 +364,9 @@ pub(crate) fn start(qt: &QtThread, shared: &Shared, asked: &str) -> String {
 struct Ended {
     /// The site's id in Sioul ("" for none): its rules act on the file once placed.
     site: String,
+    /// The file's address and its page's: the host an invoice filed from it came from.
+    url: String,
+    page: String,
     hold: String,
     /// Its name in the held folder.
     held: String,
@@ -374,10 +386,19 @@ struct Ended {
 #[derive(Debug)]
 struct Placed {
     path: PathBuf,
-    /// Where it lives in Sioul (`sioul:note/…`, `sioul:paper/…`, `sioul:letter/…`, `sioul:client/…/file/…`); "" in a folder of the system's.
+    /// Where it lives in Sioul (`sioul:note/…`, `sioul:paper/…`, `sioul:letter/…`, `sioul:client/…/file/…`, `sioul:filed-invoice/…`); "" in a folder of the system's.
     address: String,
-    /// The paper's or the letter's id.
+    /// The paper's or the letter's id; a filed invoice's address.
     id: String,
+}
+
+/// A file put where « Annuler » takes it out again (a client's file, the
+/// invoices), the held one staying until its seconds are over.
+struct TakenBack {
+    /// Ok(false) when it changed since, and stays; Err when it is not known to be whole there.
+    out: Box<dyn Fn() -> Result<bool, String> + Send + Sync>,
+    /// What is said when it stays.
+    stays: fn() -> String,
 }
 
 /// The held file placed where you said, under a free name: the place's own
@@ -437,26 +458,42 @@ fn place_held(place: Place, file: &Path, name: &str, mime: &str, folder: &str, d
         }
         // Sealed in the client's file, never placed in a folder (`in_client_file`).
         Place::Client => Err(tr().text("download-client-unset", None)),
+        // Kept among the invoices, under its own key (`as_invoice`).
+        Place::Invoice => Err(tr().text("download-invoice-kind", None)),
     }
 }
 
 /// The held file made an attachment of the client picked, the held one left
 /// where it is: « Annuler » asks about it again. What it made, for its Undo.
-fn in_client_file(file: &Path, name: &str, client: &str, folder: &str) -> Result<(Placed, crate::clientsview::Filed), String> {
+fn in_client_file(file: &Path, name: &str, client: &str, folder: &str) -> Result<(Placed, TakenBack), String> {
     let bytes = crate::files::metadata(file).map(|m| m.len()).unwrap_or(0);
     if let Some(problem) = refusal(&load_config(), Place::Client, name, "", bytes) {
         return Err(problem);
     }
     let made = crate::clientsview::file_download(file, name, client, folder)?;
     let address = sioul_core::clients::address::Address::File { client: made.client.clone(), file: made.file.clone() }.uri();
-    Ok((Placed { path: PathBuf::new(), address, id: made.file.clone() }, made))
+    let id = made.file.clone();
+    Ok((Placed { path: PathBuf::new(), address, id }, TakenBack { out: Box::new(move || crate::clientsview::unfile_download(&made)), stays: crate::clientsview::changed_since }))
 }
 
-/// A file put in a client's file, said with « Annuler »: pressed, it is taken
+/// The held file filed as an invoice, from the host `source`, the held one
+/// left where it is: « Annuler » asks about it again. Nothing to take back
+/// when it was filed already.
+fn as_invoice(file: &Path, name: &str, mime: &str, source: &str) -> Result<(Placed, Option<TakenBack>), String> {
+    let bytes = crate::files::metadata(file).map(|m| m.len()).unwrap_or(0);
+    if let Some(problem) = refusal(&load_config(), Place::Invoice, name, mime, bytes) {
+        return Err(problem);
+    }
+    let kept = crate::invoices::filed::keep(file, name, source)?;
+    let back = kept.made.map(|made| TakenBack { out: Box::new(move || crate::invoices::filed::unkeep(&made)), stays: crate::invoices::filed::kept_since });
+    Ok((Placed { path: PathBuf::from(name), address: kept.address.clone(), id: kept.address }, back))
+}
+
+/// A file put in a client's file or among the invoices, said with « Annuler »: pressed, it is taken
 /// out again, its notice goes and its card asks where it goes (`download_refused`,
 /// nothing refused); its seconds past, or Sioul quitting, its held copy goes and
 /// the window hears that it is over.
-fn offer_client_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: PathBuf, about: String, made: crate::clientsview::Filed) {
+fn offer_taken_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: PathBuf, about: String, back: TakenBack) {
     let (window, held) = (qt.clone(), hold.clone());
     crate::mail::offer_back_then(
         qt,
@@ -464,14 +501,14 @@ fn offer_client_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: Pa
         line,
         String::new(),
         move |qt, _| {
-            match crate::clientsview::unfile_download(&made) {
+            match (back.out)() {
                 Ok(true) => {}
                 // Changed since, its bytes still there: it stays whole, and its held copy goes.
                 Ok(false) => {
                     let _ = crate::files::remove_dir_all(&held);
                     let hold = held.display().to_string();
                     let _ = qt.queue(move |mut sioul| sioul.as_mut().download_filed(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::default(), cxx_qt_lib::QString::default()));
-                    return crate::clientsview::changed_since();
+                    return (back.stays)();
                 }
                 // Not known to be whole there: the held copy stays, its card back, saying why.
                 Err(problem) => {
@@ -513,7 +550,7 @@ pub(crate) fn opened(address: &str) -> String {
 /// The notice of a file placed, about `about` (an opaque id): Open (never a
 /// program, nor a file without an extension, which a desktop opens by what
 /// it finds inside) and Show in its folder in a folder of the system's;
-/// Open in Sioul for Notes, Papers, Letters and a client's page; a file in a
+/// Open in Sioul for Notes, Papers, Letters, an invoice's card and a client's page; a file in a
 /// client's file is never named by it, nor is the client. Returns it and what a click
 /// on it opens.
 fn notice_where(about: &str, place: Place, placed: &Placed, program: bool) -> (Notice, String) {
@@ -529,6 +566,7 @@ fn notice_where(about: &str, place: Place, placed: &Placed, program: bool) -> (N
             Place::Letters if crate::letters::reader_hint().is_empty() => tr().text("download-in-letters-body", None),
             Place::Letters => tr().text("download-in-letters-later", None),
             Place::Client => tr().text("download-in-client-body", None),
+            Place::Invoice => tr().text("download-in-invoice-body", None),
             _ => folder.display().to_string(),
         };
         return (Notice::new(about, Kind::Minor, title, body).action(open, Act::Open { address: placed.address.clone(), hint: String::new() }), placed.address.clone());
@@ -584,8 +622,8 @@ fn tell_notice(hours: &crate::hours::Hours, notice: Notice, opens: String) {
 /// thread; its held folder taken away once placed. Said in the status line
 /// and by one notice, both saying that it was not checked, and why, when it
 /// was not; then the window hears `download_filed` (Papers' correction,
-/// Letters' page, when Sites is still in view). In a client's file, the held
-/// copy stays for the seconds of « Annuler » (`offer_client_back`). A place that refuses it
+/// Letters' page, an invoice's card, when Sites is still in view). In a client's
+/// file and among the invoices, the held copy stays for the seconds of « Annuler » (`offer_taken_back`). A place that refuses it
 /// keeps it held, and the window hears `download_refused`.
 pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
     let asked: Ended = serde_json::from_str(asked).unwrap_or_default();
@@ -623,11 +661,15 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             return;
         }
         let placed = if place == Place::Client {
-            in_client_file(&file, &name, &asked.client, &asked.folder).map(|(placed, made)| (placed, Some(made)))
+            in_client_file(&file, &name, &asked.client, &asked.folder).map(|(placed, back)| (placed, Some(back)))
+        } else if place == Place::Invoice {
+            // A picture's text takes a while to read.
+            crate::backend::tell(&qt, &shared, say("invoice-file-reading", &[("file", shown.clone())]));
+            as_invoice(&file, &name, &asked.mime, &host_of(&asked.url, &asked.page))
         } else {
             place_held(place, &file, &name, &asked.mime, &asked.folder, &config::downloads_dir(), &load_config()).map(|placed| (placed, None))
         };
-        let (placed, in_client) = match placed {
+        let (placed, taken_back) = match placed {
             Ok(placed) => placed,
             Err(problem) => {
                 // Kept held: the card asks again, saying why.
@@ -638,23 +680,29 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
         };
         let program = rules::is_program(&name, &asked.mime);
         let (notice, opens, line) = notice_of(&about, place, &placed, program, &verdict);
-        if let Some(made) = in_client {
+        if let Some(back) = taken_back {
             forget_answered(&hold);
             tell_notice(&shared.hours, notice, opens);
             over(hold.display().to_string(), place.id(), placed.id.clone());
-            offer_client_back(&qt, &shared, line, hold, about, made);
+            offer_taken_back(&qt, &shared, line, hold, about, back);
             drop(placing);
             return;
         }
         let _ = crate::files::remove_dir_all(&hold);
-        crate::backend::mark_from_outside(&placed.path);
+        if place != Place::Invoice {
+            crate::backend::mark_from_outside(&placed.path);
+        }
         drop(placing);
         crate::backend::tell(&qt, &shared, line);
         tell_notice(&shared.hours, notice, opens);
         over(hold.display().to_string(), place.id(), placed.id.clone());
+        // Filed already: nothing to undo, the window lets it go at once.
+        if place == Place::Invoice {
+            over(hold.display().to_string(), "", String::new());
+        }
         // The site's rules ("a site offers a file": keep it as a paper, preset G.3) act on it where
         // it is now, with the antivirus's answer above: never scanned twice.
-        if !asked.site.trim().is_empty() {
+        if place != Place::Invoice && !asked.site.trim().is_empty() {
             crate::arrivals::site_file(&qt, &shared, asked.site.trim(), &placed.path, &name, &asked.mime, antivirus::for_rules_from(&verdict, System::here() == System::Phone));
         }
         if place == Place::Letters {
@@ -690,7 +738,7 @@ fn mark_answered(hold: &Path, held: &str, name: &str) {
     }
 }
 
-/// In a client's file: its held copy waits for « Annuler » alone.
+/// In a client's file, or among the invoices: its held copy waits for « Annuler » alone.
 fn forget_answered(hold: &Path) {
     let _ = crate::files::remove_file(answered_mark(hold));
 }
@@ -1090,21 +1138,27 @@ mod tests {
         assert_eq!((view.name.as_str(), view.host.as_str(), view.program, view.caution.as_str(), view.first), ("_Relevé 2026-10.pdf", "secure.bank.example", false, "", "downloads"));
         assert_eq!(view.waits, tr().text("download-waits", None), "where it waits, and what Cancel does");
         assert_eq!(view.from, say("download-from-size", &[("size", sioul_core::view::size(tr(), 1_258_291)), ("host", "secure.bank.example".into())]));
-        assert_eq!(view.places.iter().map(|p| p.id).collect::<Vec<_>>(), ["downloads", "folder", "notes", "papers", "letters", "client"]);
+        assert_eq!(view.places.iter().map(|p| p.id).collect::<Vec<_>>(), ["downloads", "folder", "notes", "papers", "letters", "client", "invoice"]);
         assert!(view.places[..5].iter().all(|p| p.enabled));
         // A client's file: as this device's store is, whatever the file is.
         assert_eq!(client_refusal(&Opening::Open(Arc::new(sioul_core::clients::door::Memory::new()))), None);
         assert_eq!(client_refusal(&Opening::NoStore), Some(tr().text("download-client-none", None)));
         assert_eq!(client_refusal(&Opening::Wait), Some(tr().text("clients-error-not-open", None)));
         assert_eq!(refusal(&config, Place::Client, "archive.zip", "", CLIENT_BYTES + 1), Some(tr().text("download-client-large", None)));
+        // An invoice: a PDF, an electronic invoice or a picture, as large as one is kept whole.
+        let largest = sioul_core::invoice::filed::LARGEST as u64;
+        for (name, mime, bytes, said) in [("a.pdf", "", 9, None), ("a.xml", "text/xml", 9, None), ("a.JPG", "", largest, None), ("a.pdf", "application/x-msdownload", 9, Some("download-invoice-kind")), ("a.zip", "", 9, Some("download-invoice-kind")), ("a", "", 9, Some("download-invoice-kind"))] {
+            assert_eq!(refusal(&config, Place::Invoice, name, mime, bytes), said.map(|id| tr().text(id, None)), "{name} {mime}");
+        }
+        assert_eq!(refusal(&config, Place::Invoice, "a.pdf", "", largest + 1), Some(say("download-invoice-large", &[("most", (largest >> 20).to_string())])));
         // The place chosen last for this site first; a site of its own its own.
         memory.chose("bank", Place::Papers, "");
         assert_eq!(offer_view(&config, &asked("statement.pdf", ""), &memory).first, "papers");
-        // A program: its caution; Notes, Papers and Letters cannot take it, each saying why.
+        // A program: its caution; Notes, Papers, Letters and the invoices cannot take it, each saying why.
         let view = offer_view(&config, &asked("setup.exe", "application/x-msdownload"), &memory);
         assert!(view.program && !view.caution.is_empty());
         let shut: Vec<(&str, bool, &str)> = view.places.iter().map(|p| (p.id, p.enabled, p.detail.as_str())).filter(|p| !p.1 && p.0 != "client").collect();
-        assert_eq!(shut, [("notes", false, tr().text("download-notes-kind", None).as_str()), ("papers", false, tr().text("download-papers-program", None).as_str()), ("letters", false, tr().text("download-letters-kind", None).as_str())]);
+        assert_eq!(shut, [("notes", false, tr().text("download-notes-kind", None).as_str()), ("papers", false, tr().text("download-papers-program", None).as_str()), ("letters", false, tr().text("download-letters-kind", None).as_str()), ("invoice", false, tr().text("download-invoice-kind", None).as_str())]);
         // A program by its type alone, whatever its name says.
         let view = offer_view(&config, &asked("statement.pdf", "application/x-msdownload"), &memory);
         assert!(view.places.iter().filter(|p| ["papers", "letters"].contains(&p.id)).all(|p| !p.enabled));
@@ -1163,6 +1217,10 @@ mod tests {
             assert_eq!((opens.as_str(), notice.actions.len(), line.as_str()), ("sioul:client/c-1/file/f-1", 1, tr().text("download-in-client", None).as_str()));
             assert_eq!((notice.title.as_str(), notice.body), (tr().text("download-in-client", None).as_str(), tr().text("download-in-client-body", None)));
         }
+        // An invoice: its card opens it.
+        let invoice = Placed { path: PathBuf::from("bill.pdf"), address: "sioul:filed-invoice/0a".into(), id: "sioul:filed-invoice/0a".into() };
+        let (notice, opens, _) = notice_of(&about, Place::Invoice, &invoice, false, &Verdict::Clean);
+        assert_eq!((opens.as_str(), notice.actions.len(), notice.title, notice.body), ("sioul:filed-invoice/0a", 1, say("download-in-invoice", &[("file", "bill.pdf".into())]), tr().text("download-in-invoice-body", None)));
         let note = Placed { path: PathBuf::from("/stand-in/Notes/notes/x.ods"), address: "sioul:note/notes/x.ods".into(), id: String::new() };
         let (notice, opens, _) = notice_of(&about, Place::Notes, &note, false, &Verdict::Clean);
         assert_eq!((notice.about.as_str(), opens.as_str(), notice.actions.len()), (about.as_str(), "sioul:note/notes/x.ods", 1));

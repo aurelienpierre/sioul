@@ -45,9 +45,9 @@ Item {
     property int declarationFrom: -1
     // On a phone, Back closes what the page opened, back to its list (the
     // review of phase 3, F15): a budget's ledger, the declaration view, an
-    // invoice's pane, a draft's editor (what was typed written first).
+    // invoice's pane or card, a draft's editor (what was typed written first).
     readonly property bool canGoBack: page.openId !== ""
-        || (page.tab === 4 && page.invoices !== null && ((page.invoices as InvoicesTab).draftId !== "" || (page.invoices as InvoicesTab).invoice !== null))
+        || (page.tab === 4 && page.invoices !== null && (page.invoices as InvoicesTab).somethingOpen)
         || (page.tab === 2 && page.movements !== null && (page.movements as MovementsTab).declaration !== null)
 
     function back() {

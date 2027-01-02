@@ -528,3 +528,12 @@ fn a_number_is_read_as_the_numbering_reads_it() {
     let two = |one: &str, other: &str| of_service(vec![service("ledger", "1", one, "120.00"), service("shop", "2", other, "120.00")])[0].maybe.len();
     assert_eq!((two("f-2026  004", "F-2026 004"), two("1 23", "12 3")), (1, 0));
 }
+
+#[test]
+fn a_draft_is_given_apart_from_the_issued() {
+    let dir = dir("drafts-apart");
+    let draft = crate::invoice::save_draft(&dir, &Invoice { format: 2, currency: "EUR".into(), ..Invoice::default() }).unwrap();
+    let every = every(&dir, &settings(), None);
+    assert_eq!((every.issued.len(), every.drafts.len(), every.lines.len()), (0, 1, 1));
+    assert_eq!((every.drafts[0].draft.as_str(), every.lines[0].address.clone(), every.lines[0].standing), (draft.draft.as_str(), crate::links::draft_uri(&draft.draft), Standing::Draft));
+}

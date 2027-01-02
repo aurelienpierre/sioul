@@ -532,8 +532,8 @@ msgstr "Les pièces jointes"
 
 #. paragraph
 #: docs/guide/mail.md:176
-msgid "Attachments are folded under the message, one line each with their kind, name and size, and its buttons **Open**, **Save** and **Keep in papers**."
-msgstr "Les pièces jointes sont repliées sous le courriel, une ligne chacune, avec leur type, leur nom et leur taille, et ses boutons **Ouvrir**, **Enregistrer** et **Garder dans les papiers**."
+msgid "Attachments are folded under the message, one line each with their kind, name and size, and its buttons **Open**, **Save** and **Keep in papers**; a PDF, a picture or an electronic invoice has **File as an invoice…** too."
+msgstr "Les pièces jointes sont repliées sous le courriel, une ligne chacune, avec leur type, leur nom et leur taille, et ses boutons **Ouvrir**, **Enregistrer** et **Garder dans les papiers** ; un PDF, une image ou une facture électronique a aussi **Classer comme facture…**."
 
 #. item
 #: docs/guide/mail.md:178

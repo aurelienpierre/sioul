@@ -270,7 +270,7 @@ Item {
     // Rust checks and places it (off the window's thread); `onDownloadFiled` or `onDownloadRefused` follows.
     function place(entry) {
         entry.placing = true
-        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, client: entry.answer.client, mime: entry.said.mime, site: entry.said.site }))
+        downloads.sioul.downloadDone(JSON.stringify({ hold: entry.hold, held: entry.held, name: entry.answer.name, place: entry.answer.place, folder: entry.answer.folder, client: entry.answer.client, mime: entry.said.mime, site: entry.said.site, url: entry.said.url || "", page: entry.said.page || "" }))
     }
 
     // A file as its request is now: come whole, placed once answered; failed or cut, nothing kept.
@@ -393,16 +393,19 @@ Item {
             if (entry !== null)
                 downloads.finish(entry)
             downloads.undoable = downloads.undoable.filter(e => e.hold !== hold)
-            if (place === "client" && entry !== null)
+            if ((place === "client" || place === "invoice") && entry !== null)
                 downloads.undoable = downloads.undoable.concat([entry])
             if (place === "papers" && id !== "")
                 downloads.correctPaper(id)
             else if (place === "letters" && id !== "" && downloads.shown && downloads.nothingOpen() && downloads.window !== null)
                 downloads.window.openLetter(id)
+            // An invoice's card, to check what was read.
+            else if (place === "invoice" && id !== "" && downloads.shown && downloads.nothingOpen() && downloads.window !== null)
+                downloads.window.openInvoice(id)
         }
 
         // The place refused it: still held, its question asked again, saying why.
-        // « Annuler » took it out of a client's file: asked again too, whose not said any more.
+        // « Annuler » took it out of a client's file, or of the invoices: asked again too, whose not said any more.
         function onDownloadRefused(hold, problem) {
             const undone = downloads.undoable.find(e => e.hold === hold) || null
             if (undone !== null) {

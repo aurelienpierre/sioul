@@ -316,6 +316,8 @@ pub struct Every {
     pub unread: Vec<Unread>,
     /// Sioul's own issued records with their life, those that do not read among them, by number.
     pub issued: Vec<Invoice>,
+    /// Sioul's own drafts.
+    pub drafts: Vec<Invoice>,
     /// As `invoice::twice_in`, `Lives::newer` and `invoice::missing_in` give them.
     pub twice: Vec<super::Twice>,
     pub newer: Vec<std::path::PathBuf>,
@@ -390,13 +392,13 @@ pub fn every(dir: &Path, settings: &InvoiceSettings, loaded: Option<&crate::link
         None => elsewhere::held_of(dir, &sources.lives, &sources.filed, &sources.mine),
     };
     let number = |number: &str| Invoice { number: number.to_string(), ..Invoice::default() };
-    let mut issued: Vec<Invoice> = sources.own.into_iter().filter(|i| !i.is_draft()).collect();
+    let (drafts, mut issued): (Vec<Invoice>, Vec<Invoice>) = sources.own.into_iter().partition(Invoice::is_draft);
     issued.sort_by(|a, b| super::natural(&a.number, &b.number));
     let missing = held.map(|held| {
         let known: Vec<Invoice> = issued.iter().map(|i| &i.number).chain(sources.external.iter().map(|r| &r.number)).chain(held.iter().map(|h| &h.number)).filter(|n| !n.is_empty()).map(|n| number(n)).collect();
         series::missing(&series::Journal::load(dir), &known)
     });
-    Every { lines, unread, issued, twice, newer, missing }
+    Every { lines, unread, issued, drafts, twice, newer, missing }
 }
 
 // One record as a line of its own, and what tells whether two are one.

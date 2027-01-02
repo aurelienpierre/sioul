@@ -7,7 +7,7 @@
 // Rust made it), its size when the site says it and the host it comes from,
 // one calm line saying it waits in Sioul's own folder until a place is
 // chosen and that Cancel deletes it, and a line of caution for a program.
-// Where: the six places, one chosen (the one chosen last for this site
+// Where: the seven places, one chosen (the one chosen last for this site
 // first), each with a line saying where it goes or why it cannot take this
 // file; they follow the name typed. A client's file asks whose, never
 // guessed, in the picker of the clients (ClientPicker.qml: those of today's
@@ -40,7 +40,7 @@ SafeDialog {
     property bool canRefuseSite: false
     // Each place's button by its id, as the rows made them (for the arrows).
     property var radios: ({})
-    // The place chosen here: "downloads", "folder", "notes", "papers", "letters", "client".
+    // The place chosen here: "downloads", "folder", "notes", "papers", "letters", "client", "invoice".
     property string place: "downloads"
     // For a client's file: whose ("" nobody chosen yet), and its folder's id ("" in none).
     property string client: ""

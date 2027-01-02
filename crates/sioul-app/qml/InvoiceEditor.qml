@@ -64,6 +64,21 @@ Item {
     property string problem: ""
     // Invoices are numbered on another computer: offered here, on purpose.
     property bool elsewhere: false
+    // The next number is held by an invoice issued elsewhere ({address, number, file, draft}): two
+    // answers beside the reason; null none. Issuing stays yours to press again.
+    property var numberHeld: null
+    readonly property ActsOff heldActs: ActsOff {
+        sioul: editor.sioul
+    }
+    function answerHeld(asked) {
+        editor.heldActs.act("filed-invoice", asked, () => "{}", answer => {
+            editor.problem = answer.problem || ""
+            if (editor.problem === "") {
+                editor.numberHeld = null
+                editor.sioul.status = editor.sioul.text("invoice-held-again")
+            }
+        })
+    }
     // Who the client may be, as typed: [{ref, name, detail}].
     property var found: []
     readonly property bool compact: editor.window.compact === true
@@ -91,6 +106,7 @@ Item {
         editor.gone = false
         editor.leaving = false
         editor.elsewhere = false
+        editor.numberHeld = null
         editor.problem = ""
         editor.tracing = false
         editor.previewOpen = false
@@ -429,6 +445,7 @@ Item {
         // As it was read: a draft that moved since is read again first, and that is said (R6).
         const made = JSON.parse(editor.sioul.issueInvoiceDraft(editor.draftId, editor.revision) || "{}")
         editor.elsewhere = made.elsewhere === true
+        editor.numberHeld = made.number_held || null
         if (made.moved === true) {
             if (editor.take(editor.sioul.invoiceDraft(editor.draftId)))
                 editor.rebuild()
@@ -1279,6 +1296,23 @@ Item {
                 onClicked: {
                     editor.problem = editor.sioul.takeInvoices()
                     editor.elsewhere = false
+                }
+            }
+            Flow {
+                objectName: "invoiceNumberHeld"
+                visible: editor.numberHeld !== null
+                Layout.fillWidth: true
+                spacing: 6
+
+                Button {
+                    objectName: "invoiceHeldSame"
+                    text: editor.sioul.text("invoice-held-same")
+                    onClicked: editor.answerHeld({ verb: "same", one: editor.numberHeld.draft, other: editor.numberHeld.address })
+                }
+                Button {
+                    objectName: "invoiceHeldNotMine"
+                    text: editor.sioul.text("invoice-held-not-mine")
+                    onClicked: editor.answerHeld({ verb: "number", address: editor.numberHeld.address, mine: false })
                 }
             }
 

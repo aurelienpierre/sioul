@@ -12,11 +12,19 @@
 // what it holds, its payments, what changed outside Sioul, and its acts
 // (Print again, Paid…, Credit note…, Write the mail, a deposit's final
 // invoice), its menu the same on a long press, a right click or "⋯".
+//
+// The list is every invoice once, whatever store it is in (docs/projects.md,
+// "One list"): Sioul's own, a service's, and those filed from a file, received
+// or issued elsewhere, which open their card (FiledInvoicePane.qml). « The
+// same invoice? » is asked over it, one at a time. It is read off the window's
+// thread, at each change; what is shown stays until the new reading comes. A
+// file is filed by ⋮ ▸ « File an invoice… », or dropped on the list.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import com.aurelienpierre.sioul
 
@@ -28,13 +36,18 @@ Item {
     required property var window
     // What the head asks: {client, year, status} ("" for any), the words searched, the order.
     // The states, clients and years ticked (several show what matches at least one; none: every one).
-    property var asked: ({ client: [], year: [], status: [], text: "", sort: "", reverse: false })
-    // The list's answer: {rows, clients, years, statuses, said, declares}.
-    property var shown: ({ rows: [], clients: [], years: [], statuses: [], said: [], declares: false })
+    property var asked: ({ client: [], year: [], status: [], direction: [], text: "", sort: "", reverse: false })
+    // The list's answer: {rows, clients, years, statuses, directions, questions, said, declares}.
+    readonly property var nothing: ({ rows: [], clients: [], years: [], statuses: [], directions: [], questions: [], said: [], declares: false })
+    property var shown: tab.nothing
     // An issued invoice in its pane (`invoiceShown`); null for none.
     property var invoice: null
     // An external invoice (an extension's, issued at a service) in its card (`externalInvoiceShown`); null for none.
     property var external: null
+    // A filed invoice in its card, by its address; "" for none.
+    property string filed: ""
+    // An invoice, a card or a draft over the list.
+    readonly property bool somethingOpen: tab.draftId !== "" || tab.invoice !== null || tab.external !== null || tab.filed !== ""
     // A draft in the editor, by its id; "" for none.
     property string draftId: ""
     property string problem: ""
@@ -50,6 +63,8 @@ Item {
             tab.openInvoice(tab.invoice.number)
         if (tab.external !== null)
             tab.openExternal(tab.external.address)
+        if (tab.filed !== "")
+            tab.filedAsk.again()
     }
 
     // The order chosen, kept on this device (`viewdisplay`, "invoices"), and the list in it.
@@ -62,8 +77,70 @@ Item {
     }
 
     function read() {
-        const answer = JSON.parse(tab.sioul.invoices(JSON.stringify(tab.asked)) || "{}")
-        tab.shown = Object.assign({ rows: [], clients: [], years: [], statuses: [], said: [], declares: false }, answer)
+        tab.listAsk.again()
+    }
+    readonly property Asked listAsk: Asked {
+        sioul: tab.sioul
+        kind: "invoices-list"
+        args: JSON.stringify(tab.asked)
+        direct: () => tab.sioul.invoices(JSON.stringify(tab.asked))
+        onArrived: text => tab.shown = Object.assign({}, tab.nothing, JSON.parse(text))
+    }
+    // The card of the filed invoice open.
+    property var filedView: null
+    readonly property Asked filedAsk: Asked {
+        sioul: tab.sioul
+        kind: "filed-invoice"
+        args: JSON.stringify({ address: tab.filed })
+        onArrived: text => {
+            const answer = JSON.parse(text)
+            if (tab.filed === "" || answer.address !== tab.filed)
+                return
+            if (!answer.error) {
+                tab.filedView = answer
+                return
+            }
+            tab.problem = answer.error
+            tab.filed = ""
+        }
+    }
+    // How else the invoice in its pane came, and the questions about it: of any store but the filed, whose card says its own.
+    property string beside: ""
+    property var besideSaid: null
+    readonly property Asked besideAsk: Asked {
+        sioul: tab.sioul
+        kind: "invoice-line"
+        args: JSON.stringify({ address: tab.beside })
+        onArrived: text => tab.besideSaid = JSON.parse(text)
+    }
+    function askBeside(address) {
+        if (tab.beside !== address)
+            tab.besideSaid = null
+        tab.beside = address
+        if (address !== "")
+            tab.besideAsk.again()
+    }
+    // « The same invoice? » answered: what is shown is read again.
+    function sameAnswered(verb, one, other) {
+        tab.actsOff.act("filed-invoice", { verb: verb, one: one, other: other }, () => "{}", answer => {
+            tab.problem = answer.problem || ""
+            tab.reload()
+        })
+    }
+
+    // Files filed as invoices, by their addresses: one alone opens its card.
+    property bool filing: false
+    function fileInvoices(files) {
+        if (tab.filing || files.length === 0)
+            return
+        tab.filing = true
+        tab.actsOff.act("invoice-file", { files: files }, () => "{}", answer => {
+            tab.filing = false
+            tab.read()
+            if (answer.address && tab.draftId === "")
+                tab.openFiled(answer.address)
+            tab.problem = answer.problem || ""
+        })
     }
 
     // A filter changed: {its field: its value}.
@@ -78,17 +155,40 @@ Item {
     }
     // `kept`: the one to show is the one shown, read again.
     function leaveOpen(kept: bool): void {
-        if (!kept && (tab.external !== null || tab.invoice !== null || tab.draftId !== ""))
+        if (!kept && tab.somethingOpen)
             tab.typing.end()
     }
 
     function openRow(row) {
         if (row.external)
             tab.openExternal(row.external)
+        else if (row.filed)
+            tab.openFiled(row.filed)
         else if (row.draft !== "")
             tab.openDraft(row.draft)
         else
             tab.openInvoice(row.number)
+    }
+
+    // A filed invoice in its card, by its address: what was typed in another one's is saved first.
+    function openFiled(address) {
+        tab.leaveOpen(tab.filed === address)
+        if (tab.filed !== address) {
+            tab.saveFiled()
+            tab.filedView = null
+        }
+        tab.draftId = ""
+        tab.invoice = null
+        tab.external = null
+        tab.askBeside("")
+        tab.problem = ""
+        tab.filed = address
+        tab.filedAsk.again()
+    }
+    function saveFiled() {
+        if (tab.filed !== "" && filedPane.unsaved)
+            filedPane.save(false)
+        filedPane.forget()
     }
 
     // An external invoice in its card, by its address.
@@ -102,8 +202,11 @@ Item {
         }
         tab.draftId = ""
         tab.invoice = null
+        tab.saveFiled()
+        tab.filed = ""
         tab.problem = ""
         tab.external = answer
+        tab.askBeside(address)
     }
 
     // A draft in the editor: read by it at once when it is made already,
@@ -112,6 +215,9 @@ Item {
         tab.leaveOpen(tab.draftId === id)
         tab.invoice = null
         tab.external = null
+        tab.saveFiled()
+        tab.filed = ""
+        tab.askBeside("")
         tab.problem = ""
         const made = tab.editor !== null
         tab.draftId = id
@@ -126,6 +232,10 @@ Item {
             tab.openExternal(number)
             return
         }
+        if (String(number).indexOf("sioul:filed-invoice/") === 0) {
+            tab.openFiled(number)
+            return
+        }
         tab.leaveOpen(tab.invoice !== null && tab.invoice.number === number)
         const answer = JSON.parse(tab.sioul.invoiceShown(number) || "{}")
         if (answer.error) {
@@ -135,19 +245,33 @@ Item {
         }
         tab.draftId = ""
         tab.external = null
+        tab.saveFiled()
+        tab.filed = ""
         tab.invoice = answer
+        tab.askBeside(answer.address || "")
     }
 
     // Back to the list: what was typed in the draft written first, a draft
     // made and never written in taken out (the editor's `leave`).
     function back() {
         tab.leaveOpen(false)
+        // What was typed in a filed invoice's card is saved first; refused, the card stays once (its `leave`).
+        if (tab.filed !== "" && filedPane.unsaved && !filedPane.refused) {
+            filedPane.leave()
+            return
+        }
         // A save that failed keeps the editor open once (its `leave`, R5).
         if (tab.draftId !== "" && tab.editor !== null && !(tab.editor as InvoiceEditor).leave())
             return
+        tab.closeAll()
+    }
+    function closeAll() {
+        filedPane.forget()
         tab.draftId = ""
         tab.invoice = null
         tab.external = null
+        tab.filed = ""
+        tab.askBeside("")
         tab.read()
     }
 
@@ -156,12 +280,14 @@ Item {
     function flush() {
         if (tab.draftId !== "" && tab.editor !== null)
             return (tab.editor as InvoiceEditor).flush()
+        if (tab.filed !== "" && filedPane.unsaved)
+            filedPane.save(false)
         return true
     }
     // Changes of the draft open not written yet (InvoiceEditor's `unsaved`), or a new draft asked
     // and not yet made: Money is kept made meanwhile (PageKeeper.qml).
     function unsaved() {
-        return tab.newAsked !== "" || (tab.draftId !== "" && tab.editor !== null && (tab.editor as InvoiceEditor).unsaved())
+        return tab.newAsked !== "" || tab.filing || (tab.filed !== "" && filedPane.unsaved) || (tab.draftId !== "" && tab.editor !== null && (tab.editor as InvoiceEditor).unsaved())
     }
 
     // New: a blank draft, its client chosen in the editor, made by the forms' thread
@@ -340,7 +466,7 @@ Item {
     // The list, its filters, New and the declaration.
     ColumnLayout {
         objectName: "invoicesList"
-        visible: tab.draftId === "" && tab.invoice === null && tab.external === null
+        visible: !tab.somethingOpen
         anchors.fill: parent
         spacing: 6
 
@@ -356,11 +482,11 @@ Item {
             theme: tab.theme
             manual: "time#invoices"
             manualAbout: tab.sioul.text("money-tab-invoices")
-            filtersSet: ["client", "year", "status"].filter(k => (tab.asked[k] || []).length > 0).length
+            filtersSet: ["client", "year", "status", "direction"].filter(k => (tab.asked[k] || []).length > 0).length
             onSearched: words => typing.restart()
             onNewAsked: tab.window.showNewMenu(head.toolsLine)
-            onShowAll: tab.ask({ client: [], year: [], status: [] })
-            moreActions: tab.shown.declares ? [declarationAct] : []
+            onShowAll: tab.ask({ client: [], year: [], status: [], direction: [] })
+            moreActions: tab.shown.declares ? [declarationAct, fileAct] : [fileAct]
             sort: SortDrop {
                 objectName: "invoicesSort"
                 sioul: tab.sioul
@@ -386,13 +512,27 @@ Item {
                 usual: []
                 onPicked: ids => tab.ask({ status: ids })
             }
+            // Issued and received, told apart once both are there.
+            FilterDrop {
+                objectName: "invoicesDirectionFilter"
+                visible: tab.shown.directions.length > 1 || (tab.asked.direction || []).length > 0
+                sioul: tab.sioul
+                theme: tab.theme
+                kind: "type"
+                name: tab.sioul.text("invoice-file-direction")
+                multi: true
+                options: tab.shown.directions.map(d => ({ id: d.id, text: d.label }))
+                chosen: tab.asked.direction || []
+                usual: []
+                onPicked: ids => tab.ask({ direction: ids })
+            }
             FilterDrop {
                 objectName: "invoicesClientFilter"
                 visible: tab.shown.clients.length > 1
                 sioul: tab.sioul
                 theme: tab.theme
                 kind: "client"
-                name: tab.sioul.text("view-filter-client")
+                name: tab.sioul.text(tab.shown.directions.some(d => d.id !== "issued") ? "invoice-file-party" : "view-filter-client")
                 // Checkboxes: several ticked show the invoices of any of them (22 December 2026).
                 multi: true
                 options: tab.shown.clients.map(c => ({ id: c, text: c }))
@@ -421,6 +561,14 @@ Item {
             objectName: "invoicesDeclaration"
             text: tab.sioul.text("receipts-for-declaration")
             onTriggered: tab.declarationAsked("")
+        }
+        Action {
+            id: fileAct
+
+            objectName: "invoicesFile"
+            text: tab.sioul.text("invoice-file-ask")
+            enabled: !tab.filing
+            onTriggered: fileChooser.open()
         }
         Timer {
             id: typing
@@ -451,10 +599,19 @@ Item {
                 color: tab.theme.muted
             }
         }
-        Label {
-            visible: tab.shown.rows.length === 0
+        InvoiceSameAsk {
+            objectName: "invoicesSame"
             Layout.fillWidth: true
-            text: tab.sioul.text("invoices-none")
+            sioul: tab.sioul
+            theme: tab.theme
+            question: tab.shown.questions.length > 0 ? tab.shown.questions[0] : null
+            onAnswered: (verb, one, other) => tab.sameAnswered(verb, one, other)
+        }
+        Label {
+            objectName: "invoicesNone"
+            visible: tab.listAsk.known && tab.shown.rows.length === 0
+            Layout.fillWidth: true
+            text: tab.sioul.text("invoices-none") + "\n" + tab.sioul.text("invoice-file-none")
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: tab.theme.muted
@@ -489,15 +646,20 @@ Item {
                 width: list.width - 12
                 padding: 4
                 leftPadding: 0
-                Accessible.name: [line.modelData.title, line.modelData.client, line.modelData.total, line.modelData.status_words].join(", ")
+                readonly property bool menus: !line.modelData.external && !line.modelData.filed
+                // Under its name: its number, its day, where it stands; then how else it came and what it lacks.
+                readonly property string second: [line.modelData.number !== "" ? line.modelData.number : line.modelData.filed && line.modelData.client === "" ? "" : line.modelData.title, line.modelData.date, line.modelData.status_words, line.modelData.left, line.modelData.sent].concat(line.modelData.remarks || [], [line.modelData.outside ? tab.sioul.text("invoices-changed-outside") : "", line.modelData.source || "", line.modelData.gone ? tab.sioul.text("invoices-external-gone-short") : ""], line.modelData.also || []).filter(t => t !== "").join("  ·  ")
+                readonly property string third: [line.modelData.to_complete || ""].concat(line.modelData.differs || [], line.modelData.says || [], [line.modelData.asks ? tab.sioul.text("invoice-file-asks") : ""]).filter(t => t !== "").join("  ·  ")
+
+                Accessible.name: [line.modelData.title, line.modelData.client, line.modelData.total, line.modelData.status_words, line.third].filter(t => (t || "") !== "").join(", ")
                 onClicked: tab.openRow(line.modelData)
                 // The Menu key: its menu, by the row.
                 Keys.onPressed: event => {
-                    if (!line.modelData.external && tab.theme.menuKey(event, line))
+                    if (line.menus && tab.theme.menuKey(event, line))
                         tab.menuOf(line.modelData)
                 }
                 onPressAndHold: {
-                    if (!line.modelData.external)
+                    if (line.menus)
                         tab.menuOf(line.modelData, line, line.pressX, line.pressY)
                 }
 
@@ -505,7 +667,7 @@ Item {
                     acceptedButtons: Qt.RightButton
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onTapped: {
-                        if (!line.modelData.external)
+                        if (line.menus)
                             tab.menuOf(line.modelData)
                     }
                 }
@@ -532,9 +694,9 @@ Item {
                             font.features: { "tnum": 1 }
                             color: tab.theme.text
                         }
-                        // Its menu, on a phone too (a long press opens it as well); an external invoice has none.
+                        // Its menu, on a phone too (a long press opens it as well); an external or a filed invoice has none.
                         ToolButton {
-                            visible: !line.modelData.external
+                            visible: line.menus
                             icon.name: "overflow-menu"
                             icon.color: tab.theme.text
                             Accessible.name: tab.sioul.text("invoices-menu")
@@ -543,11 +705,21 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: [line.modelData.number !== "" ? line.modelData.number : line.modelData.title, line.modelData.date, line.modelData.status_words, line.modelData.left, line.modelData.sent, line.modelData.outside ? tab.sioul.text("invoices-changed-outside") : "", line.modelData.source || "", line.modelData.gone ? tab.sioul.text("invoices-external-gone-short") : ""].filter(t => t !== "").join("  ·  ")
+                        text: line.second
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.pixelSize: 12
                         color: line.modelData.status === "draft" ? tab.theme.accent : tab.theme.muted
+                    }
+                    Label {
+                        objectName: "invoiceRowMore"
+                        visible: line.third !== ""
+                        Layout.fillWidth: true
+                        text: line.third
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                        color: tab.theme.warm
                     }
                 }
             }
@@ -564,6 +736,65 @@ Item {
         view: tab.external
         onBack: tab.back()
         onActed: tab.openExternal(tab.external.address)
+        about: tab.external !== null ? tab.besideSaid : null
+        onSameAnswered: (verb, one, other) => tab.sameAnswered(verb, one, other)
+    }
+
+    // A filed invoice: what was read, to check, its original, its payment, its ties.
+    FiledInvoicePane {
+        id: filedPane
+
+        objectName: "filedInvoicePane"
+        visible: tab.filed !== ""
+        anchors.fill: parent
+        sioul: tab.sioul
+        theme: tab.theme
+        view: tab.filedView
+        onBack: tab.closeAll()
+        onActed: tab.filedAsk.againSaid()
+        onRemoved: tab.closeAll()
+    }
+
+    // A file of this device dropped on the list: filed as an invoice.
+    DropArea {
+        id: drop
+
+        anchors.fill: parent
+        enabled: !tab.somethingOpen
+        keys: ["text/uri-list"]
+        onDropped: event => {
+            if (!event.hasUrls)
+                return
+            event.accept(Qt.CopyAction)
+            tab.fileInvoices(Array.from(event.urls, u => u.toString()))
+        }
+
+        Rectangle {
+            visible: drop.containsDrag
+            anchors.fill: parent
+            color: tab.theme.surface
+            opacity: 0.94
+            border.color: tab.theme.accent
+            border.width: 2
+            radius: 8
+
+            Label {
+                anchors.centerIn: parent
+                width: parent.width - 24
+                horizontalAlignment: Text.AlignHCenter
+                text: tab.sioul.text("invoice-file-drop")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: tab.theme.text
+            }
+        }
+    }
+    FileDialog {
+        id: fileChooser
+
+        title: tab.sioul.text("invoice-file-choose")
+        fileMode: FileDialog.OpenFiles
+        onAccepted: tab.fileInvoices(Array.from(fileChooser.selectedFiles, f => f.toString()))
     }
 
     // An issued invoice: what it holds, where it stands, its acts.
@@ -640,6 +871,14 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: tab.theme.warm
+            }
+            InvoiceAlso {
+                objectName: "invoiceAlso"
+                Layout.fillWidth: true
+                sioul: tab.sioul
+                theme: tab.theme
+                about: tab.invoice !== null ? tab.besideSaid : null
+                onAnswered: (verb, one, other) => tab.sameAnswered(verb, one, other)
             }
             // Changed outside Sioul since it was issued: said calmly, once.
             Repeater {

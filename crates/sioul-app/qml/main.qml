@@ -953,6 +953,11 @@ SioulWindow {
             cardHost.startNew("paper", { file: file, title: title || "", kind: kind || "other", tie: source || "" })
         }
 
+        // An attachment filed as an invoice: its card, to check what was read.
+        function onInvoiceFiled(address) {
+            window.openInvoice(address)
+        }
+
         // A task done: "How was it?" beside the line that says so, gone with it; what it used
         // of your supplies, "Change…" beside it; a task to resupply asks how many came in.
         // The minutes « Fait » says (tasks-availability §4.5), told just before the task is done.
@@ -1524,6 +1529,8 @@ SioulWindow {
         } else if (item.kind === "letter")
             window.openLetter(item.key || decodeURIComponent((item.uri || "").slice("sioul:letter/".length)))
         // An invoice without a card here (paid, a credit note): its pane in Money ▸ Invoices.
+        else if (item.kind === "invoice" && /^sioul:(external|filed)-invoice\//.test(item.uri || ""))
+            window.openInvoice(item.uri)
         else if (item.kind === "invoice")
             window.openInvoice(item.key || decodeURIComponent((item.uri || "").slice("sioul:invoice/".length)))
         // A project's address, or as it was written before the one name ("sioul:case/").

@@ -24,10 +24,14 @@ ScrollView {
     property var view: null
     property string problem: ""
     readonly property bool compact: card.width < 480
+    // What is said beside it, whatever it came by (InvoiceAlso.qml), or null.
+    property var about: null
 
     signal back
     // An act was done: the card read again.
     signal acted
+    // The answer to « the same invoice? », by their addresses.
+    signal sameAnswered(string verb, string one, string other)
 
     contentWidth: availableWidth
 
@@ -183,6 +187,14 @@ ScrollView {
                 wrapMode: Text.Wrap
                 color: card.theme.warm
             }
+        }
+        InvoiceAlso {
+            objectName: "externalAlso"
+            Layout.fillWidth: true
+            sioul: card.sioul
+            theme: card.theme
+            about: card.about
+            onAnswered: (verb, one, other) => card.sameAnswered(verb, one, other)
         }
         Button {
             objectName: "externalOpenFile"

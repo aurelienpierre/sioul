@@ -1675,47 +1675,61 @@ CardFrame {
                 Repeater {
                     model: reader.attachmentsShown && reader.reading ? reader.reading.attachments : []
 
-                    delegate: RowLayout {
+                    delegate: ColumnLayout {
                         id: attached
 
                         required property var modelData
 
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 2
 
-                        Icon {
-                            iconName: reader.attachmentIcon(attached.modelData.kind)
-                            size: 22
-                        }
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: attached.modelData.name
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
-                            color: reader.theme.text
+                            spacing: 8
+
+                            Icon {
+                                iconName: reader.attachmentIcon(attached.modelData.kind)
+                                size: 22
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: attached.modelData.name
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                color: reader.theme.text
+                            }
+                            Label {
+                                text: attached.modelData.size
+                                textFormat: Text.PlainText
+                                color: reader.theme.muted
+                                font.pixelSize: 13
+                            }
+                            Button {
+                                visible: reader.reading !== null && reader.reading.can_open
+                                text: reader.sioul.text("ui-open")
+                                onClicked: reader.sioul.openAttachment(reader.key, attached.modelData.index)
+                            }
+                            Button {
+                                visible: reader.reading !== null && reader.reading.can_open
+                                // On a phone, Android asks where.
+                                text: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("ui-save-as") : reader.sioul.text("ui-save")
+                                onClicked: reader.sioul.saveAttachment(reader.key, attached.modelData.index)
+                            }
+                            Button {
+                                visible: reader.reading !== null && reader.reading.can_open
+                                text: reader.sioul.text("papers-keep")
+                                Accessible.description: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("papers-keep-help-phone") : reader.sioul.text("papers-keep-help")
+                                onClicked: reader.sioul.keepAttachmentAsPaper(reader.key, attached.modelData.index)
+                            }
                         }
-                        Label {
-                            text: attached.modelData.size
-                            textFormat: Text.PlainText
-                            color: reader.theme.muted
-                            font.pixelSize: 13
-                        }
+                        // What may be an invoice: filed with its file, its card opened to check what was read.
                         Button {
-                            visible: reader.reading !== null && reader.reading.can_open
-                            text: reader.sioul.text("ui-open")
-                            onClicked: reader.sioul.openAttachment(reader.key, attached.modelData.index)
-                        }
-                        Button {
-                            visible: reader.reading !== null && reader.reading.can_open
-                            // On a phone, Android asks where.
-                            text: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("ui-save-as") : reader.sioul.text("ui-save")
-                            onClicked: reader.sioul.saveAttachment(reader.key, attached.modelData.index)
-                        }
-                        Button {
-                            visible: reader.reading !== null && reader.reading.can_open
-                            text: reader.sioul.text("papers-keep")
-                            Accessible.description: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("papers-keep-help-phone") : reader.sioul.text("papers-keep-help")
-                            onClicked: reader.sioul.keepAttachmentAsPaper(reader.key, attached.modelData.index)
+                            objectName: "attachmentAsInvoice"
+                            visible: reader.reading !== null && reader.reading.can_open && /\.(pdf|xml|jpe?g|png|webp|tiff?|heic)$/i.test(attached.modelData.name)
+                            Layout.alignment: Qt.AlignRight
+                            flat: true
+                            text: reader.sioul.text("invoice-file-attachment")
+                            onClicked: reader.sioul.actOff("attachment-invoice " + Date.now(), "filed-invoice", JSON.stringify({ verb: "attachment", key: reader.key, index: attached.modelData.index }))
                         }
                     }
                 }

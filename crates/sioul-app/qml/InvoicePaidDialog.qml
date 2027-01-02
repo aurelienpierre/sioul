@@ -9,7 +9,8 @@
 // review of phase 3, F8). Said in the status line with Undo. On an invoice in
 // another currency than the books', what the payment came to in theirs is asked
 // too, or left for later: `askReached` opens it on that alone, for a payment
-// already said. Sioul converts nothing at a rate of its own.
+// already said. Sioul converts nothing at a rate of its own. On an invoice filed
+// from a file (`askWhole`), paid is paid whole: its day and its means alone.
 
 pragma ComponentBehavior: Bound
 
@@ -29,11 +30,15 @@ SafeDialog {
     property string problem: ""
     // The payment whose amount in the books' currency is asked alone ({id, words, reached_text}); null for a new payment.
     property var payment: null
-    readonly property string booksCurrency: dialog.invoice ? dialog.invoice.books_currency || "" : ""
+    // A filed invoice, paid whole: the day and the means asked alone.
+    property bool whole: false
+    readonly property string booksCurrency: dialog.invoice && !dialog.whole ? dialog.invoice.books_currency || "" : ""
     readonly property var means: ["transfer", "card", "cash", "cheque", "direct-debit", "other"]
 
     // A payment written: the list reads again.
     signal paid
+    // A filed invoice said paid whole, that day, by that means.
+    signal wholePaid(string day, string means)
 
     // Today, as 2026-10-05.
     function today() {
@@ -52,7 +57,19 @@ SafeDialog {
         dialog.reachedReading = JSON.parse(dialog.sioul.readAmount(reached.text, dialog.booksCurrency) || "{}")
     }
 
+    function askWhole(invoice) {
+        dialog.whole = true
+        dialog.invoice = invoice
+        dialog.payment = null
+        dialog.problem = ""
+        day.date = dialog.today()
+        meansChoice.currentIndex = 0
+        dialog.open()
+        meansChoice.forceActiveFocus()
+    }
+
     function ask(invoice) {
+        dialog.whole = false
         dialog.invoice = invoice
         dialog.payment = null
         dialog.problem = ""
@@ -67,6 +84,7 @@ SafeDialog {
 
     // What a payment already said came to in the books' currency, alone.
     function askReached(invoice, payment) {
+        dialog.whole = false
         dialog.invoice = invoice
         dialog.payment = payment
         dialog.problem = ""
@@ -99,6 +117,15 @@ SafeDialog {
     }
 
     function save() {
+        if (dialog.whole) {
+            if (!day.isDay(day.date)) {
+                dialog.problem = dialog.sioul.text("invoice-file-no-day")
+                return
+            }
+            dialog.close()
+            dialog.wholePaid(day.date, dialog.means[meansChoice.currentIndex])
+            return
+        }
         dialog.read()
         if (dialog.payment !== null) {
             dialog.saveReached()
@@ -131,7 +158,7 @@ SafeDialog {
     anchors.centerIn: parent
     width: Math.min(420, (parent ? dialog.roomWidth : 420) - 2 * dialog.theme.gap)
     modal: true
-    title: dialog.payment !== null ? dialog.theme.plain(dialog.sioul.textWith("invoices-reached", "currency", dialog.booksCurrency)) : dialog.invoice ? dialog.theme.plain(dialog.sioul.textWith(dialog.invoice.kind === "credit-note" ? "invoices-paid-back-title" : "invoices-paid-title", "title", dialog.invoice.title)) : ""
+    title: dialog.payment !== null ? dialog.theme.plain(dialog.sioul.textWith("invoices-reached", "currency", dialog.booksCurrency)) : dialog.whole && dialog.invoice ? dialog.theme.plain(dialog.sioul.textWith("invoice-file-paid-title", "title", dialog.invoice.title)) : dialog.invoice ? dialog.theme.plain(dialog.sioul.textWith(dialog.invoice.kind === "credit-note" ? "invoices-paid-back-title" : "invoices-paid-title", "title", dialog.invoice.title)) : ""
 
     header: DialogHead {
         sioul: dialog.sioul
@@ -186,7 +213,7 @@ SafeDialog {
                 model: dialog.means.map(m => dialog.sioul.text("books-means-" + m))
             }
             Label {
-                visible: dialog.payment === null
+                visible: dialog.payment === null && !dialog.whole
                 text: dialog.sioul.text("invoices-pay-amount")
                 color: dialog.theme.text
             }
@@ -194,7 +221,7 @@ SafeDialog {
                 id: amount
 
                 objectName: "invoicePaidAmount"
-                visible: dialog.payment === null
+                visible: dialog.payment === null && !dialog.whole
                 Layout.fillWidth: true
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 onTextEdited: dialog.read()
@@ -202,7 +229,7 @@ SafeDialog {
             }
             Label {
                 objectName: "invoicePaidReading"
-                visible: dialog.payment === null && dialog.reading.words !== ""
+                visible: dialog.payment === null && !dialog.whole && dialog.reading.words !== ""
                 Layout.fillWidth: true
                 text: dialog.reading.words
                 textFormat: Text.PlainText
@@ -211,7 +238,7 @@ SafeDialog {
                 color: dialog.reading.ok ? dialog.theme.muted : dialog.theme.warm
             }
             Label {
-                visible: dialog.payment === null
+                visible: dialog.payment === null && !dialog.whole
                 Layout.fillWidth: true
                 text: dialog.sioul.text("invoices-pay-partly")
                 textFormat: Text.PlainText

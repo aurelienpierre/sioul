@@ -7,7 +7,7 @@
 // request is accepted at once into the
 // folder Rust holds for it, and nothing is placed before Save; the card
 // shows the name in a field, where it comes from, where it waits, a
-// program's caution, the six places with the one chosen last first, each
+// program's caution, the seven places with the one chosen last first, each
 // control named; the places follow the name typed; Save places the file
 // once it came whole, under the name Rust answered; a place that refuses it
 // asks again; "A folder I choose…" asks the system's "Save as" window, whose
@@ -55,6 +55,11 @@ Item {
 
         property var letters: []
         property var cards: []
+        property var invoices: []
+
+        function openInvoice(address) {
+            fakeWindow.invoices = fakeWindow.invoices.concat([address])
+        }
 
         function openLetter(id) {
             fakeWindow.letters = fakeWindow.letters.concat([id])
@@ -383,6 +388,32 @@ Item {
             compare(mock.called("drop").map(d => d.hold), [later])
         }
 
+        // « An invoice »: a PDF or a picture, never a program nor a text; the file's address goes with
+        // it, for where it came from; once filed its card opens; « Annuler » asks about the same file again.
+        function test_a_file_is_filed_as_an_invoice() {
+            offered("setup.exe")
+            verify(!named("downloadPlace:invoice").enabled, "never a program")
+            mouseClick(named("downloadCancel"))
+            tryVerify(() => downloads.card.opened === false)
+            const file = offered("statement.pdf")
+            file.state = 2
+            verify(named("downloadPlace:invoice").enabled)
+            mouseClick(named("downloadPlace:invoice"))
+            mouseClick(named("downloadSave"))
+            const hold = "/stand-in/cache/downloads/" + mock.holds
+            const done = mock.called("done")
+            compare([done.length, done[0].place, done[0].url, done[0].hold], [1, "invoice", "https://files.example.org/statement.pdf", hold])
+            fakeWindow.invoices = []
+            tryVerify(() => !downloads.card.opened)
+            tryVerify(() => downloads.nothingOpen())
+            mock.downloadFiled(hold, "invoice", "sioul:filed-invoice/aa")
+            compare(fakeWindow.invoices, ["sioul:filed-invoice/aa"])
+            compare([downloads.entries.length, downloads.undoable.length], [0, 1])
+            mock.downloadRefused(hold, "")
+            tryVerify(() => downloads.card.opened)
+            compare([downloads.entries.length, downloads.undoable.length], [1, 0])
+        }
+
         // Saved, then Sioul quits at once: the file on its way to its place is left to end.
         function test_a_file_on_its_way_is_not_dropped_at_quit() {
             const file = offered("three.pdf")
@@ -430,6 +461,7 @@ Item {
             root.Window.window.height = 420
             offered("statement.pdf")
             named("downloadPlace:downloads").forceActiveFocus()
+            keyClick(Qt.Key_Up)
             keyClick(Qt.Key_Up)
             tryVerify(() => named("downloadClient") !== undefined && inView(named("downloadClient")), 2000, "whose")
             keyClick(Qt.Key_Return)

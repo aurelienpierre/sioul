@@ -1319,10 +1319,11 @@ pub mod qobject {
         /// "written-kit" {verb, …} (`writtenkit::call`), "letter-envelopes" {verb, …} (`writing::envelopes`), "hand-over" {verb, …} (`handover::call`),
         /// "health-professional" {prescription} (`health_for_professional`'s JSON), "task-read"
         /// {uid} (`task`'s), "felt" {uid, felt} ({problem}: `set_felt`), "invoice-again" {number}
-        /// (`invoice_again`'s JSON), "smime-forget" {fingerprint} ({problem}). A file chosen in a dialog is read on a
+        /// (`invoice_again`'s JSON), "filed-invoice" {verb, address, …} (`invoices::filed::act`),
+        /// "smime-forget" {fingerprint} ({problem}). A file chosen in a dialog is read on a
         /// thread of its own (`chosen_act_made`; a phone's document copied first, `chosen::take`):
         /// "pgp-import" {url, passphrase} ({problem}), "smime-import" {url, password, answer: ""|"own"|"authority"} ({problem, ask, authorities, own}), "letters-add" {files} ({said}),
-        /// "letters-link" {files} (`letters_link`'s JSON),
+        /// "letters-link" {files} (`letters_link`'s JSON), "invoice-file" {files} ({address, problem}),
         /// "letter-look" {id, source, url, pages} (`writing::look`'s JSON), "letter-attach"
         /// {id, source, items: [{url, options}]} ({source, error}, `writing::attach` in turn),
         /// "bank-import" {file, account} ({ok, said}). Answered by `acted_off(token, answer)`;
@@ -4371,7 +4372,9 @@ pub mod qobject {
         /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
         /// folders and records every file offers), "clients-count-form" (what « Compter » is built
         /// from), "clients-count" (a question answered: {question}), "clients-count-behind" (the
-        /// records behind a line of it: {question, key}).
+        /// records behind a line of it: {question, key}). The invoices': "invoices-list" (the one
+        /// list, `invoices::list`), "filed-invoice" (a filed one's card: {address}), "invoice-line"
+        /// (how else one came, and the questions about it: {address}).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -4718,6 +4721,10 @@ pub mod qobject {
         /// it is; the paper is tied to its message (`source`, its address) once saved.
         #[qsignal]
         fn paper_kept(self: Pin<&mut Sioul>, file: QString, title: QString, kind: QString, source: QString);
+
+        /// An attachment was filed as an invoice: its card, to check what was read.
+        #[qsignal]
+        fn invoice_filed(self: Pin<&mut Sioul>, address: QString);
 
         /// A file a site offered is placed (`downloads::done`): its held
         /// folder, its place, and the paper's, the letter's or the attachment's id;
@@ -6959,6 +6966,12 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
             serde_json::json!({ "said": said }).to_string()
         }
         "bring-back" => work::bring_back(qt, shared, &text("uid")),
+        // A mail's attachment filed as an invoice, checked on a thread of its own (`invoice_filed` follows).
+        "filed-invoice" if text("verb") == "attachment" => {
+            checked_attachment(qt, shared, text("key"), asked["index"].as_i64().and_then(|i| i32::try_from(i).ok()).unwrap_or(-1), Afterwards::Invoice, false);
+            serde_json::json!({ "problem": "" }).to_string()
+        }
+        "filed-invoice" => crate::invoices::filed::act(qt, shared, &asked),
         // The phone's tab « Par application » (PhoneMessagesSetup.qml): its choices' file read
         // and written, Android asked for its SMS app, off the window's thread; your other
         // devices told at once when what travels changed.
@@ -7042,7 +7055,7 @@ fn act_off_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> S
 
 /// The acts of `Sioul::act_off` on a file chosen in a dialog, read or written, and a letter's page
 /// rendered with its attachments (`chosen_act_made`).
-const CHOSEN_ACTS: [&str; 9] = ["store-code-save", "pgp-import", "smime-import", "letters-add", "letters-link", "letter-look", "letter-attach", "letter-preview", "bank-import"];
+const CHOSEN_ACTS: [&str; 10] = ["store-code-save", "pgp-import", "smime-import", "letters-add", "letters-link", "letter-look", "letter-attach", "letter-preview", "bank-import", "invoice-file"];
 
 /// `Sioul::act_off`'s act on a file chosen in a dialog, on a thread of its own (`CHOSEN_ACTS`):
 /// a phone's document copied first (`chosen::take`, that copy gone once read), the file read,
@@ -7084,6 +7097,8 @@ fn chosen_act_made(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -
             let _ = qt.queue(|mut sioul| sioul.as_mut().letters_changed());
             serde_json::json!({ "said": said, "add": add }).to_string()
         }
+        // Filed as invoices, each read in turn.
+        "invoice-file" => crate::invoices::filed::file_chosen(qt, shared, &asked["files"]),
         "letter-look" => crate::writing::look(&text("id"), &text("source"), &text("url"), &text("pages")),
         // The page of a letter being written, rendered into the cache with its remarks, its
         // attachments read beside the letter.
@@ -8278,6 +8293,7 @@ enum Afterwards {
     Open,
     Save,
     Paper,
+    Invoice,
 }
 
 impl Afterwards {
@@ -8285,6 +8301,7 @@ impl Afterwards {
         match what {
             1 => Afterwards::Save,
             2 => Afterwards::Paper,
+            3 => Afterwards::Invoice,
             _ => Afterwards::Open,
         }
     }
@@ -8353,7 +8370,8 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
         let act = match afterwards {
             Afterwards::Open => Act::Open,
             Afterwards::Save => Act::Save,
-            Afterwards::Paper => Act::Paper,
+            // Kept whole in Sioul, as a paper is.
+            Afterwards::Paper | Afterwards::Invoice => Act::Paper,
         };
         let decision = crate::attachments::decide(&found, system, &presence, act, &name, &antivirus::install_hint());
         // Said after a line of a file saved or kept unchecked.
@@ -8377,6 +8395,20 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
                             noted(say("papers-kept", &[("name", name)]))
                         }
                         Err(e) => say("scan-error", &[("name", name), ("detail", e)]),
+                    }
+                }
+                Afterwards::Invoice => {
+                    set_status(&qt, say("invoice-file-reading", &[("file", name.clone())]));
+                    let kept = crate::invoices::filed::keep(&file, &name, &work::uri_of("mail", &key));
+                    let _ = sioul_core::filelock::remove_wiping(&file);
+                    match kept {
+                        Ok(kept) => {
+                            let address = kept.address.clone();
+                            let _ = qt.queue(move |mut sioul| sioul.as_mut().invoice_filed(QString::from(&address)));
+                            crate::invoices::filed::offer_unkeep(&qt, &shared, noted(kept.line), kept.made.into_iter().collect());
+                            return;
+                        }
+                        Err(e) => e,
                     }
                 }
                 // Android's question where: a phone's downloads are not Sioul's to write.
@@ -8406,6 +8438,7 @@ fn checked_attachment(qt: &QtThread, shared: &Arc<Shared>, key: String, index: i
                     Afterwards::Open => 0,
                     Afterwards::Save => 1,
                     Afterwards::Paper => 2,
+                    Afterwards::Invoice => 3,
                 };
                 let (key, shown, question, action) = (key.clone(), name.clone(), decision.said(decision.question), decision.said(decision.action));
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().scan_unavailable(QString::from(&key), index, what, QString::from(&shown), QString::from(&question), QString::from(&action)));
@@ -13926,6 +13959,17 @@ impl qobject::Sioul {
             "clients-view" => {
                 let shared = self.shared();
                 Arc::new(move || crate::clientsview::view(&shared))
+            }
+            // The one list of invoices (InvoicesTab.qml), a filed one's card, and what is said beside any.
+            "invoices-list" => {
+                let asked = json.clone();
+                Arc::new(move || crate::invoices::list(&asked))
+            }
+            "filed-invoice" | "invoice-line" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let (address, card) = (asked["address"].as_str().unwrap_or_default().to_string(), kind == "filed-invoice");
+                let shared = self.shared();
+                Arc::new(move || if card { crate::invoices::filed::card(&shared, &address) } else { crate::invoices::filed::about(&address) })
             }
             // Whom a file a site offered can be filed with (DownloadCard.qml).
             "clients-choices" => {

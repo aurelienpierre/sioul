@@ -42,11 +42,13 @@ pub enum Place {
     Letters,
     /// A client's file: an attachment of the client picked, in the folder picked.
     Client,
+    /// Filed among the invoices, then its card, to check what was read.
+    Invoice,
 }
 
 impl Place {
     /// Every place, in the card's order.
-    pub const ALL: [Place; 6] = [Place::Downloads, Place::Folder, Place::Notes, Place::Papers, Place::Letters, Place::Client];
+    pub const ALL: [Place; 7] = [Place::Downloads, Place::Folder, Place::Notes, Place::Papers, Place::Letters, Place::Client, Place::Invoice];
 
     /// Its id, as the window and the memory name it.
     pub fn id(self) -> &'static str {
@@ -57,6 +59,7 @@ impl Place {
             Place::Papers => "papers",
             Place::Letters => "letters",
             Place::Client => "client",
+            Place::Invoice => "invoice",
         }
     }
 
@@ -66,19 +69,19 @@ impl Place {
     }
 
     /// Whether the file then lives in Sioul (Notes, Papers, Letters, a client's
-    /// file): its
-    /// notice opens it there, and nothing half-written may stay there.
+    /// file, the invoices): its notice opens it there, and nothing half-written may stay there.
     pub fn in_sioul(self) -> bool {
-        matches!(self, Place::Notes | Place::Papers | Place::Letters | Place::Client)
+        matches!(self, Place::Notes | Place::Papers | Place::Letters | Place::Client | Place::Invoice)
     }
 
     /// How a name already there gets its number in this place: as the
     /// system's folders do (`Paren`), as the papers' folder does
     /// (`Wallet::keep_file`: `Dash`), as new notes do (`notes::free_path`: `Space`);
-    /// in a client's file two attachments may share a name, so nothing is numbered.
+    /// in a client's file two attachments may share a name, so nothing is numbered,
+    /// and a filed invoice is kept under its own key.
     pub fn numbering(self) -> Numbering {
         match self {
-            Place::Downloads | Place::Folder | Place::Letters | Place::Client => Numbering::Paren,
+            Place::Downloads | Place::Folder | Place::Letters | Place::Client | Place::Invoice => Numbering::Paren,
             Place::Papers => Numbering::Dash,
             Place::Notes => Numbering::Space,
         }

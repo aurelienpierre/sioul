@@ -33,6 +33,8 @@ use sioul_core::invoice::{self, Invoice, Kind, Status, edit, life, presets, unit
 use sioul_core::money::Money;
 use std::sync::Arc;
 
+pub(crate) mod filed;
+
 /// The invoices' settings as an invoice is made and issued with them: what
 /// they leave unsaid taken from your own page (`life::with_household`).
 /// Settings ▸ Invoices shows them as typed.
@@ -112,8 +114,18 @@ fn status_of(i: &Invoice, all: &[Invoice]) -> &'static str {
     }
 }
 
-/// The statuses the list filters by, in their order (`cancelled` and `other`: an external invoice's alone).
-const STATUSES: [&str; 9] = ["draft", "unpaid", "partly-paid", "paid", "credited", "credit-note", "to-pay-back", "cancelled", "other"];
+/// Where one of Sioul's own stands, in the words of the one list (`all::Standing`).
+fn own_words(i: &Invoice, all: &[Invoice]) -> String {
+    let standing = match i.status(all) {
+        // Nobody could say then that it was sent.
+        Status::Issued if i.older.is_some() => invoice::all::Standing::Unknown,
+        status => invoice::all::Standing::of(status),
+    };
+    tr().text(&format!("invoice-standing-{}", standing.id()), None)
+}
+
+/// Where an invoice may stand (`all::Standing`), in the order the list's filter offers them.
+const STANDINGS: [&str; 12] = ["draft", "not-sent", "sent", "to-pay", "disputed", "partly-paid", "paid", "credited", "credit-note", "to-pay-back", "cancelled", "unknown"];
 
 /// "Invoice No. 2026-014", "Draft credit note".
 fn title_of(i: &Invoice) -> String {
@@ -151,7 +163,7 @@ fn row(i: &Invoice, all: &[Invoice], outside: bool) -> Value {
         "due": if i.number.is_empty() { "" } else { i.due.get(..10).unwrap_or("") },
         "total": money_in(i.totals.due, &i.currency),
         "status": status,
-        "status_words": tr().text(&format!("invoices-status-{status}"), None),
+        "status_words": own_words(i, all),
         "left": left_words,
         "sent": if i.sent.is_empty() || i.number.is_empty() { String::new() } else { say("invoices-sent-on", &[("day", short(&i.sent))]) },
         "outside": outside,
@@ -168,6 +180,8 @@ struct Asked {
     client: AnyOf,
     year: AnyOf,
     status: AnyOf,
+    /// Which way it goes, those ticked: "issued", "received", "unsaid".
+    direction: AnyOf,
     /// Words searched: in the number, the title, the client or the project, case aside.
     text: String,
     /// The order: "" or "date" (the newest first), "number", "due" (the nearest first).
@@ -182,9 +196,11 @@ struct Asked {
 fn shown_rows(rows: Vec<Value>, asked: &Asked) -> Vec<Value> {
     let words: Vec<String> = asked.text.split_whitespace().map(str::to_lowercase).collect();
     let field = |r: &Value, k: &str| r[k].as_str().unwrap_or("").to_string();
+    // Where it stands, as the filter names it; a row made alone has its status only.
+    let stands = |r: &Value| -> String { if field(r, "standing").is_empty() { field(r, "status") } else { field(r, "standing") } };
     let kept: Vec<Value> = rows
         .into_iter()
-        .filter(|r| asked.client.holds(r["client"].as_str().unwrap_or("")) && asked.year.holds(r["year"].as_str().unwrap_or("")) && asked.status.holds(r["status"].as_str().unwrap_or("")))
+        .filter(|r| asked.client.holds(r["client"].as_str().unwrap_or("")) && asked.year.holds(r["year"].as_str().unwrap_or("")) && asked.status.holds(&stands(r)) && asked.direction.holds(r["direction"].as_str().unwrap_or("issued")))
         .filter(|r| {
             let said = ["number", "title", "client", "project"].iter().map(|k| field(r, k)).collect::<Vec<_>>().join(" ").to_lowercase();
             words.iter().all(|w| said.contains(w.as_str()))
@@ -208,45 +224,40 @@ fn shown_rows(rows: Vec<Value>, asked: &Asked) -> Vec<Value> {
     drafts.into_iter().chain(issued).chain(undated).collect()
 }
 
-/// Money ▸ Invoices: every draft (the newest first), then every invoice by
-/// its day, the newest first; filtered by `asked` ({client, year, status});
-/// the clients, years and statuses there are; what the files say besides
+/// Money ▸ Invoices: every invoice once, whatever store it is in
+/// (`all::every`, read once): the drafts first, those without a day, then the
+/// newest first; filtered by `asked` ({client, year, status, direction}); the
+/// clients, years, standings and directions there are; the questions « the
+/// same invoice? »; what does not read here, and what the files say besides
 /// (a number with no record here, one number given twice, a newer Sioul's
-/// file).
+/// file). Reads files: asked off the window's thread (`ask` "invoices-list").
 pub(crate) fn list(asked: &str) -> String {
     let asked: Asked = serde_json::from_str(asked).unwrap_or_default();
     let folder = invoice::folder();
-    let all = invoice::all_in(&folder);
+    let every = invoice::all::every(&folder, &settings_of(&load_config()), None);
     let journal = invoice::series::Journal::load(&folder);
-    let mut rows: Vec<Value> = invoice::drafts_in(&folder).iter().map(|d| row(d, &all, false)).collect();
-    let mut issued: Vec<&Invoice> = all.iter().filter(|i| !i.unreadable && !i.number.is_empty()).collect();
-    issued.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| invoice::natural(&b.number, &a.number)));
-    rows.extend(issued.iter().map(|i| row(i, &all, invoice::outside(&folder, i, &journal).any())));
-    // The external invoices (an extension's: issued at a service), among them by their day.
-    let external = invoice::external::all_in(&folder);
-    if !external.is_empty() {
-        let drafts = rows.iter().take_while(|r| r["draft"] != "").count();
-        let mut dated: Vec<Value> = rows.split_off(drafts);
-        dated.extend(external.iter().map(external_row));
-        dated.sort_by(|a, b| b["day"].as_str().unwrap_or("").cmp(a["day"].as_str().unwrap_or("")));
-        rows.extend(dated);
-    }
+    let rows = filed::rows(&every, &|i| invoice::outside(&folder, i, &journal).any());
     let mut clients: Vec<String> = rows.iter().filter_map(|r| r["client"].as_str()).filter(|c| !c.trim().is_empty()).map(str::to_string).collect();
     clients.sort_by_key(|c| c.to_lowercase());
     clients.dedup();
     let mut years: Vec<String> = rows.iter().filter_map(|r| r["year"].as_str()).filter(|y| !y.is_empty()).map(str::to_string).collect();
     years.sort_by(|a, b| b.cmp(a));
     years.dedup();
-    let statuses: Vec<Value> = STATUSES.iter().filter(|s| rows.iter().any(|r| r["status"] == **s)).map(|s| json!({ "id": s, "label": tr().text(&format!("invoices-status-{s}"), None) })).collect();
+    let there = |field: &str, ids: &[&str], words: &str| -> Vec<Value> { ids.iter().filter(|s| rows.iter().any(|r| r[field] == **s)).map(|s| json!({ "id": s, "label": tr().text(&format!("{words}-{s}"), None) })).collect() };
+    let statuses = there("standing", &STANDINGS, "invoice-standing");
+    let directions = there("direction", &["issued", "received", "unsaid"], "invoice-file-direction");
     let shown = shown_rows(rows, &asked);
+    let mut said = filed::unread(&every);
     // The numbers invoices issued elsewhere hold are not missing; while they are not known, that is said instead.
-    let mut said = match invoice::missing_in(&folder, &settings_of(&load_config()), &all) {
-        Ok(missing) => missing.iter().map(missing_words).collect(),
-        Err(why) => vec![why.text(tr())],
-    };
-    said.extend(invoice::twice_in(&folder).into_iter().map(|t| say("invoice-cli-twice", &[("number", t.number), ("first", t.clients.0), ("second", t.clients.1), ("file", t.copy.display().to_string())])));
-    said.extend(invoice::lives::Lives::load(&folder).newer.iter().chain(invoice::series::Journal::newer(&folder).iter()).chain(invoice::newer_in(&folder).iter()).map(|p| say("invoice-cli-newer", &[("file", p.display().to_string())])));
-    json!({ "rows": shown, "clients": clients, "years": years, "statuses": statuses, "said": said, "declares": !all.is_empty() }).to_string()
+    match &every.missing {
+        Ok(missing) => said.extend(missing.iter().map(missing_words)),
+        // Said above already.
+        Err(invoice::elsewhere::Unknown::Closed(_)) => {}
+        Err(why) => said.push(why.text(tr())),
+    }
+    said.extend(every.twice.iter().map(|t| say("invoice-cli-twice", &[("number", t.number.clone()), ("first", t.clients.0.clone()), ("second", t.clients.1.clone()), ("file", t.copy.display().to_string())])));
+    said.extend(every.newer.iter().chain(invoice::series::Journal::newer(&folder).iter()).chain(invoice::newer_in(&folder).iter()).map(|p| say("invoice-cli-newer", &[("file", p.display().to_string())])));
+    json!({ "rows": shown, "clients": clients, "years": years, "statuses": statuses, "directions": directions, "questions": filed::questions(&every.lines), "said": said, "declares": !every.issued.is_empty() }).to_string()
 }
 
 /// The words of an external invoice's kind: "Invoice No. F-2026-0042", "Draft invoice".
@@ -260,36 +271,10 @@ fn external_money(text: &str, currency: &str) -> String {
     invoice::external::cents(text).map(|c| money_in(c, if currency.is_empty() { "EUR" } else { currency })).unwrap_or_default()
 }
 
-/// One row of the list for an external invoice: where it comes from
-/// ("Pennylane") and where it stands in Sioul's calm words, its key its address.
-fn external_row(r: &invoice::external::Record) -> Value {
-    let status = invoice::external::status(r);
-    let source = sioul_core::extensions::category(&r.extension);
-    let left = if status == "partly-paid" { external_money(&r.left, &r.currency) } else { String::new() };
-    json!({
-        "key": r.address(),
-        "external": r.address(),
-        "source": source,
-        "draft": "",
-        "number": r.number,
-        "kind": if r.credit_note() { "credit-note" } else { "invoice" },
-        "title": external_title(r),
-        "client": r.customer_name,
-        "project": "",
-        "day": r.date,
-        "date": short(&r.date),
-        "year": r.date.get(..4).unwrap_or(""),
-        "total": external_money(&r.total, &r.currency),
-        "status": status,
-        "status_words": tr().text(&format!("invoices-status-{status}"), None),
-        "left": if left.is_empty() { String::new() } else { say("invoices-left-to-pay", &[("amount", left)]) },
-        "sent": "",
-        "outside": false,
-        "gone": r.gone,
-        "from": say("invoices-external-from", &[("source", source.clone())]),
-        "copy_of": "",
-        "read_only": true,
-    })
+/// Where an external invoice stands, in the list's words.
+fn external_words(r: &invoice::external::Record) -> String {
+    let alone = invoice::all::Sources { external: vec![r.clone()], ..Default::default() };
+    invoice::all::lines(&alone).first().map(|l| tr().text(&format!("invoice-standing-{}", l.standing.id()), None)).unwrap_or_default()
 }
 
 /// What an end of an external invoice is tied to, for its card: how it is
@@ -360,7 +345,7 @@ pub(crate) fn external_shown(shared: &Shared, address: &str) -> String {
         "before_tax": external_money(&r.before_tax, &r.currency),
         "tax": external_money(&r.tax, &r.currency),
         "status": status,
-        "status_words": tr().text(&format!("invoices-status-{status}"), None),
+        "status_words": external_words(&r),
         "left_words": if status == "partly-paid" && left > 0 { say("invoices-left-to-pay", &[("amount", external_money(&r.left, &r.currency))]) } else { String::new() },
         "gone": r.gone,
         "has_file": pdf.is_some(),
@@ -1032,6 +1017,7 @@ pub(crate) fn show(number: &str) -> String {
     let business = i.kind != Kind::CreditNote;
     json!({
         "number": i.number,
+        "address": sioul_core::links::invoice_uri(&i.number),
         "kind": i.kind.id(),
         "title": title_of(i),
         "client": i.who(),
@@ -1043,7 +1029,7 @@ pub(crate) fn show(number: &str) -> String {
         // The books' currency when it is another: a payment's « What it came to… » is offered.
         "books_currency": books,
         "status": status,
-        "status_words": tr().text(&format!("invoices-status-{status}"), None),
+        "status_words": own_words(i, &all),
         "left": left as f64 / 100.0,
         // What is left as the window's language writes an amount ("751,66"), to fill Paid… with (F17).
         "left_text": amount_text(left),

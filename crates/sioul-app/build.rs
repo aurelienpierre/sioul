@@ -273,6 +273,9 @@ fn main() {
         // Money ▸ Invoices: the list, the editor, its dialogs; client profiles; Settings ▸ Invoices.
         "qml/InvoicesTab.qml",
         "qml/ExternalInvoicePane.qml",
+        "qml/FiledInvoicePane.qml",
+        "qml/InvoiceAlso.qml",
+        "qml/InvoiceSameAsk.qml",
         "qml/InvoiceEditor.qml",
         "qml/InvoicePaidDialog.qml",
         // Where invoices marked for health go, asked once at the first one printed.
