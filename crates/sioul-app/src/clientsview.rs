@@ -584,13 +584,14 @@ pub(crate) fn file_download(held: &Path, name: &str, client: &str, folder: &str)
     Ok(Filed { client, file: made.id, after })
 }
 
-/// Its Undo: taken out again while it is as it was left; changed since, it stays, said.
-pub(crate) fn unfile_download(made: &Filed) -> Result<(), String> {
-    match file::unattach(door()?.as_ref(), &made.client, &made.file, &made.after) {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(words(&Error::Changed)),
-        Err(e) => Err(words(&e)),
-    }
+/// Its Undo: taken out again while it is as it was left; false: changed since, it stays (`changed_since`).
+pub(crate) fn unfile_download(made: &Filed) -> Result<bool, String> {
+    file::unattach(door()?.as_ref(), &made.client, &made.file, &made.after).map_err(|e| words(&e))
+}
+
+/// Said when a file put in a client's file was changed before its Undo.
+pub(crate) fn changed_since() -> String {
+    words(&Error::Changed)
 }
 
 /// The clients a file can be put with and the folders of each (`ask("clients-choices")`):

@@ -24,6 +24,10 @@
 // field is left empty (`untold`). An hour on its way ("20:4") is no hour: refused in words (`refusal`),
 // never completed.
 //
+// A form that saves as the field is left gives the hour it holds (`given`): what was typed and does not
+// read stays there, with why in words beside it (`wrong`, drawn by ClockWrong.qml), until it is corrected;
+// the form keeps its own hour meanwhile.
+//
 // Pointer: the clock button at the field's end opens the panel, as DateField's
 // calendar button opens its month. 24 hours, 12 minute steps, -1 and +1. Each
 // click applies at once, an hour with no minutes yet gives :00, a click outside
@@ -83,8 +87,15 @@ TextField {
         // With no mask, Qt says it whatever was typed: read whole before its form hears it.
         if (field.sheet)
             field.settle()
-        kept.ended()
+        field.over()
+        // Said with Enter too, the keyboard still there.
+        Qt.callLater(field.sayWrong)
     }
+    // An end's "24:00" is its form's to take; where it is not, said as what does not read.
+    property bool midnight: field.end
+    // Why what was typed, and left, is not taken; "" once it is typed over, or reads.
+    property string wrong: ""
+    onTextChanged: field.wrong = ""
 
     // What the text reads as, half typed or not ("14:30"); "" while it reads as no time.
     readonly property string clock: field.readClock(field.text)
@@ -148,9 +159,9 @@ TextField {
     }
 
     // Why what is typed is not taken, in words; "" when it reads, or holds no digit. A function, as `whole`.
-    // An end's midnight ("24:00") is its form's to take.
+    // An end's midnight ("24:00") is its form's to take (`midnight`).
     function refusal(): string {
-        if (field.end && /^\s*24\D?00\s*$/.test(field.text))
+        if (field.midnight && /^\s*24\D?00\s*$/.test(field.text))
             return ""
         return field.readClock(field.text) !== "" || !/[0-9]/.test(field.text) || !field.sioul ? "" : field.sioul.textWith("health-take-unreadable", "time", field.text.trim())
     }
@@ -162,13 +173,34 @@ TextField {
             field.sioul.status = why
     }
 
-    // Left with nothing that reads: the hour its form holds is shown again, never words it does not
-    // hold, and why is said. A form that holds none (`given`) says it itself.
-    function putBack(): void {
-        if (field.activeFocus || field.clock !== "" || !Array.isArray(field.given) || field.given.length === 0)
+    // What was typed is its form's now, or stays as typed while it does not read.
+    function over(): void {
+        kept.refused = field.refusal() !== ""
+        kept.ended()
+    }
+
+    // Typed, and no hour: it stays as typed, and why is said, here and in the status line (a form may
+    // close on it). A form that closes on a button of its own says it there, in its own place.
+    function sayWrong(): void {
+        if (typeof field.refusal !== "function")
             return
-        field.refuse()
-        kept.giveUp()
+        const why = field.refusal()
+        if (why === "" || field.wrong === why)
+            return
+        field.wrong = why
+        if (!field.exact)
+            field.refuse()
+    }
+
+    // Left: what does not read is said, and stays. Nothing typed: the hour the form holds again, or once
+    // the field no longer shows (its form closed), whatever was typed.
+    function putBack(): void {
+        // Its row may be gone by now (a list read again).
+        if (typeof field.refusal !== "function" || field.activeFocus)
+            return
+        field.sayWrong()
+        if (field.clock === "" && Array.isArray(field.given) && field.given.length > 0 && (field.refusal() === "" || !field.visible))
+            kept.giveUp()
     }
 
     // An hour's cell: "14", or "2 PM" where the locale counts twelve.
@@ -301,7 +333,7 @@ TextField {
             field.focus = false
         else
             field.forceActiveFocus()
-        // Half typed, the hour its form holds is back by now: that one is what Esc gives back.
+        // Emptied, the hour its form holds is back by now: that one is what Esc gives back.
         field.putBack()
         field.earlier = field.text
         field.panel.open()
@@ -372,7 +404,7 @@ TextField {
             field.untold = false
             field.textEdited()
         }
-        kept.ended()
+        field.over()
         Qt.callLater(field.putBack)
         if (!field.sheet)
             field.closePanel()
@@ -396,8 +428,10 @@ TextField {
 
     // The form closed or the field hidden, the panel goes with it.
     onVisibleChanged: {
-        if (!field.visible)
+        if (!field.visible) {
             field.closePanel()
+            Qt.callLater(field.putBack)
+        }
     }
 
     // Esc belongs to the panel while it is open, not to the dialog around the field.

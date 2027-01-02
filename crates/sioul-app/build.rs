@@ -418,6 +418,7 @@ fn main() {
         "qml/CommandText.qml",
         "qml/TimeField.qml",
         "qml/ClockField.qml",
+        "qml/ClockWrong.qml",
         "qml/ZonePicker.qml",
         "qml/ShowMedicines.qml",
         "qml/SleepNoted.qml",
