@@ -169,9 +169,13 @@ fn encode(id: &str) -> String {
 pub fn openable(uri: &str) -> bool {
     let lower = uri.trim().to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("file:") {
-        let host = rest.strip_prefix("//").map(|r| r.split(['/', '\\']).next().unwrap_or(""));
-        // "file:/…", "file:///…", "file://localhost/…", and "file://C:\…" as Sioul wrote it on Windows.
-        return host.is_none_or(|h| h.is_empty() || h == "localhost" || (h.len() == 2 && h.ends_with(':') && h.as_bytes()[0].is_ascii_alphabetic()));
+        // As Qt reads it: its slashes may be written "%2F".
+        let rest = rest.replace("%2f", "/").replace("%5c", "/").replace('\\', "/");
+        let Some(after) = rest.strip_prefix("//") else { return true };
+        let (host, path) = after.split_once('/').unwrap_or((after, ""));
+        // "file:/…", "file:///…", "file://localhost/…", and "file://C:\…" as Sioul wrote it on Windows;
+        // "file:////host/…" is a share as much as "file://host/…".
+        return !path.starts_with('/') && (host.is_empty() || host == "localhost" || (host.len() == 2 && host.ends_with(':') && host.as_bytes()[0].is_ascii_alphabetic()));
     }
     ["https://", "http://", "mailto:", "tel:", "sms:", "geo:"].iter().any(|scheme| lower.starts_with(scheme))
 }
@@ -1023,6 +1027,10 @@ impl World<'_> {
     /// itself, its message found by the index (the copy that ranks first).
     pub fn link_target(&self, source: &str, href: &str) -> Related {
         let wanted = self.canonical(href);
+        // No source: no tie to look through, which walks every thing's.
+        if source.is_empty() {
+            return self.describe(&wanted);
+        }
         self.related(source).into_iter().find(|r| r.uri == wanted).unwrap_or_else(|| self.describe(&wanted))
     }
 
@@ -2078,6 +2086,12 @@ mod tests {
         assert_eq!((named.title.as_str(), named.key.as_str(), named.detail.as_str(), named.found), ("Zz Noé", "", "", true));
         assert_eq!(world.describe("file:///home/a/scan.pdf").key, "file:///home/a/scan.pdf");
         assert!(world.describe("ms-msdt:/id PCWDiagnostic").key.is_empty() && world.describe("file://attacker.example/share/x").key.is_empty());
+        for share in ["file:%2F%2Fattacker.example/share/a.pdf", "file:///%2Fattacker.example/share/a.pdf", "file:////attacker.example/a.pdf", "file:/%5cattacker.example/a.pdf", "FILE:\\\\attacker.example\\a.pdf"] {
+            assert!(!openable(share), "{share}");
+        }
+        for here in ["file:///home/a%20b.pdf", "file:/home/a.pdf", "file://localhost/home/a.pdf", "file:///C:/a.pdf", "file://C:\\a.pdf"] {
+            assert!(openable(here), "{here}");
+        }
         // A program on this computer, from a synced task: shown by its name, its folder opens, never it.
         let program = world.describe("file:///home/a/Downloads/update%20now.desktop");
         assert_eq!((program.title.as_str(), program.key.as_str(), program.program), ("update now.desktop", "file:///home/a/Downloads/", true));

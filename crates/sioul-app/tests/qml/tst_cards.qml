@@ -48,7 +48,8 @@ Item {
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
         function openCard(ref, fromCard) { shell.opened.push({ kind: "card", ref: ref, fromCard: fromCard === true }) }
-        function openTexts(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
+        function openTalk(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
+        function openOutside(url) { shell.opened.push({ kind: "outside", url: url }) }
         // Step by step (RoutinePanel.qml): the sequence asked to play.
         property var played: null
         function playRoutine(routine) { shell.played = routine }
@@ -1487,6 +1488,44 @@ Item {
                 shell.compact = false
                 testTheme.compact = false
             }
+        }
+
+        // Cards opened one from another: Back gives each of them, the last first, then closes.
+        function test_back_through_every_card() {
+            const host = makeHost()
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            const first = host.ref
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            host.follow({ kind: "text", srcKey: "sioul:text/c", title: "C" })
+            compare(host.previous.title, "B")
+            host.back()
+            compare([host.ref.title, host.previous.title], ["B", "A"])
+            host.back()
+            compare(host.ref.title, "A")
+            host.back()
+            compare(host.ref.srcKey, first.srcKey)
+            compare(host.previous, null)
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.show({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            compare([host.previous, host.older.length], [null, 0], "opened by hand: nothing behind")
+            host.back()
+            verify(!host.open)
+        }
+
+        // A new thing's form, and the very thing opened again (its reminder), are never behind a card.
+        function test_what_back_never_gives() {
+            const host = makeHost()
+            host.show({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            host.follow({ kind: "call", srcKey: "sioul:call/b", title: "B" })
+            compare([host.ref.title, host.previous.title, host.older.length], ["B", "A", 0])
+            host.close()
+            host.startNew("project", {})
+            host.follow({ kind: "call", srcKey: "sioul:call/a", title: "A" })
+            compare(host.previous, null)
+            host.back()
+            verify(!host.open)
         }
 
         // Review 41 R41-3: a card opened from another card shows « ‹ previous title », which fills
@@ -3950,7 +3989,10 @@ Item {
             verify(values.every(v => v.readOnly && v.selectByMouse))
             const words = root.find(card, "textWords")
             verify(words.visible && words.readOnly && words.selectByMouse)
-            compare(words.text, "The parcel waits at the shop until Friday.")
+            compare(words.getText(0, words.length), "The parcel waits at the shop until Friday.")
+            compare(words.copied, "The parcel waits at the shop until Friday.", "copied as written")
+            words.linkActivated("https://example.org/parcel")
+            compare(shell.opened.filter(o => o.kind === "outside").map(o => o.url), ["https://example.org/parcel"])
             verify(fields.indexOf("A picture (220 KB)") > 0, "its media said")
             verify(root.find(card, "textDeleted").visible)
             const ties = root.find(card, "textTies")

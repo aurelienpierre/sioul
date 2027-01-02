@@ -84,10 +84,13 @@ Item {
         signal invoiceDraftMade(string token, string answer)
         // Another program wrote items of a kind (a sync, an agent): `items_changed`.
         signal itemsChanged(string kind, string keys)
+        signal sharedIn(string stores)
 
         property string status: ""
         // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
         property var calendars: ({ lines: [], agendas: [] })
+        // Their conversations of texts, by their card's UID (`texts::of_contact`).
+        property var talks: ({})
         // Every kind asked, in turn (review 62 R62-7 counts the household's and a card's person's).
         property var asked: []
         function ask(kind, json) {
@@ -100,6 +103,8 @@ Item {
             // How they reach you (`senders::person_json`) and where they live (`map::first_placed`).
             if (kind === "contact-mail")
                 return mock.reach ? JSON.stringify(mock.reach) : "null"
+            if (kind === "contact-texts")
+                return JSON.stringify({ talks: mock.talks[asked.uid] || [] })
             if (kind === "contact-place")
                 return mock.placed ? JSON.stringify(mock.placed) : "null"
             // An office's hours on its card (`offices::contact_hours`), "null" for another card.
@@ -347,6 +352,11 @@ Item {
         property string sioulLocale: "en"
 
         function openThing(item) {}
+        property var outside: []
+        function openOutside(url) { shell.outside = shell.outside.concat([url]) }
+        function webAddress(words) { return opener.webAddress(words) }
+        property var talks: []
+        function openTalk(id, text) { shell.talks = shell.talks.concat([id]) }
         function writeTo(address) {}
         property var letterTo: null
         function writeLetterTo(fields) { letterTo = fields }
@@ -425,6 +435,13 @@ Item {
 
     function named(item, name) {
         return root.all(item, c => c.objectName === name)[0]
+    }
+
+    ThingOpener {
+        id: opener
+
+        window: shell
+        sioul: mock
     }
 
     TestCase {
@@ -1147,6 +1164,45 @@ Item {
             mock.itemsChanged("contacts", "[]")
             tryVerify(() => root.named(card, "thingLine-phones-0").text === "+33 6 00 00 00 00", 2000, "every item named: read again")
             compare(mock.changes.length, 0)
+        }
+
+        // Their conversations of texts, each a link into Texts, a group said as one, read again
+        // when the texts or the card change; their websites, each opened in the browser.
+        function test_their_texts_and_their_websites_are_links() {
+            shell.talks = []
+            shell.outside = []
+            mock.talks = ({ "jeanne-1": [
+                { id: "+33199001234", title: "01 99 00 12 34", last: "See you\nat nine", when: "09:06", group: false },
+                { id: "+33199001234,+33465710042", title: "Jeanne, Noa", last: "Dinner?", when: "Yesterday", group: true }] })
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "example.org/b", "ask at the desk", "https://www.bank.example@elsewhere.example.org/a"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            const talks = () => root.all(card.contactPart, c => c.objectName === "contactTalk" && c.visible)
+            tryVerify(() => card.there && talks().length === 2, 2000, "both conversations")
+            compare(talks().map(t => t.text), ["01 99 00 12 34", mock.textWith("contact-texts-group", "names", "Jeanne, Noa")])
+            verify(root.named(card, "contactTalksTitle").visible)
+            talks()[1].activated()
+            compare(shell.talks, ["+33199001234,+33465710042"])
+            const sites = root.all(card.contactPart, c => c.objectName === "contactWebsite")
+            compare(sites.map(s => s.text), ["https://a.example.org", "example.org/b", "ask at the desk", "elsewhere.example.org"], "a name put before the site is not shown as it")
+            compare(sites.map(s => s.enabled), [true, true, false, true])
+            sites[1].activated()
+            compare(shell.outside, ["https://example.org/b"])
+            // Their number on another card now: none left here.
+            mock.talks = ({})
+            const asks = mock.asked.length
+            mock.sharedIn("data/texts/log")
+            verify(mock.asked.slice(asks).indexOf("contact-texts") >= 0, "asked again")
+            mock.answered("contact-texts " + JSON.stringify({ uid: "jeanne-1" }), JSON.stringify({ talks: [] }))
+            tryVerify(() => talks().length === 0)
+            verify(!root.named(card, "contactTalksTitle").visible)
+            // Another's card never shows them.
+            mock.talks = ({ "jeanne-1": [{ id: "+33199001234", title: "01 99 00 12 34", last: "", when: "", group: false }] })
+            card.show("contact", root.office.key)
+            tryVerify(() => card.there && card.thing.id === root.office.key)
+            wait(50)
+            compare(talks().length, 0)
+            mock.talks = ({})
         }
 
         // Review 70 R70-1, the review's probes on a list written whole by value (a contact's web

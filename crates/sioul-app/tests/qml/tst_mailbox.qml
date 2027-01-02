@@ -374,6 +374,11 @@ Item {
             fakeWindow.asked = fakeWindow.asked.concat([ref])
             opener.open(ref)
         }
+        function openMailRow(ref) {
+            fakeWindow.openMail(ref)
+        }
+        function openedByHand() {
+        }
         function mailBack() {
             opener.back()
         }

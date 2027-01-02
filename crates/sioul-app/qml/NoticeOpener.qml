@@ -24,9 +24,17 @@ QtObject {
     // The main window (main.qml): `openThing`, `openSite`, `showParameters`, `sitesPage`, `openFile`, `downloadOpened`.
     required property var window
 
+    function decoded(words) {
+        try {
+            return decodeURIComponent(words)
+        } catch (malformed) {
+            return words
+        }
+    }
+
     function open(address, hint) {
         const w = opener.window
-        const after = prefix => decodeURIComponent(address.slice(prefix.length))
+        const after = prefix => opener.decoded(address.slice(prefix.length))
         const key = hint || ""
         if (address === "sioul:move")
             w.openThing({ kind: "stopped", uri: "", key: "" })
@@ -39,11 +47,11 @@ QtObject {
         else if (address.startsWith("sioul:site/")) {
             const rest = address.slice("sioul:site/".length)
             const at = rest.indexOf("#")
-            const id = decodeURIComponent(at < 0 ? rest : rest.slice(0, at))
+            const id = opener.decoded(at < 0 ? rest : rest.slice(0, at))
             w.openSite(id)
             // Its web notice clicked, while the page keeps it; else the site alone.
             if (at >= 0 && w.sitesPage)
-                w.sitesPage.clickNotice(id, decodeURIComponent(rest.slice(at + 1)))
+                w.sitesPage.clickNotice(id, opener.decoded(rest.slice(at + 1)))
         } else if (address === "sioul:mailbox")
             w.openThing({ kind: "mailbox", uri: "", key: "" })
         else if (address === "sioul:porch")

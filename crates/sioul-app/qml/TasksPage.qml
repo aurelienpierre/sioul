@@ -324,18 +324,24 @@ Item {
         return Object.keys(page.taskActs.waiting).length > 0
     }
     function keptState() {
-        return { query: page.query, others: page.othersShown, started: page.startedShown, done: page.doneShown, joy: page.joyShown, later: page.laterShown, picked: page.picked, anchor: page.pickAnchor, selecting: page.selecting }
+        return { mode: page.mode, project: page.projectFilter, query: page.query, others: page.othersShown, started: page.startedShown, done: page.doneShown, joy: page.joyShown, later: page.laterShown, picked: page.picked, anchor: page.pickAnchor, selecting: page.selecting }
     }
     function restoreState(state) {
         if (!state)
             return
+        // The view and the project a link chose since go (a project's board); a page just made
+        // reads its own first, kept with its other filters.
+        if (page.shown !== null && (state.project || "") !== page.projectFilter)
+            page.choose({ project: state.project || "" })
+        if (state.mode && state.mode !== page.mode)
+            page.mode = state.mode
         page.othersShown = state.others === true
         page.startedShown = state.started === true
         page.doneShown = state.done === true
         page.joyShown = state.joy === true
         page.laterShown = state.later !== false
-        if (state.query)
-            page.search(state.query)
+        if ((state.query || "") !== page.query)
+            page.search(state.query || "")
         page.picked = state.picked || ({})
         page.pickAnchor = state.anchor || ""
         page.selecting = state.selecting === true

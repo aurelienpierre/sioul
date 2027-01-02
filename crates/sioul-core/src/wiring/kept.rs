@@ -828,7 +828,7 @@ pub(crate) fn back_turn_ended_in(records: Option<&std::path::Path>, uid: &str, p
     for (at, step) in kept.iter().filter(|l| !l.starts_with(['~', '!', '='])).filter_map(|l| l.split_once(' ')) {
         let Some((file, ticked)) = engine::task_file(step, &act.list, u.find_list, u.all_lists).zip(at.parse().ok().and_then(|at| jiff::Timestamp::from_second(at).ok())) else { continue };
         // The turn is open again already: a step that does not read stops nothing.
-        let Ok(text) = crate::files::read_to_string(&file).inspect_err(|e| eprintln!("sioul: a step of a turn put back stays open: {}: {e}", file.display())) else { continue };
+        let Ok(text) = crate::files::read_to_string(&file).inspect_err(|e| eprintln!("sioul: a step of a turn put back stays open: {}: {e}", crate::logline::file(&file))) else { continue };
         if crate::tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::NeedsAction && !t.comes_back()) {
             crate::vdir::write_item(&file, &crate::tasks::set_status(&text, Status::Completed, &zone, &ticked.to_zoned(zone.clone()))?)?;
         }
