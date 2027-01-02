@@ -523,7 +523,7 @@ pub fn closing_with<'a>(tasks: &'a [Task], done: &str) -> Vec<&'a Task> {
     let mut closed: BTreeSet<String> = BTreeSet::from([done.to_string()]);
     let mut at = tasks.iter().find(|t| t.uid == done).and_then(|t| t.parent()).and_then(|p| tasks.iter().find(|t| t.uid == p));
     while let Some(whole) = at {
-        if !whole.status.is_open() || whole.estimate > 0 || !whole.repeat.is_empty() || whole.read_only || closed.contains(&whole.uid) {
+        if !whole.status.is_open() || whole.estimate > 0 || whole.comes_back() || whole.read_only || closed.contains(&whole.uid) {
             break;
         }
         let steps = tasks::steps_of(tasks, &whole.uid);
@@ -900,6 +900,10 @@ mod tests {
         let mut estimated = tasks.clone();
         estimated.iter_mut().find(|t| t.uid == "doctor").unwrap().estimate = 15;
         assert!(closing_with(&estimated, "bus").is_empty());
+        // A routine « quand je veux » ends its turn by its own tick, kept in the record, never by its last step.
+        let mut wanted = tasks.clone();
+        wanted.iter_mut().find(|t| t.uid == "doctor").unwrap().rhythm = crate::tasks::Rhythm::WhenWanted;
+        assert!(closing_with(&wanted, "bus").is_empty());
         let mut waiting = tasks.clone();
         waiting.iter_mut().find(|t| t.uid == "doctor").unwrap().relations.push(Relation { kind: "DEPENDS-ON".into(), uid: "trip".into(), gap: 0, months: 0, ..Default::default() });
         assert!(closing_with(&waiting, "bus").is_empty());

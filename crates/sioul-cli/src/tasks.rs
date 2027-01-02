@@ -772,7 +772,7 @@ pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> R
         return Ok(());
     }
     let estimate = sioul_core::config::Config::load(&sioul_core::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
-    sioul_core::turns::keep(was, text, &zone, estimate)?;
+    sioul_core::turns::keep(was, text, all, &zone, estimate)?;
     let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
     for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
         vdir::write_item(&path, &reopened)?;
@@ -789,8 +789,12 @@ fn set_status(s: &Session, wanted: &str, status: Status) -> Result<(), String> {
     let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
     let text = tasks::set_status(&current, status, &sioul_core::zone::current(), &sioul_core::zone::now())?;
     vdir::write_item(Path::new(&task.key), &text)?;
-    // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
+    // Done while its timer runs, or a step's: the time stops there. A turn of a task that comes
+    // back ended: kept in the record, its steps open again (TODO 15f, 15r).
     if status == Status::Completed {
+        if let Err(e) = timelog::stop_with_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &desk.loaded.tasks, &task.uid, sioul_core::zone::now().timestamp().as_second()) {
+            eprintln!("sioul: the timer could not be stopped: {e}");
+        }
         next_turn(&desk.loaded.tasks, task, &text)?;
     }
     // Its supplies follow at once (docs/supplies.md); what it used said with the done line.

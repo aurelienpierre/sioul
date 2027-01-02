@@ -636,7 +636,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         }
         if open_today {
             let usual = crate::amount::usual_of(t, estimate, today);
-            let (minutes, said) = match crate::amount::now_of(t, estimate, sessions, today, zone) {
+            let (minutes, said) = match crate::amount::now_of(t, tasks, estimate, sessions, today, zone) {
                 Some(amount) => {
                     let (m, roughly) = crate::amount::rounded(&amount);
                     about |= roughly;

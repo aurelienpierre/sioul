@@ -411,6 +411,8 @@ QtObject {
     }
     // A task's title as another program left it since the card opened (live refresh, `items_changed`).
     property string retitled: ""
+    // The minutes spent on each of t3's steps in this turn (taskview.rs `step_minutes`).
+    property var stepMinutes: [0, 0]
     // The first of t3's steps starts a wait (taskview.rs `step_waits`, `spread_said`).
     property bool spread: false
     function task(uid) {
@@ -542,6 +544,7 @@ QtObject {
             detail.card.due = "Asked for Thursday 29 October"
             const step = (id, title) => ({ uid: id, title: title, status: "needs-action", due: "", estimate: "", steps: "", waits: "", stopped: "", list: "", done_on: "", read_only: false, has_steps: false })
             detail.steps = [step("s1", "Brush teeth"), step("s2", "Check the bag")]
+            detail.step_minutes = mock.stepMinutes
             if (mock.spread) {
                 detail.step_waits = ["then 30 min, at most 1 h", ""]
                 detail.spread_said = "45 min of work over 2 h"

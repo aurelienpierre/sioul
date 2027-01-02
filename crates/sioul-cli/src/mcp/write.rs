@@ -924,23 +924,24 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let did = one_line(&args.text("did")?.unwrap_or_default()).chars().take(500).collect::<String>();
     let at = done_at.clone().unwrap_or_else(|| now.clone());
     let day_from = at.date().to_zoned(at.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    let measured = sioul_core::timelog::measured_between(&sioul_core::timelog::sessions(), &task.uid, day_from, at.timestamp().as_second()).is_some();
+    // Its steps' time is its own: a timer runs on the step being done.
+    let ours = sioul_core::turns::family(&desk.loaded.tasks, &task.uid);
+    let measured = sioul_core::timelog::measured_between(&sioul_core::timelog::sessions(), &ours, day_from, at.timestamp().as_second()).is_some();
     if minutes.is_none() && !did.trim().is_empty() && !measured {
         return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
     }
     // The minutes said: the day's measured stretches corrected, else one typed stretch ending at the
-    // tick (a second call replaces it); a routine's turn takes them too (`turns::correct_in`). Never
+    // tick (a second call replaces it); a routine's turn takes them too (`turns::correct_done_in`). Never
     // a new kind of minutes. A task done already: at the tick it has.
     let say_minutes = |ticked: i64| -> Result<(), String> {
         if let Some(m) = minutes {
-            sioul_core::timelog::correct_done_in(&sioul_core::timelog::folder(), &task.uid, day_from, ticked, m, &did)?;
-            if task.comes_back() {
-                sioul_core::turns::correct_in(&sioul_core::turns::folder(), &task.uid, day_from, m)?;
-            }
+            // Done now, whatever it was when read: a step's time is read as of its tick.
+            let done = if task.comes_back() { task.clone() } else { tasks::Task { status: Status::Completed, ..task.clone() } };
+            sioul_core::turns::correct_done_in(&sioul_core::timelog::folder(), &sioul_core::turns::folder(), &done, &desk.loaded.tasks, day_from, ticked, m, &did, at.time_zone())?;
         } else if !did.trim().is_empty() {
-            let last = sioul_core::timelog::sessions().into_iter().rfind(|x| x.task == task.uid && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind));
+            let last = sioul_core::timelog::sessions().into_iter().rfind(|x| ours.contains(x.task.as_str()) && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind));
             if let Some(last) = last {
-                sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &task.uid, last.start, &did)?;
+                sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &last.task, last.start, &did)?;
             }
         }
         Ok(())
@@ -989,6 +990,11 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     vdir::write_item(Path::new(&task.key), &text)?;
     closing.write()?;
+    // Done while its timer runs, or a step's: the time stops there, in the turn that ends.
+    // One that cannot be stopped loses no turn: it runs on, the turn kept all the same.
+    if let Err(e) = sioul_core::timelog::stop_with_in(&sioul_core::timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &desk.loaded.tasks, &task.uid, now.timestamp().as_second()) {
+        eprintln!("sioul: the timer could not be stopped: {e}");
+    }
     // A turn of a task that comes back ended: kept, its steps open again (TODO 15f, 15r).
     crate::tasks::next_turn(&desk.loaded.tasks, task, &text)?;
     // Its supplies follow at once (docs/supplies.md), as when the window finishes it.

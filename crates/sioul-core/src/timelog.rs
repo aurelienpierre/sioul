@@ -21,7 +21,7 @@
 
 use crate::config::data_dir;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// How a session's minutes were known.
@@ -286,11 +286,12 @@ pub fn change_in(dir: &Path, key: &str, change: impl Fn(&mut Session)) -> Result
     Ok(true)
 }
 
-/// The minutes the timer measured on `task` between `from` and `to` (Unix
-/// seconds): its measured and corrected stretches begun then; None with none.
+/// The minutes the timer measured on `tasks` (a task and its steps,
+/// `turns::family`) between `from` and `to` (Unix
+/// seconds): their measured and corrected stretches begun then; None with none.
 /// What « Fait » says, « Fait · 25 min » (tasks-availability §4.5).
-pub fn measured_between(sessions: &[Session], task: &str, from: i64, to: i64) -> Option<u32> {
-    let found: Vec<&Session> = sessions.iter().filter(|s| s.task == task && s.start >= from && s.start <= to && Kind::timed(s.kind)).collect();
+pub fn measured_between(sessions: &[Session], tasks: &BTreeSet<&str>, from: i64, to: i64) -> Option<u32> {
+    let found: Vec<&Session> = sessions.iter().filter(|s| tasks.contains(s.task.as_str()) && s.start >= from && s.start <= to && Kind::timed(s.kind)).collect();
     (!found.is_empty()).then(|| found.iter().map(|s| s.minutes).sum())
 }
 
@@ -301,9 +302,18 @@ pub fn measured_between(sessions: &[Session], task: &str, from: i64, to: i64) ->
 /// none, one stretch noted by hand (`Kind::Typed`) that ends at the tick,
 /// marked done; a second correction replaces it. Never a new kind: an older
 /// Sioul reads the month as it is.
-pub fn correct_done_in(dir: &Path, task: &str, from: i64, done_at: i64, minutes: u32, did: &str) -> Result<(), String> {
+///
+/// When its `steps` hold time then, the minutes said are the whole's: what
+/// they say more goes on the task itself (its last measured stretch, else one
+/// noted by hand that ends at the tick), the steps' own times as they were;
+/// what they say less comes off the last measured stretch, then the ones
+/// before it, never under a minute each, none taken out, none billed.
+pub fn correct_done_in(dir: &Path, task: &str, steps: &BTreeSet<&str>, from: i64, done_at: i64, minutes: u32, did: &str) -> Result<(), String> {
     let minutes = minutes.max(1);
     let all = sessions_in(dir);
+    if all.iter().any(|s| steps.contains(s.task.as_str()) && s.start >= from && s.start <= done_at) {
+        return correct_whole_in(dir, &all, task, steps, from, done_at, minutes, did.trim());
+    }
     let measured: Vec<&Session> = all.iter().filter(|s| s.task == task && s.start >= from && s.start <= done_at && Kind::timed(s.kind)).collect();
     if let Some(last) = measured.last() {
         let others: u32 = measured.iter().take(measured.len() - 1).map(|s| s.minutes).sum();
@@ -324,6 +334,55 @@ pub fn correct_done_in(dir: &Path, task: &str, from: i64, done_at: i64, minutes:
     remove_in(dir, &earlier)?;
     let did = if did.trim().is_empty() { was_did } else { did.trim().to_string() };
     record_in(dir, &Session { task: task.to_string(), start: done_at - i64::from(minutes) * 60, minutes, done: true, did, kind: Some(Kind::Typed), ..Session::default() })
+}
+
+/// `correct_done_in` for a task whose steps hold time (`all`: the sessions).
+#[allow(clippy::too_many_arguments)]
+fn correct_whole_in(dir: &Path, all: &[Session], task: &str, steps: &BTreeSet<&str>, from: i64, done_at: i64, minutes: u32, did: &str) -> Result<(), String> {
+    // What an earlier correction put on the task itself goes first: a second one replaces it.
+    let earlier = |s: &&Session| s.task == task && s.kind == Some(Kind::Typed) && s.done && s.start + i64::from(s.minutes) * 60 == done_at;
+    let was_did = all.iter().find(earlier).map(|s| s.did.clone()).unwrap_or_default();
+    remove_in(dir, &all.iter().filter(earlier).map(Session::key).collect::<Vec<_>>())?;
+    let kept: Vec<&Session> = all.iter().filter(|s| (s.task == task || steps.contains(s.task.as_str())) && s.start >= from && s.start <= done_at && !earlier(s)).collect();
+    let total = kept.iter().fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    let did = if did.is_empty() { was_did } else { did.to_string() };
+    if minutes > total {
+        let more = minutes - total;
+        if let Some(own) = kept.iter().rev().find(|s| s.task == task && Kind::timed(s.kind) && s.invoice.is_empty()) {
+            return change_in(dir, &own.key(), |s| {
+                s.set_minutes(s.minutes.saturating_add(more));
+                s.done = true;
+                if !did.is_empty() {
+                    s.did.clone_from(&did);
+                }
+            })
+            .map(|_| ());
+        }
+        return record_in(dir, &Session { task: task.to_string(), start: done_at - i64::from(more) * 60, minutes: more, done: true, did, kind: Some(Kind::Typed), ..Session::default() });
+    }
+    let mut over = total - minutes;
+    // The last one first; those noted by hand only once the timer's are at a minute each.
+    let (timed, typed): (Vec<&Session>, Vec<&Session>) = kept.iter().rev().filter(|s| s.invoice.is_empty()).partition(|s| Kind::timed(s.kind));
+    for stretch in timed.into_iter().chain(typed) {
+        let less = over.min(stretch.minutes.saturating_sub(1));
+        if less > 0 {
+            change_in(dir, &stretch.key(), |s| s.set_minutes(s.minutes.saturating_sub(less)))?;
+            over -= less;
+        }
+    }
+    if let Some(last) = kept.last().filter(|_| !did.is_empty()) {
+        say_round_in(dir, &last.task, last.start, &did)?;
+    }
+    Ok(())
+}
+
+/// Ends the session running in `dir` when it is on `uid` or one of its steps
+/// (`turns::family` of `tasks`): a task done is no longer timed, and its
+/// minutes are in the turn that ends. Kept with the line left at a pause, as
+/// every Stop. None when nothing of it ran.
+pub fn stop_with_in(dir: &Path, stopped: &Path, tasks: &[crate::tasks::Task], uid: &str, now: i64) -> Result<Option<Session>, String> {
+    let Some(running) = running_in(dir).filter(|r| !r.task.is_empty() && crate::turns::family(tasks, uid).contains(r.task.as_str())) else { return Ok(None) };
+    stop_in(dir, stopped, now, running.task == uid, "")
 }
 
 /// Takes out the sessions `keys` names (time noted by mistake).
@@ -356,36 +415,14 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
 
 /// Minutes spent on each task in its current turn (TODO 15k): for a task
 /// that comes back (a repeat or « quand je veux », `Task::comes_back`), the
-/// sessions since its last turn ended (a step, since its bigger task's); for
-/// any other, all of them. The window, the command
+/// sessions since its turn opened (`turns::opened`; a step, since the turn of
+/// the nearest task above it that comes back); for any other, all of them. The window, the command
 /// line, MCP and the plan all count so, so that a daily task timed once is
-/// never laid shorter on the days after. A routine whose undone turn goes by
-/// itself (« ça saute », `Tight::Skips`) counts only from the day its own
-/// turn opens (its start, else its date asked, in `zone`), never minutes of
-/// a turn that lapsed silently, whose trace stays the one before (review 24
-/// R24-10). From its start, not its date asked (review 25 R25-13): « Sortir
-/// les bacs » opens the evening before the collection, and minutes timed then
-/// are its own.
+/// never laid shorter on the days after. Each task's own minutes: a routine's
+/// with its steps' are `turns::worked_now`.
 pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task], zone: &jiff::tz::TimeZone) -> BTreeMap<String, u32> {
-    let day_start = |t: &crate::tasks::Task| -> Option<i64> {
-        (t.tight == crate::tasks::Tight::Skips).then(|| t.start_date().or_else(|| t.due_date())).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second())
-    };
-    let turn_of = |uid: &str| {
-        let task = tasks.iter().find(|t| t.uid == uid).filter(|t| t.comes_back())?;
-        let ended = task.turn.map(|turn| turn.at);
-        match (ended, day_start(task)) {
-            (Some(a), Some(b)) => Some(a.max(b)),
-            (a, b) => a.or(b),
-        }
-    };
-    let since: BTreeMap<&str, i64> = tasks
-        .iter()
-        .filter_map(|t| {
-            let own = turn_of(&t.uid);
-            let parent = t.parent().and_then(turn_of);
-            own.or(parent).map(|at| (t.uid.as_str(), at))
-        })
-        .collect();
+    let by_uid = crate::turns::by_uid(tasks);
+    let since: BTreeMap<&str, i64> = by_uid.values().filter_map(|t| crate::turns::opened_among(&by_uid, t, zone).map(|at| (t.uid.as_str(), at))).collect();
     let mut out: BTreeMap<String, u32> = BTreeMap::new();
     for s in sessions.iter().filter(|s| since.get(s.task.as_str()).is_none_or(|from| s.start >= *from)) {
         let minutes = out.entry(s.task.clone()).or_default();
@@ -779,13 +816,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-time-done-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tick = 1_798_020_000;
-        assert_eq!(measured_between(&sessions_in(&dir), "shop", tick - 86_400, tick), None);
-        correct_done_in(&dir, "shop", tick - 36_000, tick, 20, "bread and milk").unwrap();
+        assert_eq!(measured_between(&sessions_in(&dir), &BTreeSet::from(["shop"]), tick - 86_400, tick), None);
+        correct_done_in(&dir, "shop", &BTreeSet::new(), tick - 36_000, tick, 20, "bread and milk").unwrap();
         let one = sessions_in(&dir);
         assert_eq!(one.len(), 1);
         assert_eq!((one[0].start + 20 * 60, one[0].minutes, one[0].kind, one[0].done, one[0].did.as_str()), (tick, 20, Some(Kind::Typed), true, "bread and milk"));
         // A second correction replaces the first, its line kept when none is said.
-        correct_done_in(&dir, "shop", tick - 36_000, tick, 35, "").unwrap();
+        correct_done_in(&dir, "shop", &BTreeSet::new(), tick - 36_000, tick, 35, "").unwrap();
         let two = sessions_in(&dir);
         assert_eq!(two.len(), 1, "{two:?}");
         assert_eq!((two[0].minutes, two[0].did.as_str()), (35, "bread and milk"));
@@ -793,11 +830,71 @@ mod tests {
         let timed = |start: i64, minutes: u32| Session { task: "call".into(), start, minutes, kind: Some(Kind::Measured), ..Session::default() };
         record_in(&dir, &timed(tick - 7200, 10)).unwrap();
         record_in(&dir, &timed(tick - 1800, 15)).unwrap();
-        assert_eq!(measured_between(&sessions_in(&dir), "call", tick - 36_000, tick), Some(25));
-        correct_done_in(&dir, "call", tick - 36_000, tick, 40, "").unwrap();
+        assert_eq!(measured_between(&sessions_in(&dir), &BTreeSet::from(["call"]), tick - 36_000, tick), Some(25));
+        correct_done_in(&dir, "call", &BTreeSet::new(), tick - 36_000, tick, 40, "").unwrap();
         let calls: Vec<Session> = sessions_in(&dir).into_iter().filter(|s| s.task == "call").collect();
         assert_eq!(calls.iter().map(|s| (s.minutes, s.kind)).collect::<Vec<_>>(), [(10, Some(Kind::Measured)), (30, Some(Kind::Corrected))]);
         assert!(calls.iter().all(|s| s.kind != Some(Kind::Typed)), "no typed stretch beside the timer's");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// « Temps passé » on a task whose steps were timed says the whole: more goes on the task
+    /// itself, replaced by a second word; less comes off the last stretches, a minute left to
+    /// each, one billed as it was; nothing is taken out.
+    #[test]
+    fn a_whole_s_minutes_are_corrected_over_its_steps() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tick = 1_798_020_000;
+        let steps = BTreeSet::from(["load", "hang"]);
+        let timed = |task: &str, before: i64, minutes: u32| Session { task: task.into(), start: tick - before, minutes, kind: Some(Kind::Measured), ..Session::default() };
+        for s in [timed("load", 90_000, 7), timed("load", 9000, 10), timed("hang", 3600, 15), timed("other", 1800, 9)] {
+            record_in(&dir, &s).unwrap();
+        }
+        let now = || sessions_in(&dir).into_iter().map(|s| (s.task, s.minutes)).collect::<Vec<_>>();
+        let of = |list: &[(&str, u32)]| list.iter().map(|(t, m)| (t.to_string(), *m)).collect::<Vec<_>>();
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 40, "two machines").unwrap();
+        assert_eq!(now(), of(&[("load", 7), ("load", 10), ("hang", 15), ("other", 9), ("wash", 15)]));
+        let own = sessions_in(&dir).pop().unwrap();
+        assert_eq!((own.start + 15 * 60, own.kind, own.done, own.did.as_str()), (tick, Some(Kind::Typed), true, "two machines"));
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 30, "").unwrap();
+        assert_eq!(now(), of(&[("load", 7), ("load", 10), ("hang", 15), ("other", 9), ("wash", 5)]), "said again: replaced, never added");
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 8, "").unwrap();
+        assert_eq!(now(), of(&[("load", 7), ("load", 7), ("hang", 1), ("other", 9)]), "the last one first, never under a minute");
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 1, "").unwrap();
+        assert_eq!(now(), of(&[("load", 7), ("load", 1), ("hang", 1), ("other", 9)]), "none taken out");
+        // Time of its own, measured: that stretch takes the more.
+        record_in(&dir, &timed("wash", 900, 5)).unwrap();
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 12, "").unwrap();
+        assert_eq!(now().last().unwrap(), &("wash".to_string(), 10));
+        // One billed stays as it is.
+        let hang = sessions_in(&dir).into_iter().find(|s| s.task == "hang").unwrap();
+        change_in(&dir, &hang.key(), |s| {
+            s.set_minutes(20);
+            s.invoice = "2026-004".into();
+        })
+        .unwrap();
+        correct_done_in(&dir, "wash", &steps, tick - 36_000, tick, 5, "").unwrap();
+        assert_eq!(now(), of(&[("load", 7), ("load", 1), ("hang", 20), ("other", 9), ("wash", 1)]));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Done while its timer runs, or a step's: the timer stops, its minutes kept on what was
+    /// timed; another task's goes on.
+    #[test]
+    fn a_task_done_stops_its_timer_or_its_steps() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-stopwith-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let of = |uid: &str, parent: &str| crate::tasks::Task { uid: uid.into(), relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: parent.into(), ..Default::default() }], ..Default::default() };
+        let tasks = [crate::tasks::Task { uid: "wash".into(), ..Default::default() }, of("load", "wash"), of("hang", "wash")];
+        let (now, stopped) = (1_798_020_000, dir.join("stopped.toml"));
+        assert!(stop_with_in(&dir, &stopped, &tasks, "wash", now).unwrap().is_none(), "nothing runs");
+        keep_running_in(&dir, Some(&Running { task: "load".into(), start: now - 720, ..Running::default() })).unwrap();
+        assert!(stop_with_in(&dir, &stopped, &tasks, "hang", now).unwrap().is_none(), "another step ticked: this one goes on");
+        assert!(running_in(&dir).is_some());
+        let kept = stop_with_in(&dir, &stopped, &tasks, "wash", now).unwrap().unwrap();
+        assert_eq!((kept.task.as_str(), kept.minutes), ("load", 12));
+        assert!(running_in(&dir).is_none() && sessions_in(&dir).len() == 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -406,7 +406,7 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             "amount" => {
                 // One count for every reader (review 22 R22-13): `amount::now_of`.
                 let now = sioul_core::zone::now();
-                json!(sioul_core::amount::now_of(task, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
+                json!(sioul_core::amount::now_of(task, &loaded.tasks, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
             }
             // « Refaire » stands on it (chores-routines §4.4): done today, no turn open today.
             "done_today" => {

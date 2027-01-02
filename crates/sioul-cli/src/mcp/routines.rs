@@ -75,7 +75,7 @@ pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
             "uri": links::task_uri(&task.uid), "uid": task.uid, "title": task.title, "rhythm": rhythm, "state": is,
             "next_turn": if task.template() && !task.called() { Value::Null } else { json!(sioul_core::tasks::turn_day(task).map(|d| d.to_string())) },
             "last_done": task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done).map(|t| super::fields::local_time(t.at)),
-            "area": areas.of(task).id(), "amount": sioul_core::amount::now_of(task, estimate, &sessions, now.date(), now.time_zone()),
+            "area": areas.of(task).id(), "amount": sioul_core::amount::now_of(task, &loaded.tasks, estimate, &sessions, now.date(), now.time_zone()),
             "auto": task.play_auto, "steps": played.map(|p| p.steps).unwrap_or_default(),
             "sequence": sequence.map(|r| r.id.clone()), "fields": sequence.map_or(Value::Null, |r| Value::Object(routine_record(r))),
         }));

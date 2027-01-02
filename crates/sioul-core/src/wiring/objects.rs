@@ -389,7 +389,7 @@ pub fn of_task(task: &Task) -> Item {
     fields.insert("estimate", if task.estimate > 0 { vec![task.estimate.to_string()] } else { Vec::new() });
     fields.insert("energy", one(&task.energy));
     fields.insert("date", flag(!task.due.trim().is_empty()));
-    fields.insert("repeats", flag(!task.repeat.is_empty()));
+    fields.insert("repeats", flag(task.comes_back()));
     fields.insert("place", one(&task.location));
     fields.insert("billable", flag(task.billable == Some(true)));
     fields.insert("notes", one(&task.notes));
@@ -616,7 +616,7 @@ pub fn mark_waiting(items: &mut [Item], tasks: &[Task], estimate: u32, sessions:
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     for item in items.iter_mut().filter(|i| i.kind == "task") {
         let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
-        if let Some(amount) = crate::amount::now_of(task, estimate, sessions, today, zone) {
+        if let Some(amount) = crate::amount::now_of(task, tasks, estimate, sessions, today, zone) {
             item.fields.insert(WAITING, vec![amount.minutes.to_string()]);
             item.memo.insert(WAITING_STEP, (amount.minutes / 10 * 10).to_string());
         }

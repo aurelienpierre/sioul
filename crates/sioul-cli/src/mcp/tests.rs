@@ -8438,6 +8438,55 @@ fn complete_task_takes_minutes_and_what_was_done() {
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
+/// A chore's steps are timed through MCP as any task (`timer`, `add_time`): the timer on a step
+/// stops as the step is done; the chore's turn and its `amount` hold its steps' minutes, a step
+/// ticked without any at its estimate, said apart (`estimated`); `minutes` corrects the whole.
+#[test]
+fn a_chore_s_steps_are_timed_through_mcp() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date().to_string();
+    let mut chore = |title: &str| -> (String, Vec<String>) {
+        let made = call(&mut server, "add_task", json!({ "title": title, "estimate": 40, "fields": { "start": today, "repeat": "daily", "every": 1, "tight": "adds" } }));
+        assert_eq!(made["isError"], false, "{made}");
+        let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+        call(&mut server, "add_steps", json!({ "task": uid, "steps": [{ "title": format!("{title} load"), "estimate": 5 }, { "title": format!("{title} hang"), "estimate": 15 }, { "title": format!("{title} fold"), "estimate": 20 }] }));
+        let got = call(&mut server, "get_task", json!({ "task": uid }));
+        let steps = got["structuredContent"]["steps"].as_array().unwrap().iter().map(|s| s["uid"].as_str().unwrap().to_string()).collect();
+        (uid, steps)
+    };
+    let (wash, steps) = chore("Zz laundry");
+    let (sheets, others) = chore("Zz sheets");
+    let started = call(&mut server, "timer", json!({ "action": "start", "task": steps[0] }));
+    assert_eq!(started["isError"], false, "{started}");
+    let time = sioul_core::timelog::folder();
+    sioul_core::timelog::change_running_in(&time, |r| r.start -= 12 * 60).unwrap();
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[0] }))["isError"], false);
+    assert!(sioul_core::timelog::running_in(&time).is_none(), "done: no longer timed");
+    let of = |uids: &[String]| sioul_core::timelog::sessions().into_iter().filter(|x| uids.contains(&x.task)).collect::<Vec<_>>();
+    assert_eq!(of(&steps).iter().map(|x| x.minutes).collect::<Vec<_>>(), [12]);
+    let amount = &call(&mut server, "get_task", json!({ "task": wash }))["structuredContent"]["fields"]["amount"];
+    assert!(amount.to_string().contains("28"), "forty less the step's twelve: {amount}");
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": steps[1] }))["isError"], false);
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": wash }))["isError"], false);
+    let got = call(&mut server, "get_task", json!({ "task": wash }));
+    let turn = &got["structuredContent"]["fields"]["turns"][0];
+    assert_eq!((turn["minutes"].as_u64(), turn["known"].as_str(), turn["estimated"].as_u64()), (Some(27), Some("measured"), Some(15)), "{turn}");
+    assert!(got["structuredContent"]["steps"].as_array().unwrap().iter().all(|s| s["status"] == "needs-action"), "its steps open again: {got}");
+    // « Temps passé » says the whole.
+    assert_eq!(call(&mut server, "add_time", json!({ "fields": { "task": others[0], "minutes": 10 } }))["isError"], false);
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": sheets, "minutes": 4, "did": "one pair" }))["isError"], false);
+    assert_eq!(of(&others).iter().map(|x| (x.minutes, x.did.clone())).collect::<Vec<_>>(), [(4, "one pair".to_string())]);
+    assert!(of(std::slice::from_ref(&sheets)).is_empty(), "nothing added beside it");
+    let turn = &call(&mut server, "get_task", json!({ "task": sheets }))["structuredContent"]["fields"]["turns"][0];
+    assert_eq!((turn["minutes"].as_u64(), turn["known"].as_str(), turn["estimated"].is_null()), (Some(4), Some("typed"), true), "{turn}");
+    let keys: Vec<String> = of(&steps).iter().chain(&of(&others)).map(sioul_core::timelog::Session::key).collect();
+    sioul_core::timelog::remove_in(&time, &keys).unwrap();
+    for gone in steps.iter().chain(&others).chain([&wash, &sheets]) {
+        assert_eq!(call(&mut server, "delete_task", json!({ "task": gone }))["isError"], false);
+    }
+}
+
 /// Tasks-availability T7 (§7.4): `put_off` takes an hour of today and `after`; the moment is
 /// read in `get_task`'s `fields.put_back` and in `list_tasks` now's `put_back`; an hour passed,
 /// or an `after` that is no address, is refused before anything is written; "now" takes it off.

@@ -206,6 +206,7 @@ Item {
             mock.datedHeld = []
             mock.calls = []
             mock.focusSession = ""
+            mock.stepMinutes = [0, 0]
             mock.status = ""
             mock.past = false
             mock.ahead = false
@@ -3460,6 +3461,74 @@ Item {
             mouseClick(play)
             verify(shell.played !== null)
             compare(shell.played.step.map(s => [s.title, s.minutes, s.open]), [["Brush teeth", 0, "sioul:task/s1"], ["Check the bag", 0, "sioul:task/s2"]])
+        }
+
+        // Each open step is timed on its own, from its row: its minutes of this turn said, its timer
+        // started and stopped there as the card's own, by the keyboard too, never with a length to
+        // reach; the row's menu notes time on it. A step done, or with steps of its own, has no
+        // button. On a phone the button is a finger's, and the title keeps its room.
+        function test_a_step_is_timed_from_its_row_data() {
+            return [{ tag: "computer", width: 520, touch: false }, { tag: "phone", width: 412, touch: true }]
+        }
+
+        function test_a_step_is_timed_from_its_row(data) {
+            testTheme.touch = data.touch
+            try {
+                mock.stepMinutes = [0, 65]
+                const host = createTemporaryObject(hostComponent, root, { width: data.width, height: 760 })
+                host.show({ kind: "step", owner: "t3" })
+                wait(50)
+                const panel = host.taskPanel
+                const rows = root.all(panel, c => c.objectName === "taskStep" && c.visible).filter((c, i, every) => every.indexOf(c) === i)
+                compare(rows.length, 2)
+                const timer = row => root.find(row, "taskStepTimer")
+                const time = row => root.find(row, "taskStepTime")
+                verify(timer(rows[0]).visible && timer(rows[1]).visible)
+                verify(!time(rows[0]).visible, "nothing spent: nothing said")
+                compare(time(rows[1]).text, "1 h 05")
+                compare([timer(rows[0]).Accessible.name, timer(rows[0]).Accessible.description], ["task-time-step", "Brush teeth"])
+                if (data.touch)
+                    verify(timer(rows[0]).width >= 48 && timer(rows[0]).height >= 48 && rows[0].height >= 48, "a finger's")
+                for (const row of rows) {
+                    const button = timer(row)
+                    verify(button.mapToItem(panel, button.width, 0).x <= panel.width, "inside the card")
+                    const words = root.all(row, c => c.text === (row === rows[0] ? "Brush teeth" : "Check the bag") && c.visible)[0]
+                    verify(words && !words.truncated, "its title whole")
+                    verify(words.mapToItem(row, words.width, 0).x <= (time(row).visible ? time(row).x : button.x), "never under its time")
+                }
+                // Started by the keyboard, on that step alone, counting up.
+                mock.calls = []
+                timer(rows[0]).forceActiveFocus()
+                keyClick(Qt.Key_Space)
+                compare(mock.calls.filter(c => c.what === "focusStart").map(c => [c.uid, c.minutes]), [["s1", 0]])
+                compare(time(rows[0]).text, "12 min", "its time, as it runs")
+                compare([timer(rows[0]).Accessible.name, timer(rows[0]).icon.name], ["task-timer-running-stop:12 min", "media-playback-stop"])
+                compare([timer(rows[1]).Accessible.name, time(rows[1]).text], ["task-time-step", "1 h 05"], "the other is not timed")
+                // The other one started: the timer is its own now.
+                mouseClick(timer(rows[1]))
+                compare([timer(rows[0]).Accessible.name, time(rows[1]).text], ["task-time-step", "1 h 17"])
+                mouseClick(timer(rows[1]))
+                compare(mock.calls.filter(c => c.what === "focusStop").map(c => c.done), [false], "stopped, not marked done")
+                compare(timer(rows[1]).Accessible.name, "task-time-step")
+                // Time noted without the timer, on the step.
+                panel.showStepMenu(1)
+                wait(20)
+                shell.opened = []
+                const note = root.all(panel.stepMenuItem().contentItem, c => c.objectName === "stepNoteTime")[0]
+                verify(note && note.enabled)
+                note.triggered()
+                panel.stepMenuItem().close()
+                compare(shell.opened.map(o => [o.ref.kind, o.ref.fill.task, o.fromCard]), [["time", "s2", true]])
+                // One done, and one timed by its own steps: no button.
+                const detail = JSON.parse(JSON.stringify(panel.detail))
+                detail.steps[0].status = "completed"
+                detail.steps[1].has_steps = true
+                panel.detail = detail
+                wait(20)
+                compare(root.all(panel, c => c.objectName === "taskStepTimer" && c.visible).length, 0)
+            } finally {
+                testTheme.touch = false
+            }
         }
 
         // A task spread by the waits between its steps (tasks-model §9.1): the wait under the step

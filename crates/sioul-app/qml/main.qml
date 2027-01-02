@@ -2029,7 +2029,8 @@ SioulWindow {
     Binding {
         target: focusWindowLoader.item
         property: "session"
-        value: sioul.focusSession ? JSON.parse(sioul.focusSession) : null
+        // A step timed in « Pas à pas » shows its time there, at the same corner.
+        value: sioul.focusSession && !(window.routinePlayer && window.routinePlayer.times(sioul.focusSession)) ? JSON.parse(sioul.focusSession) : null
         when: focusWindowLoader.item !== null
     }
     Connections {

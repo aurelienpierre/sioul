@@ -16376,6 +16376,7 @@ task-back = Tasks
 task-new-back = New task
 task-timer-waiting = Waiting · { $time }
 task-timer-waiting-back = In the background until { $time }: press to go back to it now
+task-time-step = Time this step
 task-timer-running = Running · { $time }
 task-timer-paused = Paused · { $time }
 task-timer-running-short = { $time }

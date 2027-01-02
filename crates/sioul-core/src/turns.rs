@@ -25,8 +25,10 @@
 //! every device says it has it (`turns_shared`).
 
 use crate::tasks::{Status, Task, TurnEnd, turn_day};
+use crate::timelog::Session;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The day a task's open turn counts as, for what waits for it or what it
@@ -207,10 +209,109 @@ pub fn not_today(task: &Task, today: Date) -> NotToday {
     if next.is_some_and(|d| d <= tomorrow) { NotToday::SkipTurn } else { NotToday::Aside }
 }
 
+/// The day `day` begins in `zone`, Unix seconds.
+fn day_begins(day: Date, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    day.to_zoned(zone.clone()).ok().map(|z| z.timestamp().as_second())
+}
+
+/// When the open turn of `task`, a task that comes back, opened (Unix
+/// seconds): as its last turn ended; for one whose undone turn goes by itself
+/// (« ça saute », `Tight::Skips`), on the day its turn opens at the earliest
+/// (its start, else its date asked), so that work on a turn that went by
+/// itself is never counted in the next. None when every minute is this
+/// turn's (no turn ended yet), and for a task done once. The one rule of
+/// what is this turn's time: the minutes spent, what waits, the record.
+pub fn opened(task: &Task, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    if !task.comes_back() {
+        return None;
+    }
+    let ended = task.turn.map(|t| t.at);
+    let own_day = (task.tight == crate::tasks::Tight::Skips).then(|| task.start_date().or_else(|| task.due_date())).flatten().and_then(|d| day_begins(d, zone));
+    match (ended, own_day) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// `opened` for `task` among its bigger tasks: its own turn's opening, else
+/// that of the nearest task above it that says one (a step's time is of its
+/// routine's turn). None when every minute counts.
+pub fn opened_among(by_uid: &BTreeMap<&str, &Task>, task: &Task, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    let mut seen: BTreeSet<&str> = BTreeSet::from([task.uid.as_str()]);
+    let mut at = task;
+    loop {
+        if let Some(from) = opened(at, zone) {
+            return Some(from);
+        }
+        at = by_uid.get(at.parent()?).copied()?;
+        if !seen.insert(at.uid.as_str()) {
+            return None;
+        }
+    }
+}
+
+/// `task` itself when it comes back, else the nearest bigger task that does:
+/// whose turn its time is counted in. None when nothing above it comes back.
+pub fn routine_of<'a>(by_uid: &BTreeMap<&str, &'a Task>, task: &'a Task) -> Option<&'a Task> {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut at = Some(task);
+    while let Some(t) = at {
+        if t.comes_back() {
+            return Some(t);
+        }
+        if !seen.insert(t.uid.as_str()) {
+            return None;
+        }
+        at = t.parent().and_then(|p| by_uid.get(p).copied());
+    }
+    None
+}
+
+/// The tasks by their UID, the first of each.
+pub fn by_uid(tasks: &[Task]) -> BTreeMap<&str, &Task> {
+    let mut out = BTreeMap::new();
+    for task in tasks {
+        out.entry(task.uid.as_str()).or_insert(task);
+    }
+    out
+}
+
+/// `uid` and its steps, at every depth, each once whatever loop their links
+/// make. A step moved elsewhere, made a task of its own or deleted is no
+/// longer one: its time goes with it.
+pub fn family<'a>(tasks: &'a [Task], uid: &'a str) -> BTreeSet<&'a str> {
+    let mut seen: BTreeSet<&str> = BTreeSet::from([uid]);
+    let mut left = vec![uid];
+    while let Some(at) = left.pop() {
+        for step in tasks.iter().filter(|t| t.parent() == Some(at)) {
+            if seen.insert(step.uid.as_str()) {
+                left.push(step.uid.as_str());
+            }
+        }
+    }
+    seen
+}
+
+/// The sessions of the open turn of `task`, its steps' with it at every depth
+/// (a timer runs on the step being done): a routine's since its turn opened
+/// (`opened`), a step's since its routine's did, all of them for a task done
+/// once. A session is of the turn it began in.
+pub fn sessions_of<'a>(task: &Task, tasks: &[Task], sessions: &'a [Session], zone: &jiff::tz::TimeZone) -> Vec<&'a Session> {
+    let from = opened_among(&by_uid(tasks), task, zone);
+    let ours = family(tasks, &task.uid);
+    sessions.iter().filter(|s| ours.contains(s.task.as_str()) && from.is_none_or(|at| s.start >= at)).collect()
+}
+
+/// The minutes of the open turn of `task`, its steps' with it (`spent`:
+/// `timelog::spent_now`), as « Temporiser… » reads them (`worked_on_turn`).
+pub fn worked_now(task: &Task, tasks: &[Task], spent: &BTreeMap<String, u32>) -> u32 {
+    worked_on_turn(task, family(tasks, &task.uid).into_iter().filter_map(|uid| spent.get(uid)).fold(0, |sum, m| sum.saturating_add(*m)))
+}
+
 /// The minutes worked on a routine's open turn (`spent`: those of its turn,
-/// `timelog::spent_now`): none for a routine « quand je veux » at rest, which
+/// `worked_now`): none for a routine « quand je veux » at rest, which
 /// has no open turn whatever its last sessions were (review 23 R23-11). A
-/// task done once: its own.
+/// task done once: its own and its steps'.
 pub fn worked_on_turn(task: &Task, spent: u32) -> u32 {
     if task.resting() { 0 } else { spent }
 }
@@ -250,6 +351,11 @@ pub struct Ended {
     /// hand), `ESTIMATED` (its length, no minute recorded); "" with none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub known: String,
+    /// Of `minutes`, measured or typed, those of steps ticked done without a
+    /// minute while others were timed, at their estimates; none otherwise. An
+    /// older Sioul keeps it with what it does not know (`later`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated: Option<u32>,
     /// The periods a turn that adds up covered when it ended (`amount`): its
     /// minutes teach its usual length per period; 0 for any other.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -273,13 +379,62 @@ pub const ESTIMATED: &str = "estimated";
 /// The minutes of a turn done, and how they are known (R3): the sessions
 /// recorded on it since it opened (`worked`, each measured or typed: typed
 /// when any was noted by hand), else its usual length, marked estimated.
-pub fn minutes_known(worked: &[crate::timelog::Session], usual: u32) -> (u32, &'static str) {
-    let minutes: u32 = worked.iter().map(|s| s.minutes).sum();
+pub fn minutes_known(worked: &[&Session], usual: u32) -> (u32, &'static str) {
+    let minutes: u32 = worked.iter().fold(0, |sum, s| sum.saturating_add(s.minutes));
     if minutes == 0 {
         return (usual, ESTIMATED);
     }
     let typed = worked.iter().any(|s| s.kind.is_some_and(|k| k != crate::timelog::Kind::Measured));
     (minutes, if typed { TYPED } else { MEASURED })
+}
+
+/// The minutes of a turn of `task` ending at `at`, as its record keeps them:
+/// how many, how they are known, and the part of them estimated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TurnTime {
+    pub minutes: u32,
+    pub known: &'static str,
+    /// Of `minutes`, its steps done without a minute (`Ended::estimated`).
+    pub estimated: u32,
+}
+
+/// The time of the turn of `task` ending at `at` (`tasks` as they were before
+/// its steps opened again): what was spent on the routine itself and on its
+/// steps (`sessions_of`). When its steps were timed and nothing was on the
+/// routine itself, its steps ticked done in this turn without a minute count
+/// at the estimates they say. No minute anywhere: `usual`, estimated. A wait
+/// between two steps is nobody's time: it is never counted.
+pub fn time_of(task: &Task, tasks: &[Task], sessions: &[Session], usual: u32, at: i64, zone: &jiff::tz::TimeZone) -> TurnTime {
+    let worked: Vec<&Session> = sessions_of(task, tasks, sessions, zone).into_iter().filter(|s| s.start <= at).collect();
+    let (minutes, known) = minutes_known(&worked, usual);
+    if known == ESTIMATED || worked.iter().any(|s| s.task == task.uid) {
+        return TurnTime { minutes, known, estimated: 0 };
+    }
+    let timed: BTreeSet<&str> = worked.iter().filter(|s| s.minutes > 0).map(|s| s.task.as_str()).collect();
+    let day = jiff::Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default();
+    let mut seen = BTreeSet::from([task.uid.as_str()]);
+    let estimated = steps_untimed(&task.uid, tasks, &timed, opened(task, zone).unwrap_or(i64::MIN), day, &mut seen);
+    TurnTime { minutes: minutes.saturating_add(estimated), known, estimated }
+}
+
+/// The estimates of the steps under `uid` ticked done since `opened` with no
+/// minute on them nor on their own steps; a step with steps of its own that
+/// were timed, or that says no estimate, is read through them.
+fn steps_untimed<'a>(uid: &str, tasks: &'a [Task], timed: &BTreeSet<&str>, opened: i64, day: Date, seen: &mut BTreeSet<&'a str>) -> u32 {
+    let mut sum = 0u32;
+    for step in tasks.iter().filter(|t| t.parent() == Some(uid)) {
+        if !seen.insert(step.uid.as_str()) || timed.contains(step.uid.as_str()) || step.status == Status::Cancelled {
+            continue;
+        }
+        let ticked = match step.status {
+            Status::Completed => step.completed.is_none_or(|at| at >= opened),
+            _ => step.comes_back() && step.turn.is_some_and(|t| t.how == TurnEnd::Done && t.at >= opened),
+        };
+        let own = if ticked { step.estimate_for(day) } else { 0 };
+        let inside = family(tasks, &step.uid).into_iter().any(|u| timed.contains(u));
+        sum = sum.saturating_add(if own > 0 && !inside { own } else { steps_untimed(&step.uid, tasks, timed, opened, day, seen) });
+    }
+    sum
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -306,26 +461,22 @@ pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
     Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes), ..Ended::default() })
 }
 
-/// `ended`, its minutes said for a turn done (R3): those worked on it since it
-/// opened, else its usual length (estimated); for a turn that adds up, its
+/// `ended`, its minutes said for a turn done (R3): those worked on it and on
+/// its steps since it opened (`time_of`, `tasks` as they were before), else its
+/// usual length (estimated); for a turn that adds up, its
 /// amount and the periods it covered (`amount::of`). `usual` its usual
 /// length (`amount::usual_of`); the turn's day in `zone` (review 22 R22-18).
-/// A turn of a routine that skips opens on its own day at the earliest: work
-/// on a turn that went by itself is never counted in the next.
-pub fn ended_with(before: &Task, after: &Task, sessions: &[crate::timelog::Session], usual: u32, zone: &jiff::tz::TimeZone) -> Option<Ended> {
+pub fn ended_with(before: &Task, after: &Task, tasks: &[Task], sessions: &[Session], usual: u32, zone: &jiff::tz::TimeZone) -> Option<Ended> {
     let mut turn = ended(before, after)?;
     if turn.how != "done" {
         return Some(turn);
     }
-    let own_day = (before.tight == crate::tasks::Tight::Skips).then(|| crate::tasks::turn_day(before)).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
-    let opened = before.turn.map_or(i64::MIN, |t| t.at).max(own_day.unwrap_or(i64::MIN));
-    let steps: Vec<&str> = std::iter::once(before.uid.as_str()).collect();
-    let worked: Vec<crate::timelog::Session> = sessions.iter().filter(|s| steps.contains(&s.task.as_str()) && s.start >= opened && s.start <= turn.at).cloned().collect();
     let day = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default();
     let amount = crate::amount::of(before, usual, &|_| 0, day);
-    let (minutes, known) = minutes_known(&worked, amount.map_or(usual, |a| a.minutes.max(usual)));
-    turn.minutes = Some(minutes);
-    turn.known = known.to_string();
+    let time = time_of(before, tasks, sessions, amount.map_or(usual, |a| a.minutes.max(usual)), turn.at, zone);
+    turn.minutes = Some(time.minutes);
+    turn.known = time.known.to_string();
+    turn.estimated = Some(time.estimated).filter(|m| *m > 0);
     turn.periods = amount.map_or(0, |a| a.periods);
     Some(turn)
 }
@@ -378,7 +529,8 @@ pub fn forget(task: &str, at: i64) -> Result<(), String> {
 
 /// « Temps passé » after « Fait » (tasks-availability §4.5, §7.3): the last
 /// turn of `task` that ended done from `from` on takes `minutes`, known as
-/// typed by hand (`TYPED`). Its other fields stay. Whether one was found.
+/// typed by hand (`TYPED`), none of them estimated any more. Its other fields
+/// stay. Whether one was found.
 pub fn correct_in(dir: &Path, task: &str, from: i64, minutes: u32) -> Result<bool, String> {
     let Some(turn) = all_in(dir).into_iter().filter(|t| t.task == task && t.at >= from && t.how == "done").max_by_key(|t| t.at) else { return Ok(false) };
     let year = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).year()).unwrap_or(1970);
@@ -388,10 +540,131 @@ pub fn correct_in(dir: &Path, task: &str, from: i64, minutes: u32) -> Result<boo
         let Some(found) = kept.turns.iter_mut().find(|t| t.task == task && t.at == turn.at) else { return Ok(false) };
         found.minutes = Some(minutes);
         found.known = TYPED.to_string();
+        found.estimated = None;
         let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
         crate::files::write_whole(&path, &path.with_extension("toml.new"), text).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(true)
     })
+}
+
+/// « Temps passé » after « Fait », from the window and from agents: `minutes`
+/// and what was done (`did`) for `task`, ticked at `ticked`, its day from
+/// `day_from` on, its steps' time in `tasks` read with it
+/// (`timelog::correct_done_in`). A routine's turn that just ended takes them
+/// too (`correct_in`), its sessions those since it opened; a step, those of
+/// its routine's open turn.
+#[allow(clippy::too_many_arguments)]
+pub fn correct_done_in(time: &Path, turns: &Path, task: &Task, tasks: &[Task], day_from: i64, ticked: i64, minutes: u32, did: &str, zone: &jiff::tz::TimeZone) -> Result<(), String> {
+    let steps: BTreeSet<&str> = family(tasks, &task.uid).into_iter().filter(|uid| *uid != task.uid).collect();
+    let (from, at) = span_just_done(turns, task, tasks, &crate::timelog::sessions_in(time), day_from, ticked, zone);
+    crate::timelog::correct_done_in(time, &task.uid, &steps, from, at, minutes, did)?;
+    if task.comes_back() {
+        correct_in(turns, &task.uid, day_from, minutes)?;
+    }
+    Ok(())
+}
+
+/// From when to when the time of `task`, done since `day_from`, is that of
+/// what was just done: a routine's turn that ended since then, as its record
+/// says it; a step's, since its routine's turn opened; else since `day_from`.
+/// A first turn kept holds as many of the last `sessions` as its record says.
+fn span_just_done(turns: &Path, task: &Task, tasks: &[Task], sessions: &[Session], day_from: i64, ticked: i64, zone: &jiff::tz::TimeZone) -> (i64, i64) {
+    let Some(routine) = routine_of(&by_uid(tasks), task) else { return (day_from, ticked) };
+    // A step still done: its turn is open.
+    if routine.uid != task.uid && !task.status.is_open() {
+        return (opened_among(&by_uid(tasks), task, zone).unwrap_or(day_from), ticked);
+    }
+    let record = all_in(turns);
+    let Some(turn) = record.iter().rfind(|t| t.task == routine.uid && t.how == "done" && t.at >= day_from) else { return (day_from, ticked) };
+    let mut from = began(&record, turn, routine, zone);
+    if turn.known != ESTIMATED && !record.iter().any(|t| t.task == turn.task && t.at < turn.at) {
+        let ours = family(tasks, &routine.uid);
+        let mut left = turn.minutes.unwrap_or(0).saturating_sub(turn.estimated.unwrap_or(0));
+        for session in sessions.iter().rev().filter(|s| ours.contains(s.task.as_str()) && s.start <= turn.at) {
+            if left == 0 {
+                break;
+            }
+            left = left.saturating_sub(session.minutes);
+            from = from.min(session.start);
+        }
+    }
+    (from, turn.at)
+}
+
+/// The minutes « Fait » says of `task`, just done since `day_from` (`now`,
+/// Unix seconds), and whether none of them is estimated: a routine's, those
+/// its turn's record holds; any other task's, those the timer measured on it
+/// and its steps (`span_just_done`). None when nothing was timed nor noted.
+pub fn said_done(turns: &Path, sessions: &[Session], task: &Task, tasks: &[Task], day_from: i64, now: i64, zone: &jiff::tz::TimeZone) -> Option<(u32, bool)> {
+    if task.comes_back() {
+        let record = all_in(turns);
+        let turn = record.iter().rfind(|t| t.task == task.uid && t.how == "done" && t.at >= day_from)?;
+        return turn.minutes.filter(|_| turn.known != ESTIMATED).map(|m| (m, turn.estimated.is_none()));
+    }
+    let (from, to) = span_just_done(turns, task, tasks, sessions, day_from, now, zone);
+    crate::timelog::measured_between(sessions, &family(tasks, &task.uid), from, to).map(|m| (m, true))
+}
+
+/// When a turn of the record began, read from the record alone (Unix
+/// seconds): as the turn kept before it ended; for a routine that skips, on
+/// the day it opened at the earliest (the days between its start and its date
+/// asked as they are now). With no turn kept before it, what came before is
+/// unknown: only the day it was for, or the day it ended when that is
+/// earlier, is surely its own.
+pub fn began(record: &[Ended], turn: &Ended, routine: &Task, zone: &jiff::tz::TimeZone) -> i64 {
+    let before = record.iter().filter(|t| t.task == turn.task && t.at < turn.at).map(|t| t.at).max();
+    let lead = routine.start_date().zip(routine.due_date()).map_or(0, |(start, due)| (due - start).get_days().max(0));
+    let own_day = turn.day.parse::<Date>().ok().and_then(|d| d.checked_sub(jiff::Span::new().days(lead)).ok()).and_then(|d| day_begins(d, zone));
+    match before {
+        Some(at) if routine.tight == crate::tasks::Tight::Skips => own_day.map_or(at, |d| d.max(at)),
+        Some(at) => at,
+        None => {
+            let last_day = jiff::Timestamp::from_second(turn.at).ok().and_then(|t| day_begins(t.to_zoned(zone.clone()).date(), zone)).unwrap_or(turn.at);
+            own_day.map_or(last_day, |d| d.min(last_day))
+        }
+    }
+}
+
+/// The estimated part of a turn done: `minutes` no session holds, for the
+/// turn's day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Untimed {
+    /// The routine's UID.
+    pub task: String,
+    /// The day the turn was for, "" for none.
+    pub day: String,
+    pub minutes: u32,
+}
+
+/// What the turns of `record` add to the `sessions`, each turn once: the
+/// length of a turn done without a minute, and the steps of one done without
+/// a minute while others were timed (`Ended::estimated`). A turn said
+/// estimated whose routine or steps hold time begun in that turn (`began`)
+/// adds nothing: that time is counted already (an older Sioul read only the
+/// routine's own). Nor do the steps' estimates once time stands on the
+/// routine itself for that turn (an older Sioul's « Temps passé » puts the
+/// whole there), nor when the same turn, ended on two devices, holds the
+/// steps' time in its other line.
+pub fn untimed(record: &[Ended], tasks: &[Task], sessions: &[Session], zone: &jiff::tz::TimeZone) -> Vec<Untimed> {
+    let by = by_uid(tasks);
+    let mut families: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut out = Vec::new();
+    for turn in record.iter().filter(|t| t.how == "done" && (t.known == ESTIMATED || t.estimated.is_some())) {
+        let Some(routine) = by.get(turn.task.as_str()).copied() else { continue };
+        let ours = families.entry(routine.uid.as_str()).or_insert_with(|| family(tasks, &routine.uid));
+        let from = began(record, turn, routine, zone);
+        let held: Vec<&Session> = sessions.iter().filter(|s| ours.contains(s.task.as_str()) && s.start >= from && s.start <= turn.at).collect();
+        let minutes = if turn.known == ESTIMATED {
+            turn.minutes.filter(|_| held.is_empty())
+        } else {
+            let first = !record.iter().any(|t| t.task == turn.task && t.at < turn.at);
+            turn.estimated.filter(|_| (first || !held.is_empty()) && held.iter().all(|s| s.task != routine.uid))
+        };
+        if let Some(minutes) = minutes.filter(|m| *m > 0) {
+            out.push(Untimed { task: turn.task.clone(), day: turn.day.clone(), minutes });
+        }
+    }
+    out
 }
 
 /// Every turn kept in `dir`, the oldest first.
@@ -411,22 +684,23 @@ pub fn all_in(dir: &Path) -> Vec<Ended> {
 
 /// After a turn of `before` ended, `after_text` being its file now: the
 /// turn kept in the record (`record`). Nothing when no turn ended.
+/// `tasks`: every task as it was then, its steps not opened again yet.
 /// `estimate`: the settings' estimate for a task that says none, given by the
 /// caller that holds the settings (review 22 R22-16).
-pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
+pub fn keep(before: &Task, after_text: &str, tasks: &[Task], zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
     let Some(after) = crate::tasks::task_of_text(after_text, zone) else { return Ok(()) };
     // Its minutes (R3): the sessions of the turn, else its usual length (`amount::usual_of`, as every reader).
     let today = after.turn.and_then(|t| jiff::Timestamp::from_second(t.at).ok()).map_or_else(|| crate::zone::now().date(), |t| t.to_zoned(zone.clone()).date());
     let usual = crate::amount::usual_of(before, estimate, today);
-    match ended_with(before, &after, &crate::timelog::sessions(), usual, zone) {
+    match ended_with(before, &after, tasks, &crate::timelog::sessions(), usual, zone) {
         Some(turn) => record(&turn),
         None => Ok(()),
     }
 }
 
 /// The steps of `parent`, a task that comes back whose turn just ended,
-/// opened again for its next turn (TODO 15r): each step done or given up
-/// with its file's new text, for the caller to write. A task that does not
+/// opened again for its next turn (TODO 15r): each step done, given up or
+/// started and left so, with its file's new text, for the caller to write. A task that does not
 /// come back opens nothing.
 pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Vec<(PathBuf, String)> {
     if !parent.comes_back() {
@@ -434,7 +708,7 @@ pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, 
     }
     crate::tasks::steps_of(tasks, &parent.uid)
         .into_iter()
-        .filter(|step| !step.status.is_open() && !step.key.is_empty())
+        .filter(|step| step.status != Status::NeedsAction && !step.key.is_empty())
         .filter_map(|step| {
             let text = crate::files::read_to_string(&step.key).ok()?;
             Some((PathBuf::from(&step.key), reopen_text(&text, zone, now).ok()?))
@@ -658,14 +932,14 @@ mod tests {
         let before = Task { uid: "dishes".into(), repeat: "daily".into(), every: 1, start: "2026-03-02".into(), estimate: 10, tight: crate::tasks::Tight::Adds, turn: Some(Turn { how: TurnEnd::Done, at: at - 3 * 86_400, day: None }), ..Task::default() };
         let after = Task { turn: Some(Turn { how: TurnEnd::Done, at, day: Some("2026-03-02".parse().unwrap()) }), ..before.clone() };
         let session = |minutes: u32, kind: Option<crate::timelog::Kind>| crate::timelog::Session { task: "dishes".into(), start: at - 3600, minutes, kind, ..crate::timelog::Session::default() };
-        let timed = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured))], 10, &jiff::tz::TimeZone::UTC).unwrap();
+        let timed = ended_with(&before, &after, &[], &[session(25, Some(crate::timelog::Kind::Measured))], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((timed.minutes, timed.known.as_str(), timed.periods), (Some(25), MEASURED, 3), "three periods: Monday to Wednesday");
-        let noted = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured)), session(5, Some(crate::timelog::Kind::Typed))], 10, &jiff::tz::TimeZone::UTC).unwrap();
+        let noted = ended_with(&before, &after, &[], &[session(25, Some(crate::timelog::Kind::Measured)), session(5, Some(crate::timelog::Kind::Typed))], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((noted.minutes, noted.known.as_str()), (Some(30), TYPED));
-        let ticked = ended_with(&before, &after, &[], 10, &jiff::tz::TimeZone::UTC).unwrap();
+        let ticked = ended_with(&before, &after, &[], &[], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((ticked.minutes, ticked.known.as_str()), (Some(30), ESTIMATED), "its amount, estimated");
         let old_session = crate::timelog::Session { start: at - 5 * 86_400, ..session(40, None) };
-        assert_eq!(ended_with(&before, &after, &[old_session], 10, &jiff::tz::TimeZone::UTC).unwrap().known, ESTIMATED, "a session of an earlier turn counts nothing");
+        assert_eq!(ended_with(&before, &after, &[], &[old_session], 10, &jiff::tz::TimeZone::UTC).unwrap().known, ESTIMATED, "a session of an earlier turn counts nothing");
         // Kept and read back; a later version's key kept; a record of before R3 reads.
         let text = format!("[[turn]]\ntask = \"dishes\"\nhow = \"done\"\nat = {at}\nminutes = 25\nknown = \"measured\"\nperiods = 3\nmood = \"fine\"\n");
         let year: Year = toml::from_str(&text).unwrap();
@@ -673,5 +947,189 @@ mod tests {
         assert!(toml::to_string(&year).unwrap().contains("mood = \"fine\""), "kept as it was");
         let older: Year = toml::from_str(&format!("[[turn]]\ntask = \"dishes\"\nhow = \"done\"\nat = {at}\n")).unwrap();
         assert_eq!((older.turns[0].minutes, older.turns[0].known.as_str()), (None, ""));
+    }
+
+    fn at(d: &str, h: i8, m: i8) -> i64 {
+        day(d).at(h, m, 0, 0).to_zoned(jiff::tz::TimeZone::UTC).unwrap().timestamp().as_second()
+    }
+
+    fn step(uid: &str, of: &str, estimate: u32) -> Task {
+        Task { uid: uid.into(), title: uid.into(), estimate, relations: vec![Relation { kind: "PARENT".into(), uid: of.into(), ..Default::default() }], ..Task::default() }
+    }
+
+    fn ticked(task: Task, when: i64) -> Task {
+        Task { status: Status::Completed, completed: Some(when), ..task }
+    }
+
+    fn spent(task: &str, start: i64, minutes: u32) -> Session {
+        Session { task: task.into(), start, minutes, kind: Some(crate::timelog::Kind::Measured), ..Session::default() }
+    }
+
+    /// The laundry, every day, its last turn done on 3 March at 20:00, and what it is once that of
+    /// 4 March ends at 18:00.
+    fn laundry() -> (Task, Task) {
+        let before = Task { estimate: 40, turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-03", 20, 0), day: Some(day("2026-03-03")) }), ..daily("laundry", "2026-03-04") };
+        let after = Task { start: "2026-03-05".into(), due: "2026-03-05".into(), turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-04", 18, 0), day: Some(day("2026-03-04")) }), ..before.clone() };
+        (before, after)
+    }
+
+    /// A chore's turn is the time on itself and on its steps at every depth, since it opened; the
+    /// hour the machine runs between two steps is nobody's. A session is of the turn it began in,
+    /// across midnight too; a step made a task of its own takes its time with it.
+    #[test]
+    fn a_turn_s_time_is_its_steps_with_it() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (before, after) = laundry();
+        let tasks = vec![before.clone(), step("load", "laundry", 0), step("hang", "laundry", 0), step("pegs", "hang", 0), daily("dishes", "2026-03-04")];
+        let sessions = [
+            spent("load", at("2026-03-03", 19, 50), 50),
+            spent("laundry", at("2026-03-04", 8, 0), 2),
+            spent("load", at("2026-03-04", 8, 5), 10),
+            spent("pegs", at("2026-03-04", 9, 30), 5),
+            spent("dishes", at("2026-03-04", 9, 40), 30),
+        ];
+        let turn = ended_with(&before, &after, &tasks, &sessions, 40, &zone).unwrap();
+        assert_eq!((turn.minutes, turn.known.as_str(), turn.estimated), (Some(17), MEASURED, None));
+        let of = |uid: &str, tasks: &[Task]| -> u32 { sessions_of(tasks.iter().find(|t| t.uid == uid).unwrap(), tasks, &sessions, &zone).iter().map(|s| s.minutes).sum() };
+        assert_eq!((of("laundry", &tasks), of("load", &tasks), of("hang", &tasks)), (17, 10, 5), "a step's are those of its chore's open turn, its own steps' with them");
+        let spent_now = crate::timelog::spent_now(&sessions, &tasks, &zone);
+        assert_eq!((worked_now(&before, &tasks, &spent_now), crate::amount::worked_on(&before, &tasks, &sessions, None, &zone)), (17, 17), "one rule for what the page, the amount and the record read");
+        // Opened again: nothing spent yet.
+        let next: Vec<Task> = std::iter::once(after.clone()).chain(tasks[1..].iter().cloned()).collect();
+        assert_eq!((of("laundry", &next), of("load", &next)), (0, 0));
+        // Made a task of its own: its time is its own.
+        let apart: Vec<Task> = tasks.iter().map(|t| if t.uid == "load" { Task { relations: Vec::new(), ..t.clone() } } else { t.clone() }).collect();
+        assert_eq!((of("laundry", &apart), of("load", &apart)), (7, 60));
+        // A loop in the links ends.
+        let looped = vec![step("a", "b", 0), step("b", "a", 0)];
+        assert_eq!(family(&looped, "a"), BTreeSet::from(["a", "b"]));
+        assert!(routine_of(&by_uid(&looped), &looped[0]).is_none() && opened_among(&by_uid(&looped), &looped[0], &zone).is_none());
+    }
+
+    /// Steps ticked without a minute while others were timed count at the estimates they say, said
+    /// apart; with time on the chore itself they do not, and with no minute anywhere the turn is its
+    /// usual length, as ever.
+    #[test]
+    fn steps_ticked_without_a_minute_count_at_their_estimates() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (before, after) = laundry();
+        let done = at("2026-03-04", 17, 0);
+        let tasks = vec![
+            before.clone(),
+            ticked(step("load", "laundry", 5), done),
+            ticked(step("hang", "laundry", 15), done),
+            ticked(step("sort", "laundry", 0), done),
+            step("fold", "laundry", 20),
+            ticked(step("iron", "laundry", 30), at("2026-03-02", 9, 0)),
+            Task { status: Status::Cancelled, ..step("starch", "laundry", 8) },
+        ];
+        let timed = [spent("load", at("2026-03-04", 8, 5), 10)];
+        let turn = ended_with(&before, &after, &tasks, &timed, 40, &zone).unwrap();
+        assert_eq!((turn.minutes, turn.known.as_str(), turn.estimated), (Some(25), MEASURED, Some(15)), "the hanging alone: not the step left, nor one of an earlier turn, nor one given up");
+        let whole = [timed[0].clone(), spent("laundry", at("2026-03-04", 8, 30), 3)];
+        let turn = ended_with(&before, &after, &tasks, &whole, 40, &zone).unwrap();
+        assert_eq!((turn.minutes, turn.estimated), (Some(13), None), "time on the chore itself may be theirs");
+        let turn = ended_with(&before, &after, &tasks, &[], 40, &zone).unwrap();
+        assert_eq!((turn.minutes, turn.known.as_str(), turn.estimated), (Some(40), ESTIMATED, None), "no minute anywhere: as ever");
+        assert!(!toml::to_string(&Year { turns: vec![turn] }).unwrap().contains("estimated ="), "none: not written");
+    }
+
+    /// The estimates the record adds to the sessions, each once.
+    #[test]
+    fn what_the_record_adds_is_never_counted_twice() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let (before, _) = laundry();
+        let tasks = vec![before, step("load", "laundry", 5), step("hang", "laundry", 15)];
+        let line = |d: &str, minutes: u32, known: &str, estimated: Option<u32>| Ended { task: "laundry".into(), day: d.into(), how: "done".into(), at: at(d, 18, 0), minutes: Some(minutes), known: known.into(), estimated, ..Ended::default() };
+        let added = |record: &[Ended], sessions: &[Session]| -> Vec<u32> { untimed(record, &tasks, sessions, &zone).into_iter().map(|u| u.minutes).collect() };
+        let first = line("2026-03-03", 40, ESTIMATED, None);
+        let timed = [spent("load", at("2026-03-04", 8, 5), 10)];
+        assert_eq!(added(&[first.clone(), line("2026-03-04", 25, MEASURED, Some(15))], &timed), [40, 15]);
+        // Written by an older Sioul, which read the chore's own minutes alone: its step's time is there already.
+        assert_eq!(added(&[first.clone(), line("2026-03-04", 40, ESTIMATED, None)], &timed), [40]);
+        // The same turn ended on two devices, seconds apart: its steps' estimates once.
+        let twice = Ended { at: at("2026-03-04", 18, 0) + 30, ..line("2026-03-04", 15, MEASURED, Some(15)) };
+        assert_eq!(added(&[first.clone(), line("2026-03-04", 25, MEASURED, Some(15)), twice], &timed), [40, 15]);
+        // « Temps passé » from an older Sioul: the whole stands on the chore itself.
+        let whole = [timed[0].clone(), spent("laundry", at("2026-03-04", 17, 30), 30)];
+        assert_eq!(added(&[first, line("2026-03-04", 30, TYPED, Some(15))], &whole), [40]);
+        // Nothing for a turn measured, skipped, or of a chore that is gone.
+        let gone = Ended { task: "gone".into(), ..line("2026-03-04", 40, ESTIMATED, None) };
+        let skipped = Ended { how: "skipped".into(), ..line("2026-03-04", 40, ESTIMATED, None) };
+        assert!(added(&[line("2026-03-04", 10, MEASURED, None), gone, skipped], &timed).is_empty());
+    }
+
+    /// « Ça saute » from the evening before: minutes timed then are this turn's, in the record as on
+    /// the page; those of a turn that went by itself are not.
+    #[test]
+    fn a_turn_that_skips_opens_on_its_start() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let before = Task { tight: crate::tasks::Tight::Skips, repeat: "weekly".into(), start: "2026-03-04".into(), due: "2026-03-05".into(), turn: Some(Turn { how: TurnEnd::Done, at: at("2026-02-19", 7, 0), day: Some(day("2026-02-19")) }), ..daily("bins", "2026-03-04") };
+        let after = Task { start: "2026-03-11".into(), due: "2026-03-12".into(), turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-05", 7, 0), day: Some(day("2026-03-05")) }), ..before.clone() };
+        let tasks = vec![before.clone(), step("glass", "bins", 0)];
+        let sessions = [spent("glass", at("2026-02-26", 7, 0), 30), spent("glass", at("2026-03-04", 20, 0), 6), spent("bins", at("2026-03-05", 6, 50), 4)];
+        assert_eq!(ended_with(&before, &after, &tasks, &sessions, 15, &zone).unwrap().minutes, Some(10));
+        assert_eq!(worked_now(&before, &tasks, &crate::timelog::spent_now(&sessions, &tasks, &zone)), 10);
+    }
+
+    /// « Fait » says the turn's minutes, and « Temps passé » after it changes their total: more goes
+    /// on the chore itself, less comes off the last stretches; the record takes it, nothing of it
+    /// estimated any more; the turn before keeps its own.
+    #[test]
+    fn a_turn_s_total_is_corrected_with_its_steps() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let root = std::env::temp_dir().join(format!("sioul-turns-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (time, turns) = (root.join("time"), root.join("turns"));
+        let (before, after) = laundry();
+        let tick = at("2026-03-04", 18, 0);
+        let tasks = vec![before.clone(), ticked(step("load", "laundry", 5), tick - 3600), ticked(step("hang", "laundry", 15), tick - 60)];
+        record_in(&turns, &Ended { task: "laundry".into(), day: "2026-03-03".into(), how: "done".into(), at: at("2026-03-03", 20, 0), minutes: Some(50), known: MEASURED.into(), ..Ended::default() }).unwrap();
+        for s in [spent("load", at("2026-03-03", 19, 0), 50), spent("load", at("2026-03-03", 21, 0), 10)] {
+            crate::timelog::record_in(&time, &s).unwrap();
+        }
+        let sessions = crate::timelog::sessions_in(&time);
+        record_in(&turns, &ended_with(&before, &after, &tasks, &sessions, 40, &zone).unwrap()).unwrap();
+        let from = at("2026-03-04", 0, 0);
+        assert_eq!(said_done(&turns, &sessions, &before, &tasks, from, tick, &zone), Some((25, false)), "the evening before with it; a part estimated: about");
+        let minutes = || crate::timelog::sessions_in(&time).into_iter().map(|s| (s.task, s.minutes)).collect::<Vec<_>>();
+        let kept = || all_in(&turns).into_iter().map(|t| (t.minutes, t.known, t.estimated)).collect::<Vec<_>>();
+        correct_done_in(&time, &turns, &before, &tasks, from, tick, 30, "", &zone).unwrap();
+        assert_eq!(minutes(), [("load".to_string(), 50), ("load".to_string(), 10), ("laundry".to_string(), 20)]);
+        assert_eq!(kept(), [(Some(50), MEASURED.to_string(), None), (Some(30), TYPED.to_string(), None)]);
+        assert!(untimed(&all_in(&turns), &tasks, &crate::timelog::sessions_in(&time), &zone).is_empty());
+        correct_done_in(&time, &turns, &before, &tasks, from, tick, 4, "", &zone).unwrap();
+        assert_eq!(minutes(), [("load".to_string(), 50), ("load".to_string(), 4)], "said again: the first correction replaced");
+        assert_eq!(said_done(&turns, &crate::timelog::sessions_in(&time), &before, &tasks, from, tick, &zone), Some((4, true)));
+        // A step just ticked says and takes its own, in its chore's open turn.
+        let open = vec![before.clone(), tasks[1].clone()];
+        let none = root.join("none");
+        assert_eq!(said_done(&none, &sessions, &open[1], &open, from, tick, &zone), Some((10, true)));
+        // « Fait » undone: the turn forgotten, its sessions are the open turn's again.
+        forget_in(&turns, "laundry", tick).unwrap();
+        assert_eq!(sessions_of(&before, &tasks, &crate::timelog::sessions_in(&time), &zone).iter().map(|s| s.minutes).sum::<u32>(), 4);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The next turn opens every step, one started and left so with them: a timer starts a step.
+    #[test]
+    fn a_step_started_opens_again_with_the_next_turn() {
+        let dir = std::env::temp_dir().join(format!("sioul-turns-started-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let zone = jiff::tz::TimeZone::UTC;
+        let now = day("2026-03-04").at(18, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let (chore, _) = laundry();
+        let mut tasks = vec![chore.clone()];
+        for (uid, status) in [("load", "IN-PROCESS"), ("hang", "COMPLETED"), ("fold", "NEEDS-ACTION")] {
+            let path = dir.join(format!("{uid}.ics"));
+            let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//x//x//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260301T080000Z\r\nSUMMARY:{uid}\r\nSTATUS:{status}\r\nRELATED-TO:laundry\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+            std::fs::write(&path, &text).unwrap();
+            tasks.push(Task { key: path.to_string_lossy().into_owned(), ..crate::tasks::task_of_text(&text, &zone).unwrap() });
+        }
+        let opened = steps_reopened(&tasks, &chore, &zone, &now);
+        assert_eq!(opened.iter().map(|(p, _)| p.file_stem().unwrap().to_string_lossy().into_owned()).collect::<BTreeSet<_>>(), BTreeSet::from(["load".to_string(), "hang".to_string()]));
+        assert!(opened.iter().all(|(_, text)| text.contains("STATUS:NEEDS-ACTION")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

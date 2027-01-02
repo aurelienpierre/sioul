@@ -16872,6 +16872,7 @@ task-back = Tâches
 task-new-back = Nouvelle tâche
 task-timer-waiting = En attente · { $time }
 task-timer-waiting-back = En fond jusqu’à { $time } : appuyer pour y retourner maintenant
+task-time-step = Chronométrer cette étape
 task-timer-running = En cours · { $time }
 task-timer-paused = En pause · { $time }
 task-timer-running-short = { $time }

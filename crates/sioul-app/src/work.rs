@@ -3544,6 +3544,17 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let step_was = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|t| (PathBuf::from(&t.key), crate::files::read_to_string(&t.key).ok()));
     let result = change(qt, shared, uid, |text| tasks::set_status(text, status, &sioul_core::zone::current(), &sioul_core::zone::now()));
     result?;
+    // Done while its timer runs, or a step's: the time stops there, kept in the turn that ends.
+    if status == Status::Completed {
+        match timelog::stop_with_in(&timelog::folder(), &sioul_core::stopped::Stopped::default_path(), &before.loaded.tasks, uid, Timestamp::now().as_second()) {
+            Ok(Some(_)) => {
+                focus_said(qt, shared);
+                crate::calls::timer_changed(&shared.hours);
+            }
+            Ok(None) => {}
+            Err(e) => tell(qt, shared, e),
+        }
+    }
     // A turn of a task that comes back ended: kept in the record, its steps open again (TODO 15f, 15r).
     if status == Status::Completed {
         next_turn(qt, shared, &before.loaded.tasks, uid);
@@ -3641,7 +3652,7 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     tell(qt, shared, line.clone());
     // « Fait » says its minutes (tasks-availability §4.5, T6): those the timer measured on it
     // today, else about its estimate, the minutes a link that corrects them; nothing is written.
-    let (minutes, measured) = done_minutes(before.loaded.tasks.iter().find(|t| t.uid == uid), uid);
+    let (minutes, measured) = done_minutes(&before.loaded.tasks, uid);
     let done = uid.to_string();
     let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured));
     // "How was it?" offered on the status line, after the line that says it is done.
@@ -3651,32 +3662,29 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
 }
 
 /// The minutes « Fait » says of `task` ticked now (tasks-availability §4.5): those the timer
-/// measured on it today (true), else its estimate for today (false: « environ »), 0 with none.
-fn done_minutes(task: Option<&Task>, uid: &str) -> (u32, bool) {
+/// measured on it and on its steps today, a routine's turn whole (`turns::said_done`; true, or
+/// false when a part is estimated), else its estimate for today (false: « environ »), 0 with none.
+fn done_minutes(tasks: &[Task], uid: &str) -> (u32, bool) {
+    let Some(task) = tasks.iter().find(|t| t.uid == uid) else { return (0, false) };
     let now = sioul_core::zone::now();
     let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
-    match timelog::measured_between(&timelog::sessions(), uid, from, now.timestamp().as_second()) {
-        Some(minutes) => (minutes, true),
-        None => (task.map_or(0, |t| t.estimate_for(now.date())), false),
-    }
+    // As it was before its tick: a step is read as just done (`span_just_done`).
+    let done = if task.comes_back() { task.clone() } else { Task { status: Status::Completed, ..task.clone() } };
+    sioul_core::turns::said_done(&sioul_core::turns::folder(), &timelog::sessions(), &done, tasks, from, now.timestamp().as_second(), now.time_zone()).unwrap_or_else(|| (task.estimate_for(now.date()), false))
 }
 
 /// « Temps passé » kept (tasks-availability §4.5, T6): `minutes` and what was done (`did`) for
-/// the task `uid` ticked today, on a thread of its own: the day's measured stretches corrected,
-/// else one stretch noted by hand ending at the tick (a second correction replaces it); a
-/// routine's turn takes the minutes too. Never a new kind of minutes; said once.
+/// the task `uid` ticked today, on a thread of its own: the measured stretches corrected,
+/// else one stretch noted by hand ending at the tick (a second correction replaces it), its
+/// steps' time counted in it; a routine's turn takes the minutes too (`turns::correct_done_in`).
+/// Never a new kind of minutes; said once.
 pub(crate) fn correct_done(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: u32, did: &str) {
     let now = sioul_core::zone::now();
     let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
     let task = find(shared, uid).ok();
     let ticked = task.as_ref().and_then(|t| t.completed).filter(|at| *at >= from).unwrap_or_else(|| now.timestamp().as_second());
-    let result = timelog::correct_done_in(&timelog::folder(), uid, from, ticked, minutes, did).and_then(|()| {
-        if task.as_ref().is_some_and(Task::comes_back) {
-            sioul_core::turns::correct_in(&sioul_core::turns::folder(), uid, from, minutes).map(|_| ())
-        } else {
-            Ok(())
-        }
-    });
+    let named = task.unwrap_or_else(|| Task { uid: uid.to_string(), ..Task::default() });
+    let result = sioul_core::turns::correct_done_in(&timelog::folder(), &sioul_core::turns::folder(), &named, &loaded(shared).tasks, from, ticked, minutes, did, now.time_zone());
     match result {
         Ok(()) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.max(1).to_string())])),
         Err(e) => tell(qt, shared, e),
@@ -4307,8 +4315,8 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     // time ends here, done with its minutes (chores-routines §4.5), decided from the routine and
     // the minutes the plan holds, never from words shown (review 23 R23-11).
     if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) {
-        let spent = plan_shown().and_then(|p| p.desk.spent.get(uid).copied()).unwrap_or(0);
-        if sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_on_turn(task, spent)) {
+        let spent = plan_shown().map(|p| p.desk.spent.clone()).unwrap_or_default();
+        if sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_now(task, tasks, &spent)) {
             if let Err(e) = set_status_said(qt, shared, uid, "completed") {
                 tell(qt, shared, e);
             }
@@ -4518,7 +4526,7 @@ fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     let Some(was) = before.iter().find(|t| t.uid == uid && t.comes_back()) else { return };
     let zone = sioul_core::zone::current();
     let Ok(text) = crate::files::read_to_string(&was.key) else { return };
-    if let Err(e) = sioul_core::turns::keep(was, &text, &zone, load_config().tasks.estimate.unwrap_or(30)) {
+    if let Err(e) = sioul_core::turns::keep(was, &text, before, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         tell(qt, shared, e);
     }
     let Some(now_task) = tasks::task_of_text(&text, &zone) else { return };
@@ -4580,7 +4588,7 @@ fn repair_one(task: &Task, all: &[Task], cutoff: &tasks::RepairCutoff, now: &Zon
     let completed = tasks::completion_instant(&text, &zone).unwrap_or_default();
     let before = tasks::task_of_text(&text, &zone).map(|t| Task { key: task.key.clone(), ..t }).unwrap_or_else(|| task.clone());
     let taken_back = tasks::kept_closed(&text, completed, now)?;
-    if let Err(e) = sioul_core::turns::keep(&before, &reopened, &zone, load_config().tasks.estimate.unwrap_or(30)) {
+    if let Err(e) = sioul_core::turns::keep(&before, &reopened, all, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
     }
     vdir::write_item(path, &reopened)?;
