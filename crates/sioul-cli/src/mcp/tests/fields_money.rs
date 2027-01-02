@@ -12,7 +12,7 @@
 //! person's is checked too: their switches for agents, a health mark, an
 //! issued invoice, a budget kept from agents.
 
-use super::{call, home, home_lock, said_about, server, session, text};
+use super::{call, drop_box, home, home_lock, said_about, server, session, text};
 use serde_json::{Map, Value, json};
 use sioul_core::fields;
 
@@ -318,6 +318,57 @@ fn every_field_of_an_invoice_is_read_and_written_through_mcp() {
         let kept = call(&mut server, tool, arguments);
         assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{tool}: {kept}");
     }
+}
+
+/// A file put in a client's file by an agent, as their page attaches one: closed until the
+/// person opens clients' files, and always for a client kept from agents; its bytes whole,
+/// its source left; the folder by its name, a health one's mark taken; a file among Sioul's
+/// own, or with fields, refused, nothing written; its Undo takes it out whole.
+#[test]
+fn an_agent_puts_a_file_in_a_client_s_file_only_where_it_is_let_in() {
+    use sioul_core::clients::door::Memory;
+    use sioul_core::clients::template::FolderDef;
+    use sioul_core::clients::{file, record};
+    let _home = home_lock();
+    let mut s = session();
+    s.config.clients.folder.insert("care".into(), FolderDef { name: "Care".into(), health: true, ..FolderDef::default() });
+    let door = Memory::new();
+    let client = record::make(&door, "Zz Guard Atelier", &[], record::Billing::default()).unwrap();
+    let inbox = drop_box("client-file");
+    let source = inbox.join("statement.pdf");
+    std::fs::write(&source, b"%PDF whole \x00\xff").unwrap();
+    let ask = |s: &crate::Session, more: Value| {
+        let mut map = json!({ "client": client.uri(), "file": source.display().to_string() });
+        for (key, value) in more.as_object().unwrap() {
+            map[key] = value.clone();
+        }
+        super::super::clients::update_client_in(s, &door, &super::super::tools::Args::of(map.as_object().unwrap()))
+    };
+    let held = || file::attachments(&door, &client.id).unwrap().items;
+    s.config.clients.protect.agents_files = false;
+    assert!(ask(&s, json!({})).err().unwrap().contains("closed to agents"));
+    s.config.clients.protect.agents_files = true;
+    for (more, why) in [(json!({ "fields": { "name": "x" } }), "two changes"), (json!({ "folder": "Nowhere" }), "No folder"), (json!({ "file": sioul_core::config::data_dir().join("x.toml").display().to_string() }), "Sioul's own files"), (json!({ "file": "statement.pdf" }), "is not a file")] {
+        let said = ask(&s, more).err().unwrap();
+        assert!(said.contains(why), "{said}");
+    }
+    assert!(held().is_empty(), "nothing written");
+    let done = ask(&s, json!({ "folder": "Care" })).unwrap();
+    assert_eq!((done.data["file"].as_str(), done.data["folder"].as_str()), (Some("statement.pdf"), Some("care")));
+    let made = held().remove(0);
+    assert!(made.health && made.media == "application/pdf", "{made:?}");
+    assert_eq!(file::attachment_bytes(&door, &client.id, &made.id).unwrap(), b"%PDF whole \x00\xff");
+    assert!(source.is_file(), "copied: the source stays");
+    let said = sioul_core::agentwrites::since(0).0.pop().unwrap();
+    assert!(said.line.contains("Zz Guard Atelier") && !said.line.contains("statement"), "{}", said.line);
+    let change = &said.files[0];
+    assert_eq!((change.path.clone(), change.before.clone()), (record::undo_attachment_path(&client.id, &made.id), None));
+    assert!(record::put_back(&door, &record::undone_record(&change.path).unwrap(), None, change.after.as_deref()).unwrap());
+    assert!(held().is_empty());
+    let kept = record::Change { kept_from_agents: Some(true), ..record::Change::default() };
+    record::change(&door, &client.id, &kept).unwrap();
+    assert!(ask(&s, json!({})).is_err(), "kept from agents: never");
+    assert!(held().is_empty());
 }
 
 /// Every field of a client (step 6), through the client tools' own

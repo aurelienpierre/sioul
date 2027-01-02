@@ -17,7 +17,7 @@ use sioul_core::clients::ties::{Index, Said, Sources};
 use sioul_core::clients::view::{self, Base};
 use sioul_core::clients::{self, Clients, ClientRecord, Error, copies, count, file, keep, record, template, ties};
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// An error in the person's words (`Error::words`).
@@ -556,21 +556,67 @@ fn remove(qt: &QtThread, shared: &Arc<Shared>, asked: &Value) -> Made {
     Ok((id, Value::Null))
 }
 
+/// One file added to a client's file, under its own name, its bytes untouched: the one way in
+/// of a file chosen on the page (`attach`) and of a file a site offered (`file_download`).
+fn attached(door: &dyn Door, client: &str, folder: &str, name: &str, path: &Path) -> Result<file::Attachment, String> {
+    // Never the file's name nor its path in what is said to a log; here it is the person's own page.
+    let bytes = crate::files::read(path).map_err(|e| format!("{name}: {e}"))?;
+    file::attach(door, client, name, folder, "", sioul_core::compose::mime_of(name), &bytes, &load_config().clients).map_err(|e| words(&e))
+}
+
+/// What a file a site offered became in a client's file, for its Undo.
+pub(crate) struct Filed {
+    pub(crate) client: String,
+    pub(crate) file: String,
+    /// What is said of it, as it was left.
+    after: String,
+}
+
+/// A file a site offered (`held`), attached to the file of the client picked, in the folder
+/// picked ("" none), as one chosen on their page is; its text is not read, so that the search
+/// finds it by its name.
+pub(crate) fn file_download(held: &Path, name: &str, client: &str, folder: &str) -> Result<Filed, String> {
+    let door = door()?;
+    // The client it was joined into meanwhile holds its file now.
+    let client = file::written_on(door.as_ref(), client).map_err(|e| words(&e))?;
+    let made = attached(door.as_ref(), &client, folder, name, held)?;
+    let after = file::part_text(door.as_ref(), &file::attachment_paths(&client, &made.id).1).ok().flatten().unwrap_or_default();
+    Ok(Filed { client, file: made.id, after })
+}
+
+/// Its Undo: taken out again while it is as it was left; changed since, it stays, said.
+pub(crate) fn unfile_download(made: &Filed) -> Result<(), String> {
+    match file::unattach(door()?.as_ref(), &made.client, &made.file, &made.after) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(words(&Error::Changed)),
+        Err(e) => Err(words(&e)),
+    }
+}
+
+/// The clients a file can be put with and the folders of each (`ask("clients-choices")`):
+/// `view::choices`, a client whose Delete waits left out; `{problem}` when they do not read.
+pub(crate) fn choices(shared: &Shared) -> String {
+    let read = door().and_then(|door| with_base(shared, door.as_ref(), |base, _, occurrences| {
+        let unread = if base.unread > 0 { base.tr.text("clients-unread", Some(&base.tr.counted(base.unread))) } else { String::new() };
+        Ok((view::choices(base, occurrences), unread))
+    }));
+    match read {
+        Ok((clients, unread)) => json!({ "clients": clients, "unread": unread, "problem": "" }).to_string(),
+        Err(e) => json!({ "clients": [], "unread": "", "problem": e }).to_string(),
+    }
+}
+
 /// Files chosen in the dialog attached, each under its own name, sealed in
 /// the file; a PDF's own text read where Poppler is, for the search.
 fn attach(asked: &Value) -> Made {
     let door = door()?;
-    let settings = load_config().clients;
     let (client, folder) = (text(asked, "client"), text(asked, "folder"));
     let mut last = String::new();
     for url in asked["files"].as_array().into_iter().flatten().filter_map(Value::as_str) {
         let chosen = crate::chosen::take(url)?;
         let name = chosen.path().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        // Never the file's name nor its path in what is said to a log; here it is the person's own page.
-        let bytes = crate::files::read(chosen.path()).map_err(|e| format!("{name}: {e}"))?;
-        let media = sioul_core::compose::mime_of(&name);
-        let made = file::attach(door.as_ref(), &client, &name, &folder, "", media, &bytes, &settings).map_err(|e| words(&e))?;
-        if media == "application/pdf"
+        let made = attached(door.as_ref(), &client, &folder, &name, chosen.path())?;
+        if made.media == "application/pdf"
             && let Some(found) = sioul_sync::ocr::own_text(chosen.path())
         {
             // Its words not kept: the file is attached all the same, found by its name.

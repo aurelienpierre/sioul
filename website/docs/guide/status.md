@@ -197,6 +197,7 @@ These changes are on `main` and come with the next version; whether each was tri
 - **Whether a task can be done now** is decided in one place, for the Now page, the plan, the rules and the agents: **What to do meanwhile?**, Free time and what you want to do no longer offer a task out of its hours, put off for today, or whose office is closed ([Tasks](tasks.md#in-the-background)). An AI agent is told the reason, and when the task comes back. Tried with stand-ins only.
 - **A task that waits** waits for all it was said to wait for: a delay under a day keeps a rule from closing or setting the task aside, and of two delays for the same wait, the longer one holds ([Tasks](tasks.md)). Tried with stand-ins only.
 - **The late-payment rate on French invoices** to businesses is 12.90 % for the first half of 2027, from the ECB's rate of 23 December 2026: version 0.7.1 prints 12.65 %, unless you wrote your own rate. **Settings ▸ Invoices** says which rate an empty field prints, and until when ([Time and invoices](time.md)).
+- **A file a site offers can go to a client's file**: the card that asks where it goes has you choose the client, then the folder, and Undo takes it out ([Sites](sites.md#downloads)). Tried with stand-ins only.
 
 ## Systems {#systems}
 

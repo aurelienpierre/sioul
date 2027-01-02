@@ -610,15 +610,15 @@ Item {
             page.open("c-2")
             one(page, "clientName")
             page.pickSame()
-            const names = () => all(overlay(), "clientJoinOther").map(o => o.modelData.id).join(" ")
+            const names = () => all(overlay(), "clientPick").map(o => o.modelData.id).join(" ")
             tryVerify(() => names() === "c-1 c-3", 3000, "the others with a file, the archived too, never a billing profile: " + names())
-            const query = one(overlay(), "clientJoinQuery")
+            const query = one(overlay(), "clientPickQuery")
             query.text = "marie"
             tryVerify(() => names() === "c-1")
             query.text = "nobody"
-            one(overlay(), "clientJoinNone")
+            one(overlay(), "clientPickNone")
             query.text = "mar"
-            tap(one(overlay(), "clientJoinOther"))
+            tap(one(overlay(), "clientPick"))
             compare(mock.calls.length, 0, "asked first")
             pressed("dialogMain")
             tryVerify(() => mock.calls.length === 1)

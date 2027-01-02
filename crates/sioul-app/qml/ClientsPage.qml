@@ -242,7 +242,9 @@ Item {
     // names; joined, the page shows the one kept, whichever it is.
     function pickSame() {
         const others = (page.shown.clients || []).concat(page.shown.archived || []).filter(c => !c.card && c.id !== page.openId)
-        joinDialog.begin(page.openId, page.file ? page.file.name : "", others)
+        joinDialog.client = page.openId
+        joinDialog.clientName = page.file ? page.file.name : ""
+        joinDialog.begin(page.sioul.textWith("clients-join-who", "name", joinDialog.clientName), others)
     }
     function askJoin(client, name, other) {
         joinAsk.client = client
@@ -365,12 +367,15 @@ Item {
         sioul: page.sioul
         theme: page.theme
     }
-    ClientJoinDialog {
+    ClientPicker {
         id: joinDialog
 
-        page: page
+        property string client: ""
+        property string clientName: ""
+
         sioul: page.sioul
         theme: page.theme
+        onChosen: other => page.askJoin(joinDialog.client, joinDialog.clientName, other)
     }
     ClientTemplates {
         id: templates

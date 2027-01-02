@@ -814,10 +814,23 @@ pub fn undo_path(id: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{UNDO_MARK}{}", record_path(id)))
 }
 
-/// The logical path an Undo's path names, when it names a client's record.
+/// What is said of attachment `file` of client `id` as the window's Undo
+/// names it (`UNDO_MARK`): one an agent added, taken out again whole.
+pub fn undo_attachment_path(id: &str, file: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{UNDO_MARK}{}", super::file::attachment_paths(id, file).1))
+}
+
+/// The logical path an Undo's path names, when it names a client's record
+/// or what is said of an attachment.
 pub fn undone_record(path: &std::path::Path) -> Option<String> {
     let text = path.to_str()?.strip_prefix(UNDO_MARK)?;
-    (text.starts_with(ROOT) && text.ends_with("/client.toml") && checked_record(text)).then(|| text.to_string())
+    (checked_record(text) || checked_attachment(text).is_some()).then(|| text.to_string())
+}
+
+/// The client and the attachment a logical path `data/clients/<id>/files/<file>.meta.toml` names, both ids valid.
+fn checked_attachment(path: &str) -> Option<(&str, &str)> {
+    let (id, file) = path.strip_prefix(&format!("{ROOT}/"))?.strip_suffix(".meta.toml")?.split_once("/files/")?;
+    (super::address::valid_id(id) && super::address::valid_id(file)).then_some((id, file))
 }
 
 /// Whether a logical path is a client's record, `data/clients/<id>/client.toml`, its id a valid one.
@@ -832,8 +845,12 @@ pub fn record_text(door: &dyn Door, id: &str) -> Result<Option<String>, Error> {
 
 /// A client's record as it was before an agent's change, put back through
 /// the door while it is still as the change left it (`after`): written
-/// again as `before`, or taken out when there was none. Whether it was.
+/// again as `before`, or taken out when there was none. An attachment an agent
+/// added is taken out whole (`file::unattach`). Whether it was.
 pub fn put_back(door: &dyn Door, path: &str, before: Option<&str>, after: Option<&str>) -> Result<bool, Error> {
+    if let (Some((id, file)), None, Some(after)) = (checked_attachment(path), before, after) {
+        return super::file::unattach(door, id, file, after);
+    }
     if !checked_record(path) {
         return Err(Error::Refused("path"));
     }
