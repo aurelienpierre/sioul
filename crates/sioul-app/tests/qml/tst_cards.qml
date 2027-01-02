@@ -3140,17 +3140,31 @@ Item {
             day.forceActiveFocus()
             wait(20)
             compare(saves(), [], "no hour: nothing written")
-            compare(hour.text, "14:30", "the one it keeps is shown")
-            // Half typed: never the hour it may become, and said.
-            for (const typed of ["20:4", "20:", "201"]) {
+            compare(hour.text, "2590", "as typed")
+            compare(panel.detail.edit.due, "2096-11-10T14:30", "the one it keeps")
+            // Half typed: never the hour it may become, left as typed, and said under it.
+            const why = root.find(editor.contentItem, "clockWrong")
+            const label = root.find(editor.contentItem, "taskNoHourLabel")
+            for (const typed of ["20:4", "20:", "201", "2077"]) {
                 mock.status = ""
                 over(typed)
                 day.forceActiveFocus()
                 wait(20)
                 compare(saves(), [], typed)
-                compare(hour.text, "14:30")
+                compare(hour.text, typed, "never erased")
+                verify(why.visible && why.text.indexOf(typed) >= 0, why.text)
+                verify(!label.visible, "never said to have no hour")
                 verify(mock.status.indexOf(typed) >= 0, mock.status)
             }
+            over("2")
+            verify(!why.visible, "typed over: said no more")
+            // The editor opened again shows the hour the task keeps.
+            over("2077")
+            editor.close()
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            compare(hour.text, "14:30")
+            verify(!why.visible)
             over("")
             compare(saves(), [], "emptied: not told yet")
             day.forceActiveFocus()
@@ -3178,8 +3192,37 @@ Item {
             }
         }
 
-        // An older task's own office hours: an hour half typed, emptied or that is none is said and the
-        // one kept shown again, its other hours never lost.
+        // The same on a computer, on a task with no hour: « 2077 » stays, and says why.
+        function test_a_due_hour_typed_wrong_stays_on_a_computer() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            wait(50)
+            const panel = host.taskPanel
+            const editor = panel.menu("when")
+            editor.ask(root.find(panel, "taskWhen"))
+            wait(50)
+            const hour = root.find(editor.contentItem, "taskDueHour")
+            const day = root.all(editor.contentItem, c => c.objectName === "dateText")[0]
+            const why = root.find(editor.contentItem, "clockWrong")
+            mock.calls = []
+            hour.forceActiveFocus()
+            hour.selectAll()
+            for (const digit of "2077")
+                keyClick(digit)
+            day.forceActiveFocus()
+            wait(20)
+            compare(hour.text, "20:77")
+            verify(why.visible && why.text.indexOf("20:77") >= 0, why.text)
+            compare(mock.calls.filter(c => c.what === "saveTask").length, 0, "nothing written")
+            const back = root.find(editor.contentItem, "taskNoHour")
+            verify(back.visible)
+            back.clicked()
+            verify(!why.visible && hour.text.replace(/[: _]/g, "") === "", "given up")
+            editor.close()
+        }
+
+        // An older task's own office hours: an hour half typed or that is none is said and stays as
+        // typed, one emptied shows the one kept again, its other hours never lost.
         function test_an_office_s_hour_is_never_completed() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })
@@ -3195,8 +3238,9 @@ Item {
                 field.textEdited()
                 field.editingFinished()
                 compare(mock.calls.filter(c => c.what === "saveTask").length, 0, typed)
-                compare(field.text, "17:00", typed)
+                compare(field.text, typed === "" ? "17:00" : typed)
                 verify(mock.status !== "", typed)
+                verify(root.all(panel, i => i.objectName === "clockWrong" && i.visible && i.text === mock.status).length > 0, "said under them")
             }
             field.text = "18h30"
             field.textEdited()

@@ -60,8 +60,7 @@ fn a_way_back_is_one_part() {
 /// A menu keeps inside the window and is as wide as its longest line (SioulMenu.qml).
 #[test]
 fn a_menu_is_one_part() {
-    // A field's own menu, made where no theme may be (FieldMenu.qml).
-    let wrong = only_in(&["SioulMenu.qml", "FieldMenu.qml"], |line| line == "Menu {");
+    let wrong = only_in(&["SioulMenu.qml"], |line| line == "Menu {");
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
