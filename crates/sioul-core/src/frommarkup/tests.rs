@@ -75,7 +75,7 @@ fn signs_stay_signs() {
         let escaped_words = words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
         let markdown = of_message(&format!("<p>{escaped_words}</p>"));
         let html = crate::compose::markdown_html(&markdown);
-        assert_eq!(html.trim(), format!("<p>{}</p>", escaped_words.replace("&gt;", "&gt;")), "{words} → {markdown}");
+        assert_eq!(html.trim(), format!("<p>{}</p>", escaped_words), "{words} → {markdown}");
     }
 }
 

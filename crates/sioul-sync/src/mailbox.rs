@@ -50,7 +50,7 @@ pub async fn list(session: &mut Imap) -> Result<Vec<Folder>, SyncError> {
         }
         found.push(folders::folder(&name.name, name.delimiter.as_deref(), special));
     }
-    found.sort_by(|a, b| (a.role, a.display.to_lowercase()).cmp(&(b.role, b.display.to_lowercase())));
+    found.sort_by_key(|a| (a.role, a.display.to_lowercase()));
     Ok(found)
 }
 
@@ -1011,7 +1011,7 @@ fn kept_with(action: &Action, flags: &str, role: Role) -> Option<String> {
         Action::Read(read) => Some(if *read { format!("{flags}S") } else { flags.replace('S', "") }),
         Action::Flag(flag) => Some(if *flag { format!("{flags}F") } else { flags.replace('F', "") }),
         Action::NotSpam => Some(format!("{}{}", flags.replace(maildir::JUNK, ""), maildir::NOT_JUNK)),
-        Action::Junk if role == Role::Junk => Some(format!("{}{}", flags.replace(maildir::NOT_JUNK, "").replace(maildir::JUNK, ""), maildir::JUNK)),
+        Action::Junk if role == Role::Junk => Some(format!("{}{}", flags.replace([maildir::NOT_JUNK, maildir::JUNK], ""), maildir::JUNK)),
         // Genuine: back into the inbox from the forged-mail folder; anywhere else it stays, its letters as they are.
         Action::Genuine if role != Role::Forged => Some(flags.to_string()),
         Action::Move(_) | Action::Forged(_) | Action::Genuine | Action::Trash | Action::Junk | Action::Archive | Action::NotJunk | Action::Filtered(_) | Action::BroughtBack => None,

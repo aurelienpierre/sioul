@@ -17,7 +17,6 @@ use sioul_core::config::Config;
 use sioul_core::refused::{self, Entry, Place, Tried, Way};
 use sioul_core::vdir::{self, Collection, Kind};
 use sioul_sync::unsent::{self, Refused};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 fn now() -> i64 {
@@ -60,10 +59,10 @@ pub(crate) fn entry_json(key: &str) -> String {
 /// `"sioul:contact/<UID>"`); `""` when it has none.
 pub(crate) fn of_item(item: &str) -> String {
     let log = refused::Log::load(&unsent::log_path());
-    let uid = ["sioul:task/", "sioul:event/", "sioul:contact/"].iter().find_map(|p| item.strip_prefix(p)).map(|u| percent_decoded(u));
+    let uid = ["sioul:task/", "sioul:event/", "sioul:contact/"].iter().find_map(|p| item.strip_prefix(p)).map(percent_decoded);
     let found = log.entries.iter().find(|e| match &uid {
         Some(uid) => !uid.is_empty() && e.uid == *uid,
-        None => !item.is_empty() && unsent::file_of(e).is_some_and(|f| f == PathBuf::from(item)),
+        None => !item.is_empty() && unsent::file_of(e).is_some_and(|f| f == std::path::Path::new(item)),
     });
     found.map_or_else(String::new, |e| json(&view(e, &load_config(), now())))
 }

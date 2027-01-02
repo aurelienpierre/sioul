@@ -176,7 +176,7 @@ pub fn set_aside_if_unreadable<T: serde::de::DeserializeOwned>(path: &Path, form
         Ok(_) => Ok(None),
         Err(why) if files::exists(path) => {
             let copy = move_broken(path).map_err(|e| format!("{why} (it could not be moved aside: {e})"))?;
-            eprintln!("sioul: {} did not read: moved aside whole as {}, and written new.", crate::logline::file(&path), crate::logline::file(&copy));
+            eprintln!("sioul: {} did not read: moved aside whole as {}, and written new.", crate::logline::file(path), crate::logline::file(&copy));
             Ok(Some(copy))
         }
         Err(why) => Err(why),
@@ -1177,12 +1177,12 @@ fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now
         }
         let waited = begin.elapsed();
         if window && waited >= WINDOW_WAIT {
-            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", crate::logline::file(&lock), WINDOW_WAIT.as_millis());
+            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", crate::logline::file(lock), WINDOW_WAIT.as_millis());
             return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "the file is busy: another part of Sioul, or another Sioul program, is using it"));
         }
         if !window && waited >= SAID_AFTER {
             // Said once: the wait below lasts until the lock is taken.
-            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", crate::logline::file(&lock), waited.as_secs());
+            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", crate::logline::file(lock), waited.as_secs());
             // Long held: waited for as before, without looking again and again.
             loop {
                 match lock_now() {
@@ -1191,7 +1191,7 @@ fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now
                     Err(e) => return Err(e),
                 }
             }
-            eprintln!("sioul-lock: {} taken after {} s", crate::logline::file(&lock), begin.elapsed().as_secs());
+            eprintln!("sioul-lock: {} taken after {} s", crate::logline::file(lock), begin.elapsed().as_secs());
             break;
         }
         // Short first, so that a lock held a moment costs a moment.
@@ -1454,7 +1454,7 @@ fn saved<T: serde::Serialize + serde::de::DeserializeOwned>(path: &Path, read: &
         if files::is_sealed(path) {
             let done = files::write(path, text).map(|()| broken).map_err(fail);
             if let Ok(Some(copy)) = &done {
-                eprintln!("{} did not read and was moved aside as {}; a new one was written.", crate::logline::file(&path), crate::logline::file(&copy));
+                eprintln!("{} did not read and was moved aside as {}; a new one was written.", crate::logline::file(path), crate::logline::file(copy));
             }
             return done;
         }
@@ -1470,7 +1470,7 @@ fn saved<T: serde::Serialize + serde::de::DeserializeOwned>(path: &Path, read: &
         };
         // In the log too, whatever the caller says: a caller in the background says nothing.
         if let Ok(Some(copy)) = &done {
-            eprintln!("{} did not read and was moved aside as {}; a new one was written.", crate::logline::file(&path), crate::logline::file(&copy));
+            eprintln!("{} did not read and was moved aside as {}; a new one was written.", crate::logline::file(path), crate::logline::file(copy));
         }
         done
     })

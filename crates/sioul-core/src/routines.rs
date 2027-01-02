@@ -611,7 +611,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
     let mut total = 0u32;
     let mut about = false;
     let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && narrow.keeps(t, of)).collect();
-    routines.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    routines.sort_by_key(|a| a.title.to_lowercase());
     for t in routines {
         if t.status == Status::Cancelled {
             out.stopped.push(Row { uid: t.uid.clone(), title: t.title.clone(), word: rhythm(t), ..Row::default() });

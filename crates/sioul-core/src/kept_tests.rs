@@ -1127,7 +1127,7 @@ fn a_folder_that_cannot_be_looked_at_keeps_its_notes() {
     kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "refused")));
     assert!(holds(&kept), "a look refused takes nothing out");
     assert!(kept.settle.contains("archive/"), "its name read again at the next update");
-    kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::new(std::io::ErrorKind::Other, "store closed")));
+    kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::other("store closed")));
     assert!(holds(&kept));
     // The next update reads the name again, the folder there: everything stays, nothing waits.
     let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());

@@ -687,7 +687,7 @@ fn refusal(status: u16, error: &str, codes: &[u64], description: &str, personal:
         ("invalid_grant" | "interaction_required" | "login_required", _) => login(AGAIN),
         // Its words as they came: the status (none from Microsoft's page), the error, the code.
         _ => {
-            let status = (status != 0).then(|| status.to_string()).unwrap_or_default();
+            let status = if status != 0 { status.to_string() } else { String::new() };
             let said = [status, error.to_string(), code.map(|c| format!("AADSTS{c}")).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
             SyncError::Server(format!("Microsoft: {said}"))
         }

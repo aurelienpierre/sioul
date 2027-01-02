@@ -15,6 +15,52 @@ repository = "https://github.com/aurelienpierre/sioul"
 license = "GPL-3.0-or-later"
 publish = false
 
+# What rustc and clippy say of every crate (each one's `[lints] workspace = true`):
+# clippy's own defaults, those added here, and those left out with their reason.
+# GitHub fails on any of them (docs/building.md, "Clippy").
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+# The shape of types and functions: SonarQube measures it already.
+type_complexity = "allow"
+too_many_arguments = "allow"
+large_enum_variant = "allow"
+result_large_err = "allow"
+# Every step is taken, whatever the one before it gave: clippy's `all`, `any`
+# and `try_fold` stop at the first (a secret's parts all forgotten, a file's
+# remains all removed).
+unnecessary_fold = "allow"
+manual_try_fold = "allow"
+# A record's `..Default::default()` stays for the fields to come.
+needless_update = "allow"
+# Ways of writing, as clear as what clippy offers: an index that names a line
+# or a day in several lists, two cases apart that answer alike, conditions one
+# in the other, a newest-first sort, a default value then its fields, a list
+# of one case in a test.
+collapsible_if = "allow"
+collapsible_match = "allow"
+single_match = "allow"
+blocks_in_conditions = "allow"
+while_let_loop = "allow"
+explicit_counter_loop = "allow"
+for_unbounded_range = "allow"
+single_element_loop = "allow"
+needless_late_init = "allow"
+let_and_return = "allow"
+manual_checked_ops = "allow"
+unnecessary_sort_by = "allow"
+wrong_self_convention = "allow"
+needless_range_loop = "allow"
+if_same_then_else = "allow"
+field_reassign_with_default = "allow"
+cloned_ref_to_slice_refs = "allow"
+chunks_exact_to_as_chunks = "allow"
+some_filter = "allow"
+# The tests hold two constants to each other on purpose.
+assertions_on_constants = "allow"
+
 # Builds that fit a full disk: line tables are enough for backtraces, and
 # dependencies need no debug information at all (from 13 GB down to a few).
 [profile.dev]

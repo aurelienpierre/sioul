@@ -187,7 +187,7 @@ fn a_certificate_kept_counts_from_its_second_message() {
     let path = folder.path().join(format!("{}.toml", kept[0].certificate.fingerprint));
     let text = std::fs::read_to_string(&path).unwrap().replace("jeanne@example.org", "bank@example.org");
     std::fs::write(&path, text).unwrap();
-    assert_eq!(one(mail!("unknown-again"), &load()).author, false);
+    assert!(!one(mail!("unknown-again"), &load()).author);
     remove_at(folder.path(), &kept[0].certificate.fingerprint).unwrap();
     assert!(load().kept.is_empty());
     assert!(remove_at(folder.path(), "../pgp/own/x").is_err());
@@ -200,7 +200,7 @@ fn a_certificate_between_is_kept_for_a_later_message() {
     assert_eq!(one(mail!("no-between"), &load()).found, Found::Unknown);
     let (_, seen) = open(mail!("good"), &load()).unwrap();
     learn_at(folder.path(), mail!("good"), &seen, "2026-09-30");
-    assert_eq!(one(mail!("no-between"), &load()).recognised, true);
+    assert!(one(mail!("no-between"), &load()).recognised);
     // An unknown authority's are not kept.
     let (_, seen) = open(mail!("unknown"), &load()).unwrap();
     learn_at(folder.path(), mail!("unknown"), &seen, "2026-09-30");
@@ -213,7 +213,7 @@ fn a_chosen_certificate_counts_at_once() {
     let load = || Certificates::load_at(folder.path());
     let kept = import_at(folder.path(), UNKNOWN, Answer::None, "2026-10-01").unwrap();
     assert_eq!(kept[0].addresses, ["jeanne@example.org"]);
-    assert_eq!(one(mail!("unknown"), &load()).author, true);
+    assert!(one(mail!("unknown"), &load()).author);
     // An authority chosen: whoever it vouches for.
     assert_eq!(one(mail!("unknown-renewed"), &load()).found, Found::Unknown);
     let Err(NotKept::Authorities(asked)) = import_at(folder.path(), &pems(UNKNOWN_ROOT)[0], Answer::None, "2026-10-01") else { panic!("asked first") };

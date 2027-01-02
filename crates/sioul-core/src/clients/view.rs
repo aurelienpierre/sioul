@@ -897,7 +897,7 @@ pub fn typed(def: &FieldDef, value: &serde_json::Value, language: &str) -> Resul
             if id.is_empty() {
                 return Ok(None);
             }
-            def.choice.contains_key(&id).then(|| Some(toml::Value::String(id))).ok_or_else(refused)
+            def.choice.contains_key(&id).then_some(Some(toml::Value::String(id))).ok_or_else(refused)
         }
         FieldType::Choices => {
             let ids: Vec<String> = value.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();

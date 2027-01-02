@@ -719,7 +719,6 @@ mod tests {
         // The devices keeping your own time around meetings from travelling (re-check of 857c39e,
         // §3.2): one listed says it under its own line, keeping its own Forget; one not listed is
         // added with Forget; one already added for the format says it once more, under it.
-        let mut rows = rows;
         with_holders(&mut rows, &[("d-old".into(), NOW - 9 * 86_400, Holding::OwnTime), ("i-tablet".into(), NOW - 3_600, Holding::OwnTime), ("f-gone".into(), NOW - 90 * 86_400, Holding::OwnTime)], &clock);
         let row = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
         let sentence = "Until it is updated there, or forgotten here, the time you keep around meetings stays on each of your devices.";

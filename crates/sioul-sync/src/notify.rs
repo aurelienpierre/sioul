@@ -1399,7 +1399,7 @@ fn write_saved(path: &std::path::Path, file: &SavedFile) {
         let _ = crate::files::create_dir_all(folder);
     }
     if let Err(e) = sioul_core::filelock::replace(path, text.as_bytes()) {
-        eprintln!("sioul: notices: {}: {e}", sioul_core::logline::file(&path));
+        eprintln!("sioul: notices: {}: {e}", sioul_core::logline::file(path));
     }
 }
 
@@ -2300,6 +2300,7 @@ mod tests {
     ///   shown once it is there; none at all once no longer to remind;
     /// - the lasting notification, its connection stalled at first: shown
     ///   once the bus answers, not lost for the session.
+    ///
     /// Sets this process's session bus address: run alone, by name:
     /// `cargo test --release -p sioul-sync notify::tests::reminders_say_their_outcome_and_show_late_after_a_stall -- --ignored --exact --nocapture`.
     #[test]
@@ -2427,6 +2428,7 @@ mod tests {
     /// - sent after the tick stopped waiting: the doubt first at once, one
     ///   notice, recorded shown, "Taken" counts; marked before it went: never
     ///   sent, nor tried again.
+    ///
     /// Sets this process's session bus address: run alone, by name:
     /// `cargo test --release -p sioul-sync notify::tests::reminders_whose_fate_was_not_known_say_the_doubt_once_known_shown -- --ignored --exact --nocapture`.
     #[test]
@@ -2644,6 +2646,7 @@ mod tests {
     ///   (GNOME): followed, closed by that number (L3);
     /// - the lasting notification taken away before its late answer: closed
     ///   once it comes (L4).
+    ///
     /// Sets this process's session bus address: run alone, by name:
     /// `cargo test --release -p sioul-sync notify::tests::reminders_keep_their_word -- --ignored --exact --nocapture`.
     #[test]
@@ -3498,7 +3501,7 @@ mod tests {
         post(Notice::new("mid:code@example.org", Kind::Own(Row::Codes), "Code from example.org", "482913").until(Some(now + 600)), true);
         assert!(teller.flush(wait));
         let second = NoticeServer::start().expect("the name free again");
-        let mut again = vec![second.notified(wait), second.notified(wait)];
+        let mut again = [second.notified(wait), second.notified(wait)];
         again.sort_by(|a, b| a.title.cmp(&b.title));
         assert_eq!(again.iter().map(|n| (n.title.as_str(), n.replaces)).collect::<Vec<_>>(), [("Code from example.org", 0), ("Time to move", 0)]);
         assert!(second.next(Duration::from_millis(800)).is_none(), "no old number closed nor replaced there");

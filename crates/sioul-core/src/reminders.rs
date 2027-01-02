@@ -132,10 +132,10 @@ pub fn event_alarms_said(tr: &Translator, offsets: &[i64]) -> Vec<AlarmSaid> {
     let lead = |seconds: i64| {
         let minutes = seconds.unsigned_abs() / 60;
         let mut args = crate::i18n::args();
-        if minutes >= 1440 && minutes % 1440 == 0 {
+        if minutes >= 1440 && minutes.is_multiple_of(1440) {
             args.set("count", minutes / 1440);
             tr.text("other-alarm-days", Some(&args))
-        } else if minutes > 120 && minutes % 60 == 0 {
+        } else if minutes > 120 && minutes.is_multiple_of(60) {
             args.set("count", minutes / 60);
             tr.text("other-alarm-hours", Some(&args))
         } else {
@@ -1680,7 +1680,7 @@ pub fn gather_events(config: &Config, tr: &Translator, now: &Zoned) -> (Vec<Remi
     let events = crate::agenda::occurrences_in(stamp - 86_400, stamp + 9 * 86_400, &pass);
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let blocks = crate::quiet::Blocks::read(now, &events);
-    let mode = crate::quiet::mode(&config.day_hours(), &crate::vacations::DaysOff::of(&config), &overrides, &blocks, now);
+    let mode = crate::quiet::mode(&config.day_hours(), &crate::vacations::DaysOff::of(config), &overrides, &blocks, now);
     // The tasks for what an outing's preparation says to bring (`leaving`), never their own
     // reminders: those preparations and their steps alone made tasks, the others left as text.
     let files: Vec<(PathBuf, crate::vdir::Collection, String)> = crate::tasks::lists_in(&pass).into_iter().flat_map(|list| list.items_in(&pass).into_iter().filter_map(|path| pass.read_to_string(&path).ok().map(|text| (path, list.clone(), text))).collect::<Vec<_>>()).collect();
@@ -1896,7 +1896,7 @@ pub fn entry_on(path: &Path) -> bool {
         let squeezed: String = text.split_whitespace().collect();
         return !squeezed.contains("<key>Disabled</key><true/>");
     }
-    let said = |key: &str| text.lines().filter_map(|line| line.trim().strip_prefix(key)).filter_map(|rest| rest.trim_start().strip_prefix('=')).map(|v| v.trim().to_ascii_lowercase()).last();
+    let said = |key: &str| text.lines().filter_map(|line| line.trim().strip_prefix(key)).filter_map(|rest| rest.trim_start().strip_prefix('=')).map(|v| v.trim().to_ascii_lowercase()).next_back();
     said("Hidden").as_deref() != Some("true") && said("X-GNOME-Autostart-enabled").as_deref() != Some("false")
 }
 

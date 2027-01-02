@@ -657,7 +657,7 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
             if typed.is_empty() {
                 return Ok(Value::Null);
             }
-            typed.parse::<f64>().ok().filter(|n| n.is_finite()).and_then(|n| serde_json::Number::from_f64(n)).map(Value::Number).ok_or_else(|| say("amount-unreadable", &[("text", text(sent))]))
+            typed.parse::<f64>().ok().filter(|n| n.is_finite()).and_then(serde_json::Number::from_f64).map(Value::Number).ok_or_else(|| say("amount-unreadable", &[("text", text(sent))]))
         }
         Editor::Day => {
             let day = text(sent).trim().to_string();

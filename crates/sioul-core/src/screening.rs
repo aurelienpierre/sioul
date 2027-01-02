@@ -234,7 +234,7 @@ impl Screening {
 pub fn first_rule(attention: &Attention, person: Person) -> Rule {
     let row = Row::People(Channel::Calls, person);
     let rings = |column: Column| attention.cell(row, column) == Level::Now;
-    if Column::TIMES.into_iter().all(|column| rings(column)) {
+    if Column::TIMES.into_iter().all(&rings) {
         Rule::Ring
     } else if rings(Column::Work) || rings(Column::Admin) {
         Rule::Work

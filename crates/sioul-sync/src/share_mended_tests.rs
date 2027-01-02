@@ -558,7 +558,7 @@ fn last_words<'a>(made: &'a [Made], exchanges: &Exchanges, (kind, n): Entry) -> 
     for (at, desk, _) in exchanges.iter().filter(|(_, desk, reads)| !desk || reads[kind]) {
         let (me, other) = (usize::from(*desk), usize::from(!desk));
         let own = |one: &&Made| one.entry == (kind, n) && one.desk == *desk && !one.lost && one.step < *at && one.step >= looked[me];
-        if let Some(word) = made.iter().filter(own).next_back() {
+        if let Some(word) = made.iter().rfind(own) {
             if word.value != known[me].and_then(|known| known.value) || (known[me].is_none() && word.again) {
                 known[me] = Some(word);
                 told[me] = Some(word);
@@ -806,7 +806,7 @@ fn sequence(seed: u64, steps: usize, damage: bool) {
                 };
                 assert!(apart.iter().all(|one| all.contains(&one.value)), "{file}: {:?} not all in {all:?}\n{}", apart.iter().map(|one| one.value).collect::<Vec<_>>(), story());
                 // One written over an earlier version, and the one that version lacked.
-                allowed.extend(words().filter(|one| one.over).flat_map(|one| words().filter(|word| word.step < one.step && told(word) < one.step).next_back()).map(|one| one.value));
+                allowed.extend(words().filter(|one| one.over).flat_map(|one| words().rfind(|word| word.step < one.step && told(word) < one.step)).map(|one| one.value));
             }
             let alone = damage && phone[n].is_none() && untold;
             assert!(desk[n] == phone[n] || alone, "{file}/{n}: the desk {:?}, the phone {:?}\n{}", desk[n], phone[n], story());

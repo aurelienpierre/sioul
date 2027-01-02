@@ -798,7 +798,7 @@ fn publish(shown: PlanShown) {
     #[cfg(not(test))]
     {
         // The old one let go after the lock: a whole Desk, never dropped while the window waits for it (`task()`).
-        let old = std::mem::replace(&mut *PLAN_SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner), Some(Arc::new(shown)));
+        let old = (*PLAN_SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)).replace(Arc::new(shown));
         drop(old);
     }
     #[cfg(test)]
@@ -1219,19 +1219,19 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let read_in = began.elapsed();
         // What the head of Tasks asks: the view's kept display and this window's criteria; a kept
         // choice that matches nothing any more is dropped first, and said once.
-        crate::taskhead::take_kept_before(&shared);
+        crate::taskhead::take_kept_before(shared);
         let state = shared.work.lock().map(|state| state.clone()).unwrap_or_default();
-        let mut display = crate::taskhead::display(&shared);
+        let mut display = crate::taskhead::display(shared);
         let mut criteria = crate::taskhead::Criteria { kind: state.filter.kind.clone(), ..state.criteria.clone() };
         let kinds_now: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
         // A kept category is checked against the tasks in view, the lists left out by your own word:
         // a list someone shares, unticked, drops its categories (decided 14 December 2026).
         let lists_off = crate::agenda::filter_now().hidden_in_agenda_full();
-        for name in crate::taskhead::drop_vanished(&shared, &mut display, &mut criteria, &fresh.tasks, &kinds_now, &lists_off) {
-            tell(&qt, &shared, crate::taskhead::vanished_said(name));
+        for name in crate::taskhead::drop_vanished(shared, &mut display, &mut criteria, &fresh.tasks, &kinds_now, &lists_off) {
+            tell(&qt, shared, crate::taskhead::vanished_said(name));
         }
         let planning = std::time::Instant::now();
-        let mut desk = Desk::new(fresh, &shared);
+        let mut desk = Desk::new(fresh, shared);
         let planned_in = planning.elapsed();
         // Counts and times only (docs/building.md, "Timing lines").
         eprintln!("sioul-perf: plan: {} tasks planned in {} ms, after everything read in {} ms", desk.loaded.tasks.len(), planned_in.as_millis(), read_in.as_millis());
@@ -1240,23 +1240,23 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // laid again then, at once (`blocks::upkeep`; nothing written when nothing differs).
         // What the rules' engine claims of the presets that left this re-plan (phase 12), read once for it.
         let claims = sioul_core::wiring::engine::Claims::here(&load_config());
-        if crate::blocks::upkeep(&shared, &desk.loaded.tasks, &sioul_core::zone::now(), &claims) {
-            show_work(&qt, &shared);
-            pim::show_pim(&qt, &shared);
+        if crate::blocks::upkeep(shared, &desk.loaded.tasks, &sioul_core::zone::now(), &claims) {
+            show_work(&qt, shared);
+            pim::show_pim(&qt, shared);
         }
         // A routine ticked in another program, found closed: its turn done, open again (chores-routines R2),
         // within this device's bounds, through the task-write queue, said with Undo (review 18 R18-2).
         let now = sioul_core::zone::now();
         let cutoff = tasks::RepairCutoff::here(&tasks::RepairCutoff::default_path(), now.timestamp().as_second());
         for uid in routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date()) {
-            crate::taskwrites::reopen(&qt, &shared, &uid);
+            crate::taskwrites::reopen(&qt, shared, &uid);
         }
         // A list that became shared: its tasks' mail and card ties kept on this device, once (review 27 R27-4).
-        keep_off_newly_shared(&qt, &shared, &desk.loaded, &now);
+        keep_off_newly_shared(&qt, shared, &desk.loaded, &now);
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
         // Today laid once, for the day, the agenda and Now: an errand waits there for its hour.
-        let today_laid = today_laid_out(&desk, &shared);
+        let today_laid = today_laid_out(&desk, shared);
         desk.plan.errand_hours = sioul_core::dayview::errand_hours(sioul_core::zone::now().date(), &today_laid, &desk.plan);
         desk.plan.leaves = sioul_core::dayview::leaves(&today_laid);
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
@@ -1322,8 +1322,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
-            routines: routines_shown(&shared, &desk, &display, &state.query, said_now, &areas),
-            routine_states: crate::viewdisplays::now(&shared, ROUTINES_VIEW).states.unwrap_or_default(),
+            routines: routines_shown(shared, &desk, &display, &state.query, said_now, &areas),
+            routine_states: crate::viewdisplays::now(shared, ROUTINES_VIEW).states.unwrap_or_default(),
         };
         let tasks_json = crate::backend::json(&shown);
         drop(shown);
@@ -1335,11 +1335,11 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let shifts_before = plan_shown().filter(|p| p.made_on == made_on).map(|p| p.settings().shifts.clone());
         publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
         // The cards read: an agenda one of them names gets its owner, once, when nobody said whose it is.
-        crate::together::owners_from_cards(&qt, &shared);
+        crate::together::owners_from_cards(&qt, shared);
         // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
         crate::taskwrites::plan_read(&shared.task_writes, stamp.written);
         // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
-        forget_ticked(&shared, stamp.written);
+        forget_ticked(shared, stamp.written);
         // The tasks' lists to the window now, before the upkeeps below: they are made from this
         // plan alone, and what an upkeep writes asks a plan of its own (`show_work`).
         let sent_in = began.elapsed();
@@ -1383,10 +1383,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         });
         // What the children's holder lines ask of your agendas (several agendas, part 3): your
         // stand-ins made, following their child event or taken out, the follow-ups, each said once.
-        crate::children::upkeep(&qt, &shared, &desk.loaded.events);
+        crate::children::upkeep(&qt, shared, &desk.loaded.events);
         // Supplies (docs/supplies.md): the finished tasks applied in this device's own file, only
         // what is missing; the tasks to resupply made, once, where they go.
-        crate::supplies::upkeep(&qt, &shared, &desk.loaded.tasks);
+        crate::supplies::upkeep(&qt, shared, &desk.loaded.tasks);
         // How often each template was done, for the new-task line's offers (TODO 15z).
         let uses = template_uses(&desk.loaded.tasks);
         if let Ok(mut kept) = shared.template_uses.lock() {
@@ -1408,7 +1408,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // (`mirrors::plan_seen`); then your availabilities: their mirrors from the freshest view,
         // what waits on their servers (design-availability-sharing §3).
         crate::mirrors::plan_seen(sioul_core::availability::plan_spans(&desk.plan, &desk.settings, &desk.loaded.tasks, &desk.read, &now));
-        crate::servers::availability_upkeep(&qt, &shared);
+        crate::servers::availability_upkeep(&qt, shared);
         // An appointment over: the steps before it drop quietly, its task closes once none is left (`pairs::closing`).
         let mut moved = moved;
         // Each preset turned off on the Rules page does nothing: nothing set aside nor closed (D.1), nothing
@@ -1422,9 +1422,9 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         }
         if !moved.is_empty() {
             for account in moved.iter().filter_map(|p| account_of(p)).collect::<BTreeSet<_>>() {
-                pim::nudge(&shared, &account);
+                pim::nudge(shared, &account);
             }
-            show_work(&qt, &shared);
+            show_work(&qt, shared);
         }
         // The phone's home screen card: the next step as each coming time will have it (homecard.rs).
         crate::homecard::plan_seen(&shared.hours, &desk.loaded, &desk.plan, &desk.today, &desk.spent, &desk.stopped);
@@ -1433,14 +1433,14 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let upkept_in = blocks_in + upkeeping.elapsed();
         // Published: the agenda draws from it (a re-plan asked meanwhile sets it again).
         due.published();
-        crate::agenda::show_agenda(&qt, &shared);
+        crate::agenda::show_agenda(&qt, shared);
         // A meal pushed elsewhere by this plan (an event added at lunch): Health's list follows at
         // once, as the agenda does (review of 21436bf, later 7).
         if health_follows(shifts_before.as_ref(), &desk.settings.shifts) {
-            crate::health::show_health(&qt, &shared);
+            crate::health::show_health(&qt, shared);
         }
         // The notes' lists, for the question the page asks now (`notesview`).
-        crate::notesview::relist(&qt, &shared, &desk.loaded);
+        crate::notesview::relist(&qt, shared, &desk.loaded);
         // The time running as this plan reads it, unless it was said since (`focus_said`).
         let focus_seen = shared.focus_said.load(Ordering::SeqCst);
         let focus_json = focus_json(&desk);
@@ -1823,10 +1823,7 @@ fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, loaded: &sioul_cor
     let mut held = std::collections::BTreeMap::new();
     for (id, _) in &lists {
         let account = id.split('/').next().unwrap_or_default().to_string();
-        if !held.contains_key(&account) {
-            let lock = sioul_sync::unsent::hold_sync(&account, std::time::Duration::from_secs(1));
-            held.insert(account, lock);
-        }
+        held.entry(account).or_insert_with_key(|account| sioul_sync::unsent::hold_sync(account, std::time::Duration::from_secs(1)));
     }
     let lists: Vec<(String, usize)> = lists.into_iter().filter(|(id, _)| held.get(id.split('/').next().unwrap_or_default()).is_some_and(Option::is_some)).collect();
     if lists.is_empty() {
@@ -4273,7 +4270,7 @@ fn lapse_turns(tasks: &[Task], today: Date, meal_over: &dyn Fn(&Task) -> bool) -
     let day_over = |t: &Task| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && tasks::turn_day(t).is_some_and(|d| d < today);
     // A cooking whose meal of today is over: its turn is today's, gone with it.
     let with_meal = |t: &Task| t.tight == tasks::Tight::Skips && sioul_core::mealtie::followed(t) && tasks::turn_day(t).is_some_and(|d| d <= today) && meal_over(t);
-    for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(*t) || with_meal(*t))) {
+    for task in tasks.iter().filter(|t| !t.read_only && t.status.is_open() && t.comes_back() && (day_over(t) || with_meal(t))) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let from = if day_over(task) { today } else { today.tomorrow().unwrap_or(today) };
@@ -5669,7 +5666,7 @@ pub(crate) fn calm_sounds(shared: &Shared) -> String {
     let rows: Vec<serde_json::Value> = vault
         .notes
         .iter()
-        .filter(|n| n.kind == notes::NoteKind::Audio && pause.holds_sound(&n.folder(), &names))
+        .filter(|n| n.kind == notes::NoteKind::Audio && pause.holds_sound(n.folder(), &names))
         .map(|n| serde_json::json!({ "title": n.title, "url": crate::backend::file_url(&vault.root.join(&n.path)) }))
         .collect();
     crate::backend::json(&rows)

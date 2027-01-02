@@ -365,7 +365,7 @@ pub fn say_in_entry(entry: &mut crate::devices::Entry, now_said: Vec<Issue>, now
     let due = match &entry.issues {
         None => true,
         Some(before) if *before == now_said => false,
-        Some(before) => since < 0 || since >= RECOUNTED || (since >= SAID_AGAIN && set(before) != set(&now_said)),
+        Some(before) => !(0..RECOUNTED).contains(&since) || (since >= SAID_AGAIN && set(before) != set(&now_said)),
     };
     if due {
         entry.issues = Some(now_said);

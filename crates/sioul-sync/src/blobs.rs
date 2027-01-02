@@ -277,7 +277,7 @@ fn fill(reader: &mut impl Read, buffer: &mut [u8]) -> std::io::Result<usize> {
 pub fn put(folder: &Path, key: &[u8; 32], source: &Path, hash: &str) -> Result<Option<u64>, String> {
     let target = path(folder, key, hash);
     if let Ok(meta) = crate::files::metadata(&target)
-        && meta.len() > 0
+        && !meta.is_empty()
     {
         let old = meta.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age.as_secs() > FRESH_DAYS as u64 * 86_400);
         if old {

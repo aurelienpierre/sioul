@@ -1522,7 +1522,7 @@ impl BlockUndo {
                 Some(still) => {
                     let emails: Vec<String> = before.emails.iter().filter(|e| !still.emails.contains(e)).cloned().collect();
                     let phones: Vec<String> = before.phones.iter().filter(|n| !still.phones.contains(n)).cloned().collect();
-                    (!emails.is_empty() || !phones.is_empty()).then(|| sioul_core::everywhere::Person { emails, phones, ..before })
+                    (!emails.is_empty() || !phones.is_empty()).then_some(sioul_core::everywhere::Person { emails, phones, ..before })
                 }
             })
             .collect();
@@ -2060,7 +2060,7 @@ mod tests {
         assert_eq!(Phones::of(&[entry(PHONE, Some(false), false), entry(PHONE, None, true)]), Phones::WithoutAccess, "one that left counts no more");
         speak("en");
         let computer = |phones: Phones, calls: bool| Reach { messages: phones == Phones::Holding, phones, calls, ..Reach::default() };
-        let said = |reach: Reach| idle(reach).into_iter().map(|(c, s)| (c, s)).collect::<Vec<_>>();
+        let said = |reach: Reach| idle(reach).into_iter().collect::<Vec<_>>();
         assert!(said(computer(Phones::Holding, true)).is_empty());
         assert_eq!(said(computer(Phones::None, false)).len(), 2, "no phone: calls and messages");
         let without = said(computer(Phones::WithoutAccess, true));

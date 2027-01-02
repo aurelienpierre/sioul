@@ -123,7 +123,7 @@ impl Device {
         let config = Config { topics: vec![crate::topics::Topic { id: "shop".into(), name: "Shop".into(), ..crate::topics::Topic::default() }], ..Config::default() };
         let senders = Senders { known: SenderList::parse("*@shop.example.org"), ..Senders::default() };
         let mut engine = Engine::of(&config, self.name, &noon(), list, Some(store), senders, Vec::new());
-        engine.sources = vec![Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: self.mail.clone(), trusted_ids: vec!["mx.provider.example".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin().into(), spam: None }];
+        engine.sources = vec![Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: self.mail.clone(), trusted_ids: vec!["mx.provider.example".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None }];
         engine.own = vec!["you@you.example.org".into()];
         engine.place = self.place();
         engine.acts = Acts::read(&self.acts);

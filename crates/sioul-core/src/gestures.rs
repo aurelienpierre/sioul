@@ -316,7 +316,7 @@ pub fn now_of(gestures: &[Kept], stamp: i64) -> Vec<&Kept> {
 
 /// Of `gestures` (`around`), the names the night's own notice says: those of
 /// the evening of the night starting at `night_start`, not put away.
-pub fn before_night<'a>(gestures: &'a [Kept], night_start: i64) -> Vec<&'a str> {
+pub fn before_night(gestures: &[Kept], night_start: i64) -> Vec<&str> {
     gestures.iter().filter(|k| k.end == night_start).map(|k| k.name.as_str()).collect()
 }
 

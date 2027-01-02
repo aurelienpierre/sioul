@@ -2115,7 +2115,7 @@ fn sealed_among(text: &str, unlock: &Unlock) -> bool {
             }
             let line = rest[..header].rfind('\n').map_or(0, |end| end + 1);
             let start = if rest[line..header].chars().all(|c| c == '>' || c.is_whitespace()) { line } else { header };
-            let _ = decrypt(rest[start..end].as_bytes(), &Keys::default(), unlock);
+            let _ = decrypt(&rest.as_bytes()[start..end], &Keys::default(), unlock);
             if unlock.sealed.get() {
                 return true;
             }
@@ -2485,7 +2485,7 @@ mod tests {
         }
         // Its revocation certificate still revokes it.
         let text = String::from_utf8(written_before("lou.rev")).unwrap();
-        let revocation = openpgp::Packet::from_bytes(text[text.find(":-----BEGIN").unwrap() + 1..].as_bytes()).unwrap();
+        let revocation = openpgp::Packet::from_bytes(&text.as_bytes()[text.find(":-----BEGIN").unwrap() + 1..]).unwrap();
         let (revoked, _) = lou.insert_packets(vec![revocation]).unwrap();
         assert!(revoked_whole(&revoked));
     }
@@ -3189,7 +3189,7 @@ mod tests {
             .unwrap()
             .sign_subkey_binding(&mut signer, &primary, &subkey)
             .unwrap();
-        packets.push(binding.into());
+        packets.push(binding);
         let renewed = on_card.clone().insert_packets(packets).unwrap().0;
         store_in(&one, renewed.strip_secret_key_material(), true).unwrap();
         assert!(Keys::load_at(&one).self_cert_for("me@example.org").is_some(), "renewed on the first");

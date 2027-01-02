@@ -895,7 +895,7 @@ fn outcomes_from(results: &[PartResult]) -> Vec<Outcome> {
 /// Hex's bytes; none for what is not hex.
 fn unhex(hex: &str) -> Option<Vec<u8>> {
     let hex = hex.trim();
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return None;
     }
     (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok()).collect()
@@ -1027,7 +1027,7 @@ const ANDROID_MAX: u64 = 300 * 1024;
 /// or the copy fetched from its server beside it), not opened.
 fn sealed_here(vault: &Vault, hash: &str) -> bool {
     let (folder, key) = vault;
-    let there = |dir: &Path| crate::files::metadata(dir.join("blobs").join(sioul_sync::blobs::name(key, hash))).is_ok_and(|m| m.len() > 0);
+    let there = |dir: &Path| crate::files::metadata(dir.join("blobs").join(sioul_sync::blobs::name(key, hash))).is_ok_and(|m| !m.is_empty());
     there(folder) || sioul_sync::remote::overlay(folder).is_some_and(|copy| there(&copy))
 }
 
@@ -2015,7 +2015,7 @@ fn open_media(hash: &str, ct: &str) -> Option<PathBuf> {
         // against its hash, whole or nothing), beside the copy's place, then put there.
         None if phone() && in_blobs(vault.as_ref(), hash) => {
             let (folder, key) = vault?;
-            crate::files::create_dir_all(&opened_folder()).ok()?;
+            crate::files::create_dir_all(opened_folder()).ok()?;
             let fresh = target.with_extension("part");
             sioul_sync::blobs::get(&folder, &key, hash, &fresh).ok()?;
             crate::files::rename(&fresh, &target).ok()?;

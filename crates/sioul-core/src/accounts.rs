@@ -205,7 +205,7 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
             _ => (matches!(account.kind(), "paypal" | "stripe") || (account.kind() != "bank" && processors.by_id(account.kind()).is_some())) && looked.accounts.between.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && label.contains(&w)),
         };
         let partner = ledger.bank_accounts.iter().filter(|other| other.id != account.id).find(|other| {
-            names(*other) && covered.get(other.id.as_str()).is_some_and(|(a, b)| m.date >= a.checked_sub(10.days()).unwrap_or(*a) && m.date <= b.checked_add(10.days()).unwrap_or(*b))
+            names(other) && covered.get(other.id.as_str()).is_some_and(|(a, b)| m.date >= a.checked_sub(10.days()).unwrap_or(*a) && m.date <= b.checked_add(10.days()).unwrap_or(*b))
         });
         if let Some(other) = partner {
             out.push(Placed { account: account.id.clone(), movement: m.clone(), place: Place::Transfer(other.id.clone()), why: Why::Between, occurrence: None });
@@ -214,7 +214,7 @@ pub fn place_with(ledger: &Ledger, bank: &Bank, looked: &crate::words::Words, ap
         // Outside them, money in naming the processor is its payout when the lines its messages
         // made carry it (`paid_out`): the same money is never counted twice, once from the
         // message and once at the bank. Never a transfer on the name alone (R-MONEY-1).
-        let payout = if m.amount.is_negative() { None } else { ledger.bank_accounts.iter().filter(|other| other.id != account.id && names(*other)).find(|other| paid_out(&mut told, *other, m, processors)) };
+        let payout = if m.amount.is_negative() { None } else { ledger.bank_accounts.iter().filter(|other| other.id != account.id && names(other)).find(|other| paid_out(&mut told, other, m, processors)) };
         if let Some(other) = payout {
             out.push(Placed { account: account.id.clone(), movement: m.clone(), place: Place::Transfer(other.id.clone()), why: Why::Between, occurrence: None });
             continue;
@@ -394,7 +394,7 @@ pub fn movements_of<'a>(bank: &'a Bank, account: &BankAccount) -> Vec<&'a Moveme
 
 /// The budgets whose payments a bank account carries forward: those it is the
 /// first account to fill (a budget filled by two counts on the first).
-pub fn carried_by<'a>(ledger: &'a Ledger, account: &BankAccount) -> Vec<String> {
+pub fn carried_by(ledger: &Ledger, account: &BankAccount) -> Vec<String> {
     account.fills.iter().filter(|b| ledger.bank_accounts.iter().find(|a| a.fills.contains(b)).is_some_and(|a| a.id == account.id)).cloned().collect()
 }
 

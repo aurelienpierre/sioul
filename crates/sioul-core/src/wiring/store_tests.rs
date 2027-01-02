@@ -203,7 +203,7 @@ fn a_rule_is_changed_in_its_place_and_put_back() {
     let other = Rule { then: Then { kind: "none".into(), action: "tell".into(), with: BTreeMap::new() }, ..tax_rule() };
     let second = Rules::change(&path, |rules| rules.put(other, 1_795_000_000)).unwrap().unwrap();
     // A comment of yours above the second rule stays where it is.
-    let text = std::fs::read_to_string(&path).unwrap().replacen("[[rule]]", "[[rule]]", 1);
+    let text = std::fs::read_to_string(&path).unwrap();
     let marked = {
         let at = text.rfind("[[rule]]").unwrap();
         format!("{}# mine\n{}", &text[..at], &text[at..])

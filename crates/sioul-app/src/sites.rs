@@ -758,7 +758,7 @@ pub(crate) fn waiting(hours: &crate::hours::Hours) -> String {
         .filter(|site| mode.brings(site.area))
         .filter_map(|site| {
             let items: Vec<String> = notices.of(&site.id).into_iter().map(|n| if n.text.is_empty() { n.title.clone() } else { say("site-news-line", &[("title", n.title.clone()), ("text", n.text.clone())]) }).collect();
-            (!items.is_empty()).then(|| Waiting { id: site.id, name: site.name, items })
+            (!items.is_empty()).then_some(Waiting { id: site.id, name: site.name, items })
         })
         .collect();
     json(&rows)

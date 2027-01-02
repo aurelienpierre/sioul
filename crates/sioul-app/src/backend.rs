@@ -6772,7 +6772,7 @@ fn migrate_at_start() {
         eprintln!("{e}");
     }
     // The flag of legs that are a step's time, read by nothing since decision (b) of review 21 (review 22 R22-22).
-    let _ = crate::files::remove_file(&sioul_core::config::state_dir().join("legs-as-steps"));
+    let _ = crate::files::remove_file(sioul_core::config::state_dir().join("legs-as-steps"));
     // « Ménage » may be written where a domain is kept: the settings marked format 6, nothing moved (M2).
     if let Err(e) = config::migrate_household(&config_path()) {
         eprintln!("{e}");
@@ -9042,7 +9042,7 @@ impl qobject::Sioul {
 
     fn persons_made_said(&self) {
         // Its file taken out by the forms' thread, never the window's (review 63 R63-10).
-        self.shared().form_writes.put("formwrites", Box::new(|| crate::persons::made_said()));
+        self.shared().form_writes.put("formwrites", Box::new(crate::persons::made_said));
     }
 
     fn set_person_agents(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
@@ -13692,7 +13692,7 @@ impl qobject::Sioul {
             // The last connections, from the status line and Settings ▸ Problems (ConnectionsPopup.qml).
             "connections" => Arc::new(|| {
                 use sioul_core::connections::{Asked, Log, SHOWN, shown};
-                shown(&tr(), &Log::here().rows(&Asked { most: SHOWN, ..Asked::default() })).to_string()
+                shown(tr(), &Log::here().rows(&Asked { most: SHOWN, ..Asked::default() })).to_string()
             }),
             // A budget's detail, by {id, anchor, step} (BudgetDetail.qml).
             "budget-detail" => {

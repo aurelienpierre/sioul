@@ -248,7 +248,7 @@ pub fn ended(text: &str, end: i64, zone: &TimeZone) -> Result<String, String> {
 /// same), or holds no event: never written twice for one title.
 pub fn titled(text: &str, title: &str, zone: &TimeZone) -> Option<String> {
     let wanted = format!("SUMMARY:{}", lines::escape(title.trim()));
-    if lines::unfold(text).iter().any(|l| *l == wanted) {
+    if lines::unfold(text).contains(&wanted) {
         return None;
     }
     let mut edit = agenda::edit_of_text(text, zone)?;

@@ -1125,7 +1125,7 @@ fn a_day_s_page_is_read_and_written_line_by_line() {
     assert!(said.files.iter().any(|f| f.path == copy && f.after.is_none() && f.before.as_deref().is_some_and(|t| t.contains("Écrit sur le téléphone"))), "the copy in the Undo");
     assert!(said.files.iter().any(|f| f.path == file && f.before.as_deref() == Some(page_before.as_str())), "the page as it was before the join");
     let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::remove_file(super::fields::task_file(&uri.trim_start_matches("sioul:task/").to_string()));
+    let _ = std::fs::remove_file(super::fields::task_file(uri.trim_start_matches("sioul:task/")));
     let _ = std::fs::remove_file(&path);
 }
 

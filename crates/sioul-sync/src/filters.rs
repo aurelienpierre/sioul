@@ -539,7 +539,7 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                 let lapse = crate::claims::lapse(logbook.every);
                 let running = |r: &OwedReply| r.account == account.id || owed.passes.get(&r.account).is_some_and(|p| now - p <= lapse);
                 let mut wanted: Vec<crate::claims::Want> = Vec::new();
-                for reply in owed.replies.iter().filter(|r| running(*r)) {
+                for reply in owed.replies.iter().filter(|r| running(r)) {
                     if !wanted.iter().any(|w| w.object == reply.sender_key) {
                         // A "done" on this sender counts only within the rule's days before this message:
                         // one older answered an earlier message, as the plan read it (`fetch::acts_on`).
@@ -564,7 +564,7 @@ fn settle_owed(path: &Path, account: &Account, here: &OwedHere, sharing: &Sharin
                             }
                         }
                         let stands = |r: &OwedReply| passed.standing.get(&r.sender_key).cloned().unwrap_or(Standing::Free);
-                        let acting: Vec<String> = owed.replies.iter().filter(|r| r.account == account.id && stands(*r) == Standing::Act).map(|r| r.sender_key.clone()).collect();
+                        let acting: Vec<String> = owed.replies.iter().filter(|r| r.account == account.id && stands(r) == Standing::Act).map(|r| r.sender_key.clone()).collect();
                         // Said done before it goes: a stop in between leaves it done, never sent twice.
                         let said = acting.is_empty() || logbook.done(&acting, now).is_ok();
                         done.claims_written |= !acting.is_empty() && said;

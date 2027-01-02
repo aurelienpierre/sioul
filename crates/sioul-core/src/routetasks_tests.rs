@@ -118,7 +118,7 @@ impl Shop {
         let project = Project { id: "gift-cards".into(), title: "Gift cards".into(), routes: vec![Route { id: "r1".into(), makes: "send".into(), ..route }], models: vec![model], ..Project::default() };
         let store = ProjectStore { root: dir.clone(), notes: dir.clone(), projects: vec![project], ties: Default::default(), people: Default::default() };
         let senders = Senders { blocked: SenderList::parse("pest@example.org"), ..Senders::default() };
-        let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: mail.clone(), trusted_ids: vec!["mx.provider.example".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin().into(), spam: None };
+        let source = Source { account: Some("home".into()), address: Some("you@you.example.org".into()), folder: mail.clone(), trusted_ids: vec!["mx.provider.example".into()], priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
         let gate = Gate::new(vec![source], Some(store.clone()), SenderList::default(), senders, 1_795_000_000);
         Shop { dir, mail, list, gate, store, config: Config::default(), stored: std::cell::Cell::new(0) }
     }
@@ -293,7 +293,7 @@ fn two_devices_write_the_same_bytes() {
     let made = shop.arrive_at(std::slice::from_ref(&sale), &nobody, &LocalLinks::default(), "2026-11-23T12:00").made;
     let first = std::fs::read_to_string(&made[0].path).unwrap();
     std::fs::remove_file(&made[0].path).unwrap();
-    shop.arrive_at(&[sale], &nobody, &LocalLinks::default(), "2026-11-24T09:31").made;
+    shop.arrive_at(&[sale], &nobody, &LocalLinks::default(), "2026-11-24T09:31");
     assert_eq!(std::fs::read_to_string(&made[0].path).unwrap(), first);
     let _ = std::fs::remove_dir_all(&shop.dir);
 }

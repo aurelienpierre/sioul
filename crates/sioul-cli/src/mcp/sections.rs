@@ -631,6 +631,7 @@ pub(super) fn read_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, S
 /// switches, a value the whole configuration still reads with) before any
 /// is written; then each through its writer, all said in the window as one
 /// change with Undo.
+#[cfg(test)]
 pub(super) fn set_in(s: &Session, path: &Path, args: &Args) -> Result<Answer, String> {
     let given = checked(s, path, args)?;
     written(s, path, &given)
@@ -650,7 +651,7 @@ fn checked(s: &Session, path: &Path, args: &Args) -> Result<Vec<(String, Value)>
                 // A TOML literal, as edit_config took it before.
                 (None, Some(Value::String(literal))) => {
                     let parsed: toml::Table = format!("value = {literal}").parse().map_err(|_| format!("“body” is not a TOML literal for “{key}”; nothing was changed."))?;
-                    parsed.get("value").map(|v| json_of(v)).unwrap_or(Value::Null)
+                    parsed.get("value").map(json_of).unwrap_or(Value::Null)
                 }
                 (None, None) if args.null_given("value") => Value::Null,
                 _ => return Err("Give “value” (JSON; null for Sioul's default), or “body” (a TOML literal).".into()),

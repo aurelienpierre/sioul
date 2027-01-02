@@ -186,7 +186,7 @@ pub(crate) fn write_now(shared: &Shared) {
     last.here = Here::now();
     let Ok(text) = serde_json::to_string(&last) else { return };
     let path = path();
-    let made = path.parent().map_or(Ok(()), |parent| crate::files::create_dir_all(parent));
+    let made = path.parent().map_or(Ok(()), crate::files::create_dir_all);
     if let Err(e) = made.and_then(|()| crate::files::write(&path, text)) {
         eprintln!("Sioul: the last view could not be kept: {e}");
     }

@@ -94,7 +94,6 @@ mod unix {
     impl Stat {
         /// The file at `path`, its links followed; None when there is none, or no file.
         fn of(path: &Path) -> Option<Stat> {
-            use std::os::unix::fs::MetadataExt;
             let m = crate::files::metadata(path).ok().filter(crate::files::Metadata::is_file)?;
             Some(Stat {
                 device: m.dev(),

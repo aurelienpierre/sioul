@@ -1546,7 +1546,7 @@ fn tables_at<'t>(table: &'t mut toml_edit::Table, name: &str) -> Result<&'t mut 
 
 /// The element of `list` that `matches`, its fields set by `set`; added when none does.
 fn put_element(list: &mut toml_edit::ArrayOfTables, matches: impl Fn(&toml_edit::Table) -> bool, set: impl Fn(&mut toml_edit::Table)) {
-    let found = list.iter().position(|t| matches(t));
+    let found = list.iter().position(matches);
     match found {
         Some(at) => {
             if let Some(table) = list.get_mut(at) {
@@ -1951,7 +1951,7 @@ impl Override {
         }
         let there = |id: &String| places.contains(id);
         self.on.retain(|id| there(id));
-        let set_gone = !self.set.is_empty() && !self.set.iter().any(|id| there(id));
+        let set_gone = !self.set.is_empty() && !self.set.iter().any(there);
         if set_gone {
             self.set.clear();
         }

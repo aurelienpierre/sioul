@@ -634,7 +634,7 @@ fn lay_out_one(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
             // The label hangs in the indent, before the first line.
             let shift = pt(label_width);
             let mut runs = vec![(-shift, Run::new(p.label.clone(), Face::REGULAR))];
-            runs.extend(row.line.runs.drain(..));
+            runs.append(&mut row.line.runs);
             row.line.runs = runs;
             row.line.spaced.insert(0, false);
             if let Some(first) = row.line.spaced.get_mut(1) {
@@ -774,7 +774,7 @@ fn lay_out_one(h: &Header, body: &str, context: &Context, fonts: &Fonts) -> Laid
     // Nothing but the address inside the window's zone.
     if let Some(envelope) = &envelope {
         for p in placed.iter().filter(|p| p.page == 0 && !matches!(p.part, Part::Recipient | Part::FoldMark | Part::PunchMark)) {
-            if p.touches(envelope.zone) && !remarks.iter().any(|r| *r == Remark::IntoWindow { part: p.part }) {
+            if p.touches(envelope.zone) && !remarks.contains(&Remark::IntoWindow { part: p.part }) {
                 remarks.push(Remark::IntoWindow { part: p.part });
             }
         }

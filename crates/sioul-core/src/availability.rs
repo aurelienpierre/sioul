@@ -812,7 +812,7 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
     };
     let mut found: Vec<Block> = events
         .iter()
-        .filter(|e| availability.agendas.iter().any(|a| *a == e.agenda) && crate::busy::event_marked(e) && (!e.theirs || e.counted) && e.task.is_empty() && e.end > e.start && e.end > from && e.start < to)
+        .filter(|e| availability.agendas.contains(&e.agenda) && crate::busy::event_marked(e) && (!e.theirs || e.counted) && e.task.is_empty() && e.end > e.start && e.end > from && e.start < to)
         // A placeholder the person named by its words: not their busy time (`not_busy`).
         .filter(|e| !availability.leaves_out(&e.agenda, &e.summary))
         .map(|e| {

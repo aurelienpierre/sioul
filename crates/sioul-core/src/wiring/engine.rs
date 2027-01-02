@@ -583,13 +583,13 @@ pub fn dates_back_since() -> i64 {
 
 /// `dates_back_since`, read only: none while this device never told them so.
 pub fn dates_back_at() -> Option<i64> {
-    crate::files::read_to_string(&dates_back_path()).ok().and_then(|t| t.trim().parse().ok())
+    crate::files::read_to_string(dates_back_path()).ok().and_then(|t| t.trim().parse().ok())
 }
 
 /// `moved_since`, read only: none while this device never ran them (the
 /// modules they left keep telling everything until then).
 pub fn moved_at(phase: u8) -> Option<i64> {
-    crate::files::read_to_string(&crate::config::state_dir().join("rules").join(format!("presets-since-{phase}"))).ok().and_then(|t| t.trim().parse().ok())
+    crate::files::read_to_string(crate::config::state_dir().join("rules").join(format!("presets-since-{phase}"))).ok().and_then(|t| t.trim().parse().ok())
 }
 
 /// The file where the sharing's job keeps whether every other device runs

@@ -237,7 +237,7 @@ const LOOK_AHEAD: i64 = 72 * 3600;
 /// dry until (None when not asked, unknown, or beyond the forecast's
 /// hours), daylight until (None when not asked or unknown).
 pub fn holds_until(task: &crate::tasks::Task, from: i64, sky: &Sky, zone: &jiff::tz::TimeZone) -> (Option<i64>, Option<i64>) {
-    let light = task.daylight.then(|| sky.point).flatten().and_then(|(lat, lon)| {
+    let light = task.daylight.then_some(sky.point).flatten().and_then(|(lat, lon)| {
         let date = jiff::Timestamp::from_second(from).ok()?.to_zoned(zone.clone()).date();
         daylight(date, lat, lon).filter(|(start, end)| *start <= from && from < *end).map(|(_, end)| end)
     });

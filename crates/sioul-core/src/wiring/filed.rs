@@ -535,7 +535,7 @@ pub fn run_keep(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
         None => Vec::new(),
     };
     let persons: Vec<String> = persons.into_iter().filter(|p| p != crate::persons::ME).collect();
-    let holder = (!persons.is_empty()).then(|| crate::persons::holder_text(&crate::persons::Persons::load(&crate::persons::Persons::default_path()), &persons, &[], "")).unwrap_or_default();
+    let holder = if !persons.is_empty() { crate::persons::holder_text(&crate::persons::Persons::load(&crate::persons::Persons::default_path()), &persons, &[], "") } else { String::new() };
     let file = engine::keep_named(&wallet, &path, &name, &sum).map_err(|problem| {
         c.work.problems.push(problem);
         "rules-refused-write"

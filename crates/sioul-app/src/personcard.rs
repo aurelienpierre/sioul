@@ -287,7 +287,7 @@ fn by_parts(field: &str, value: &Value, read: &[Value], now: &[Value]) -> Value 
                 let matching: Vec<String> = now
                     .iter()
                     .map(|store| text(&store["id"]))
-                    .zip(now.iter().map(|store| parts(store)))
+                    .zip(now.iter().map(&parts))
                     .filter(|(id, store)| !id.is_empty() && !held.contains(id) && !given.contains(id) && store.as_ref().is_some_and(|p| p[1..] == says[1..]))
                     .map(|(id, _)| id)
                     .collect();
@@ -740,11 +740,11 @@ mod tests {
         ];
         for (what, text, field) in &elsewhere {
             std::fs::write(&path, text).unwrap();
-            assert_eq!(write_field(&path, "p-lea", field, &sent(&record, *field), Some(&record[*field])), refused, "{what}");
+            assert_eq!(write_field(&path, "p-lea", field, &sent(&record, field), Some(&record[*field])), refused, "{what}");
             assert_eq!(std::fs::read_to_string(&path).unwrap(), *text, "{what}: nothing written");
             // Read again: written.
             let fresh = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
-            write_field(&path, "p-lea", field, &sent(&fresh, *field), Some(&fresh[*field])).unwrap();
+            write_field(&path, "p-lea", field, &sent(&fresh, field), Some(&fresh[*field])).unwrap();
             assert_eq!(read(&Persons::read(&path).unwrap(), "p-lea").unwrap()[*field][0]["label"], json!("work"), "{what}: read again");
         }
         // Unchanged: written, the list as read compared as the card shows it.
@@ -754,7 +754,7 @@ mod tests {
             if *field == "places" {
                 as_read[0]["lines"] = json!("3 rue de l'École\nBâtiment B");
             }
-            write_field(&path, "p-lea", field, &sent(&record, *field), Some(&as_read)).unwrap();
+            write_field(&path, "p-lea", field, &sent(&record, field), Some(&as_read)).unwrap();
             assert_eq!(read(&Persons::read(&path).unwrap(), "p-lea").unwrap()[*field][0]["label"], json!("work"), "{field}");
         }
         // Without the list as read: by value, as before.

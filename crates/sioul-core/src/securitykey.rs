@@ -849,7 +849,7 @@ impl PinMemory {
 
     /// Forgets the PIN when its key's reader is no longer among those `present`; whether it did.
     pub fn went_away(&mut self, present: &[String]) -> bool {
-        let gone = self.held.as_ref().is_some_and(|h| !h.reader.is_empty() && !present.iter().any(|r| *r == h.reader));
+        let gone = self.held.as_ref().is_some_and(|h| !h.reader.is_empty() && !present.contains(&h.reader));
         if gone {
             self.held = None;
         }

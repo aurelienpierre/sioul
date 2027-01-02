@@ -28,7 +28,7 @@ fn device() -> String {
 
 /// The project ids a tie names (the hand's or the one found).
 fn project_of(found: &Ties) -> Vec<String> {
-    found.project.one().map(|a| links::id_of(a)).into_iter().collect()
+    found.project.one().map(links::id_of).into_iter().collect()
 }
 
 /// Every client an external invoice may be for, by id: the one tied (by

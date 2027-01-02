@@ -1020,7 +1020,7 @@ mod tests {
         // The last item of a group, a blank line and a group after it: that group's name stays, its item in it.
         let last_of_bring = removed(NOTES, 7).unwrap();
         assert_eq!(last_of_bring, NOTES.replace("- [-] Vaccination record\n", ""));
-        assert_eq!(items(&last_of_bring).iter().map(|i| (i.text.as_str(), i.group.as_str())).last(), Some(("The doctor's address is in the phone", "Check")));
+        assert_eq!(items(&last_of_bring).iter().map(|i| (i.text.as_str(), i.group.as_str())).next_back(), Some(("The doctor's address is in the phone", "Check")));
         // The last item of the last group.
         assert_eq!(removed(NOTES, 10).unwrap(), NOTES.replace("\n- [ ] The doctor's address is in the phone", ""));
         assert_eq!(removed(NOTES, 0), Err(Stale));

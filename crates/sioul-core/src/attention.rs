@@ -3346,7 +3346,7 @@ mod tests {
         let for_work = a.decide(&mail(Who::Neutral).for_area(Some(Area::WORK)), &gathering);
         assert_eq!((for_work.level, for_work.told, for_work.step), (Level::Later, false, Step::Area));
         // Sleep keeps its own cell.
-        assert_eq!(a.decide(&mail(Who::Neutral), &Now { gathering: true, ..Now::time(Column::Sleep) }).told, false);
+        assert!(!a.decide(&mail(Who::Neutral), &Now { gathering: true, ..Now::time(Column::Sleep) }).told);
     }
 
     #[test]

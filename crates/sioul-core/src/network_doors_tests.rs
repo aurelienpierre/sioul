@@ -80,7 +80,7 @@ fn names(list: &str) -> Vec<Name<'_>> {
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty() && !l.starts_with('#'))
         .map(|(i, l)| match l.split('\t').collect::<Vec<_>>().as_slice() {
-            [file, function, count, words] => Name { file: *file, function: *function, count: count.parse().unwrap_or_else(|_| panic!("network-doors.txt:{}: {count}", i + 1)), words: *words, at: i + 1 },
+            [file, function, count, words] => Name { file, function, count: count.parse().unwrap_or_else(|_| panic!("network-doors.txt:{}: {count}", i + 1)), words, at: i + 1 },
             _ => panic!("network-doors.txt:{}: file, function, lines, words, by tabs: {l}", i + 1),
         })
         .collect()

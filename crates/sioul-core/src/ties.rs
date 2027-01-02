@@ -1215,10 +1215,7 @@ pub struct Changed {
 impl Changed {
     /// What differs between two readings, item by item (`Loaded` before and after).
     pub fn between(before: &Loaded, after: &Loaded) -> Changed {
-        fn keyed<'a, T: PartialEq>(before: impl Iterator<Item = (String, &'a T)>, after: impl Iterator<Item = (String, &'a T)>) -> BTreeSet<String>
-        where
-            T: 'a,
-        {
+        fn keyed<'a, T: PartialEq + 'a>(before: impl Iterator<Item = (String, &'a T)>, after: impl Iterator<Item = (String, &'a T)>) -> BTreeSet<String> {
             let before: HashMap<String, &T> = before.collect();
             let after: HashMap<String, &T> = after.collect();
             before.iter().filter(|(key, value)| after.get(*key) != Some(*value)).map(|(key, _)| key.clone()).chain(after.keys().filter(|key| !before.contains_key(*key)).cloned()).collect()
@@ -1431,7 +1428,7 @@ impl TieIndex {
         let names: usize = self.names.iter().map(|n| n.len() + 16 + 8).sum();
         let ids = self.ids.capacity() * (16 + 4 + 8);
         let named: usize = self.named.values().map(|n| n.title.len() + n.detail.len() + 96).sum();
-        names + ids + self.ties.capacity() * std::mem::size_of::<Tie>() + (self.start.len() + self.at.len()) * 4 + self.movements.iter().map(|(k, _)| k.len() + 40).sum::<usize>() + named + self.sessions.len() * 16
+        names + ids + self.ties.capacity() * std::mem::size_of::<Tie>() + (self.start.len() + self.at.len()) * 4 + self.movements.keys().map(|k| k.len() + 40).sum::<usize>() + named + self.sessions.len() * 16
     }
 
     /// The place of a thing, by its address as `World::canonical` writes it,

@@ -2102,7 +2102,7 @@ mod tests {
     #[test]
     fn a_change_is_undone_store_by_store() {
         crate::config::stand_ins_only();
-        let text = format!("language = \"en\"\n[attention]\n\"mail.neutral\" = [\"work\", \"admin\", \"leisure\", \"meals\", \"sleep:later\", \"pause:later\", \"free:later\", \"slot:quiet\", \"dnd:quiet\"]\n");
+        let text = "language = \"en\"\n[attention]\n\"mail.neutral\" = [\"work\", \"admin\", \"leisure\", \"meals\", \"sleep:later\", \"pause:later\", \"free:later\", \"slot:quiet\", \"dnd:quiet\"]\n".to_string();
         let p = Here::new("undo", &text);
         let changes = [
             Exception { what: What::Channel { channel: Channel::Mail }, whom: Whom::Circle { person: Person::Neutral }, place: Place::Everywhere, when: When::pattern(Pattern::Never), store: None },

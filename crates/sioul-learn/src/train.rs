@@ -533,7 +533,7 @@ pub fn train_with(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, options:
             });
             offset += length;
             done += 1;
-            if done % 500 == 0 {
+            if done.is_multiple_of(500) {
                 progress(&Progress { stage: Stage::Tokens, done, total: tokens_total, detail: String::new() });
             }
         })?;
@@ -574,7 +574,7 @@ pub fn train_with(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, options:
             });
             offset += length;
             done += 1;
-            if done % 500 == 0 {
+            if done.is_multiple_of(500) {
                 progress(&Progress { stage: Stage::Tokens, done, total: tokens_total, detail: String::new() });
             }
         })?;
@@ -1402,7 +1402,7 @@ pub fn evaluate_with(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, optio
         let (words, features) = read_message(&record, trusted, &lexicon);
         scored[i] = Some((f64::from(table.score(&words, &features).p), tested_labels[i].label == Label::Spam));
         done += 1;
-        if done % 500 == 0 {
+        if done.is_multiple_of(500) {
             progress(&Progress { stage: Stage::Evaluation, done, total: tested_labels.len() as u64, detail: String::new() });
         }
     })?;
@@ -1538,7 +1538,7 @@ mod tests {
         let dirs = Dirs::under(&root);
         // Ten ham and ten spam, all after the table in place was trained.
         let mail = |i: u32| {
-            let spam = i % 2 == 0;
+            let spam = i.is_multiple_of(2);
             let (subject, body) = if spam { ("lottery jackpot", "You won the lottery jackpot, claim the jackpot prize now") } else { ("rehearsal notes", "The rehearsal notes for the concert, see you at the rehearsal") };
             let date = 1_790_000_000 + i64::from(i) * 3600;
             let stamp = jiff::Timestamp::from_second(date).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();

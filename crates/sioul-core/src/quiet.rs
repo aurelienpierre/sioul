@@ -1146,7 +1146,7 @@ mod tests {
         let friday = |time: &str| at(&format!("2026-10-02T{time}[Europe/Paris]"));
         let blocks = |now: &Zoned| Blocks::of(&health(), &Days::default(), &[], now);
         let mode_at = |time: &str, overrides: &Overrides| {
-            let now = if time.starts_with("+") { at(&format!("2026-10-03T{}[Europe/Paris]", &time[1..])) } else { friday(time) };
+            let now = if let Some(next) = time.strip_prefix('+') { at(&format!("2026-10-03T{next}[Europe/Paris]")) } else { friday(time) };
             mode(&week(), &crate::vacations::DaysOff::default(), overrides, &blocks(&now), &now)
         };
         // Work, until lunch is got ready.

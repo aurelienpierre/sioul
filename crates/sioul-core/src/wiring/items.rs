@@ -387,10 +387,10 @@ impl Engine<'_> {
         }
         match memory.next_moment(now, &self.zone) {
             Some(next) => {
-                let _ = crate::files::write(&memory.next_path(), next.to_string());
+                let _ = crate::files::write(memory.next_path(), next.to_string());
             }
             None => {
-                let _ = crate::files::remove_file(&memory.next_path());
+                let _ = crate::files::remove_file(memory.next_path());
             }
         }
         empty.done = out.done;

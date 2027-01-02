@@ -4346,7 +4346,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let mut config: Config = toml::from_str(&format!("[[account]]\nid = \"{id}\"\nkind = \"imap\"\naddress = \"noa@home.example\"\nhost = \"imap.example.org\"\nmaildir = '{}'\ntrusted_authserv_ids = [\"mx.example.org\"]\n", root.display())).unwrap();
         let account = config.accounts[0].clone();
-        let folders = vec![folder("INBOX", Some("/"), Some(Role::Inbox))];
+        let folders = [folder("INBOX", Some("/"), Some(Role::Inbox))];
         let saved: String = folders.iter().map(|f| format!("[[folder]]\nname = \"{}\"\ndisplay = \"{}\"\nrole = \"{}\"\nlocal = \"{}\"\n", f.name, f.display, serde_json::to_value(f.role).unwrap().as_str().unwrap(), f.local)).collect();
         std::fs::create_dir_all(sioul_core::folders::saved_path(&id).parent().unwrap()).unwrap();
         std::fs::write(sioul_core::folders::saved_path(&id), saved).unwrap();

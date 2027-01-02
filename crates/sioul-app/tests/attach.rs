@@ -270,7 +270,7 @@ fn animated_gif(here: &Path) -> Result<String, String> {
     let edited = [&bytes[..screen], &crafted_loop, &comment, &xmp, &crafted_timing, &bytes[timing..], b"SIOUL-SECRET-AFTER"].concat();
     std::fs::write(&source, &edited).map_err(|e| e.to_string())?;
     let (_, _, read) = sioul_app::picture_read(&source);
-    if read.map(|(w, h, frames)| (w, h, frames)) != Some((120, 120, 3)) {
+    if read != Some((120, 120, 3)) {
         return Err(format!("read as {read:?}"));
     }
     let (made, left) = sioul_app::attach_made(&[source.clone()], 300 * 1024, 0, &here.join("made"));

@@ -843,7 +843,7 @@ impl Run {
         let asked = self.asked.take().filter(|asked| normalize_address(asked) != normalize_address(&address)).unwrap_or_default();
         let n = self.record.pages.len() + 1;
         let (_, saved) = stamp_now();
-        let header = format!("## Page {n} · {address} · {}", &saved[..16.min(saved.len())].replace('T', " "));
+        let header = format!("## Page {n} · {address} · {}", saved[..16.min(saved.len())].replace('T', " "));
         let md = format!("{header}\n\n{text}\n");
         let html = gzip(read.html.as_bytes());
         let mht = gzip(archive);

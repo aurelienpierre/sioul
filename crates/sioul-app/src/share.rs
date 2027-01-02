@@ -2587,7 +2587,7 @@ pub(crate) struct Others {
 /// they marked (`health::know`). None when sharing is off.
 pub(crate) fn others_on_health() -> Option<Others> {
     let here = share::Here::load(&state_dir());
-    let Some((folder, key)) = sealed(attached(&here)) else { return None };
+    let (folder, key) = sealed(attached(&here))?;
     let claims = sioul_sync::lease::claims(&folder, &key, "health").into_iter().filter(|c| c.computer != here.id).collect();
     let (mut entries, mut unread) = sioul_sync::devices::all(&folder, &key);
     entries.retain(|e| e.id != here.id);
@@ -3100,7 +3100,7 @@ fn exchange_counting(hours: &crate::hours::Hours, fetch_first: bool, busy_most: 
     crate::stagewatch::start();
     let _exchange = sioul_core::stages::enter("exchange");
     let here = here();
-    let Some((folder, key)) = sealed(here.folder_path()) else { return None };
+    let (folder, key) = sealed(here.folder_path())?;
     // A phone's calls copied into its own log first (the background step's, a dose's alarm's).
     let stage = sioul_core::stages::enter("calls");
     crate::calls::before_exchange(hours);

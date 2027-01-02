@@ -38,7 +38,7 @@ pub(crate) fn begin() {
     let (recorder, last) = Recorder::begin(&sioul_core::crashlog::folder(), sioul_core::crashlog::scrubber(), sioul_core::build::DESCRIBED);
     if let Some(path) = &last {
         // Said in the log too, for a start that never reaches the window.
-        eprintln!("Sioul: Sioul stopped last time; its report is {}", sioul_core::logline::file(&path));
+        eprintln!("Sioul: Sioul stopped last time; its report is {}", sioul_core::logline::file(path));
     }
     *NAMED.lock().unwrap_or_else(PoisonError::into_inner) = last;
     sioul_core::crashlog::hook_panics(Arc::clone(&recorder));

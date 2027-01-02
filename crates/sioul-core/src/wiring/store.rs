@@ -736,7 +736,7 @@ fn patch(table: &mut Table, key: &str, value: Item) {
     match table.get_mut(key).and_then(Item::as_value_mut) {
         Some(place) => {
             let decor = place.decor().clone();
-            if let Some(mut new) = value.into_value().ok() {
+            if let Ok(mut new) = value.into_value() {
                 *new.decor_mut() = decor;
                 *place = new;
             }

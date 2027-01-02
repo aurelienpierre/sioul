@@ -613,6 +613,7 @@ fn persons_lock() -> std::sync::MutexGuard<'static, ()> {
 ///   while other tests wrote the same letters' list unlocked
 ///   (`an_agent_drafts_renders_and_checks_letters`,
 ///   `an_agent_files_only_what_lies_in_plain_sight`).
+///
 /// One lock rather than one per list: the tests that write tasks also write
 /// letters, ties and projects, and two locks taken in either order could
 /// wait on each other. The guard keeps it from being opt-in:
@@ -1034,7 +1035,7 @@ fn rules_written_by_agents_stay_within_what_is_open_to_them() {
     let home = home();
     let mut server = server();
     let catalogue = ask(&mut server, "resources/read", json!({"uri": "sioul:rules/catalogue.json"}));
-    assert_eq!(catalogue["error"].is_null(), true, "{catalogue}");
+    assert!(catalogue["error"].is_null(), "{catalogue}");
     let catalogue_text = catalogue["result"]["contents"][0]["text"].as_str().unwrap();
     assert!(catalogue_text.contains("\"tie-to-project\"") && catalogue_text.contains("\"keep-attachments\""), "{catalogue_text}");
     let _ = std::fs::remove_file(store::path());

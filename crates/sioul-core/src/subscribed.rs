@@ -939,7 +939,7 @@ pub fn intact(id: &str, state: &Fetched) -> bool {
     let mut count = 0usize;
     for entry in entries.flatten() {
         if entry.path().extension().is_some_and(|x| x == "ics") {
-            if entry.metadata().map_or(true, |m| m.len() == 0) {
+            if entry.metadata().map_or(true, |m| m.is_empty()) {
                 return false;
             }
             count += 1;

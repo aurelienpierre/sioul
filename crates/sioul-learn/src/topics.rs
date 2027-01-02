@@ -745,7 +745,7 @@ pub fn read_corpus(dirs: &Dirs, trusted: &BTreeMap<String, Vec<String>>, sources
         }
         let Some(key) = first_of.get(&record.place()) else { return };
         done += 1;
-        if done % 500 == 0 {
+        if done.is_multiple_of(500) {
             if cancel.cancelled() {
                 stopped = true;
                 return;

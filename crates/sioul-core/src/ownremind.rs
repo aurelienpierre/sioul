@@ -180,7 +180,7 @@ pub fn from_line(line: &str) -> Option<Own> {
 
 /// Minutes as an ISO 8601 duration: "PT15M", "PT1H", "PT1H30M", "P1D".
 fn duration(minutes: u32) -> String {
-    if minutes > 0 && minutes % (24 * 60) == 0 {
+    if minutes > 0 && minutes.is_multiple_of(24 * 60) {
         return format!("P{}D", minutes / (24 * 60));
     }
     match (minutes / 60, minutes % 60) {

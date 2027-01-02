@@ -767,7 +767,7 @@ fn timeline(m: &Moment, hours: &[(Zoned, sioul_core::agendas::Hours)]) -> Vec<(Z
     // One way of cutting the time ahead, for the card and the agenda's head line (`quiet::frames`),
     // each frame's time on this device: the card shows what comes forward on it then.
     let lines = crate::dispatch::lines();
-    quiet::frames(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, &m.config.porch_windows(), m.now, &horizon, &ends, FRAMES).into_iter().map(|(from, until, mode)| (from, until, mode.on(&lines))).collect()
+    quiet::frames(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(m.config), m.overrides, m.blocks, &m.config.porch_windows(), m.now, &horizon, &ends, FRAMES).into_iter().map(|(from, until, mode)| (from, until, mode.on(&lines))).collect()
 }
 
 /// What a frame is, for Java's colours and tests: the time's word, or the pause's.
@@ -803,7 +803,7 @@ fn status(m: &Moment, mode: &Mode, at: &Zoned) -> String {
         Reason::Sleep => "mode-sleep",
         // Its words, and its end only when something else begins then (docs/areas.md, "Time for you").
         Reason::ForYou => {
-            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, until));
+            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(m.config), m.overrides, m.blocks, until));
             return quiet::for_you_line(m.tr, mode, after.as_ref(), at);
         }
     };
@@ -1810,7 +1810,7 @@ fn patch_mail(card: &mut serde_json::Value, m: &Moment, input: &PorchInput) -> b
     let Some(frames) = frames_of(card) else { return false };
     for frame in frames.iter_mut().filter(|f| f["porch"].is_object()) {
         let Some(from) = frame["from"].as_i64().and_then(|at| Timestamp::from_millisecond(at).ok()).map(|t| t.to_zoned(zone.clone())) else { continue };
-        let mode = quiet::mode(&hours, &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, &from).on(&crate::dispatch::lines());
+        let mode = quiet::mode(&hours, &sioul_core::vacations::DaysOff::of(m.config), m.overrides, m.blocks, &from).on(&crate::dispatch::lines());
         let porch = made.entry(porch_key(m, &mode, &from)).or_insert_with(|| porch_at(m, input, &mode, &from)).clone();
         let at: Vec<usize> = porch
             .mail
@@ -2549,7 +2549,7 @@ mod tests {
         assert_eq!(shown(&card, "2026-10-05T15:30[Europe/Paris]"), "Choir, Swim");
         assert_eq!(shown(&card, "2026-10-06T09:30[Europe/Paris]"), "Choir, Review");
         // The JSON Java reads: the places left out, none when none is.
-        let text = serde_json::to_value(&card_with(&Overrides::default())).unwrap();
+        let text = serde_json::to_value(card_with(&Overrides::default())).unwrap();
         let times = text["times"].as_array().unwrap();
         assert_eq!(times[0].get("events_out"), Some(&serde_json::json!([1])));
         assert!(times.iter().any(|t| t["events_out"] == serde_json::json!([2])));

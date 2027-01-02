@@ -675,7 +675,7 @@ mod tests {
         assert_eq!((name_of(&config, PHONE), said_area(&config, PHONE)), (Some("Pocket"), None), "a list for an area: passed over, its name read");
         assert_eq!((name_of(&config, "other"), area_of(&config, "other")), (None, Area::ALL));
         // A device's line that is not a table, `[device]` that is not one: nothing said, the file read.
-        for odd in [format!("language = \"fr\"\ndevice = 5\n"), format!("language = \"fr\"\n\n[device]\n\"{DESK}\" = \"work\"\n\"{PHONE}\" = {{ area = \"leisure\" }}\n")] {
+        for odd in ["language = \"fr\"\ndevice = 5\n".to_string(), format!("language = \"fr\"\n\n[device]\n\"{DESK}\" = \"work\"\n\"{PHONE}\" = {{ area = \"leisure\" }}\n")] {
             let config: Config = toml::from_str(&odd).unwrap_or_else(|e| panic!("{odd}: {e}"));
             assert_eq!(config.language.as_deref(), Some("fr"));
             assert_eq!(said_area(&config, DESK), None, "{odd}");

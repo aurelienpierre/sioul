@@ -2282,11 +2282,11 @@ pub fn offered(kind: &str, event: &str) -> bool {
 /// in which you spoke. A rule of any other pair needs phase 2 at least
 /// (`store::Rule::needed`), even when its parts were declared in phase 1.
 pub fn phase_one(when_kind: &str, event: &str, then_kind: &str, action: &str) -> bool {
-    match (when_kind, event, then_kind, action) {
-        ("message", "arrives", "message", _) | ("message", "arrives", "task", "make") | ("message", "arrives", "none", "tell") => true,
-        ("call", "is-missed", "task", "call-back") | ("call", "is-answered", "task", "mark-done") | ("call", "rings", "call", "decline") => true,
-        _ => false,
-    }
+    matches!(
+        (when_kind, event, then_kind, action),
+        ("message", "arrives", "message", _) | ("message", "arrives", "task", "make") | ("message", "arrives", "none", "tell")
+            | ("call", "is-missed", "task", "call-back") | ("call", "is-answered", "task", "mark-done") | ("call", "rings", "call", "decline")
+    )
 }
 
 /// Whether a Sioul of phase 2 ran this pair: phase 1's; a notice or a task
@@ -3405,7 +3405,7 @@ pub fn example(file: &std::path::Path, config: &crate::config::Config) -> Option
     if seen.proven()
         && let Some(domain) = seen.card().sender_domain()
     {
-        conditions.push(sender_condition(&domain, seen.sender(), &words.brands.shared, !seen.cards.is_empty()));
+        conditions.push(sender_condition(domain, seen.sender(), &words.brands.shared, !seen.cards.is_empty()));
     }
     // What it is rather than how it is sent: a bill, a payment, an order before "a newsletter".
     if let Some(kind) = seen.kinds.iter().find(|k| **k != "newsletter").or(seen.kinds.first()) {

@@ -4146,7 +4146,7 @@ mod tests {
         let on_phone = Ask { reachable: None, through: None, silenced: false, now: &evening, clock: &phone, attention: usual(), gathered: &gathered, area: Some(Area::WORK), gate: None, slot_at: &never_slot, nothing: false, also: &[], sources: &[], circle: false };
         let after = decide(&kind, Some(Who::Neutral), false, &choices, &on_phone);
         assert!(before.until.is_some(), "by the hours, it waits for work");
-        assert_eq!((after.until, until_of(after.clone())), (before.until, until_of(before)), "the same wait on the phone");
+        assert_eq!((after.until, until_of(after)), (before.until, until_of(before)), "the same wait on the phone");
         // A safe person in it still comes at once, as on a device nothing is said of.
         let safe = decide(&kind, Some(Who::Safe), false, &choices, &on_phone);
         assert_eq!(safe.until, decide(&kind, Some(Who::Safe), false, &choices, &ask(&evening, &plain, Some(Area::WORK), None)).until);

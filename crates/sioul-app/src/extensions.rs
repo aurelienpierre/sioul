@@ -1074,7 +1074,7 @@ pub(crate) fn woken_by_mail(qt: Option<&QtThread>, config: &sioul_core::config::
     let senders: BTreeSet<String> = waking.iter().flat_map(|i| i.offer.woken_by.iter().cloned()).collect();
     let names = |head: &[u8]| senders.iter().any(|s| head.windows(s.len()).any(|w| w.eq_ignore_ascii_case(s.as_bytes())));
     let head = |path: &std::path::PathBuf| crate::files::read_head(path, WOKEN_HEAD).unwrap_or_default();
-    let maybe: Vec<std::path::PathBuf> = files.iter().filter(|path| names(&head(*path))).cloned().collect();
+    let maybe: Vec<std::path::PathBuf> = files.iter().filter(|path| names(&head(path))).cloned().collect();
     if maybe.is_empty() {
         return;
     }

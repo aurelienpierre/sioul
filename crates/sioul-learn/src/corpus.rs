@@ -1501,7 +1501,7 @@ async fn isolate(server: &Server, password: &str, account: &Account, own: &[Stri
         let mut fetched = None;
         for attempt in 0..2 {
             // In All Mail, Gmail's labels are asked the first time only: the From line still tells your own.
-            let all = (folder.role == Role::All).then(|| AllMail { own, seen: &seen, labels: gmail && attempt == 0 });
+            let all = (folder.role == Role::All).then_some(AllMail { own, seen: &seen, labels: gmail && attempt == 0 });
             if session.is_none() {
                 made += 1;
                 let mut opened = imap::open(server, password).await?;
@@ -1597,7 +1597,7 @@ async fn update_folders(
         }
         // All Mail: what the other folders kept, read once, before it.
         let seen = if folder.role == Role::All { kept_ids(dir, &state, &folder.name) } else { HashSet::new() };
-        let all = (folder.role == Role::All).then(|| AllMail { own, seen: &seen, labels: gmail });
+        let all = (folder.role == Role::All).then_some(AllMail { own, seen: &seen, labels: gmail });
         let examined = imap::within(COMMAND, session.examine(&folder.name)).await?.map_err(imap::server)?;
         let validity = examined.uid_validity.unwrap_or(0);
         let entry = state.folders.entry(folder.name.clone()).or_insert_with(|| FolderState {
@@ -2322,7 +2322,7 @@ fn whole_base64(bytes: &[u8]) -> &[u8] {
     for (i, b) in bytes.iter().enumerate() {
         if b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=') {
             seen += 1;
-            if seen % 4 == 0 {
+            if seen.is_multiple_of(4) {
                 end = i + 1;
             }
         }

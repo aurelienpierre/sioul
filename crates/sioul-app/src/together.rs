@@ -148,7 +148,7 @@ pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String 
     // Your work hours over the window, day by day.
     let mut work_hours = Vec::new();
     let mut day = jiff::Timestamp::from_second(from).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or(now.date());
-    while day.to_zoned(zone.clone()).map_or(false, |z| z.timestamp().as_second() < to) {
+    while day.to_zoned(zone.clone()).is_ok_and(|z| z.timestamp().as_second() < to) {
         work_hours.extend(settings.hours_on(day, &zone).into_iter().filter(|h| h.2.work).map(|h| (h.0, h.1)));
         let Ok(next) = day.tomorrow() else { break };
         day = next;

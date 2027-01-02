@@ -133,10 +133,7 @@ fn drawn(markdown: &str, tickable: bool) -> String {
         }
         let in_link = !links.is_empty() || pictures.iter().any(|p| p.linked);
         // An item's first words: "[-] …" is a box too (not needed this time), which GFM does not read.
-        let first_words = match events.as_slice() {
-            [.., Event::Start(Tag::Item)] | [.., Event::Start(Tag::Item), Event::Start(Tag::Paragraph)] => true,
-            _ => false,
-        };
+        let first_words = matches!(events.as_slice(), [.., Event::Start(Tag::Item)] | [.., Event::Start(Tag::Item), Event::Start(Tag::Paragraph)]);
         match event {
             Event::Text(text) if !code && !in_link && first_words && text.starts_with("[-]") && text[3..].starts_with(char::is_whitespace) => {
                 boxes.insert(events.len());

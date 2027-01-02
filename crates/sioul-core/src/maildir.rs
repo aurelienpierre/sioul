@@ -245,7 +245,7 @@ fn kept_key(path: &Path, listed: Option<&crate::files::Metadata>) -> Option<(Str
     let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos() as u64;
     // Its inode too: a message rewritten through `tmp/` and put in its place,
     // at the same size, its time set back (`sioul verify --again`), is another file.
-    let (inode, _) = crate::filelock::identity(path, &meta);
+    let (inode, _) = crate::filelock::identity(path, meta);
     Some((unique_part(path.file_name()?.to_str()?).to_string(), meta.len(), modified, inode))
 }
 

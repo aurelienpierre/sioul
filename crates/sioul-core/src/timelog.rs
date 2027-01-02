@@ -279,7 +279,7 @@ pub fn change_in(dir: &Path, key: &str, change: impl Fn(&mut Session)) -> Result
     })?;
     let Some(new) = new else { return Ok(false) };
     if month_file(dir, new.start) == path {
-        return update_in(dir, &[key.to_string()], &change).map(|n| n > 0);
+        return update_in(dir, &[key.to_string()], change).map(|n| n > 0);
     }
     record_in(dir, &new)?;
     remove_in(dir, &[key.to_string()])?;

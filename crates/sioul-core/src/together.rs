@@ -214,7 +214,7 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
     use crate::contacts::address_key;
     let mut by_address: std::collections::BTreeMap<String, Who> = std::collections::BTreeMap::new();
     for card in in_owner_order(contacts, persons) {
-        let who = persons.persons.iter().find(|p| p.cards.iter().any(|u| *u == card.uid)).map_or_else(|| Who::Card(card.uid.clone()), |p| Who::Person(p.id.clone()));
+        let who = persons.persons.iter().find(|p| p.cards.contains(&card.uid)).map_or_else(|| Who::Card(card.uid.clone()), |p| Who::Person(p.id.clone()));
         for url in card.busy_urls.iter().chain(&card.calendar_urls) {
             let key = address_key(url);
             if !key.is_empty() {
@@ -245,7 +245,7 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
 /// of your people names first, then by UID. Cards without a UID left out.
 pub fn in_owner_order<'a>(contacts: &'a [crate::contacts::Contact], persons: &crate::persons::Persons) -> Vec<&'a crate::contacts::Contact> {
     let mut cards: Vec<&crate::contacts::Contact> = contacts.iter().filter(|c| !c.uid.is_empty()).collect();
-    cards.sort_by_key(|c| (!persons.persons.iter().any(|p| p.cards.iter().any(|u| *u == c.uid)), c.uid.clone()));
+    cards.sort_by_key(|c| (!persons.persons.iter().any(|p| p.cards.contains(&c.uid)), c.uid.clone()));
     cards
 }
 
@@ -531,7 +531,7 @@ pub fn owner_change<'a>(agenda: &crate::agendas::Agenda, address: Option<&str>, 
         if persons.me.cards.contains(&card.uid) {
             return Ok(OwnerChange { owner: Owner::Me, card: None, writes: Vec::new(), left: None });
         }
-        match persons.persons.iter().find(|p| p.cards.iter().any(|u| *u == card.uid)) {
+        match persons.persons.iter().find(|p| p.cards.contains(&card.uid)) {
             Some(person) => (Owner::Person(person.id.clone()), Some(card)),
             None => (Owner::Contact(card.name.clone()), Some(card)),
         }
@@ -1267,8 +1267,7 @@ mod tests {
         let write = |name: &str, extra: &str| {
             let path = dir.join(format!("{name}.vcf"));
             std::fs::write(&path, format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{name}\r\nFN:{name}\r\n{extra}END:VCARD\r\n")).unwrap();
-            let card = crate::contacts::contact(&crate::lines::unfold(&std::fs::read_to_string(&path).unwrap()), &path, &crate::vdir::Collection { kind: crate::vdir::Kind::Contacts, account: "a".into(), id: "b".into(), dir: dir.clone(), name: "Book".into(), color: None, read_only: false, components: vec![] });
-            card
+            crate::contacts::contact(&crate::lines::unfold(&std::fs::read_to_string(&path).unwrap()), &path, &crate::vdir::Collection { kind: crate::vdir::Kind::Contacts, account: "a".into(), id: "b".into(), dir: dir.clone(), name: "Book".into(), color: None, read_only: false, components: vec![] })
         };
         let old = write("old", &format!("FBURL:{address}\r\n"));
         let sam = write("sam", "");

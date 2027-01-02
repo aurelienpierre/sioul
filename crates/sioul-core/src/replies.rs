@@ -558,7 +558,7 @@ pub struct Ask {
 pub fn padded_ask(ask: &Ask) -> String {
     let bare = Ask { pad: String::new(), device: String::new(), ..ask.clone() };
     let text = serde_json::to_string(&bare).unwrap_or_default();
-    if text.len() % PAD_STEP == 0 {
+    if text.len().is_multiple_of(PAD_STEP) {
         return text;
     }
     // `,"pad":""` and the spaces inside it.

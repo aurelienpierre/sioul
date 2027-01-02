@@ -559,7 +559,7 @@ pub fn ids_since(dir: &Path, kind: Kind, offset: u64) -> (Option<Vec<IdsLine>>, 
 pub fn ids_start(dir: &Path) {
     for kind in Kind::ALL {
         let path = ids_path(dir, kind);
-        if crate::files::metadata(&path).is_ok_and(|m| m.len() > 0) {
+        if crate::files::metadata(&path).is_ok_and(|m| !m.is_empty()) {
             let _: Result<(), String> = crate::filelock::with_lock(&path, || crate::files::write(&path, "").map_err(|e| e.to_string()));
         }
     }

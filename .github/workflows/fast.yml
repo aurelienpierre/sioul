@@ -30,6 +30,7 @@ on:
       - 'data/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'deny.toml'
       # The guide and its French are in the programs.
       - 'website/docs/guide/**'
       - 'website/po/**'
@@ -61,6 +62,8 @@ env:
   QT_VERSION: '6.11.*'
   # The sharing's simulations: the first seed of each, and those that once found a bug.
   SIOUL_SWEEP: one
+  # The Rust clippy is taken from, one version: a newer clippy finds more. Raised by hand.
+  CLIPPY_RUST: '1.100.1'
 
 jobs:
   sources:
@@ -78,6 +81,7 @@ jobs:
       sync: ${{ steps.scope.outputs.sync }}
       window: ${{ steps.scope.outputs.window }}
       qml: ${{ steps.scope.outputs.qml }}
+      rust: ${{ steps.scope.outputs.rust }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -89,7 +93,7 @@ jobs:
       - name: Checks of the sources
         run: |
           failed=0
-          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-kept-rows.py --self-test" check-kept-rows.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check"; do
+          for check in "check-messages.py --self-test" check-messages.py check-store-door.py check-plain-text.py "check-kept-rows.py --self-test" check-kept-rows.py "check-word-packs.py --self-test" check-word-packs.py brands/test_generate.py "affected-tests.py --check" "check-libraries.py --self-test"; do
             echo "== $check"
             python3 tools/$check || failed=1
           done
@@ -121,6 +125,22 @@ jobs:
           fi
           echo "$(echo $qml | wc -w) QML tests"
           echo "qml=$qml" >> "$GITHUB_OUTPUT"
+          # Clippy reads every crate at once: nothing to read again when no Rust changed.
+          if [ -n "$base" ] && git diff --quiet "$base" "$GITHUB_SHA" -- 'crates/*.rs' 'crates/*/Cargo.toml' Cargo.toml Cargo.lock .github/workflows/fast.yml; then
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Cargo.lock's libraries (deny.toml): a flaw published since the last green
+      # commit warns here and fails in night.yml; on a library this change brings, it fails here.
+      - name: The libraries' known flaws and licences
+        env:
+          BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          tools/fetch-cargo-deny.sh "$RUNNER_TEMP/cargo-deny"
+          CARGO_DENY="$RUNNER_TEMP/cargo-deny/cargo-deny" python3 tools/check-libraries.py \
+            --since "${BASE:-$(git merge-base origin/main "$GITHUB_SHA")}"
 
   # The core, the guide and the command line, then the sharing and the
   # protocols, whose simulations are cut in parts.
@@ -197,6 +217,40 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends dovecot-imapd
           tools/mail-server-tests.sh
+
+  # Every crate and its tests read by clippy, the window's too (Cargo.toml,
+  # `[workspace.lints]`). Types checked, nothing linked: the window's C++ and
+  # its pages are left out (SIOUL_RUST_ALONE), and Ubuntu's own Qt is enough.
+  clippy:
+    name: Clippy
+    needs: sources
+    if: needs.sources.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: ${{ env.CLIPPY_RUST }}
+          components: clippy
+
+      - name: Linux packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev libpcsclite-dev qt6-base-dev qt6-declarative-dev
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: fast-clippy
+          cache-on-failure: true
+
+      - name: Clippy
+        env:
+          SIOUL_RUST_ALONE: '1'
+          QMAKE: /usr/bin/qmake6
+        run: cargo clippy --profile fast --locked --keep-going --workspace --all-targets -- -D warnings
 
   # The window's unit tests, in a D-Bus session of their own. Its QML goes in
   # as bytecode (crates/sioul-app/build.rs, `qml_as_bytecode`), its C++ and
@@ -325,7 +379,7 @@ jobs:
 
   green:
     name: Green
-    needs: [sources, rust, window, qml]
+    needs: [sources, rust, clippy, window, qml]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

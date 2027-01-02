@@ -365,7 +365,7 @@ fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     ordered.extend(theirs.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     // Then the templates at rest (TODO 15z), which only a search shows (`Filter::wants`).
     let mut resting: Vec<&Task> = cx.tasks.iter().filter(|t| t.resting()).collect();
-    resting.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    resting.sort_by_key(|a| a.title.to_lowercase());
     ordered.extend(resting.into_iter().filter(|t| seen.insert(t.uid.as_str())));
     ordered
 }
@@ -995,7 +995,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let firm_today = |t: &Task| cx.plan.firm.get(&t.uid).is_some_and(|f| f.date == cx.today);
     // A routine at rest the plan offers as a prerequisite (review 18 R18-4) shows as any step.
     let at_rest = |t: &Task| cx.plan.offered_at_rest.contains(&t.uid) && cx.filter.wants_resting_too(t);
-    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || at_rest(t) || (firm_today(*t) && cx.filter.wants_at_any_hour(t))).collect();
+    let ready: Vec<&Task> = cx.plan.ready.iter().filter_map(|u| cx.task(u)).filter(|t| cx.filter.wants(t) || at_rest(t) || (firm_today(t) && cx.filter.wants_at_any_hour(t))).collect();
     // What was put off takes its stream with it for the day: what comes next is not tied to it.
     let aside_streams: std::collections::BTreeSet<usize> = aside.iter().filter_map(|u| cx.plan.streams.get(u)).copied().collect();
     let untied = |t: &&Task| cx.plan.streams.get(&t.uid).is_none_or(|s| !aside_streams.contains(s));
@@ -1015,7 +1015,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             })
     };
     let shut = |t: &Task| !cx.offices.open_for(t) || too_soon(t).is_some() || sky_fails(t);
-    let closed: Vec<&Task> = ready.iter().copied().filter(|t| shut(*t) && !aside.contains(&t.uid)).collect();
+    let closed: Vec<&Task> = ready.iter().copied().filter(|t| shut(t) && !aside.contains(&t.uid)).collect();
     // Held by the sky alone: when the soonest of them fits again, in words (« Pluie jusqu'à 15:00 »).
     let by_sky: Vec<&Task> = closed.iter().copied().filter(|t| cx.offices.open_for(t) && too_soon(t).is_none()).collect();
     let closed: Vec<&Task> = closed.into_iter().filter(|t| !by_sky.iter().any(|s| s.uid == t.uid)).collect();
@@ -1034,7 +1034,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         let place = |t: &&Task| !t.place.contact.trim().is_empty() && matches!(cx.offices.follows(t).whose, crate::opening::Whose::Card { .. });
         // Its place's card: the sixth reason, « Son lieu est fermé », with the hour it opens; open
         // but closing too soon, said with its name and its hour (places §5).
-        let short = closed.iter().find_map(|t| too_soon(*t).filter(|_| cx.offices.open_for(t)).map(|close| (*t, close)));
+        let short = closed.iter().find_map(|t| too_soon(t).filter(|_| cx.offices.open_for(t)).map(|close| (*t, close)));
         view.office_note = match (short, usual) {
             (Some((t, close)), false) if closed.len() == 1 => {
                 let name = match cx.offices.follows(t).whose {
@@ -1052,7 +1052,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             }
         };
     }
-    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && !shut(*t)).collect();
+    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && !shut(t)).collect();
     let others: Vec<&Task> = not_aside.iter().copied().filter(untied).collect();
     if others.is_empty() && !not_aside.is_empty() {
         view.tied_note = cx.tr.text("task-only-tied", None);
@@ -1083,7 +1083,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let free: Vec<&Task> = firm.into_iter().chain(there).chain(sooner).chain(later).collect();
     // Fog: only small steps; if none is small, the smallest; what cannot wait, all the same.
     let candidates: Vec<&Task> = if weather == Weather::Fog {
-        let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(*t)).collect();
+        let held: Vec<&Task> = free.iter().copied().filter(|t| firm_today(t)).collect();
         let small: Vec<&Task> = free.iter().copied().filter(|t| cx.planned(&t.uid).is_some_and(|p| p.left <= FOG_MINUTES)).collect();
         if !held.is_empty() {
             held
@@ -1105,7 +1105,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     if let Some(first) = candidates.first() {
         let planned = cx.planned(&first.uid).cloned().unwrap_or_default();
         let mut why = Vec::new();
-        let firm = firm_today(*first);
+        let firm = firm_today(first);
         if first.status == Status::InProcess {
             why.push(cx.tr.text("task-why-started", None));
         }
@@ -1160,7 +1160,7 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
             why.push(cx.say("task-why-leave", &[("time", crate::timeline::clock(at, now.time_zone())), ("about", about)]));
         }
         // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
-        if let Some(close) = cx.offices.closes_within(first, doable(*first).saturating_add(60)) {
+        if let Some(close) = cx.offices.closes_within(first, doable(first).saturating_add(60)) {
             why.push(cx.say("task-why-closes-soon", &[("time", close.strftime("%H:%M").to_string())]));
         }
         // A step of a composed task (§7.2): which step of what, and what it comes before; never

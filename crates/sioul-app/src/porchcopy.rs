@@ -54,7 +54,7 @@ pub(crate) fn write_now(shared: &Shared) {
     }
     let Some(bytes) = sioul_core::porch::triages_copy() else { return };
     let path = path();
-    let made = path.parent().map_or(Ok(()), |parent| crate::files::create_dir_all(parent));
+    let made = path.parent().map_or(Ok(()), crate::files::create_dir_all);
     if let Err(e) = made.and_then(|()| crate::files::write(&path, bytes)) {
         eprintln!("Sioul: the Porch's triages could not be kept: {e}");
     }

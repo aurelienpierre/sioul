@@ -587,6 +587,7 @@ mod tests {
     /// - past the limit, the next connection to the stopped bus is refused at
     ///   once, no thread more;
     /// - once it answers again, connections to it are made again.
+    ///
     /// Starts `dbus-daemon`: run alone, by name:
     /// `cargo test --release -p sioul-sync bus::tests::a_bus_stuck_at_setup_holds_nothing_else -- --ignored --exact`.
     #[test]

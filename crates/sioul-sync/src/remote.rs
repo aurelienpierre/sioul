@@ -2309,7 +2309,7 @@ pub fn wanted_due(memory: &Path, folder: &Path, now: i64) -> bool {
 /// lacking, a multimedia message's that its phone waits for), each asked
 /// `WANTED_KEPT_DAYS` at most.
 fn wanted_now<'a>(wanted: &'a crate::blobs::Wanted, folder: &Path, into: &Path, now: i64) -> Vec<(&'a String, &'a crate::blobs::Want)> {
-    let here = |dir: &Path, name: &str| crate::files::metadata(dir.join(name)).is_ok_and(|m| m.len() > 0);
+    let here = |dir: &Path, name: &str| crate::files::metadata(dir.join(name)).is_ok_and(|m| !m.is_empty());
     let fresh = |want: &&crate::blobs::Want| now - want.since < WANTED_KEPT_DAYS as i64 * 86_400;
     wanted.blobs.iter().chain(wanted.media.iter().filter(|(_, want)| fresh(want))).filter(|(name, want)| want.again <= now && !here(&folder.join("blobs"), name) && !here(into, name)).collect()
 }
@@ -3462,7 +3462,7 @@ fn listing_due(state: &State, now: i64) -> bool {
 /// (`Departed`).
 fn wanted_in_copy(wanted: &crate::blobs::Wanted, folder: &Path, departed: &Departed, now: i64) -> Vec<(String, crate::blobs::Want)> {
     let blobs = folder.join("blobs");
-    let here = |name: &str| crate::files::metadata(blobs.join(name)).is_ok_and(|m| m.len() > 0);
+    let here = |name: &str| crate::files::metadata(blobs.join(name)).is_ok_and(|m| !m.is_empty());
     // A text's medium asked for three days in vain is asked no more, until the
     // texts' page asks for it again (`blobs::Want::since` renewed there):
     // never every few minutes for good (review of 18 October 2026, L-8).
@@ -8318,7 +8318,7 @@ mod tests {
             let age = minute(&mut client, m, false).expect("the claim there");
             oldest = oldest.max(age);
             // Renewed every ten minutes, the copy there is more than the wait behind only at a renewal: a renewal later at most.
-            assert!(age < BESIDE_CLAIMS_STALE + crate::lease::RENEWED_EVERY && age < crate::lease::ALIVE, "minute {m}: the claim there renewed {age} s ago");
+            assert!(age < (BESIDE_CLAIMS_STALE + crate::lease::RENEWED_EVERY).min(crate::lease::ALIVE), "minute {m}: the claim there renewed {age} s ago");
         }
         assert!(Sending::load(&w.desk.memory).unaided, "Sioul carries this device's files itself");
         // The client back (at a minute its entry is not left to it): Sioul stands back again within a quarter of an hour.

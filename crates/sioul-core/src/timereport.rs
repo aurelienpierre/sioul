@@ -231,7 +231,7 @@ pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tas
         tr.text("time-routine-estimated", Some(&args))
     };
     let order = ["household", "work", "admin", "leisure", "none"];
-    let mut out: Vec<DomainTime> = order.iter().map(|a| DomainTime { area: *a, minutes: 0, estimated: 0, said: String::new(), routines: Vec::new() }).collect();
+    let mut out: Vec<DomainTime> = order.iter().map(|a| DomainTime { area: a, minutes: 0, estimated: 0, said: String::new(), routines: Vec::new() }).collect();
     for task in tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()) {
         let steps: Vec<&str> = crate::tasks::steps_of(tasks, &task.uid).into_iter().map(|s| s.uid.as_str()).collect();
         let measured: u32 = entries.iter().filter(|e| e.day >= from && e.day <= to && (e.task == task.uid || steps.contains(&e.task.as_str()))).map(|e| e.minutes).sum();
@@ -445,7 +445,7 @@ pub fn view(all: &[Entry], projects: &[Project], sessions_by_hand: &dyn Fn(&str)
                 unbilled: if unbilled_minutes > 0 { duration(unbilled_minutes) } else { String::new() },
                 // Line by line, as the invoice made of it rounds them (the review of phase 3, F18).
                 unbilled_amount: match found {
-                    Some(project) if unbilled_minutes > 0 && rate > 0.0 => tr.money(Money(crate::invoice::life::time_amount(&all, project, (rate * 100.0).round() as i64))),
+                    Some(project) if unbilled_minutes > 0 && rate > 0.0 => tr.money(Money(crate::invoice::life::time_amount(all, project, (rate * 100.0).round() as i64))),
                     None if unbilled_minutes > 0 && rate > 0.0 => tr.money(amount(unbilled_minutes, rate)),
                     _ => String::new(),
                 },
@@ -629,7 +629,7 @@ mod tests {
     fn time_on_admin_and_leisure_tasks_is_kept_shown_and_summed() {
         use crate::areas::{Area, TaskAreas};
         let zone = TimeZone::UTC;
-        let at = |d: &str, h: i8| Date::from(d.parse::<Date>().unwrap()).at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let at = |d: &str, h: i8| d.parse::<Date>().unwrap().at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let task = |uid: &str, categories: &[&str], projects: &[&str], estimate: u32| Task { uid: uid.into(), title: uid.into(), categories: categories.iter().map(|c| c.to_string()).collect(), projects: projects.iter().map(|p| p.to_string()).collect(), estimate, estimate_first: Some(estimate), status: crate::tasks::Status::Completed, completed: Some(at("2026-10-07", 18)), ..Task::default() };
         let tasks = vec![task("report", &["travail"], &["lumen"], 60), task("taxes", &["admin"], &[], 30), task("choir", &["loisirs"], &["garden"], 45)];
         let projects = vec![Project { id: "lumen".into(), title: "Lumen".into(), client: Some("Lumen".into()), kind: Some("project".into()), area: Some("work".into()), ..Project::default() }, Project { id: "garden".into(), title: "Garden".into(), ..Project::default() }];
@@ -740,7 +740,7 @@ mod tests {
     #[test]
     fn time_by_project_and_left_to_bill() {
         let zone = TimeZone::UTC;
-        let day = |d: &str, h: i8| Date::from(d.parse::<Date>().unwrap()).at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let day = |d: &str, h: i8| d.parse::<Date>().unwrap().at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
         let site = Task { uid: "t".into(), title: "Build the site".into(), projects: vec!["housing".into(), "lumen".into()], ..Task::default() };
         let sessions = vec![
             Session { task: "t".into(), start: day("2026-10-05", 9), minutes: 90, ..Session::default() },

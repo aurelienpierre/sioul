@@ -1348,7 +1348,7 @@ pub(super) fn assignees(contacts: &[sioul_core::contacts::Contact], allows: &dyn
             let named: Vec<&Contact> = open.iter().copied().filter(|c| c.name.trim().eq_ignore_ascii_case(wanted)).collect();
             let found: Vec<&Contact> = if named.is_empty() { open.iter().copied().filter(|c| c.name.to_lowercase().contains(&lower)).collect() } else { named };
             match found.as_slice() {
-                [card] => of(*card, None),
+                [card] => of(card, None),
                 [] => return Err(format!("No contact named “{}”: give a contact's address (search_contacts) or a mail address.", one_line(wanted))),
                 many => return Err(format!("“{}” names several contacts ({}): give one's address (search_contacts).", one_line(wanted), many.iter().take(5).map(|c| one_line(&c.name)).collect::<Vec<_>>().join(", "))),
             }

@@ -448,6 +448,7 @@ pub(super) fn edit_config(s: &Session, args: &Args) -> Result<Answer, String> {
 /// One setting written, and said in the window with Undo (B3): the file as
 /// it was before and after, which the window's Undo puts back while it is
 /// still as the agent left it (`agentwrites`). Nothing said when nothing changed.
+#[cfg(test)]
 pub(super) fn set_and_say(path: &Path, key: &str, literal: &str, line: String) -> Result<(), String> {
     super::settings::change_and_say(path, || sioul_core::config::set_toml_literal(path, key, literal).map_err(|e| format!("The sealed configuration was not changed: {e}")), |_| line).map(|_| ())
 }
@@ -937,7 +938,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
                 sioul_core::turns::correct_in(&sioul_core::turns::folder(), &task.uid, day_from, m)?;
             }
         } else if !did.trim().is_empty() {
-            let last = sioul_core::timelog::sessions().into_iter().filter(|x| x.task == task.uid && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind)).last();
+            let last = sioul_core::timelog::sessions().into_iter().rfind(|x| x.task == task.uid && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind));
             if let Some(last) = last {
                 sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &task.uid, last.start, &did)?;
             }

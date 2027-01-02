@@ -29,7 +29,6 @@
 //! `Memory::prepare_save` and `SavePrepared::commit`.
 
 use super::*;
-use crate::files::Probe as _;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::hash::{Hash, Hasher};
@@ -831,9 +830,9 @@ mod tests {
     fn value_of(name: &str, r: u64) -> Value {
         let i = (r % 1_000_000) as i64;
         match name {
-            "entries" => serde_json::json!({"c": r % 1000, "w": format!("device-{}", r % 3), "h": format!("{r:016x}"), "b": if r % 2 == 0 { String::new() } else { format!("{:x}", r / 3) }}),
+            "entries" => serde_json::json!({"c": r % 1000, "w": format!("device-{}", r % 3), "h": format!("{r:016x}"), "b": if r.is_multiple_of(2) { String::new() } else { format!("{:x}", r / 3) }}),
             "files" => serde_json::json!({"size": r % 5000, "modified": r, "entries": [[format!("k{}", r % 7), format!("{r:x}")]], "seen": i % 2}),
-            "pending" => serde_json::json!([if r % 2 == 0 { Value::Null } else { Value::String(format!("{r:x}")) }, r % 100, "device-1"]),
+            "pending" => serde_json::json!([if r.is_multiple_of(2) { Value::Null } else { Value::String(format!("{r:x}")) }, r % 100, "device-1"]),
             "bases" => serde_json::json!(format!("base-{r:x}")),
             "named" => serde_json::json!([format!("v{}", r % 5), format!("v{}", r % 11)]),
             "mine" => serde_json::json!([i, r % 9000]),

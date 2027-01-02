@@ -1485,8 +1485,8 @@ sioul-sync/src/storekey.rs	put_back_set_aside	1	crate::files::rename(&first, fol
 # sioul-core/src/wiring/objects.rs: what this device saw of the things rules read, for the rules about a change (state, its own): no item.
 sioul-core/src/wiring/objects.rs	save	1	crate::files::write_whole(&self.path, &temporary, text)
 # sioul-core/src/wiring/items.rs: the next moment a pass must not miss, beside that memory (state, its own): no item.
-sioul-core/src/wiring/items.rs	on_items	1	crate::files::write(&memory.next_path(), next.to_string())
-sioul-core/src/wiring/items.rs	on_items	1	crate::files::remove_file(&memory.next_path())
+sioul-core/src/wiring/items.rs	on_items	1	crate::files::write(memory.next_path(), next.to_string())
+sioul-core/src/wiring/items.rs	on_items	1	crate::files::remove_file(memory.next_path())
 
 # sioul-core/src/wiring/engine.rs: the moment this device first ran the presets of phase 2, and those that moved into the engine in phase 4 (state, its own), written whole: no item.
 sioul-core/src/wiring/engine.rs	since_in	1	crate::files::write_whole(path, &temporary, now.to_string())
@@ -1547,7 +1547,7 @@ sioul-cli/src/mcp/filing.rs	add_letter	1	sioul_core::filelock::place_new(&source
 
 # Named on 23 December 2026 (CI 51373292242: the raw writes of the 0.6.0 batch, each read; none writes a calendar's item).
 # sioul-app/src/backend.rs: the flag of legs that are a step's time, in the state folder, read by nothing since review 21 (R22-22), taken out once at the start: no item.
-sioul-app/src/backend.rs	migrate_at_start	1	crate::files::remove_file(&sioul_core::config::state_dir().join("legs-as-steps"))
+sioul-app/src/backend.rs	migrate_at_start	1	crate::files::remove_file(sioul_core::config::state_dir().join("legs-as-steps"))
 # sioul-app/src/draftswriter.rs: the drafts' writes left waiting at an abrupt end, kept as JSON in the state folder and said at the next start (review 12 R12-3, R12-9): no item.
 sioul-app/src/draftswriter.rs	ask_again	1	crate::files::remove_file(path)
 sioul-app/src/draftswriter.rs	keep_saves	1	crate::files::write_whole(path, &temporary, crate::backend::json(&kept))

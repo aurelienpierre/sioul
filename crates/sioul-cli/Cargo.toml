@@ -9,6 +9,9 @@ repository.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "sioul"
 path = "src/main.rs"

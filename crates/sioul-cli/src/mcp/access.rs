@@ -194,14 +194,8 @@ pub fn kept(what: &str) -> String {
     )
 }
 
-/// Whether the texts of the person's phones reach agents (`Consent::texts`,
-/// the texts' tools): the texts' row of Settings ▸ AI agents read at least.
-pub fn texts_open_in(config: &sioul_core::config::Config) -> bool {
-    sioul_core::agents::Access::of(config).reach("texts").reads()
-}
-
 /// Whether the texts reach agents, as a consent read them (`Consent::texts`,
-/// the texts' row, `texts_open_in`): the one place that asks it for a
+/// the texts' row): the one place that asks it for a
 /// text's address (`texts`, `search_texts`, `link`, `links`, `find`).
 pub fn texts_open(consent: &Consent) -> bool {
     consent.texts
@@ -209,14 +203,6 @@ pub fn texts_open(consent: &Consent) -> bool {
 
 /// A text asked for by its address while texts are kept from agents (`texts_open`).
 pub const TEXTS_CLOSED: &str = "The texts of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Texts”; [mcp] texts = true).";
-
-/// Whether the calls of the person's phones reach agents (`Consent::calls`,
-/// the calls' tools): their own switch on Settings ▸ AI agents
-/// (`agents::Protection::Calls`; unsaid, the texts' row). Every reader of
-/// the calls' access asks here or through `Consent::follow`.
-pub fn calls_open(config: &sioul_core::config::Config) -> bool {
-    sioul_core::agents::Access::of(config).opens(sioul_core::agents::Protection::Calls)
-}
 
 /// A call asked for by its address while calls are kept from agents (`Consent::calls`).
 pub const CALLS_CLOSED: &str = "The calls of the person's phones are kept from agents unless the person opens them (Settings ▸ AI agents, “Calls”; until set, the calls follow the texts' row). A missed call the person is to return comes as a task.";

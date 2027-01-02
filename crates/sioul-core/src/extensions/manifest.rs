@@ -567,7 +567,7 @@ pub fn returns_to(address: &str, watch: &str) -> bool {
 /// An `https` address, or a plain file name beside the manifest.
 fn file_named(file: &str) -> bool {
     if let Some(rest) = file.strip_prefix("https://") {
-        return rest.split(['/', '?', '#']).next().is_some_and(|host| host_name(host)) && !file.bytes().any(|b| b.is_ascii_whitespace());
+        return rest.split(['/', '?', '#']).next().is_some_and(host_name) && !file.bytes().any(|b| b.is_ascii_whitespace());
     }
     !file.is_empty() && file.len() <= 128 && !file.starts_with('.') && file.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }

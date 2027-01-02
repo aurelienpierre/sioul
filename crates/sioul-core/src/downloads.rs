@@ -232,7 +232,7 @@ fn split_extension(name: &str) -> (&str, &str) {
         Some(at) if at > 0 => {
             let extension = &name[at..];
             let chars = extension.chars().count() - 1;
-            if chars >= 1 && chars <= EXTENSION_CHARS && extension[1..].chars().all(char::is_alphanumeric) { (&name[..at], extension) } else { (name, "") }
+            if (1..=EXTENSION_CHARS).contains(&chars) && extension[1..].chars().all(char::is_alphanumeric) { (&name[..at], extension) } else { (name, "") }
         }
         _ => (name, ""),
     }

@@ -7,6 +7,12 @@
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
+    // The Rust read alone, nothing linked (clippy on GitHub, docs/building.md):
+    // no C++, no page, and Qt's own modules are not needed.
+    println!("cargo::rerun-if-env-changed=SIOUL_RUST_ALONE");
+    if std::env::var_os("SIOUL_RUST_ALONE").is_some_and(|on| !on.is_empty()) {
+        return;
+    }
     windows_details();
     through_ccache();
     qml_as_bytecode();

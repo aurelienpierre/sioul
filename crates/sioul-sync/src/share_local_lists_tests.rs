@@ -11,7 +11,6 @@
 //! changed, hides the list wherever it lands. Fiction only.
 
 use super::tests::{Computer, MINUTE, NOW, quick_key, scratch};
-use super::*;
 use sioul_core::vdir::State;
 
 const DIR: &str = "data/calendars/local/chores";

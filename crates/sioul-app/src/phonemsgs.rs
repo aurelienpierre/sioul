@@ -336,7 +336,7 @@ pub(crate) fn tell_codes(hours: &crate::hours::Hours) {
 /// the codes told kept in the file `path`, at `now` (ms): each notice handed
 /// to `tell` with what settles it. Whether a notice was handed.
 fn tell_codes_in(root: &std::path::Path, here: &str, path: &std::path::Path, now: i64, tell: &mut dyn FnMut(sioul_core::notice::Notice, crate::tell::Settled)) -> bool {
-    let mut told: std::collections::BTreeMap<String, i64> = crate::files::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut told: std::collections::BTreeMap<String, i64> = crate::files::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let all = rules::read_logs(root, now);
     let notice_of = notices_of(&all);
     let seen = crate::notices::seen_of(NoticeKind::Phone, &notice_of).seen;

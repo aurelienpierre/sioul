@@ -134,7 +134,7 @@ fn main() {
             wrong.push(format!("the font {face}: added a second time, its family is no longer known"));
         }
     }
-    if sioul_app::add_face("system", true) || sioul_app::face_family("system") != "" {
+    if sioul_app::add_face("system", true) || !sioul_app::face_family("system").is_empty() {
         wrong.push("the system's font: something added, or a family named (lib.rs `add_face`, `face_family`)".into());
     }
     wrong.extend(bundle_draws(crate_dir));

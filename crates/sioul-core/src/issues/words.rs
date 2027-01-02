@@ -143,7 +143,7 @@ fn cleared(text: &str, hidden: &[&str], line: impl Fn(&crate::crashlog::Scrubber
     }
     let guarded = protocol_words(&said);
     let cleared = line(&crate::crashlog::log_scrubber(), &guarded);
-    cleared.replace(OPENS, "\"").replace(CLOSES, "\"")
+    cleared.replace([OPENS, CLOSES], "\"")
 }
 
 /// Two characters of no alphabet, in place of the quotes around a protocol's word.

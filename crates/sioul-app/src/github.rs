@@ -25,7 +25,7 @@ const HEAD: usize = 16 << 10;
 /// sender are judged.
 pub(crate) fn tie_mail(config: &Config, files: &[PathBuf], ties: &mut LocalLinks) {
     let head = |path: &PathBuf| crate::files::read_head(path, HEAD).unwrap_or_default();
-    let maybe: Vec<PathBuf> = files.iter().filter(|path| github::may_be_from_github(&head(*path))).cloned().collect();
+    let maybe: Vec<PathBuf> = files.iter().filter(|path| github::may_be_from_github(&head(path))).cloned().collect();
     if maybe.is_empty() {
         return;
     }

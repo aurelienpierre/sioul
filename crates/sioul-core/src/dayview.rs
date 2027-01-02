@@ -1107,7 +1107,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let list: Vec<Step> = by_hour.into_iter().chain(spread_out(before_chores)).chain(spread_out(chores)).chain(spread_out(others)).collect();
     let (now_there, list): (Vec<Step>, Vec<Step>) = list.into_iter().partition(|s| at_hand(s) && !s.planned.waits_for.iter().any(|w| of_the_day.contains(w.as_str()) && !laid.contains_key(w.as_str())));
     let list: Vec<Step> = now_there.into_iter().chain(list).collect();
-    let mut list = crate::itinerary::gather(list, &stop_of, |a, b| a.planned.waits_for.contains(&b.task.uid));
+    let mut list = crate::itinerary::gather(list, stop_of, |a, b| a.planned.waits_for.contains(&b.task.uid));
     // Beside what is at the same place already: right after it, else right before it, never on a
     // side that keeps a way, in the hours open to it, before its own hour.
     anchors.sort_by_key(|a| a.span);

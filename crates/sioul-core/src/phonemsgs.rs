@@ -534,7 +534,7 @@ fn is_false(value: &bool) -> bool {
 pub fn padded(line: &Line) -> String {
     let bare = Line { pad: String::new(), device: String::new(), ..line.clone() };
     let text = serde_json::to_string(&bare).unwrap_or_default();
-    if text.len() % PAD_STEP == 0 {
+    if text.len().is_multiple_of(PAD_STEP) {
         return text;
     }
     // `,"pad":""` and the spaces inside it.

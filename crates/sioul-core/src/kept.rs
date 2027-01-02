@@ -1197,7 +1197,7 @@ impl Kept {
                     let parts: Vec<&str> = relative.split('/').collect();
                     for depth in (1..parts.len()).rev() {
                         let folder = parts[..depth].join("/");
-                        if !self.folders.contains(&folder) || crate::files::metadata(&root.join(&folder)).is_ok_and(|m| m.present_dir()) {
+                        if !self.folders.contains(&folder) || crate::files::metadata(root.join(&folder)).is_ok_and(|m| m.present_dir()) {
                             break;
                         }
                         self.folders.retain(|f| *f != folder);

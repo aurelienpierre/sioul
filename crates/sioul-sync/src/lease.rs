@@ -278,7 +278,7 @@ pub fn closed_unread<'a>(claims: &'a [Claim], computer: &str, now: i64, read: im
 
 /// The keeper among the claims that hold the part (`holds`), by the part's
 /// rule; ties go to the smaller id.
-fn choose<'a>(claims: &'a [Claim], rule: Rule, now: i64) -> Option<&'a Claim> {
+fn choose(claims: &[Claim], rule: Rule, now: i64) -> Option<&Claim> {
     choose_among(claims.iter(), rule, now)
 }
 
@@ -294,7 +294,7 @@ pub fn choose_among<'a>(claims: impl Iterator<Item = &'a Claim>, rule: Rule, now
         // handed from one phone to the other while both run; then the computer used most recently.
         Rule::PhoneFirst => {
             let rank = |c: &Claim| if !c.phone && now - c.active < IN_USE { 2 } else { u8::from(c.phone) };
-            live.max_by(|a, b| rank(*a).cmp(&rank(*b)).then_with(|| if a.phone && b.phone { b.since.cmp(&a.since) } else { a.active.cmp(&b.active) }).then_with(|| b.computer.cmp(&a.computer)))
+            live.max_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| if a.phone && b.phone { b.since.cmp(&a.since) } else { a.active.cmp(&b.active) }).then_with(|| b.computer.cmp(&a.computer)))
         }
     }
 }

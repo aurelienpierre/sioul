@@ -1293,7 +1293,7 @@ pub(crate) fn told_of_disk(told: &mut sioul_core::kept::Told, kind: Kind, names:
 /// file Sioul told well before and changed again since is another's.
 pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) -> Vec<String> {
     let own = |name: &String| here.get(name).is_some_and(|at| *at >= first - 2 * LOOK_MS);
-    let mut names: Vec<String> = files.into_iter().filter(|names| !names.iter().any(|name| own(name))).flatten().collect();
+    let mut names: Vec<String> = files.into_iter().filter(|names| !names.iter().any(&own)).flatten().collect();
     names.sort();
     names.dedup();
     names

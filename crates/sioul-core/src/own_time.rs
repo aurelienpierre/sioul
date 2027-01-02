@@ -644,7 +644,7 @@ mod tests {
         // Shapes this version does not know, kept and written back.
         std::fs::write(&path, "[event.yoga]\nmeaning_on = [\"20261110\", \"care\"]\n\n[event.choir]\nmeaning_on = { 20261110 = \"care\", 20261117 = { word = \"chore\", by = \"phone\" } }\n").unwrap();
         let read = load(&path);
-        assert!(!read.events["yoga"].meaning_on.is_empty() && read.events["yoga"].meaning_for(true, "20261110") == "", "a list: kept, not read as a time");
+        assert!(!read.events["yoga"].meaning_on.is_empty() && read.events["yoga"].meaning_for(true, "20261110").is_empty(), "a list: kept, not read as a time");
         assert_eq!(read.events["choir"].meaning_for(true, "20261110"), "care");
         assert!(set(&path, "choir", Some(read.events["choir"].with_meaning(true, "20261124", "chore").unwrap())).unwrap());
         assert!(set(&path, "swim", Some(Own { before: 5, ..Own::default() })).unwrap());

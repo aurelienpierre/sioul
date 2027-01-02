@@ -163,7 +163,7 @@ impl ApduCard {
                     // The cipher DO, read as a card reads it (OpenPGP card 3.4.1, §7.2.11):
                     // A6 { 7F49 { 86 point } }, each length exact; Curve25519's point is
                     // its 32 bytes, without OpenPGP's 0x40, which a card refuses.
-                    Some((0xA6, _)) => match ecdh_point(&data) {
+                    Some((0xA6, _)) => match ecdh_point(data) {
                         Some(point) if point.len() == 32 => {
                             self.points.push(point.to_vec());
                             core::Card::decipher(&mut self.soft, ToDecipher::Ecdh(point))

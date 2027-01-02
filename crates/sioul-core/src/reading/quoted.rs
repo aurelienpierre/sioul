@@ -69,7 +69,7 @@ pub(super) fn quoted_html(html: &str, pictures: &mut Pictures) -> String {
         .tag_attributes(own)
         .generic_attributes(["style", "dir", "hidden"].into())
         .url_schemes(["http", "https", "mailto", "cid", "data"].into())
-        .attribute_filter(|element, attribute, value| kept_attribute(element, attribute, value))
+        .attribute_filter(kept_attribute)
         .url_relative(ammonia::UrlRelative::Deny)
         .link_rel(None)
         .strip_comments(true)

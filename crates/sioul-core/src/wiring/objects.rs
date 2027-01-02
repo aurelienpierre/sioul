@@ -1719,7 +1719,7 @@ pub fn worth_a_pass(path: &Path, now: i64) -> bool {
     if now - last >= 15 * 60 {
         return true;
     }
-    let next: Option<i64> = crate::files::read_to_string(&path.with_file_name("next-moment")).ok().and_then(|t| t.trim().parse().ok());
+    let next: Option<i64> = crate::files::read_to_string(path.with_file_name("next-moment")).ok().and_then(|t| t.trim().parse().ok());
     if next.is_some_and(|at| at <= now) {
         return true;
     }

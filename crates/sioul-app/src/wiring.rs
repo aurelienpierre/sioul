@@ -974,7 +974,7 @@ pub(crate) fn catalogue() -> String {
 
 /// Whether this device's phone history ever held a voicemail (a row of type 4).
 fn has_voicemails() -> bool {
-    crate::files::metadata(&sioul_core::wiring::call::voicemail_file()).is_ok_and(|m| m.len() > 0)
+    crate::files::metadata(sioul_core::wiring::call::voicemail_file()).is_ok_and(|m| !m.is_empty())
 }
 
 /// One thing to choose for a value: {id, name, available}.

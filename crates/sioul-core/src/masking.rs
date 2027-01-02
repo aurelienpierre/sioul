@@ -335,7 +335,7 @@ fn rows_beside(chars: &[char], start: usize, end: usize, near: usize, (size, lea
                 (matches!(digits.len(), 15 | 16 | 19) && matches!(digits.as_bytes()[0], b'2'..=b'6') && luhn(&digits)) || (digits.len() == 15 && nir_checks(&digits))
             })
         };
-        figures.len() >= least && !words.iter().any(|w| account(w)) && !(0..figures.len()).any(number)
+        figures.len() >= least && !words.iter().any(account) && !(0..figures.len()).any(number)
     };
     let ended = |c: &char| matches!(c, '\n' | '\r');
     let blank = |line: &&[char]| line.iter().all(|c| c.is_whitespace());
@@ -454,7 +454,7 @@ fn cards_beside(chars: &[char], start: usize, end: usize) -> bool {
         at = from;
     }
     before.reverse();
-    let cards = |all: &[usize]| all.len() < MOST && all.len() % 4 == 0 && all.chunks(4).all(|four| matches!(chars[four[0]], '2'..='6') && luhn(&four.iter().flat_map(|at| &chars[*at..at + 4]).collect::<String>()));
+    let cards = |all: &[usize]| all.len() < MOST && all.len().is_multiple_of(4) && all.chunks(4).all(|four| matches!(chars[four[0]], '2'..='6') && luhn(&four.iter().flat_map(|at| &chars[*at..at + 4]).collect::<String>()));
     cards(&before) && cards(&after)
 }
 
@@ -486,7 +486,7 @@ fn luhn(digits: &str) -> bool {
         .enumerate()
         .map(|(i, d)| if i % 2 == 1 { if d * 2 > 9 { d * 2 - 9 } else { d * 2 } } else { d })
         .sum();
-    sum % 10 == 0
+    sum.is_multiple_of(10)
 }
 
 /// A French social security number (NIR): 15 characters, the first 1, 2, 7

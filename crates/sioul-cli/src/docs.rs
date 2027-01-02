@@ -17,7 +17,7 @@
 //! ask for.
 
 use crate::Session;
-pub use sioul_manual::{CAP, INDEX_CAP, Page, Place, address_of, bare, capped, closest, find, in_language, index, language, pages, place, places, places_named, search, search_sections, sheet};
+pub use sioul_manual::{CAP, INDEX_CAP, Place, address_of, capped, closest, find, in_language, index, language, pages, place, places, places_named, search, search_sections, sheet};
 
 /// The places' index: `intro`, then every place of the window by page of
 /// the guide, each with its address, its name and its first sentence.
@@ -61,7 +61,7 @@ pub fn place_said(found: &Place) -> String {
     let made = sheet(found);
     let mut out = format!("{} · {} (`{}`)\n\n{}", made.title, made.page, made.address, made.markdown);
     if !made.links.is_empty() {
-        out.push_str("\n");
+        out.push('\n');
         for link in &made.links {
             out.push_str(&format!("\n- {}: `{}`", link.title, link.address));
         }
@@ -228,7 +228,7 @@ mod tests {
             let shown = sheet(&place("notifications#the-button-and-its-card", super::language(language)).unwrap());
             assert!(said.starts_with(&format!("{} · {} (`notifications#the-button-and-its-card`)\n\n{}", shown.title, shown.page, shown.markdown)), "{said}");
             assert!(said.contains("`notifications#let-everything-through`"), "{said}");
-            assert_eq!(ask(Some(&shown.title), false).unwrap().contains("notifications#the-button-and-its-card"), true, "by its name");
+            assert!(ask(Some(&shown.title), false).unwrap().contains("notifications#the-button-and-its-card"), "by its name");
             assert_eq!(ask(Some("no such place"), false).unwrap_err(), s.say("docs-cli-no-place", &[("asked", "no such place".into())]));
             let index = ask(None, true).unwrap();
             assert!(index.len() <= INDEX_CAP && index.starts_with(&format!("# {}\n", s.say("docs-cli-places-title", &[]))), "{index}");

@@ -218,7 +218,7 @@ fn a_claim_is_written_when_the_sorting_changes_and_else_at_each_night_step() {
     assert_eq!(writes(STEP, 32, t + 7_200 + PHONE_RENEWED_EVERY, false), 32);
     // A mark raised at each two-minute step: written no more often.
     assert_eq!(writes(120, 60, t + 7_200 + PHONE_RENEWED_EVERY + 32 * STEP, true), 9);
-    assert!(lease::claims(&dir, &KEY, PART)[0].sorted.get("home").is_some(), "the marks go with the writes");
+    assert!(lease::claims(&dir, &KEY, PART)[0].sorted.contains_key("home"), "the marks go with the writes");
     // "work" can no longer be sorted here: written at once; back: at once.
     let at = t + 100_000;
     let failing = Renewing { now: at, able: BTreeMap::from([("home".to_string(), true), ("work".to_string(), false)]), ..renewing(0, 0, true, &["home", "work"]) };

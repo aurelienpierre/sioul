@@ -683,10 +683,10 @@ pub fn picture_size(head: &[u8]) -> Option<(u32, u32)> {
     let le16 = |b: &[u8], at: usize| b.get(at..at + 2).map(|x| u32::from(u16::from_le_bytes([x[0], x[1]])));
     let be32 = |b: &[u8], at: usize| b.get(at..at + 4).map(|x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]));
     if head.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Some((be32(&head, 16)?, be32(&head, 20)?));
+        return Some((be32(head, 16)?, be32(head, 20)?));
     }
     if head.starts_with(b"GIF8") {
-        return Some((le16(&head, 6)?, le16(&head, 8)?));
+        return Some((le16(head, 6)?, le16(head, 8)?));
     }
     if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WEBP") {
         return match head.get(12..16)? {
@@ -694,7 +694,7 @@ pub fn picture_size(head: &[u8]) -> Option<(u32, u32)> {
                 let three = |at: usize| head.get(at..at + 3).map(|x| u32::from(x[0]) | u32::from(x[1]) << 8 | u32::from(x[2]) << 16);
                 Some((three(24)? + 1, three(27)? + 1))
             }
-            b"VP8 " => Some((le16(&head, 26)? & 0x3fff, le16(&head, 28)? & 0x3fff)),
+            b"VP8 " => Some((le16(head, 26)? & 0x3fff, le16(head, 28)? & 0x3fff)),
             b"VP8L" => {
                 let bits = head.get(21..25).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))?;
                 Some(((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1))
@@ -712,9 +712,9 @@ pub fn picture_size(head: &[u8]) -> Option<(u32, u32)> {
             }
             let marker = head[at + 1];
             if (0xc0..=0xcf).contains(&marker) && ![0xc4, 0xc8, 0xcc].contains(&marker) {
-                return Some((be16(&head, at + 7)?, be16(&head, at + 5)?));
+                return Some((be16(head, at + 7)?, be16(head, at + 5)?));
             }
-            at += 2 + usize::try_from(be16(&head, at + 2)?).ok()?;
+            at += 2 + usize::try_from(be16(head, at + 2)?).ok()?;
         }
     }
     None

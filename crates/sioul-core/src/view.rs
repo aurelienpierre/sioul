@@ -2345,8 +2345,8 @@ fn conversations(cards: &[Card], sent: &[Card], item: &dyn Fn(&Card, bool) -> Ma
     }
     // Conversations with a message of this folder, the newest activity first.
     let mut ordered: Vec<(i64, usize, Vec<usize>)> = by_group
-        .into_iter()
-        .filter_map(|(_, members)| {
+        .into_values()
+        .filter_map(|members| {
             // Cards are newest first: the folder's first one is the head.
             let head = *members.iter().find(|&&i| !own(i))?;
             Some((members.iter().map(|&i| all[i].date.unwrap_or(0)).max().unwrap_or(0), head, members))

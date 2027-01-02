@@ -1752,7 +1752,7 @@ pub fn tie_payers_in(root: &Path, ties: &[(String, Payer)], contacts: &[crate::c
             continue;
         }
         edges.push(crate::links::Edge { from: movement.clone(), to: card_uri, how: "payer".into() });
-        for person in persons.persons.iter().filter(|p| p.cards.iter().any(|c| *c == card.uid)) {
+        for person in persons.persons.iter().filter(|p| p.cards.contains(&card.uid)) {
             edges.push(crate::links::Edge { from: movement.clone(), to: crate::links::person_uri(&person.id), how: "payer".into() });
         }
     }

@@ -266,7 +266,7 @@ fn system_layout() -> ButtonLayout {
     }
     if on(&["xfce"]) {
         // Xfce's own, as it comes: its menu on the left, then minimize, maximize and close.
-        return command("xfconf-query", &["-c", "xfwm4", "-p", "/general/button_layout"]).and_then(|value| xfwm_layout(&value)).unwrap_or_else(|| ButtonLayout::on_the_right());
+        return command("xfconf-query", &["-c", "xfwm4", "-p", "/general/button_layout"]).and_then(|value| xfwm_layout(&value)).unwrap_or_else(ButtonLayout::on_the_right);
     }
     if on(&["gnome", "unity", "budgie", "pantheon", "x-cinnamon", "cinnamon", "mate"]) {
         // GNOME's setting, which its kin read too; Cinnamon and MATE keep their own first.

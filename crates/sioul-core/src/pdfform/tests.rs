@@ -115,7 +115,7 @@ fn a_form_is_filled_and_reads_back() {
     let doc = doc(&out);
     let catalog = doc.catalog().unwrap();
     let acro = dict_of(&doc, catalog.get(b"AcroForm").unwrap()).unwrap();
-    assert_eq!(acro.get(b"NeedAppearances").unwrap().as_bool().unwrap(), true);
+    assert!(acro.get(b"NeedAppearances").unwrap().as_bool().unwrap());
     // The name's appearance draws it in Helvetica, É as WinAnsi's 0xC9.
     let annots = doc.get_dictionary(*doc.get_pages().get(&1).unwrap()).unwrap().get(b"Annots").unwrap().as_array().unwrap().clone();
     let drawn: Vec<Vec<u8>> = annots
@@ -127,7 +127,7 @@ fn a_form_is_filled_and_reads_back() {
     let needle: &[u8] = b"(\xc9meraude Exemple) Tj";
     assert!(drawn.iter().any(|d| d.windows(needle.len()).any(|w| w == needle)), "the name drawn");
     // The box ticked and the button chosen show their state.
-    let shown: Vec<String> = annots.iter().filter_map(|a| doc.get_dictionary(a.as_reference().ok()?).ok()).filter_map(|w| w.get(b"AS").ok().and_then(|s| name_of(s))).collect();
+    let shown: Vec<String> = annots.iter().filter_map(|a| doc.get_dictionary(a.as_reference().ok()?).ok()).filter_map(|w| w.get(b"AS").ok().and_then(name_of)).collect();
     assert_eq!(shown.iter().filter(|s| *s == "Oui" || *s == "Madame").count(), 2, "{shown:?}");
     assert!(shown.contains(&"Off".to_string()), "Monsieur stays off: {shown:?}");
     // Filled again from the copy: an update after the update, the box unticked.

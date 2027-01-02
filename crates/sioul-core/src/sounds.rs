@@ -149,7 +149,7 @@ impl Pink {
         let b = &mut self.0;
         b[0] = 0.99886 * b[0] + white * 0.0555179;
         b[1] = 0.99332 * b[1] + white * 0.0750759;
-        b[2] = 0.96900 * b[2] + white * 0.1538520;
+        b[2] = 0.96900 * b[2] + white * 0.153_852;
         b[3] = 0.86650 * b[3] + white * 0.3104856;
         b[4] = 0.55000 * b[4] + white * 0.5329522;
         b[5] = -0.7616 * b[5] - white * 0.0168980;
@@ -470,13 +470,13 @@ impl Scene for Rain {
             let to = if side == 0 { (1.0, 0.0) } else { (0.0, 1.0) };
             while ear.small < end {
                 let r = &mut ear.random;
-                let ping = (r.between(2400.0, 7000.0), r.between(0.0012, 0.004), 0.08 * -(1.0 - r.unit()).max(1e-4).ln().min(4.0), r.between(0.0, 6.28));
+                let ping = (r.between(2400.0, 7000.0), r.between(0.0012, 0.004), 0.08 * -(1.0 - r.unit()).max(1e-4).ln().min(4.0), r.between(0.0, std::f32::consts::TAU));
                 add_ping(&mut self.ahead, frame(ear.small), ping, to);
                 ear.small += ear.random.wait(160.0 * heavy);
             }
             while ear.large < end {
                 let r = &mut ear.random;
-                let ping = (r.between(700.0, 2400.0), r.between(0.008, 0.022), r.between(0.05, 0.14), r.between(0.0, 6.28));
+                let ping = (r.between(700.0, 2400.0), r.between(0.008, 0.022), r.between(0.05, 0.14), r.between(0.0, std::f32::consts::TAU));
                 add_ping(&mut self.ahead, frame(ear.large), ping, to);
                 ear.large += ear.random.wait(5.0 * heavy);
             }
@@ -754,7 +754,7 @@ impl Scene for Storm {
         for rain in &mut self.rains {
             while rain.drops < end {
                 let r = &mut rain.random;
-                let ping = (r.between(500.0, 1400.0), r.between(0.01, 0.025), r.between(0.01, 0.03), r.between(0.0, 6.28));
+                let ping = (r.between(500.0, 1400.0), r.between(0.01, 0.025), r.between(0.01, 0.03), r.between(0.0, std::f32::consts::TAU));
                 add_ping(&mut self.ahead, frame(rain.drops), ping, rain.to);
                 rain.drops += rain.random.wait(1.0);
             }
@@ -1523,7 +1523,7 @@ mod tests {
             let (mut seams, mut within) = ((0f64, 0usize), (0f64, 0usize));
             for (i, pair) in left.windows(2).enumerate() {
                 let step = (f64::from(pair[1]) - f64::from(pair[0])).abs();
-                let sum = if (i + 1 + shift) % BLOCK == 0 { &mut seams } else { &mut within };
+                let sum = if (i + 1 + shift).is_multiple_of(BLOCK) { &mut seams } else { &mut within };
                 (sum.0, sum.1) = (sum.0 + step, sum.1 + 1);
             }
             let (seam, usual) = (seams.0 / seams.1 as f64, within.0 / within.1 as f64);

@@ -78,7 +78,7 @@ pub(crate) fn keep_all(paths: &[PathBuf]) {
     crate::contactimport::keep_all(&contacts);
     for path in &calendars {
         if let Err(e) = keep(&read_at_most(path)) {
-            eprintln!("Sioul: {}: {e}", sioul_core::logline::file(&path));
+            eprintln!("Sioul: {}: {e}", sioul_core::logline::file(path));
         }
     }
 }

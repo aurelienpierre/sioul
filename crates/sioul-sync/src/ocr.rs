@@ -223,7 +223,7 @@ fn rotate_of(answer: &str) -> Option<u16> {
     let field = |name: &str| answer.lines().find_map(|l| l.trim().strip_prefix(name)).map(|v| v.trim().to_string());
     let rotate: u16 = field("Rotate:")?.parse().ok()?;
     let confidence: f32 = field("Orientation confidence:").and_then(|c| c.parse().ok()).unwrap_or(0.0);
-    (confidence >= UPRIGHT_CONFIDENCE && rotate % 90 == 0 && rotate < 360).then_some(rotate)
+    (confidence >= UPRIGHT_CONFIDENCE && rotate.is_multiple_of(90) && rotate < 360).then_some(rotate)
 }
 
 /// The most pages of a PDF read: a letter is a few pages; a file a site

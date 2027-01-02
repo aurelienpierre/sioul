@@ -1724,7 +1724,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         // A turn that adds up is laid at what waits of it (chores-routines §4.6, §4.11), its usual
         // length times its periods up to its ceiling; the minutes worked come off below, as for any task.
         // Its usual length as every reader takes it (`amount::usual_of`, review 22 R22-13).
-        let estimate = crate::amount::of(&tasks[i], crate::amount::usual_of(&tasks[i], settings.default_estimate, today), &|_| 0, today).map_or(estimate, |a| a.minutes.max(estimate));
+        let estimate = crate::amount::of(tasks[i], crate::amount::usual_of(tasks[i], settings.default_estimate, today), &|_| 0, today).map_or(estimate, |a| a.minutes.max(estimate));
         // Getting there and back, getting ready: room taken too, never a pause.
         estimate.saturating_sub(spent.get(&tasks[i].uid).copied().unwrap_or(0)).max(5) + tasks[i].margins.before + tasks[i].margins.after
     };
@@ -2120,9 +2120,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // length there, the rest waiting (chores-routines §4.5, §4.11; review 22 R22-15).
     let adds_usual: Vec<Option<u32>> = (0..n)
         .map(|i| {
-            let usual = crate::amount::usual_of(&tasks[i], settings.default_estimate, today);
+            let usual = crate::amount::usual_of(tasks[i], settings.default_estimate, today);
             let laid_usual = usual.saturating_sub(spent.get(&tasks[i].uid).copied().unwrap_or(0)).max(5) + tasks[i].margins.before + tasks[i].margins.after;
-            crate::amount::of(&tasks[i], usual, &|_| 0, today).filter(|_| laid_usual < laid[i]).map(|_| laid_usual)
+            crate::amount::of(tasks[i], usual, &|_| 0, today).filter(|_| laid_usual < laid[i]).map(|_| laid_usual)
         })
         .collect();
     let laid_short: Vec<u32> = (0..n).map(|i| if long_today[i] { laid[i].saturating_sub(tasks[i].estimate_long - tasks[i].estimate).max(5) } else { adds_usual[i].unwrap_or(laid[i]) }).collect();

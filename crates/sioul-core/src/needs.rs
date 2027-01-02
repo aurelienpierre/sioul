@@ -2928,7 +2928,7 @@ mod tests {
         assert_eq!(nights, [("05 00:30".to_string(), "05 09:00".to_string())], "the next one starts on the 6th: Tuesday's");
         // Winding down from before midnight: the evening keeps it free.
         let midnight = Needs { sleep: Sleep { bed: "00:30".into(), wake: "08:00".into(), wind_down: 60, ..Sleep::default() }, ..needs.clone() };
-        let evening = midnight.kept_on(monday, &zone(), &none).into_iter().filter(|k| k.kind == "sleep").last().unwrap();
+        let evening = midnight.kept_on(monday, &zone(), &none).into_iter().rfind(|k| k.kind == "sleep").unwrap();
         assert_eq!((hm(evening.start), hm(evening.at)), ("05 23:30".to_string(), "06 00:30".to_string()));
     }
 
@@ -3690,7 +3690,7 @@ mod tests {
         let night = days.get(today, "sleep").unwrap();
         assert_eq!((night.at.as_str(), night.wake.as_str(), night.before), ("00:30", "08:45", None));
         // Tomorrow's own blocks as usual; only the night ending its morning changed.
-        assert!(days.0.get(&tomorrow).is_none());
+        assert!(!days.0.contains_key(&tomorrow));
         assert_eq!(rows(&needs.kept_with(tomorrow, &zone(), &days, &none)).first().map(String::as_str), Some("sleep 06 23:30–07 08:45 quiet"));
     }
 
@@ -3763,7 +3763,7 @@ mod tests {
         days.change(night, "sleep", |b| b.down = "01:30".into());
         assert_eq!(laid_day(&needs, &days, &[], &rules), ["10:30", "15:00", "16:30", "19:30"], "bed at 01:30, nothing said in the morning");
         // The chain writes nothing: only what was said is in the file.
-        assert!(days.0.get(&today).is_none());
+        assert!(!days.0.contains_key(&today));
     }
 
     /// Each preset off is off; all three off, the day as the clock and the events lay it.

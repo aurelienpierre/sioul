@@ -311,7 +311,7 @@ fn a_rule_copied_from_a_preset_runs_like_it() {
     assert!(run(&[safe(call("08:30", 3, 0, NOA))], &[], std::slice::from_ref(&rule), &Acts::default(), threshold, region, &tr(), &paris(), 0).writes.is_empty(), "before it was made");
     assert!(run(&[seen(call("09:30", 3, 0, NOA))], &[], std::slice::from_ref(&rule), &Acts::default(), threshold, region, &tr(), &paris(), 0).writes.is_empty(), "not safe");
     // Beside the preset: one task.
-    let both = vec![rules_here(&older_settings(&rules()), &Rules::default()), vec![rule.clone()]].concat();
+    let both = [rules_here(&older_settings(&rules()), &Rules::default()), vec![rule.clone()]].concat();
     assert_eq!(run(&[safe(call("09:30", 3, 0, NOA))], &[], &both, &Acts::default(), threshold, region, &tr(), &paris(), 0).writes, writes);
     // The preview names what it would have done, its moment aside.
     let calls = [safe(call("08:30", 3, 0, NOA)), seen(call("08:40", 3, 0, NOA)), safe(call("08:50", 1, 300, NOA))];

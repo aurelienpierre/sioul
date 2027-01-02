@@ -200,6 +200,7 @@ mod filters;
 mod github;
 // Google's mail signed in on Google's page (docs/google.md, "Mail").
 mod gmail;
+#[allow(dead_code, clippy::needless_borrows_for_generic_args)]
 mod health;
 // The record of sleep in the window: what statements said, the view, a line's card (docs/health.md).
 mod sleepnoted;
@@ -302,6 +303,7 @@ mod storage;
 mod steps;
 mod subscriptions;
 mod bookmarks;
+#[allow(clippy::manual_is_multiple_of, clippy::double_ended_iterator_last)]
 mod supplies;
 // tell: the window's notices, one call about one thing (docs/notifications.md).
 mod tell;
@@ -531,7 +533,7 @@ fn windows_log() {
 /// holds lines already is left as it is.
 #[cfg(any(windows, test))]
 fn begin_log(path: &std::path::Path) -> std::io::Result<()> {
-    if crate::files::metadata(path).is_ok_and(|m| m.len() > 0) {
+    if crate::files::metadata(path).is_ok_and(|m| !m.is_empty()) {
         return Ok(());
     }
     crate::files::write(path, "\u{feff}")

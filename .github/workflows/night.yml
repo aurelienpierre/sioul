@@ -46,9 +46,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow night.yml --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          # The last night whose tests all passed, whatever the libraries' job said.
+          last=
+          while read -r run sha; do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name | test("^(Windows|macOS) ")) | .conclusion] | length > 0 and all(. == "success")')
+            if [ "$passed" = true ]; then last=$sha; break; fi
+          done < <(gh run list -R "$GITHUB_REPOSITORY" --workflow night.yml --status completed --limit 20 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
           echo "last green night: ${last:-none}; main: $GITHUB_SHA"
           if [ "$last" = "$GITHUB_SHA" ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+  # Each night, whether main changed or not: a flaw is published at any time.
+  # Here every one that deny.toml does not accept fails; fast.yml only warns.
+  libraries:
+    name: The libraries' known flaws and licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: cargo-deny
+        run: |
+          tools/fetch-cargo-deny.sh "$RUNNER_TEMP/cargo-deny"
+          CARGO_DENY="$RUNNER_TEMP/cargo-deny/cargo-deny" python3 tools/check-libraries.py
 
   tests:
     name: ${{ matrix.platform.name }} (${{ matrix.half }})

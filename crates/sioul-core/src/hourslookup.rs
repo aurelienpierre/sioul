@@ -134,7 +134,7 @@ impl Asked {
         match code_and_town(&self.place) {
             Some((code, _)) => clause.push_str(&format!(" AND suggest(adresse, \"code_postal {code}\")")),
             None if !self.place.trim().is_empty() => {
-                let town: String = self.place.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("").chars().filter(|c| !matches!(c, '"' | '\\')).collect();
+                let town: String = self.place.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("").chars().filter(|c| !matches!(c, '"' | '\\')).collect();
                 if !town.is_empty() {
                     clause.push_str(&format!(" AND adresse LIKE \"{town}\""));
                 }
@@ -149,7 +149,7 @@ impl Asked {
     /// `Hôtel de Ville, <town>` for a town hall; its tags asked for
     /// (`extratags`), and the address in its parts (`addressdetails`).
     pub fn map_query(&self) -> Vec<(&'static str, String)> {
-        let town = code_and_town(&self.place).map(|(_, town)| town).filter(|t| !t.is_empty()).or_else(|| self.place.lines().map(str::trim).filter(|l| !l.is_empty() && !l.eq_ignore_ascii_case("france")).last().map(str::to_string)).unwrap_or_default();
+        let town = code_and_town(&self.place).map(|(_, town)| town).filter(|t| !t.is_empty()).or_else(|| self.place.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.eq_ignore_ascii_case("france")).map(str::to_string)).unwrap_or_default();
         let name = if self.town_hall && !town.is_empty() { TOWN_HALL_ON_THE_MAP.to_string() } else { self.name.trim().to_string() };
         let q = if town.is_empty() { name } else { format!("{name}, {town}") };
         vec![("q", q), ("format", "jsonv2".into()), ("extratags", "1".into()), ("addressdetails", "1".into()), ("limit", MOST.to_string())]
@@ -340,7 +340,7 @@ pub fn in_france(place: &str, region_france: bool) -> bool {
     if place.trim().is_empty() {
         return region_france;
     }
-    let last = place.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("").to_lowercase();
+    let last = place.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("").to_lowercase();
     code_and_town(place).is_some() && (last == "france" || (region_france && code_and_town(&last).is_some()))
 }
 

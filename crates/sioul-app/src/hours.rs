@@ -528,7 +528,7 @@ mod tests {
         let now = sioul_core::zone::now();
         let made = blocks(&one, &now);
         // Something only `one` could have kept, put by hand under the key `two` would ask with.
-        let key = one.0.blocks.lock().unwrap().as_ref().map(|(key, _)| key.clone()).unwrap();
+        let key = one.0.blocks.lock().unwrap().as_ref().map(|(key, _)| *key).unwrap();
         let mut marked = made.clone();
         marked.night = !made.night;
         *one.0.blocks.lock().unwrap() = Some((key, marked.clone()));

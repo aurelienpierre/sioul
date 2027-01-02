@@ -93,7 +93,7 @@ pub(crate) fn keep_all(paths: &[PathBuf]) {
             sioul_core::filelock::replace(&dir.join(format!("{}.{extension}", sioul_core::vdir::new_name())), &bytes)
         });
         if let Err(e) = kept {
-            eprintln!("Sioul: {}: {e}", sioul_core::logline::file(&path));
+            eprintln!("Sioul: {}: {e}", sioul_core::logline::file(path));
         }
     }
 }

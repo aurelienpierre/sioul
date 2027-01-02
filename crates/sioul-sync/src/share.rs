@@ -1361,12 +1361,13 @@ fn table_goes(tables: &Tables, shared: Option<&Known>, stat: Option<&Stat>) -> b
         return false;
     }
     match (shared, stat) {
-        (Some(known), Some(stat)) if !known.h.is_empty() => (stat.modified / 1_000_000) as u64 > known.c >> 16,
+        (Some(known), Some(stat)) if !known.h.is_empty() => (stat.modified / 1_000_000) > known.c >> 16,
         _ => true,
     }
 }
 
 /// An exchange run as an older Sioul's, in this test's thread (`tests::OLDER_TABLES`).
+#[allow(clippy::needless_bool)]
 fn older_tables() -> bool {
     #[cfg(test)]
     if tests::OLDER_TABLES.with(std::cell::Cell::get) {
@@ -3237,7 +3238,7 @@ fn known_here(memory: &Memory, file: &str) -> bool {
 /// A file there of no bytes, or of blanks alone (read only when small).
 fn blank(path: &Path) -> bool {
     match crate::files::metadata(path) {
-        Ok(meta) if meta.len() == 0 => true,
+        Ok(meta) if meta.is_empty() => true,
         Ok(meta) if meta.len() > 64 * 1024 => false,
         Ok(_) => crate::files::read_current(path).is_ok_and(|bytes| bytes.iter().all(u8::is_ascii_whitespace)),
         Err(_) => false,
@@ -7005,7 +7006,7 @@ impl Memory {
         let kept = KEPT.lock().ok()?.remove(path)?;
         let same = kept.memory.computer == computer && kept.own.is_some() && kept.sealed[1].is_some() && memory_stamps(path) == (kept.own, kept.sealed) && crate::files::read(path).is_ok_and(|text| text == kept.text);
         // `memory.json`'s bytes, as on the disk: the next save compares with them rather than reading it.
-        same.then(|| Memory { saved: kept.text, ..kept.memory })
+        same.then_some(Memory { saved: kept.text, ..kept.memory })
     }
 
     /// A new clock: after every clock given or read, and not before `physical` (milliseconds).
@@ -7340,7 +7341,7 @@ pub fn forget_memory(memory: &Path) {
 /// (`memory.json` first, then `files.json`, or the base and its changes),
 /// for the computer `memory.json` names. Panics when it does not read.
 #[cfg(test)]
-pub(crate) fn read_files_part(memory: &Path) -> Sealed {
+fn read_files_part(memory: &Path) -> Sealed {
     let computer = crate::files::read(memory).ok().and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok()).and_then(|value| value.get("computer").and_then(serde_json::Value::as_str).map(str::to_string)).expect("a memory.json that names its computer");
     match files_part::read(memory, &computer, &files_part::said_by(memory, &computer)) {
         files_part::Read::Older(sealed) | files_part::Read::Taken(sealed, _) => sealed,
@@ -8957,10 +8958,10 @@ fn switch_step(sharing: &Sharing, memory: &mut Memory, stores: &[Store], part: O
     for (name, path, store, before, after) in &files {
         // Only a step that names a list by ids it did not have writes into the file (format 2's);
         // the settings' format 3 names its lists by the ids they carry already.
-        let given = if gives_ids(before, after) { give_ids(store, *before, *after, name, path, memory, &history, now_ms) } else { Ok(Vec::new()) };
+        let given = if gives_ids(before, after) { give_ids(store, before, after, name, path, memory, &history, now_ms) } else { Ok(Vec::new()) };
         match given {
             Ok(mut placed) => {
-                placed.extend(whole_lists(*before, *after, name, path, memory));
+                placed.extend(whole_lists(before, after, name, path, memory));
                 done.push((name, *before, *after, placed));
             }
             Err(e) => {
@@ -9074,7 +9075,7 @@ fn flush(sharing: &Sharing, memory: &mut Memory, stores: &[Store], stepping: &BT
     // Not a store joining in this exchange (switched on, or moved: it joins as
     // a new device would, its file rebuilt from the records first), nor a part
     // held under a newer format (nothing of it goes out from here).
-    let joining = |store: &Store| !memory.places.is_empty() && !known_place(&memory, store);
+    let joining = |store: &Store| !memory.places.is_empty() && !known_place(memory, store);
     // Nor a file marked to join again (`Memory::rejoin`): its entries here never
     // went out, and join from the records once this step is taken, never sent
     // first over the others' word (the review of format 3, second pass, B1).
@@ -10472,7 +10473,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             // One of Sioul's own lists of blanks alone too, and however long it stays so: an
             // empty one says so (`files::list_text`), and a blank one is written again (`lists_lost`).
             let list = is_list(&file);
-            let nothing = of_file(&found.hashes, &file).next().is_none() && settings(&file).is_some_and(|s| crate::files::metadata(&s.path).map_or(true, |m| m.len() == 0) || (list && blank(&s.path)));
+            let nothing = of_file(&found.hashes, &file).next().is_none() && settings(&file).is_some_and(|s| crate::files::metadata(&s.path).map_or(true, |m| m.is_empty()) || (list && blank(&s.path)));
             if !nothing {
                 memory.emptied.remove(&file);
             } else if now_ms - *memory.emptied.entry(file.clone()).or_insert(now_ms) < EMPTIED_WAIT || list {
@@ -11315,7 +11316,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     && let Some(reference) = value.as_deref().and_then(|v| serde_json::from_str::<Reference>(v).ok())
                 {
                     let blob = crate::blobs::name(sharing.key, &reference.h);
-                    if crate::files::metadata(sharing.folder.join("blobs").join(&blob)).is_ok_and(|m| m.len() > 0) {
+                    if crate::files::metadata(sharing.folder.join("blobs").join(&blob)).is_ok_and(|m| !m.is_empty()) {
                         there.insert(blob);
                     } else {
                         wanted.insert(blob, (reference.h.clone(), reference.s));
@@ -13056,7 +13057,7 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
     // its own last version, not a reference that no longer opens.
     let sealed_there = |h: &str| {
         let name = crate::blobs::name(sharing.key, h);
-        std::iter::once(sharing.folder.to_path_buf()).chain(crate::remote::overlay(sharing.folder)).any(|dir| crate::files::metadata(dir.join("blobs").join(&name)).is_ok_and(|m| m.len() > 0))
+        std::iter::once(sharing.folder.to_path_buf()).chain(crate::remote::overlay(sharing.folder)).any(|dir| crate::files::metadata(dir.join("blobs").join(&name)).is_ok_and(|m| !m.is_empty()))
     };
     // Taken out by another device's change: the file moved among the earlier
     // versions as it is (`history::keep_moved`), never a reference to its
@@ -13599,7 +13600,7 @@ fn fresh_again(sharing: &Sharing, key: &str, value: &str, sealed: &mut Sealed, n
 /// with its size there and its time now (`stamped`); nothing when it is not there.
 fn take_as_own(folder: &Path, sealed: &mut Sealed, name: &str, now_ms: i64) {
     let Ok(meta) = crate::files::metadata(folder.join("blobs").join(name)) else { return };
-    if meta.len() > 0 {
+    if !meta.is_empty() {
         sealed.mine.insert(name.to_string(), (now_ms, meta.len()));
         sealed.adopted.insert(name.to_string());
         stamp(folder, sealed, name);
@@ -14745,7 +14746,7 @@ fn in_short_holds<I: Iterator>(memory: &Path, items: I, mut each: impl FnMut(I::
             Err(e) => return Err((e, items)),
         };
         let held = std::time::Instant::now();
-        while let Some(item) = items.next() {
+        for item in items.by_ref() {
             each(item);
             if held.elapsed() >= SHORT_HOLD || waiting_here(memory) {
                 break;
@@ -16427,7 +16428,7 @@ mod tests {
             }
             for (i, (name, bytes)) in down.iter().enumerate() {
                 self.history.entry(name.clone()).or_default().push(bytes.clone());
-                if self.how == Carrying::Late && (i as u64 + self.turn) % 2 == 0 {
+                if self.how == Carrying::Late && (i as u64 + self.turn).is_multiple_of(2) {
                     continue;
                 }
                 let local = phone.join(name);
@@ -16453,7 +16454,7 @@ mod tests {
                 }
             }
             // From time to time, an older copy of a record put back on the server, a conflicted copy beside it.
-            if self.how == Carrying::StaleCopies && self.turn % 7 == 0 {
+            if self.how == Carrying::StaleCopies && self.turn.is_multiple_of(7) {
                 for (name, versions) in self.history.iter().filter(|(n, _)| n.ends_with(".jsonl")) {
                     if versions.len() > 2 {
                         let current = std::fs::read(server.join(name)).unwrap_or_default();
@@ -18740,8 +18741,8 @@ mod tests {
         let config = Config { notes_root: Some("/notes".into()), ..Config::default() };
         let every = stores_of(&config, &laptop.roots, &|_| true);
         assert!(locate(&every, "files/notes/Sioul-Cases.toml").is_none() && locate(&every, "files/notes/Sioul-Projects.toml").is_none() && locate(&every, "files/notes/Papers/id.pdf").is_none());
-        assert_eq!(kept_by_windows("aux.md"), true);
-        assert_eq!(kept_by_windows("auxiliary.md"), false);
+        assert!(kept_by_windows("aux.md"));
+        assert!(!kept_by_windows("auxiliary.md"));
         let _ = std::fs::remove_dir_all(&base);
     }
 

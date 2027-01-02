@@ -134,7 +134,7 @@ fn limited<T: Send + 'static, E: From<Late> + Send + 'static>(limit: std::time::
         if spawned.is_err() {
             return Err(E::from(Late));
         }
-        return match answered.recv_timeout(limit) {
+        match answered.recv_timeout(limit) {
             Ok(out) => out,
             Err(_) => {
                 if let Ok(mut late) = LATE.lock() {
@@ -143,7 +143,7 @@ fn limited<T: Send + 'static, E: From<Late> + Send + 'static>(limit: std::time::
                 eprintln!("sioul: the keyring did not answer within {} s: given up, asked again once it answers", limit.as_secs());
                 Err(E::from(Late))
             }
-        };
+        }
     }
     #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd")))]
     {
@@ -207,7 +207,7 @@ fn held<T>(path: &std::path::Path, wait: std::time::Duration, f: impl FnOnce() -
                 Err(Errno::INTR) => continue,
                 Err(Errno::WOULDBLOCK) if std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(25)),
                 Err(Errno::WOULDBLOCK) => {
-                    eprintln!("sioul: {BUSY} ({}) for {} s: this read or write is given up", sioul_core::logline::file(&path), wait.as_secs_f32());
+                    eprintln!("sioul: {BUSY} ({}) for {} s: this read or write is given up", sioul_core::logline::file(path), wait.as_secs_f32());
                     return Err(Busy);
                 }
                 Err(_) => break false,
@@ -215,7 +215,7 @@ fn held<T>(path: &std::path::Path, wait: std::time::Duration, f: impl FnOnce() -
         },
     };
     if !locked {
-        eprintln!("sioul: the keyring's lock could not be taken ({}): its secret read or written without it", sioul_core::logline::file(&path));
+        eprintln!("sioul: the keyring's lock could not be taken ({}): its secret read or written without it", sioul_core::logline::file(path));
     }
     struct Release;
     impl Drop for Release {

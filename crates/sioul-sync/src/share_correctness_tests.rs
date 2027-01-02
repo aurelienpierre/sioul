@@ -625,7 +625,7 @@ fn doses_come_whatever_a_late_carrier_brings_across_segments() {
             *seed ^= *seed << 13;
             *seed ^= *seed >> 7;
             *seed ^= *seed << 17;
-            if !all && *seed % 2 == 0 {
+            if !all && (*seed).is_multiple_of(2) {
                 continue;
             }
             std::fs::create_dir_all(phone_folder.join(&name).parent().unwrap()).unwrap();

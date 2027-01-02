@@ -2158,7 +2158,7 @@ mod tests {
         assert_eq!(own_date(&task), None, "not a date of its own");
         let written = crate::lines::unfold(&read(Path::new(&task.key))).join("\n");
         assert!(written.contains(&format!("{OCCURRENCE}={AFTER}")) && written.contains(&format!("{DUE_AT}={AFTER}")) && written.contains(&format!("{AT}={AFTER}")), "{written}");
-        assert!(written.contains(&format!("VALUE=URI:sioul:event/series")), "the same address an older Sioul reads: {written}");
+        assert!(written.contains("VALUE=URI:sioul:event/series"), "the same address an older Sioul reads: {written}");
         // Tied again the same: nothing written.
         assert!(attach_turn(&desk.tasks(), "prep", &event, Some(AFTER), &desk.refs(), &any, &now()).unwrap().is_empty());
         assert!(super::attach(&desk.tasks(), "prep", &event, &desk.refs(), &any, &now()).unwrap().is_empty(), "named no time, tied already: as it is");
@@ -2387,7 +2387,7 @@ mod tests {
         let after = followed(&task, &written, &moved, &now()).unwrap();
         let task = tasks::task_of_text(&after, &zone()).unwrap();
         assert_eq!((task.start.as_str(), task.due.as_str()), ("2026-10-28T19:00", "2026-10-29T14:00"));
-        assert_eq!(stand(&task, &after, &moved, None, &zone()).0, true, "as the time is now");
+        assert!(stand(&task, &after, &moved, None, &zone()).0, "as the time is now");
         // The side said after: the window stays on the line.
         let side = crate::anchors::step_side(&after, true, &now()).unwrap();
         assert!(side.contains("X-SIOUL-ANCHOR;FROM=-P1D@1900;BY=START:AFTER"), "{side}");
@@ -2655,7 +2655,7 @@ mod tests {
         // A copy of the event behind (5 November here, as this device reads it): tied again, nothing written.
         let behind = read(&path).replace("20261029T13", "20261105T13");
         let behind_refs = vec![agenda::event_ref(&behind, &path.display().to_string(), &zone()).unwrap()];
-        assert!(attach(&desk.tasks(), "prep", &file(&path, &behind, true), &behind_refs, &any, &now()).unwrap().written.iter().all(|(p, _)| *p != PathBuf::from(&stale.key)), "neither its date nor its instant");
+        assert!(attach(&desk.tasks(), "prep", &file(&path, &behind, true), &behind_refs, &any, &now()).unwrap().written.iter().all(|(p, _)| p.as_path() != Path::new(&stale.key)), "neither its date nor its instant");
         // Tied to another event: the old one's line goes with it.
         let other = desk.event("other", "");
         let change = attach(&desk.tasks(), "prep", &file(&other, &read(&other), true), &desk.refs(), &any, &now()).unwrap();
@@ -2819,7 +2819,7 @@ mod tests {
         let moved = followed(&task, &started, &at("2026-12-05"), &now()).unwrap();
         assert_eq!(date_lines(&moved), ["DTSTART;VALUE=DATE:20261027", "DUE;VALUE=DATE:20261130"], "{moved}");
         let change = detach(&task, Some(&file(&path, &read(&path), true)), &now()).unwrap();
-        let untied = &change.written.iter().find(|(p, _)| *p == PathBuf::from(&task.key)).unwrap().1;
+        let untied = &change.written.iter().find(|(p, _)| p.as_path() == Path::new(&task.key)).unwrap().1;
         assert_eq!(date_lines(untied), ["DTSTART;VALUE=DATE:20261027", "DUE;VALUE=DATE:20261130"], "{untied}");
         // Check of c792bd7, item 7: given back beside its start, it follows on; tied again as it is, nothing is
         // written; tied to a second event, that one's day is written.

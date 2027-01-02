@@ -1426,7 +1426,7 @@ pub fn start_moved(folders: &Folders, now: i64) -> Result<bool, Fault> {
 /// Never a copy an earlier run made, never a file the move did not write;
 /// the journal keeps what stays, and goes when nothing does.
 fn undo_run(folders: &Folders, journal: &mut Journal) {
-    let roots: Vec<PathBuf> = [&folders.records, &folders.papers, &folders.letters].into_iter().map(PathBuf::clone).collect();
+    let roots: Vec<PathBuf> = [&folders.records, &folders.papers, &folders.letters].into_iter().cloned().collect();
     let mut stays = Vec::new();
     for entry in journal.files.drain(..) {
         let to = PathBuf::from(&entry.to);
@@ -1656,7 +1656,7 @@ fn clean_held(state: &Path, now: i64) -> Result<Cleaned, String> {
         // dated copy, a copy of its own in Sioul's folder, as the copy of what it held then.
         let against = if matches!(entry.kind, Some(Kind::List | Kind::LetterRecord)) { PathBuf::from(&entry.kept) } else { copy };
         let dated_plain = against.starts_with(&journal.kept) && crate::files::symlink_metadata(&against).is_ok_and(|meta| meta.present_file());
-        if (against != PathBuf::from(&entry.to) && !dated_plain) || against.as_os_str().is_empty() {
+        if (against != entry.to && !dated_plain) || against.as_os_str().is_empty() {
             cleaned.kept.push((entry.from.clone(), "copy-missing"));
             continue;
         }

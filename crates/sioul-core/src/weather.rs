@@ -383,7 +383,7 @@ pub fn view(forecast: &Forecast, air: Option<&AirForecast>, now: &Zoned, tr: &Tr
         }
     }
     parts.retain(|(_, hours)| hours.len() >= 2);
-    periods.extend(parts.iter().map(|(id, hours)| Period { when: When::Part(*id), ats: hours.iter().map(|h| h.at).collect() }));
+    periods.extend(parts.iter().map(|(id, hours)| Period { when: When::Part(id), ats: hours.iter().map(|h| h.at).collect() }));
     let line = air_line(air, &ahead, &periods, &zone, tr);
     let parts = parts.into_iter().map(|(id, hours)| part_whole(tr.text(&format!("weather-{id}"), None), &hours, &forecast.hours, air, tr)).collect();
     let age = stamp - forecast.fetched;

@@ -545,7 +545,7 @@ fn a_write_whose_mark_was_lost_still_counts_where_the_file_holds_it() {
     ends(&phone, &folder, &key, at(3), &stores_with(&phone, &phone_notes));
     // Every mark lost: the lines noted remain.
     let journal = journal::journal_path(&phone.memory);
-    let kept: Vec<u8> = std::fs::read(&journal).unwrap().split(|b| *b == b'\n').filter(|l| !l.is_empty() && !serde_json::from_slice::<Landed>(l).is_ok_and(|l| l.d)).flat_map(|l| l.iter().copied().chain([b'\n'])).collect();
+    let kept: Vec<u8> = std::fs::read(&journal).unwrap().split(|b| *b == b'\n').filter(|l| !l.is_empty() && !serde_json::from_slice::<Landed>(l).is_ok_and(|l| l.d)).flat_map(|l| l.iter().copied().chain(*b"\n")).collect();
     assert!(!kept.is_empty());
     std::fs::write(&journal, &kept).unwrap();
     put(&desk_notes, "lease.md", b"Rent: 640\n");

@@ -165,7 +165,7 @@ fn split_extension(value: &str) -> (&str, &str) {
         return (value, "");
     }
     let digits = &trimmed[before_digits.len()..];
-    let head = before_digits.trim_end_matches(|c: char| c == ' ' || c == '\u{a0}' || c == '\u{202f}' || c == '.' || c == ':' || c == '=');
+    let head = before_digits.trim_end_matches([' ', '\u{a0}', '\u{202f}', '.', ':', '=']);
     let lower = head.to_ascii_lowercase();
     for marker in ["extension", "poste", "ext", "x", "#", ",", ";"] {
         if lower.ends_with(marker) {
@@ -193,7 +193,7 @@ fn digits_of(number: &str) -> Option<String> {
             _ => return None,
         }
     }
-    (out.trim_start_matches('+').len() > 0).then_some(out)
+    (!out.trim_start_matches('+').is_empty()).then_some(out)
 }
 
 /// "+33 (0)6…": the trunk prefix some write in parentheses after the country

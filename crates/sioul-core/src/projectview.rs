@@ -640,11 +640,10 @@ pub fn standing(loaded: &Loaded, project: &Project, tied: &[links::Related], pla
                 return None;
             } else if item.parked {
                 tr.text("project-blocker-appointment", None)
-            } else if let Some(day) = item.not_before.filter(|d| *d > today) {
+            } else {
+                let day = item.not_before.filter(|d| *d > today)?;
                 args.set("day", tr.day(day));
                 tr.text("project-blocker-until", Some(&args))
-            } else {
-                return None;
             };
             Some(Named { about, ..task_named(task, detail) })
         })

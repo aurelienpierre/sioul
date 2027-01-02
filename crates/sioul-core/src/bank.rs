@@ -883,8 +883,8 @@ impl Bank {
                 // names something with this one: the same purchase repeated (the bakery's bread on two
                 // days), never a sign that this line is that one booked later (R103e-9).
                 let alone = |old: &Movement, within: i32| {
-                    self.movements.iter().enumerate().filter(|(at, o)| apart(*o) <= within && (free(*at, *o) || (other_side(*o) && shared(&o.label) > 0))).count() == 1
-                        && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= within && !known(*n)).count() == 1
+                    self.movements.iter().enumerate().filter(|(at, o)| apart(o) <= within && (free(*at, o) || (other_side(o) && shared(&o.label) > 0))).count() == 1
+                        && statement.movements.iter().filter(|n| n.amount == m.amount && (n.date - old.date).get_days().abs() <= within && !known(n)).count() == 1
                 };
                 let best = (0..self.movements.len())
                     .filter(|&at| {

@@ -1220,7 +1220,7 @@ pub fn occurrences_in(from: i64, to: i64, pass: &crate::files::Pass) -> Vec<Occu
     // An appointment's time kept around it from its legs, while it has some (part E):
     // the plan, the day, quiet time, pauses, health, reach and the reminders all read it here.
     crate::anchors::mark(&mut all);
-    all.sort_by(|a, b| (a.start, a.all_day == false, &a.summary).cmp(&(b.start, b.all_day == false, &b.summary)));
+    all.sort_by(|a, b| (a.start, !a.all_day, &a.summary).cmp(&(b.start, !b.all_day, &b.summary)));
     all
 }
 

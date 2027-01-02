@@ -1340,7 +1340,7 @@ pub fn read_list_in(path: &Path, root: &Path) -> io::Result<Option<String>> {
         Ok(text) if text.is_empty() => {
             let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let beside = [format!("{name}.new"), path.with_extension("toml.new").file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), format!("{name}.before-rename"), "sioul-cases.toml.before-rename".to_string()];
-            match beside.iter().filter(|b| !b.is_empty() && **b != name).map(|b| path.with_file_name(b)).find(|b| metadata(b).is_ok_and(|m| m.is_file() && m.len() > 0)) {
+            match beside.iter().filter(|b| !b.is_empty() && **b != name).map(|b| path.with_file_name(b)).find(|b| metadata(b).is_ok_and(|m| m.is_file() && !m.is_empty())) {
                 Some(copy) => Err(io::Error::new(io::ErrorKind::InvalidData, format!("{} is empty, and an earlier copy is beside it, {}: nothing is written over it", path.display(), copy.display()))),
                 None => Ok(Some(text)),
             }

@@ -661,7 +661,7 @@ fn each_store_travels_between_two_devices() {
     exchange_all(&mut pair);
     let on_a = stores_of_device(&pair.a, &notes_a);
     for (n, row) in &checked {
-        let path = place(&on_a, *row);
+        let path = place(&on_a, row);
         // The days' file takes only dated days whose tables read as their blocks (format-4 design
         // R-6, `days_refused`): its sample is one block of one day.
         let text = if matches!(row.check, Check::Line) {
@@ -679,7 +679,7 @@ fn each_store_travels_between_two_devices() {
     let on_b = stores_of_device(&pair.b, &notes_b);
     let mut missing = Vec::new();
     for (n, row) in &checked {
-        let text = std::fs::read_to_string(place(&on_b, *row)).unwrap_or_default();
+        let text = std::fs::read_to_string(place(&on_b, row)).unwrap_or_default();
         if !text.contains(&format!("alpha-{n}")) {
             missing.push(row.name);
         }

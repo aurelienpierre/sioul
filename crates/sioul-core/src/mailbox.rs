@@ -1048,7 +1048,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         copies.sort_by(|a, b| (a.role.rank(), a.line.arrived, &a.path).cmp(&(b.role.rank(), b.line.arrived, &b.path)));
         let first = &copies[0];
         let address = &addresses[first.address];
-        let mut card = first.line.card(&first.path);
+        let mut card = first.line.card(first.path);
         card.account = Some(address.account.id.clone());
         // Blocked senders: never listed.
         if world.senders.who_of(&card) == Who::Blocked {
@@ -1062,7 +1062,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         // name (`written_for_you`). Anyone can write your address in a From: such mail stays
         // received, or spam, and a Junk copy keeps its spam word (review of 10 December, F1, F2).
         let own_from = card.from_address.as_deref().is_some_and(|f| own.contains(&f.trim().to_ascii_lowercase()));
-        let from_own = own_from && (copies.iter().any(|c| c.role == Role::Sent) || (sender_trust(&card, address, world) == Trust::Verified && !written_for_you(&first.path, &own)));
+        let from_own = own_from && (copies.iter().any(|c| c.role == Role::Sent) || (sender_trust(&card, address, world) == Trust::Verified && !written_for_you(first.path, &own)));
         let sent_copy = |c: &Copy| c.role == Role::Sent || (from_own && !matches!(c.role, Role::Junk | Role::Trash));
         // What you just said, waiting for its Undo, is newer than anything kept: said already.
         let waiting = copies.iter().find_map(|c| world.waiting.get(c.path).copied());
@@ -1110,7 +1110,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             }
             // Your filter flagged it where it lies: its log names its place. Probably not
             // spam is no spam: marked so in All, never under Spam (`flag_word`).
-            if let Some(origin) = maildir::origin_of(&c.path)
+            if let Some(origin) = maildir::origin_of(c.path)
                 && let Some(flagged) = world.flagged.iter().rev().find(|f| f.account == *account && f.folder == c.folder && f.uidvalidity == origin.validity && f.uid == origin.uid)
                 && flagged.class != crate::spam::Class::Ham
             {
@@ -1119,13 +1119,13 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
             // Your provider's word counts for a stranger's mail only, never alone for proven mail you deal with.
             (c.line.spam && stranger && !from_own && !vouched()).then(|| tr.text("mailbox-spam-provider", None))
         };
-        let spam_words: Vec<Option<String>> = copies.iter().map(|c| spam_word(c)).collect();
+        let spam_words: Vec<Option<String>> = copies.iter().map(spam_word).collect();
         // Flagged probably not spam where it lies (the matrix's "Flag only" for ham): its word,
         // as the Porch's review queue says it, on a row that stays in All (decided 3 November 2026).
         let flag_word = (!said_ham && !said_spam)
             .then(|| {
                 copies.iter().find_map(|c| {
-                    let origin = maildir::origin_of(&c.path)?;
+                    let origin = maildir::origin_of(c.path)?;
                     let account = &addresses[c.address].account.id;
                     let flagged = world.flagged.iter().rev().find(|f| f.account == *account && f.folder == c.folder && f.uidvalidity == origin.validity && f.uid == origin.uid)?;
                     (flagged.class == crate::spam::Class::Ham).then(|| tr.text(flagged.class.word_id(), None))
@@ -1287,7 +1287,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         }
         let forged = item.trust_level == "forged" || usurped.is_some();
         let shielded = copies.iter().any(|c| addresses[c.address].account.shield);
-        let hostile = shielded && received_kind && stranger && !from_own && copies.iter().find(|c| addresses[c.address].account.shield).is_some_and(|c| hostile(&addresses[c.address].account.id, &c.path, world));
+        let hostile = shielded && received_kind && stranger && !from_own && copies.iter().find(|c| addresses[c.address].account.shield).is_some_and(|c| hostile(&addresses[c.address].account.id, c.path, world));
         // The dot: received, not read, and the matrix shows it now (decision 12).
         let dot = unread_here && spam.is_none() && !forged && !hostile && !waits && {
             let results = trust::read_auth_results(&card.headers, &address.trusted);
@@ -1582,6 +1582,8 @@ mod tests {
     /// `cargo test --release -p sioul-core --lib a_large_mailbox -- --ignored --nocapture`
     #[test]
     #[ignore = "a measure, run by hand"]
+    // Each item made, then counted: the making is what is measured.
+    #[allow(clippy::suspicious_map)]
     fn a_large_mailbox_is_measured() {
         let stand = Stand::new("large");
         let text = "Bonjour, voici le compte rendu de la réunion de mardi et la suite prévue pour la semaine prochaine, à 14 h 30. ".repeat(50);

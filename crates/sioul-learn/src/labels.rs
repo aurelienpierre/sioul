@@ -295,7 +295,7 @@ pub fn decide(copies: Vec<Copy>, log: &[Entry], moved: &[Moved], flagged: &[Flag
             continue;
         }
         // Your filter's doubt, about which you said nothing: that copy has no say.
-        if action.is_none() && copies.iter().any(|c| doubted(c)) {
+        if action.is_none() && copies.iter().any(&doubted) {
             copies.retain(|c| !doubted(c));
             if copies.is_empty() {
                 summary.unsure += 1;

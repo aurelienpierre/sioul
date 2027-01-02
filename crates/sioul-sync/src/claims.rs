@@ -481,7 +481,7 @@ impl Logbook {
     fn pace(&self, kept: &Kept, now: i64) -> (i64, bool) {
         let said = if kept.book.every > 0 { kept.book.every } else { self.every };
         let gap = now - kept.passed;
-        if kept.passed != 0 && gap < BEAT_AT_MOST && gap >= 0 {
+        if kept.passed != 0 && (0..BEAT_AT_MOST).contains(&gap) {
             return (said, false);
         }
         let coming_down = (said + self.every) / 2;

@@ -589,7 +589,7 @@ fn message_answer(s: &Session, path: &Path, t: &Triaged, store: Option<&ProjectS
     let to: Vec<String> = reading.as_ref().map(|r| r.to.iter().map(person).map(|p| one_line(&p)).collect()).unwrap_or_default();
     let cc: Vec<String> = reading.as_ref().map(|r| r.cc.iter().map(person).map(|p| one_line(&p)).collect()).unwrap_or_default();
     let attachments: Vec<&reading::Attachment> = reading.as_ref().map(|r| r.attachments.iter().filter(|a| !a.is_protection()).collect()).unwrap_or_default();
-    let lane = lane_title(s, &t, store);
+    let lane = lane_title(s, t, store);
     let reasons: Vec<String> = t.reasons.iter().map(|r| one_line(&s.tr.reason(r, store))).collect();
     // The project whose conversation it cites without being its (`link` ties it there), "" for most.
     let cites_project = t.reasons.iter().find_map(|r| match r {
@@ -1301,6 +1301,7 @@ pub(super) fn trip_of(desk: &Desk, task: &Task) -> (Value, String) {
     (on_way, if kept { String::new() } else { planned.done_at.clone() })
 }
 
+#[cfg(test)]
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {
     tasks_list_of(s, desk, by, done, query, &assigned_filter("anyone"))
 }
@@ -2479,7 +2480,7 @@ pub fn links(s: &Session, args: &Args) -> Result<Answer, String> {
         let mut thing = json!({ "uri": t.uri, "kind": t.kind, "title": title, "detail": detail, "how": t.how, "how_words": t.how_words, "step": t.column, "under": t.parent, "date": t.date, "found": t.found, "more": t.more, "more_words": t.more_words });
         // A thing tied to it directly: every field of the tie, its label and relation among them (`link` writes them).
         if t.column > 0 && t.parent == Some(0) {
-            thing["fields"] = Value::Object(super::kept::tie_record(&loaded, &me.uri, &t.uri, &t.how));
+            thing["fields"] = Value::Object(super::kept::tie_record(&loaded, &me.uri, &t.uri, t.how));
         }
         things.push(thing);
     }

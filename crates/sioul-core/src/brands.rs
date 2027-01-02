@@ -173,7 +173,7 @@ impl Data {
     }
 
     /// The brands a person of these countries reads: theirs and the worldwide ones, in the file's order.
-    pub fn in_use<'a, 'b>(&'a self, countries: &'b [String]) -> impl Iterator<Item = &'a Brand> {
+    pub fn in_use<'a>(&'a self, countries: &[String]) -> impl Iterator<Item = &'a Brand> {
         self.brands.iter().filter(move |b| b.read_in(countries))
     }
 

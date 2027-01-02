@@ -110,6 +110,8 @@ const SOFT: libc::rlim_t = if cfg!(any(target_os = "linux", target_os = "android
 pub fn core_limit() -> Option<u64> {
     let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     // SAFETY: getrlimit writes the struct given, nothing else.
+    // The cast: `rlim_t` is no u64 on every system.
+    #[allow(clippy::unnecessary_cast)]
     (unsafe { libc::getrlimit(libc::RLIMIT_CORE, &mut limit) } == 0).then_some(limit.rlim_cur as u64)
 }
 

@@ -167,6 +167,7 @@ fn hand_over_fd(var: Option<&str>) -> Option<i32> {
     let fd: i32 = var?.trim().parse().ok().filter(|fd| *fd > 2)?;
     // SAFETY: fstat on a descriptor number fills the zeroed struct or fails; nothing else is touched.
     let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: as above, `stat` living through the call.
     if unsafe { libc::fstat(fd, &mut stat) } != 0 {
         return None;
     }

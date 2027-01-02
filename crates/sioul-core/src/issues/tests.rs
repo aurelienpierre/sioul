@@ -406,8 +406,8 @@ fn files_in_a_process_of_its_own() {
         issues.failed(Report { account: own.clone(), code: format!("round-{}", "x".repeat(round % 4)), ..refusal() });
         // The one the parent left open, closed by either.
         issues.went(Part::Calendars, "perso", "send");
-        // A machine slower than a process's end allows: tried again, never lost.
-        while !issues.close() {
+        // A machine slower than a process's end allows: said to the parent, never passed over.
+        if !issues.close() {
             std::process::exit(3);
         }
     }

@@ -1732,7 +1732,7 @@ pub(crate) fn settings_view() -> String {
     // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
     let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     // The rate as the invoice prints it: yours, else the preset's with its note (review 39 R39-5).
-    let penalty = Some(life::penalty_on(s, today)).filter(|bp| *bp > 0).map(|bp| life::rate_words(s, &preset, bp, tr));
+    let penalty = Some(life::penalty_on(s, today)).filter(|bp| *bp > 0).map(|bp| life::rate_words(s, preset, bp, tr));
     let lines: Vec<Value> = preset
         .line
         .iter()

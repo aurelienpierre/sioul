@@ -118,7 +118,7 @@ impl Processor {
     /// Whether a bank line's label names this processor, by one of its words as a whole word.
     pub fn named_in(&self, label: &str) -> bool {
         let words = crate::matching::plain_words(label);
-        self.bank_words.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && words.iter().any(|x| *x == w))
+        self.bank_words.iter().map(|w| crate::words::folded(w)).any(|w| !w.is_empty() && words.contains(&w))
     }
 
     /// Its rule in `country` (an ISO code), else its rule for every country.

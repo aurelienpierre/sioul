@@ -3154,7 +3154,7 @@ mod tests {
             assert_eq!(said(&call(number, "23:00")).1, "emergency", "{number}");
         }
         assert_eq!(said(&Incoming { system_emergency: true, ..call("17", "23:00") }).1, "emergency");
-        assert_eq!(said(&call("17", "23:00")).0, true, "a short code Android does not call an emergency number: a stranger");
+        assert!(said(&call("17", "23:00")).0, "a short code Android does not call an emergency number: a stranger");
         // Always through: their own row, at night too; blocked beats it (before: the list's floor rang it).
         assert_eq!(said(&call("01 99 00 00 09", "23:00")), (false, "matrix", "always-stranger".to_string()));
         assert_eq!(said(&call("01 99 00 00 04", "23:00")).1, "blocked");

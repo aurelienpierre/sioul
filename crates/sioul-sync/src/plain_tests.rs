@@ -64,7 +64,7 @@ fn decode(path: &str) -> String {
 }
 
 fn encode(path: &str) -> String {
-    path.split('/').map(|n| crate::remote::encode_path(n)).collect::<Vec<_>>().join("/")
+    path.split('/').map(crate::remote::encode_path).collect::<Vec<_>>().join("/")
 }
 
 impl Files {
@@ -469,7 +469,7 @@ fn deletions_on_each_side() {
     }
     bench.step("a");
     // Sioul's own Delete.
-    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Sioul.md"));
+    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Sioul.md")).unwrap();
     std::fs::remove_file(bench.path("a", "Sioul.md")).unwrap();
     // Another app's.
     std::fs::remove_file(bench.path("a", "Other.md")).unwrap();
@@ -620,7 +620,7 @@ fn a_deletion_by_sioul_survives_a_failure_a_hold_and_a_stop() {
     bench.write("a", "Gone.md", b"bye");
     bench.write("a", "Stays.md", b"hi");
     bench.step("a");
-    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Gone.md"));
+    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Gone.md")).unwrap();
     std::fs::remove_file(bench.path("a", "Gone.md")).unwrap();
     // The server refuses the DELETE (a lock, a 5xx).
     files.refuse("DELETE", 503);
@@ -654,10 +654,10 @@ fn a_rename_in_sioul_moves_there_whatever_was_typed() {
     bench.step("a");
     let state = bench.dir.join("a/state");
     std::fs::rename(bench.path("a", "Untitled.md"), bench.path("a", "Courses.md")).unwrap();
-    moved_by_sioul(&state, &bench.path("a", "Untitled.md"), &bench.path("a", "Courses.md"));
+    moved_by_sioul(&state, &bench.path("a", "Untitled.md"), &bench.path("a", "Courses.md")).unwrap();
     bench.write("a", "Courses.md", b"one\n- [ ] bread");
     std::fs::rename(bench.path("a", "Old"), bench.path("a", "New")).unwrap();
-    moved_by_sioul(&state, &bench.path("a", "Old"), &bench.path("a", "New"));
+    moved_by_sioul(&state, &bench.path("a", "Old"), &bench.path("a", "New")).unwrap();
     bench.write("a", "New/A.md", b"a, and [[New/B]]");
     let outcome = bench.step("a");
     assert_eq!((outcome.moved, outcome.sent), (3, 2), "{outcome:?}");
@@ -854,7 +854,7 @@ fn against_a_real_server() {
     std::fs::rename(bench.path("a", "scans/scan.pdf"), bench.path("a", "scan.pdf")).unwrap();
     let moved = bench.step("a");
     assert_eq!(moved.moved, 1, "{moved:?}");
-    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Plan.md"));
+    deleted_by_sioul(&bench.dir.join("a/state"), &bench.path("a", "Plan.md")).unwrap();
     std::fs::remove_file(bench.path("a", "Plan.md")).unwrap();
     assert_eq!(bench.step("a").removed_there, 1);
     let b = bench.step("b");
@@ -866,7 +866,7 @@ fn against_a_real_server() {
     bench.write("a", "Re\u{301}sume\u{301}.md", b"nfd");
     bench.step("a");
     std::fs::rename(bench.path("a", "Untitled.md"), bench.path("a", "Courses.md")).unwrap();
-    moved_by_sioul(&state, &bench.path("a", "Untitled.md"), &bench.path("a", "Courses.md"));
+    moved_by_sioul(&state, &bench.path("a", "Untitled.md"), &bench.path("a", "Courses.md")).unwrap();
     bench.write("a", "Courses.md", b"one, two");
     bench.write("a", "Re\u{301}sume\u{301}.md", b"nfd, edited");
     let renamed = bench.step("a");

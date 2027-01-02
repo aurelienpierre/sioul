@@ -574,7 +574,7 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
     // Numbers as the window sends them: 14.0 or 14 (review 8 R8-6); a drag's own minutes come as `start` and `end`.
     let hour = asked["hour"].as_f64().filter(|h| h.is_finite()).map_or(-1, |h| h.floor().clamp(-1.0, 23.0) as i32);
     let minutes = asked["minutes"].as_f64().filter(|m| m.is_finite() && *m > 0.0).map_or(0, |m| m.round() as i64);
-    let (start, end) = given_times(&asked).unwrap_or_else(|| new_event_times(asked["day"].as_str().unwrap_or_default(), hour, minutes, i64::try_from(config.agenda.new_event_minutes()).unwrap_or(30), &now));
+    let (start, end) = given_times(&asked).unwrap_or_else(|| new_event_times(asked["day"].as_str().unwrap_or_default(), hour, minutes, i64::from(config.agenda.new_event_minutes()), &now));
     let wanted = asked["calendar"].as_str().unwrap_or_default();
     let calendar = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == wanted).or_else(agenda::default_calendar);
     let Some(calendar) = calendar else { return serde_json::json!({ "card": {}, "problem": tr().text("dav-no-calendar", None) }).to_string() };

@@ -56,7 +56,7 @@ fn hm(stamp: i64, now: &Zoned) -> String {
 
 /// Today's usual end of work, when today has working hours and no time off.
 fn usual_end(config: &sioul_core::config::Config, now: &Zoned) -> Option<i64> {
-    if sioul_core::vacations::DaysOff::of(&config).on(now.date()).is_some() {
+    if sioul_core::vacations::DaysOff::of(config).on(now.date()).is_some() {
         return None;
     }
     sioul_core::window::hours_on(&config.working_hours(), now.date(), now.time_zone()).map(|(_, closing)| closing.timestamp().as_second())
@@ -119,7 +119,7 @@ pub(crate) fn tick(qt: &QtThread, shared: &Arc<Shared>) {
         // Mail's Real time past the end of the hours it was ticked in: off.
         crate::backend::follow_realtime(&qt, &shared);
         if crate::dnd::take_pause_pressed() {
-            let _ = qt.queue(|sioul| press(sioul));
+            let _ = qt.queue(press);
         }
     });
 }
@@ -387,7 +387,7 @@ fn porch_back(config: &sioul_core::config::Config, now: &Zoned) -> Option<i64> {
     let admin: Vec<_> = config.week_hours().into_iter().filter(|w| w.kind() == "admin").collect();
     let hours = if admin.is_empty() { config.week_hours() } else { admin };
     let morning = i8::try_from(config.agenda.day_start.unwrap_or(7)).unwrap_or(7);
-    let next = sioul_core::quiet::next_work(&hours, &sioul_core::vacations::DaysOff::of(&config), now).unwrap_or_else(|| sioul_core::quiet::after_today(&[], &sioul_core::vacations::DaysOff::default(), now, morning));
+    let next = sioul_core::quiet::next_work(&hours, &sioul_core::vacations::DaysOff::of(config), now).unwrap_or_else(|| sioul_core::quiet::after_today(&[], &sioul_core::vacations::DaysOff::default(), now, morning));
     Some(next.timestamp().as_second())
 }
 

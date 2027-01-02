@@ -625,7 +625,7 @@ fn move_step(s: &Session, wanted: &str, before: Option<&str>, no_sync: bool) -> 
         Some(wanted) => {
             let other = desk.find(s, wanted)?;
             if other.parent() != Some(parent) {
-                return Err(s.say("task-not-a-step-of", &[("title", one_line(&other.title)), ("whole", one_line(&desk.loaded.tasks.iter().find(|t| t.uid == parent).map_or(parent, |t| t.title.as_str())))]));
+                return Err(s.say("task-not-a-step-of", &[("title", one_line(&other.title)), ("whole", one_line(desk.loaded.tasks.iter().find(|t| t.uid == parent).map_or(parent, |t| t.title.as_str())))]));
             }
             Some(other.uid.clone())
         }

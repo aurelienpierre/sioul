@@ -2210,6 +2210,8 @@ impl McpSettings {
     }
 }
 
+// Said one by one: what an agent is given starts closed.
+#[allow(clippy::derivable_impls)]
 impl Default for McpSettings {
     fn default() -> Self {
         McpSettings { open_unsaid: false, earlier_said: false, spam: None, outside: None, texts: false, work_accounts: false, reach: std::collections::BTreeMap::new(), show_codes: false, show_numbers: false, purge_trash: false, calls: None, rules_on: false, autoreplies: false, unsubscribe: false, ring: false, share_availability: false }
@@ -5463,8 +5465,8 @@ reach = \"write\"
         // Forgetting one extension clears both of its maps, the other's left.
         forget_extension(&path, "skolengo").unwrap();
         let settings = read();
-        assert!(settings.busy.get(&extension_calendar_key("skolengo", "alex")).is_none(), "its busy choice gone");
-        assert!(settings.calendars.get(&extension_calendar_key("skolengo", "alex")).is_none(), "its calendar gone");
+        assert!(!settings.busy.contains_key(&extension_calendar_key("skolengo", "alex")), "its busy choice gone");
+        assert!(!settings.calendars.contains_key(&extension_calendar_key("skolengo", "alex")), "its calendar gone");
         assert_eq!(settings.busy.get(&extension_calendar_key("planity", "me")), Some(&false), "the other extension's choice stays");
         let _ = std::fs::remove_file(&path);
     }
@@ -5483,9 +5485,9 @@ reach = \"write\"
         let settings = read();
         assert_eq!(settings.lists.get(&extension_calendar_key("github", "assigned")).map(String::as_str), Some("local/github"), "trimmed");
         set_extension_list(&path, "github", "reviews", "").unwrap();
-        assert!(read().lists.get(&extension_calendar_key("github", "reviews")).is_none(), "\"\" takes it out");
+        assert!(!read().lists.contains_key(&extension_calendar_key("github", "reviews")), "\"\" takes it out");
         forget_extension_books(&path, "github").unwrap();
-        assert!(read().lists.get(&extension_calendar_key("github", "assigned")).is_none(), "Remove forgets its lists");
+        assert!(!read().lists.contains_key(&extension_calendar_key("github", "assigned")), "Remove forgets its lists");
         assert_eq!(read().lists.len(), 1, "the other extension's list stays");
         forget_extension(&path, "other").unwrap();
         assert!(read().lists.is_empty());
@@ -5537,21 +5539,21 @@ reach = \"write\"
         assert_eq!(settings.addressbooks.len(), 3);
         assert!(std::fs::read_to_string(&path).unwrap().starts_with("# Kept as written.\n"), "the file's own lines kept");
         set_extension_book(&path, "bookings", "staff", "").unwrap();
-        assert!(read().addressbooks.get(&extension_calendar_key("bookings", "staff")).is_none(), "\"\" takes it out");
+        assert!(!read().addressbooks.contains_key(&extension_calendar_key("bookings", "staff")), "\"\" takes it out");
         // A value that is no text is passed over, never the configuration refused.
         let lenient: Config = toml::from_str("[extensions.addressbooks]\n\"a/b\" = 3\n\"a/c\" = \"cloud/c\"\n").unwrap();
         assert_eq!(lenient.extensions.addressbooks.len(), 1);
         // Remove with its lessons kept: the address books alone go.
         forget_extension_books(&path, "bookings").unwrap();
         let settings = read();
-        assert!(settings.addressbooks.get(&extension_calendar_key("bookings", "clients")).is_none());
+        assert!(!settings.addressbooks.contains_key(&extension_calendar_key("bookings", "clients")));
         assert_eq!(settings.calendars.get(&extension_calendar_key("bookings", "me")).map(String::as_str), Some("cloud/work"), "its calendar stays");
         assert_eq!(settings.busy.get(&extension_calendar_key("bookings", "me")), Some(&true));
         // Remove with its lessons taken out: all three maps.
         set_extension_book(&path, "bookings", "clients", "cloud/clients").unwrap();
         forget_extension(&path, "bookings").unwrap();
         let settings = read();
-        assert!(settings.addressbooks.get(&extension_calendar_key("bookings", "clients")).is_none());
+        assert!(!settings.addressbooks.contains_key(&extension_calendar_key("bookings", "clients")));
         assert!(settings.calendars.is_empty() && settings.busy.is_empty());
         assert_eq!(settings.addressbooks.get(&extension_calendar_key("other", "clients")).map(String::as_str), Some("cloud/other"), "the other extension's book stays");
         let _ = std::fs::remove_file(&path);

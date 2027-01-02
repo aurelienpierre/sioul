@@ -341,6 +341,7 @@ pub mod gestures;
 pub mod github;
 pub mod handed;
 pub mod headers;
+#[allow(clippy::manual_is_multiple_of, clippy::unit_arg)]
 pub mod health;
 pub mod healthsupplies;
 #[cfg(test)]

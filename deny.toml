@@ -1,0 +1,60 @@
+# The libraries Sioul is made of, checked by cargo-deny: known flaws, licences,
+# where they come from. How it runs, by hand too, and how to add an exception:
+# docs/building.md, "The libraries' known flaws".
+
+[graph]
+# Every system's libraries, and every feature's.
+all-features = true
+
+[advisories]
+# Nobody maintains it any more: said of what Sioul itself asks for, which alone
+# it can replace.
+unmaintained = "workspace"
+unsound = "all"
+# A version withdrawn by its author is said, never refused.
+yanked = "warn"
+# An exception: its advisory, why it is accepted, and what ends it. cargo-deny
+# says when one no longer serves (advisory-not-detected): take it out then.
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 (timing of a private key's use) comes from sequoia-openpgp alone, for decryption on this computer, with no answer a sender could time; Sioul's own code uses 0.10. Ends when sequoia-openpgp moves to rsa 0.10." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 (timing) comes from sequoia-openpgp's elliptic curves alone, used on this computer. Ends when sequoia-openpgp moves to crypto-bigint 0.7." },
+    { id = "RUSTSEC-2026-0724", reason = "zbus 4 (a message can cut the connection): Linux's session bus alone, so a program of the same person. Ends with zbus 5, which keyring 3 and secret-service 4 do not take." },
+    { id = "RUSTSEC-2026-0740", reason = "zbus 4 (a message can use up memory or cut the connection): as above. Ends with zbus 5." },
+    { id = "RUSTSEC-2026-0741", reason = "zvariant 4 (a message can use up memory or panic): as above. Ends with zbus 5." },
+    { id = "RUSTSEC-2026-0752", reason = "zbus 4 (a service's tree of objects can lock for ever): Sioul offers no object on the bus. Ends with zbus 5." },
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz (text in the PDFs) is no longer maintained, no flaw known. Ends with a move to harfrust." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is no longer maintained, no flaw known. Ends when async-imap and calcard leave it; Sioul's own times are jiff's." },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz is no longer maintained, no flaw known. Ends when calcard leaves it." },
+]
+
+[licenses]
+# Those a program under GPL-3.0-or-later may hold. Where a library offers a
+# choice, one of these is enough.
+allow = [
+    "GPL-3.0-or-later",
+    "LGPL-2.0-or-later",
+    "MPL-2.0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "IJG",
+    "Zlib",
+    "Unicode-3.0",
+    # The certificates' list, which is data.
+    "CDLA-Permissive-2.0",
+]
+
+[bans]
+# Two versions of one library cost a build's time, not safety.
+multiple-versions = "allow"
+deny = [
+    { crate = "rsa:<0.10", wrappers = ["sequoia-openpgp"], reason = "the exception RUSTSEC-2023-0071 holds for sequoia-openpgp alone" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

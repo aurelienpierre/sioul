@@ -232,7 +232,7 @@ The Book: [chapter 11](https://doc.rust-lang.org/book/ch11-00-testing.html).
 
 ## Formatting and lints
 - **rustfmt**: the repository has no rustfmt configuration, and its code is not laid out as rustfmt's defaults would lay it out (many lines are longer than its 100 columns). `cargo fmt` would rewrite most of each file it touches: match the layout of the file you edit instead.
-- **clippy**, Rust's linter: not run by CI, but the code answers it; the few functions with many arguments say so (`#[allow(clippy::too_many_arguments)]`). `cargo clippy -p sioul-core` runs it on one crate ([clippy's documentation](https://doc.rust-lang.org/clippy/)).
+- **clippy**, Rust's linter: GitHub fails on anything it says, and on rustc's own warnings, in every crate, tests included. What it looks for is set once, in the workspace's `Cargo.toml` (`[workspace.lints]`), each crate taking it with `[lints] workspace = true`; a lint left out has its reason there. How to run it, and what to do with a finding: [Clippy](building.md#clippy).
 - **The house rules** are in [architecture.md](architecture.md#code-style): one task per function, comments that give the reason and the reference, a test for every rule the window applies. Each file starts with its licence (`// SPDX-License-Identifier: GPL-3.0-or-later`) and a `//!` comment saying what it is for.
 
 ## Documentation comments

@@ -116,13 +116,13 @@ fn wait_for(file: &File, path: &Path, exclusive: bool, window: bool) -> Result<(
         }
         let waited = begin.elapsed();
         if window && exclusive && waited >= crate::filelock::WINDOW_WAIT {
-            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", crate::logline::file(&path), waited.as_millis());
+            eprintln!("sioul-lock: the window's thread did not wait for {} (held elsewhere for over {} ms)", crate::logline::file(path), waited.as_millis());
             return Err(Error::Locked("the file is busy: another part of Sioul, or another Sioul program, is using it; nothing was changed, try again in a moment".to_string()));
         }
         if waited >= crate::filelock::SAID_AFTER {
-            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", crate::logline::file(&path), waited.as_secs());
+            eprintln!("sioul-lock: waiting for {} for {} s: another thread or program holds it", crate::logline::file(path), waited.as_secs());
             if exclusive { file.lock() } else { file.lock_shared() }.map_err(locked)?;
-            eprintln!("sioul-lock: {} taken after {} s", crate::logline::file(&path), begin.elapsed().as_secs());
+            eprintln!("sioul-lock: {} taken after {} s", crate::logline::file(path), begin.elapsed().as_secs());
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(if waited < std::time::Duration::from_millis(50) { 1 } else { 10 }));

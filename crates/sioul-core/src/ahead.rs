@@ -295,7 +295,7 @@ pub fn of(ledger: &Ledger, bank: &Bank, movements: &[Movement], today: Date) -> 
             })
             .filter(|(f, _)| f.amount != Money::ZERO)
             .collect();
-        flows.sort_by(|(a, _), (b, _)| (a.day, a.amount).cmp(&(b.day, b.amount)));
+        flows.sort_by_key(|(a, _)| (a.day, a.amount));
         let incomes: Vec<Income> = flows
             .iter()
             .filter(|(f, _)| f.income && f.day <= shifted(today, INCOME_DAYS))

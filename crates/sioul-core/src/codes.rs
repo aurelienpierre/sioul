@@ -494,7 +494,7 @@ fn code_beside(w: &Codes, folded: &[char], found: &[Found], (start, end): (usize
     let plain = || found.iter().filter(|f| !f.mixed && !f.year);
     plain()
         .find(|f| f.start >= end && f.start < end + AFTER_WINDOW)
-        .or_else(|| plain().filter(|f| f.start + BEFORE_WINDOW >= start && f.end <= start).last())
+        .or_else(|| plain().rfind(|f| f.start + BEFORE_WINDOW >= start && f.end <= start))
         .map(|f| f.code.clone())
 }
 

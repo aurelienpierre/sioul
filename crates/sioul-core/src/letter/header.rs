@@ -200,7 +200,7 @@ fn block_of(value: &Yaml) -> String {
 
 fn list_of(value: &Yaml) -> Vec<String> {
     match value {
-        Yaml::Array(items) => items.iter().map(|i| block_of(i)).filter(|t| !t.trim().is_empty()).collect(),
+        Yaml::Array(items) => items.iter().map(block_of).filter(|t| !t.trim().is_empty()).collect(),
         Yaml::Null | Yaml::BadValue => Vec::new(),
         other => {
             let one = block_of(other);

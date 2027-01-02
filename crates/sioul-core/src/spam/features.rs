@@ -592,8 +592,8 @@ mod tests {
         assert_eq!((value(&x, "dkim_signed"), value(&x, "dkim_signed_by_sender"), value(&x, "return_path_at_sender")), (0.0, 0.0, 0.0));
         assert_eq!((value(&x, "no_date"), value(&x, "no_message_id")), (1.0, 1.0));
         assert_eq!((value(&x, "date_ahead_hours"), value(&x, "date_behind_hours"), value(&x, "links_elsewhere")), (0.0, 0.0, 0.0));
-        assert_eq!(names_domain("Jane Doe", Some("example.org")), false);
-        assert_eq!(names_domain("example.org team", Some("example.org")), false);
+        assert!(!names_domain("Jane Doe", Some("example.org")));
+        assert!(!names_domain("example.org team", Some("example.org")));
         assert!(names_domain("Amazon.fr Service", Some("example.org")));
         assert!(bare_ip("[IPv6:2001:db8::1]") && bare_ip("192.0.2.1") && !bare_ip("mail.example.org"));
         assert_eq!(dkim_domain(" v=1; a=rsa-sha256; d=Mail.Example.org.; s=k1").as_deref(), Some("mail.example.org"));

@@ -214,8 +214,7 @@ fn last(lines: &[&str]) -> Option<Found> {
     lines
         .iter()
         .flat_map(|l| line_amounts(l))
-        .filter(|(a, _)| a.money.cents() > 0)
-        .last()
+        .rfind(|(a, _)| a.money.cents() > 0)
         .map(|(amount, after)| Found { amount, after })
 }
 

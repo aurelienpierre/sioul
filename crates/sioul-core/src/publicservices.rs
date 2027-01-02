@@ -150,7 +150,7 @@ pub fn spot(words: &OfficeWords, text: &str) -> Option<Spotted> {
         let after = i + length;
         let mut spotted = Spotted { kind: kind.clone(), ..Spotted::default() };
         let mut k = after;
-        if let Some(word) = said.get(k).filter(|w| before.iter().any(|b| *b == w.folded)) {
+        if let Some(word) = said.get(k).filter(|w| before.contains(&w.folded)) {
             spotted.before = word.folded.clone();
             k += 1;
         }

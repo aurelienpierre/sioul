@@ -417,7 +417,7 @@ impl Me {
     /// Whether `who` is you: one of your addresses, or one of your cards.
     pub fn is(&self, who: &Assignee) -> bool {
         let who = who.tidy();
-        (!who.address.is_empty() && self.addresses.iter().any(|a| *a == who.address))
+        (!who.address.is_empty() && self.addresses.contains(&who.address))
             || (!who.contact.is_empty() && self.cards.iter().any(|uid| crate::contacts::same_card(&who.contact, &crate::links::contact_uri(uid))))
     }
 
@@ -3005,7 +3005,7 @@ fn needed_alarms_for(text: String, zone: &TimeZone, others: &dyn Fn() -> Box<dyn
     let task = task_of_text(&text, zone).filter(|t| t.dependant && t.status.is_open() && t.due.contains('T') && !t.assigned_to.is_empty());
     let given = task.filter(|t| {
         let other = others();
-        t.assigned_to.iter().all(|who| other(who))
+        t.assigned_to.iter().all(other)
     });
     if let Some(task) = given
         && let Some(due) = instant_of(&task.due, zone)
@@ -3604,8 +3604,8 @@ impl RepairCutoff {
         if let Ok(text) = crate::files::read_to_string(path) {
             match toml::from_str::<RepairCutoff>(&text) {
                 Ok(kept) if kept.since > 0 => return kept,
-                Ok(_) => eprintln!("sioul: {} holds no cutoff: set again from now", crate::logline::file(&path)),
-                Err(e) => eprintln!("sioul: {} does not read ({e}): the routines' repair cutoff is set again from now", crate::logline::file(&path)),
+                Ok(_) => eprintln!("sioul: {} holds no cutoff: set again from now", crate::logline::file(path)),
+                Err(e) => eprintln!("sioul: {} does not read ({e}): the routines' repair cutoff is set again from now", crate::logline::file(path)),
             }
         }
         let made = RepairCutoff { since: now.saturating_sub(REPAIR_MARGIN) };

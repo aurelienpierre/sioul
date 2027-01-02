@@ -235,8 +235,8 @@ fn matched_and_near(people: &People, seen: &[Seen], region: Option<&crate::phone
         keys.dedup();
         keys
     };
-    let seen_keys: Vec<Vec<String>> = seen.iter().map(|c| keys_of_seen(c)).collect();
-    let people_keys: Vec<Vec<String>> = people.people.iter().map(|p| keys_of_person(p)).collect();
+    let seen_keys: Vec<Vec<String>> = seen.iter().map(keys_of_seen).collect();
+    let people_keys: Vec<Vec<String>> = people.people.iter().map(keys_of_person).collect();
     let count = |lists: &[Vec<String>], key: &str| lists.iter().filter(|l| l.iter().any(|k| k == key)).count();
     let mut unmatched = BTreeSet::new();
     let near: Vec<Vec<usize>> = seen

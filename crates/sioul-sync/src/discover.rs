@@ -525,7 +525,7 @@ fn sending_from_records(search: &Search, domain: &str) -> Option<Smtp> {
     }
     let service = preferred(search.srv(&format!("_submission._tcp.{domain}.")))?;
     let security = if service.port == 465 { Security::Tls } else { Security::Starttls };
-    search.certified(&service.target, service.port, Probe::sending(security)).then(|| Smtp { host: service.target, port: service.port, security })
+    search.certified(&service.target, service.port, Probe::sending(security)).then_some(Smtp { host: service.target, port: service.port, security })
 }
 
 /// The record to use among a service's: the lowest priority, then the

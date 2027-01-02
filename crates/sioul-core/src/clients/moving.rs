@@ -386,7 +386,7 @@ pub fn run(config: &crate::config::Config, loaded: &crate::links::Loaded, door: 
     let existing = record::every(door)?.items;
     let plan = plan(&profiles, &drafts, &issued, &loaded.projects, &loaded.events, &existing);
     let file = root.as_ref().map(|r| super::file_in(r));
-    let gate = gate_open.then(|| Gate { invoices: folder.as_path(), profiles: file.as_deref() });
+    let gate = gate_open.then_some(Gate { invoices: folder.as_path(), profiles: file.as_deref() });
     let moved = apply(door, &plan, gate)?;
     Ok((moved, if gate_open { plan.events } else { Vec::new() }))
 }

@@ -900,7 +900,7 @@ mod tests {
         let kde = LinuxAnswers { saver_active: Some(false), saver_idle_ms: Some(30_000), ..none };
         assert_eq!(linux_session(&kde, now), Session { since_input: Some(Duration::from_secs(30)), locked: false, disputed: false });
         assert_eq!(present_of(linux_session(&kde, now), None), Some(true));
-        assert_eq!(linux_session(&LinuxAnswers { saver_active: Some(true), ..kde }, now).locked, true, "KDE's locker on");
+        assert!(linux_session(&LinuxAnswers { saver_active: Some(true), ..kde }, now).locked, "KDE's locker on");
         // GNOME: Mutter's idle monitor and its shield; the freedesktop name not there.
         let gnome = LinuxAnswers { mutter_idle_ms: Some(11 * 60_000), gnome_active: Some(false), locked_hint: Some(false), ..none };
         assert_eq!(present_of(linux_session(&gnome, now), None), Some(false), "eleven minutes without input");

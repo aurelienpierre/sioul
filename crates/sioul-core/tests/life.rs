@@ -606,7 +606,7 @@ impl Seen {
             Expect::Raised(event) | Expect::NotRaised(event) => {
                 let heard = self.heard.get(name).cloned().unwrap_or_default();
                 let wanted = matches!(check.expect, Expect::Raised(_));
-                if heard.iter().any(|e| *e == event.as_str()) != wanted {
+                if heard.contains(&event.as_str()) != wanted {
                     return fail(if heard.is_empty() { "the rules heard nothing of it".into() } else { format!("the rules heard {}", heard.join(", ")) });
                 }
             }

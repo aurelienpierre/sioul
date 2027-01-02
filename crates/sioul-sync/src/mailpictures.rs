@@ -91,6 +91,8 @@ fn one(agent: &ureq::Agent, url: &str, left: &AtomicUsize) -> Option<Vec<u8>> {
     let bytes = answer.body_mut().with_config().limit(most).read_to_vec().ok()?;
     sioul_core::notes::picture_type(&bytes)?;
     // What is left for the others; a picture past it is not kept.
+    // `try_update`, its newer name, asks for a Rust newer than the workspace's `rust-version`.
+    #[allow(deprecated)]
     left.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |l| l.checked_sub(bytes.len())).ok()?;
     Some(bytes)
 }

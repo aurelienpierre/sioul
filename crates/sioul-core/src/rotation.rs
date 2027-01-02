@@ -555,7 +555,7 @@ pub fn writes(rotation: &Rotation, calendar: &crate::vdir::Collection, now: i64,
     let mut out = Vec::new();
     let pattern_uid = pattern_uid(&rotation.id, &rotation.pattern.start);
     let pattern_path = calendar.dir.join(format!("{pattern_uid}.ics"));
-    let held = calendar.items().iter().any(|p| *p == pattern_path) || calendar.items().iter().any(|p| crate::files::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{pattern_uid}"))));
+    let held = calendar.items().contains(&pattern_path) || calendar.items().iter().any(|p| crate::files::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{pattern_uid}"))));
     if !held && let Some(first) = rotation.pattern.first() {
         let day = format!("{} {}", tr.day_month(first), first.year());
         let turns: Vec<String> = rotation

@@ -124,7 +124,7 @@ pub fn persons(s: &Session, _args: &Args) -> Result<Answer, String> {
             other => other.id(),
         };
         let papers: Vec<String> = wallet.iter().filter(|p| store.holders_of(p, &loaded.local, &own).has(&person.id)).map(|p| links::paper_uri(&p.id)).filter(|u| consent.allows(u)).collect();
-        let letters_for: Vec<String> = letters.iter().filter(|l| store.letter_for(&l.id, &l.reading.addressee, &loaded.local, &own).iter().any(|p| *p == person.id)).map(|l| links::letter_uri(&l.id)).filter(|u| consent.allows(u)).collect();
+        let letters_for: Vec<String> = letters.iter().filter(|l| store.letter_for(&l.id, &l.reading.addressee, &loaded.local, &own).contains(&person.id)).map(|l| links::letter_uri(&l.id)).filter(|u| consent.allows(u)).collect();
         let places: Vec<String> = agendas.iter().filter(|a| a.person_id == person.id || a.parent_person == person.id).map(|a| a.id.clone()).collect();
         let budgets: Vec<String> = ledger.iter().flat_map(|l| l.budgets.iter()).filter(|b| sioul_core::budget::person_of(b).as_deref() == Some(person.id.as_str()) && consent.allows_projects(consent.budget_projects(&b.id).iter().map(String::as_str))).map(|b| b.id.clone()).collect();
         let sites: Vec<String> = persons::sites_for(&loaded.local, &person.id).iter().map(|id| links::site_uri(id)).collect();
@@ -597,7 +597,7 @@ pub(super) fn moment_read(s: &Session) -> Moment {
     let overrides = Overrides::load(&Overrides::default_path());
     // The times for you of this server's own settings (docs/areas.md, "Time for you").
     let blocks = quiet::Blocks::read_now_with(&now, &config.for_you);
-    let mode = quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
+    let mode = quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, &now);
     let until = mode.until.as_ref().map(|z| quiet::until_text(&s.tr, z, &now)).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
     args.set("until", until.clone());

@@ -10,3 +10,6 @@ license.workspace = true
 publish.workspace = true
 # No dependency: a page of the guide changed compiles this alone, in seconds,
 # then links the command line and the window again.
+
+[lints]
+workspace = true

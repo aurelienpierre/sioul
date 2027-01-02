@@ -446,7 +446,7 @@ impl Moment<'_> {
             None => {
                 let hour = self.now.hour();
                 let day = if hour < DAY_TURNS { today.yesterday().unwrap_or(today) } else { today };
-                (hour >= EVENING_FROM || hour < EVENING_ENDS, day)
+                (!(EVENING_ENDS..EVENING_FROM).contains(&hour), day)
             }
         }
     }
