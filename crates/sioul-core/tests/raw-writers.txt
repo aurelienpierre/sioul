@@ -649,6 +649,11 @@ sioul-core/src/invoice/external.rs	take_in	1	crate::filelock::replace(&path, byt
 sioul-core/src/invoice/external.rs	take_in	1	crate::files::remove_file(pdf_path(dir, extension, &record.key))
 sioul-core/src/invoice/external.rs	forget	1	crate::files::remove_dir(folder(dir, extension))
 
+# sioul-core/src/invoice/filed.rs: the invoices filed from a file, each its original and a record of the file's facts (written whole when missing or damaged; both taken out once the invoice was removed long enough ago): no item.
+sioul-core/src/invoice/filed.rs	file	1	crate::filelock::replace(&path, offer.bytes)
+sioul-core/src/invoice/filed.rs	write_record	1	crate::filelock::replace(&path, text.as_bytes())
+sioul-core/src/invoice/filed.rs	tidy	1	crate::files::remove_file(&path)
+
 # sioul-core/src/invoice/series.rs: this device's own series journal, beside the invoices: no item.
 sioul-core/src/invoice/series.rs	save	1	super::write_whole(&path, &text)
 

@@ -171,7 +171,7 @@ pub const LIST: [Entry; 9] = [
         views: &["money"],
         sections: &[],
         parts: &[],
-        tools: &["budgets", "movements", "get_movement", "money_mail", "add_movement", "update_movement", "delete_movement", "same_movement", "contracts", "get_contract", "add_contract", "update_contract", "external_invoices", "update_external_invoice", "money_records", "add_money_record", "update_money_record"],
+        tools: &["budgets", "movements", "get_movement", "money_mail", "add_movement", "update_movement", "delete_movement", "same_movement", "contracts", "get_contract", "add_contract", "update_contract", "external_invoices", "update_external_invoice", "filed_invoices", "file_invoice", "update_filed_invoice", "delete_filed_invoice", "money_records", "add_money_record", "update_money_record"],
         types: &["movement", "contract", "external-invoice"],
         words: &["bank", "contracts"],
         offered: true,
@@ -321,7 +321,7 @@ pub fn of_address(address: &str) -> Option<Feature> {
         "supply" => Some(Feature::Supplies),
         "time" | "session" => Some(Feature::Time),
         "invoice" => Some(Feature::Invoices),
-        "movement" | "budget" | "contract" | "external-invoice" => Some(Feature::Budgets),
+        "movement" | "budget" | "contract" | "external-invoice" | "filed-invoice" => Some(Feature::Budgets),
         "paper" => Some(Feature::Papers),
         "letter" => Some(Feature::Letters),
         "medicine" | "prescription" | "dose" => Some(Feature::Health),
@@ -434,7 +434,7 @@ fn holds(feature: Feature, profile: &Profile) -> bool {
             any_toml(&folder) || any_toml(&folder.join(crate::invoice::DRAFTS))
         }
         // Each file read only while the ones before held nothing.
-        Feature::Budgets => records.is_some_and(|r| {
+        Feature::Budgets => any_toml(&profile.data.join("invoices").join(crate::invoice::filed::FOLDER)) || records.is_some_and(|r| {
             let ledger = || {
                 let path = r.join(crate::budget::LEDGER);
                 path.present() && crate::budget::Ledger::load_file(&path).map_or(true, |l| !(l.budgets.is_empty() && l.lines.is_empty() && l.reserves.is_empty() && l.bank_accounts.is_empty() && l.presets.is_empty() && l.covers.is_empty() && l.splits.is_empty() && l.assignments.is_empty()))

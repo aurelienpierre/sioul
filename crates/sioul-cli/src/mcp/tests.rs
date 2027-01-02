@@ -912,7 +912,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "find_places", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "day", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "find_time", "rotations", "weather", "field_groups", "docs", "check_address", "pdf_form",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "filed_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "find_time", "rotations", "weather", "field_groups", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -964,7 +964,7 @@ fn the_agents_texts_say_this_computer() {
 }
 
 // need_day is not listed while the person's own health is closed, as `health` (its gate).
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "place_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "place_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "file_invoice", "update_filed_invoice", "delete_filed_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -1008,11 +1008,11 @@ fn the_tools_listed() {
         let tool = tools.iter().find(|t| t["name"] == draft).unwrap();
         assert!(tool["description"].as_str().unwrap().contains("NEVER sent"), "{draft}");
     }
-    // Nothing sends, pays or reads a secret; only an event or a task is deleted (25 October 2026), said in the window with Undo.
+    // Nothing sends, pays or reads a secret; what is deleted is named here, each said in the window with Undo.
     for word in ["send", "remove", "pay", "password", "secret", "key"] {
         assert!(names.iter().all(|n| !n.contains(word)), "{word}");
     }
-    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_message", "delete_draft", "delete_movement", "delete_time", "delete_routine"]);
+    assert_eq!(names.iter().filter(|n| n.contains("delete")).copied().collect::<Vec<_>>(), ["delete_event", "delete_task", "delete_message", "delete_draft", "delete_movement", "delete_filed_invoice", "delete_time", "delete_routine"]);
 }
 
 /// Rules through MCP (review of 8 December 2026, B4 to B7): what an agent
@@ -3505,6 +3505,10 @@ fn health_never_reaches_an_agent() {
         ("invoices", json!({}), Answers),
         ("external_invoices", json!({}), Answers),
         ("update_external_invoice", json!({ "address": "sioul:external-invoice/none-such/0123456789abcdef0123456789abcdef", "fields": { "note": "x" } }), Refused),
+        ("filed_invoices", json!({}), Answers),
+        ("file_invoice", json!({ "file": "relative.pdf" }), Refused),
+        ("update_filed_invoice", json!({ "address": "sioul:filed-invoice/0123456789abcdef0123456789abcdef", "fields": { "number": "x" } }), Refused),
+        ("delete_filed_invoice", json!({ "address": "sioul:filed-invoice/0123456789abcdef0123456789abcdef" }), Refused),
         ("books", json!({}), Answers),
         ("draft_invoice", json!({ "client": "North Studio", "lines": [{ "description": "Workshop", "price": 100 }] }), Answers),
         ("reminders", json!({ "days": 30 }), Answers),

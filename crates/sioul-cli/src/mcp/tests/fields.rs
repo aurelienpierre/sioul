@@ -27,7 +27,7 @@ use sioul_core::tasks::{self, Assignee, ContactRef, Link, Status, TaskEdit};
 use sioul_core::vdir::{self, Kind};
 
 /// The types this file guards: every type with a table (`fields::table`).
-const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft", "external-invoice"];
+const GUARDED: &[&str] = &["task", "event", "contact", "person", "message", "draft", "external-invoice", "filed-invoice"];
 
 /// Every type is guarded here once it has a table, else it is a known gap,
 /// with the step that brings its table.
@@ -1141,6 +1141,79 @@ fn every_field_of_an_external_invoice_is_read_and_its_own_written_through_mcp() 
         assert!(["note", "not_this", "project", "event", "client"].contains(&name.as_str()), "{name} is not written here");
     }
     sioul_core::invoice::external::forget(&folder, "zz-guard");
+}
+
+/// A filed invoice (`invoice::filed`): filed from its file through
+/// `file_invoice`, its path never given; read whole through
+/// `filed_invoices`; each field it writes changed through
+/// `update_filed_invoice` and read back; taken out through
+/// `delete_filed_invoice`; each with Undo.
+#[test]
+fn a_filed_invoice_is_filed_read_written_and_taken_out_through_mcp() {
+    let _home = super::home_lock();
+    let documents = home().root.join("home/Documents");
+    std::fs::create_dir_all(&documents).unwrap();
+    let file = documents.join("zz-supplies.xml");
+    let xml = r#"<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"><ID>ZZ-77</ID><IssueDate>2026-11-05</IssueDate><DocumentCurrencyCode>EUR</DocumentCurrencyCode><AccountingSupplierParty><Party><PartyLegalEntity><RegistrationName>Zz Supplies</RegistrationName></PartyLegalEntity></Party></AccountingSupplierParty><LegalMonetaryTotal><TaxInclusiveAmount currencyID="EUR">120.00</TaxInclusiveAmount></LegalMonetaryTotal></Invoice>"#;
+    std::fs::write(&file, xml).unwrap();
+    let mut server = server();
+    let given = json!({ "file": file.display().to_string(), "source": "shop.example" });
+    let answer = call(&mut server, "file_invoice", given.clone());
+    assert_eq!(answer["isError"], false, "{answer}");
+    let address = answer["structuredContent"]["address"].as_str().unwrap().to_string();
+    assert!(file.exists(), "copied, never moved");
+    let read = |server: &mut super::super::protocol::Server| record(&call(server, "filed_invoices", json!({ "address": address })), "filed-invoice");
+    let fields = read(&mut server);
+    assert_eq!((fields["number"].as_str(), fields["day"].as_str(), fields["total"].as_str(), fields["seller"].as_str()), (Some("ZZ-77"), Some("2026-11-05"), Some("120.00"), Some("Zz Supplies")), "{fields:?}");
+    assert_eq!((fields["file_name"].as_str(), fields["source"].as_str(), fields["state"].as_str(), fields["known_by"]["number"].as_str()), (Some("zz-supplies.xml"), Some("shop.example"), Some("kept"), Some("data")));
+    assert!(!answer.to_string().contains("Documents") && !json!(fields).to_string().contains("Documents"), "the path is never given");
+    // Undo takes it out whole; filed again, then known.
+    assert!(said_about("ZZ-77").put_back(), "Undo of the filing");
+    assert_eq!(call(&mut server, "filed_invoices", json!({ "address": address }))["isError"], true);
+    assert!(sioul_core::invoice::filed::all(&sioul_core::invoice::folder()).unwrap().iter().all(|f| f.address() != address));
+    assert_eq!(call(&mut server, "file_invoice", given.clone())["structuredContent"]["filed"], true);
+    assert_eq!(call(&mut server, "file_invoice", given)["structuredContent"]["filed"], false);
+    let listed = call(&mut server, "filed_invoices", json!({}));
+    assert!(listed["structuredContent"]["invoices"].as_array().unwrap().iter().any(|i| i["address"] == address.as_str()), "{listed}");
+    // What it says, every field, as the person's word; its project.
+    let written = json!({ "kind": "deposit", "direction": "issued", "number": "ZZ-78", "day": "2026-11-06", "due": "2026-12-06", "currency": "CHF", "total": "240.00", "before_tax": "200.00", "tax": "40.00", "seller": "Zz Studio", "seller_ids": "siren:732829320", "buyer": "Zz Buyer", "buyer_ids": "siren:404833048", "order": "PO-1", "reference": "R-1", "service_from": "2026-11-01", "service_to": "2026-11-30", "project": "sioul:project/housing" });
+    let changed = call(&mut server, "update_filed_invoice", json!({ "address": address, "fields": written }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let fields = read(&mut server);
+    reads_as_written(&fields, written.as_object().unwrap(), "filed invoice");
+    assert_eq!(fields["known_by"]["number"], "said");
+    for name in sioul_core::fields::writable("filed-invoice") {
+        assert!(written.get(&name).is_some() || ["client", "event"].contains(&name.as_str()), "{name} is not written here");
+    }
+    // Refused, with nothing written: a value that does not read beside one that does, a fact, a field it has not, a client while they are not open.
+    for bad in [json!({ "number": "never", "day": "tomorrow" }), json!({ "number": "never", "file_name": "x.pdf" }), json!({ "number": "never", "colour": "red" }), json!({ "number": "never", "client": "c-north" })] {
+        let refused = call(&mut server, "update_filed_invoice", json!({ "address": address, "fields": bad }));
+        assert_eq!(refused["isError"], true, "{refused}");
+    }
+    assert_eq!(read(&mut server)["number"], "ZZ-78");
+    // Issued elsewhere and numbered: asked once more.
+    let asked = call(&mut server, "delete_filed_invoice", json!({ "address": address }));
+    assert!(asked["isError"] == true && text(&asked).contains("confirmed"), "{asked}");
+    assert_eq!(call(&mut server, "delete_filed_invoice", json!({ "address": address, "confirmed": true }))["isError"], false);
+    assert_eq!(call(&mut server, "filed_invoices", json!({ "address": address }))["isError"], true);
+    assert!(said_about("ZZ-78").put_back(), "Undo of the removal");
+    assert_eq!(read(&mut server)["number"], "ZZ-78");
+    // In a project closed to agents: kept from them, by every tool, and counted.
+    let links = sioul_core::links::LocalLinks::default_path();
+    let before = std::fs::read(&links).ok();
+    sioul_core::links::LocalLinks::add_all(&links, &[sioul_core::links::Edge { from: address.clone(), to: "sioul:project/taxes".into(), how: "link".into() }]).unwrap();
+    for (tool, given) in [("filed_invoices", json!({ "address": address })), ("update_filed_invoice", json!({ "address": address, "fields": { "number": "never" } })), ("delete_filed_invoice", json!({ "address": address, "confirmed": true }))] {
+        let refused = call(&mut server, tool, given);
+        assert_eq!(refused["isError"], true, "{tool}: {refused}");
+        assert!(!refused.to_string().contains("ZZ-78"), "{tool}: {refused}");
+    }
+    let listed = call(&mut server, "filed_invoices", json!({}));
+    assert!(!listed.to_string().contains(&address) && listed["structuredContent"]["kept_from_agents"].as_u64() >= Some(1), "{listed}");
+    match before {
+        Some(bytes) => std::fs::write(&links, bytes).unwrap(),
+        None => std::fs::remove_file(&links).unwrap(),
+    }
+    assert_eq!(read(&mut server)["number"], "ZZ-78");
 }
 
 /// Who takes a child's task (`holder`, the standing rule's step 3): written

@@ -93,6 +93,17 @@ const GROUPS: &[(&str, &[Group])] = &[
         ],
     ),
     (
+        "filed-invoice",
+        &[
+            group("what", WHAT, &["number", "kind", "direction", "day", "due", "order", "service_from", "service_to", "missing", "known_by"]),
+            group("money", MONEY, &["currency", "total", "before_tax", "tax", "reference"]),
+            group("who", WHO, &["seller", "seller_ids", "buyer", "buyer_ids", "client"]),
+            group("tied_to", TIED_TO, &["project", "event", "others"]),
+            group("document", "Its file.", &["file_name", "file_type", "file_size", "file_sha256", "state"]),
+            group("identity", IDENTITY, &["address", "source", "filed_on", "format"]),
+        ],
+    ),
+    (
         "contact",
         &[
             group("who", WHO, &["name", "parts", "org", "title", "kind", "birthday", "categories", "notes", "photo", "photo_web", "persons"]),
@@ -462,6 +473,7 @@ mod tests {
             ("task", "A task's fields"),
             ("event", "An event's fields"),
             ("external-invoice", "An external invoice's fields"),
+            ("filed-invoice", "A filed invoice's fields"),
             ("contact", "A contact's fields"),
             ("person", "A person's fields"),
             ("time", "Time noted: a stretch's fields"),

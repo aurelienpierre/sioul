@@ -159,7 +159,7 @@ const SELECTORS: &[(&str, &[&str])] = &[("check_item", &["item", "of"])];
 /// through `changed` (`a_tool_s_fields_are_checked_for_marks_or_refused`).
 pub(super) const FIELDS_CHECKED: &[&str] = &[
     "add_bookmark", "add_client", "add_contact", "add_contract", "add_event", "add_money_record", "add_project", "add_routine", "add_site", "add_supply", "add_task", "add_time", "devices", "edit_config", "link", "timer",
-    "update_bookmark", "update_calendar", "update_call", "update_capture", "update_client", "update_contact", "update_contract", "update_draft", "update_event", "update_external_invoice", "update_invoice", "update_letter", "update_message",
+    "update_bookmark", "update_calendar", "update_call", "update_capture", "update_client", "update_contact", "update_contract", "update_draft", "update_event", "update_external_invoice", "update_filed_invoice", "update_invoice", "update_letter", "update_message",
     "update_money_record", "update_note", "update_paper", "update_phone_message", "update_profile", "update_project", "update_reminder", "update_rotation", "update_routine", "update_site", "update_supply", "update_task", "update_text",
     "update_text_draft", "update_time",
 ];
@@ -1111,7 +1111,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "invoices",
         title: "Invoices",
-        description: "The person's invoice drafts, then the invoices, credit notes and deposit invoices they issued, newest first: number (none on a draft, which has its draft id), kind, date, client, amount in its currency, when payment is due, and where it stands (draft, not paid yet, partly paid, paid, credited). Read-only: get_invoice gives one whole, update_invoice changes a draft, invoice_paid says a payment; nothing is ever issued or sent by an agent.",
+        description: "The person's invoice drafts, then the invoices, credit notes and deposit invoices they issued, newest first: number (none on a draft, which has its draft id), kind, date, client, amount in its currency, when payment is due, and where it stands (draft, not paid yet, partly paid, paid, credited). Read-only; nothing is ever issued or sent by an agent.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1121,17 +1121,27 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "external_invoices",
         title: "External invoices",
-        description: "The invoices an extension brought from a service (an accounting service's customer invoices, for instance), kept read only beside the person's own, never numbered nor counted in the books by Sioul: the essential of each, and by the `groups` asked for every field (the service's number, kind, draft, its own state and Sioul's calm status, never \"late\", days, currency, amounts as decimal strings, lines, customer, file), what it is tied to (its client, project and appointment: by the person's hand, found by proof, or offered by a name), the person's note, \"not this one\" and what is at odds. Newest first; or one, by its address. Each kept from agents as an invoice is (its project's consent, health). Nothing is written.",
+        description: "The invoices an extension brought from a service, read only, never numbered nor counted in the books: the essential of each, and by the `groups` asked for every field, with what it is tied to (client, project, appointment: by hand, found by proof or offered by a name), the person's note, \"not this one\" and what is at odds. Newest first; or one, by its address. Each kept from agents as an invoice is. Nothing is written.",
         writes: false,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "address": { "type": "string", "description": "One external invoice's address, sioul:external-invoice/<extension>/<key>; absent: every one." } }), &[]),
+        schema: || object(json!({ "address": { "type": "string", "description": "sioul:external-invoice/<extension>/<key>; absent: every one." } }), &[]),
         run: super::external::external_invoices,
+    },
+    Tool {
+        name: "filed_invoices",
+        title: "Filed invoices",
+        description: "The invoices kept from a file, received or issued elsewhere, never numbered nor counted in the books: the essential of each, and every field by the `groups` asked for. Newest first; or one, by its address. Each kept from agents as an invoice is. Nothing is written.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "address": { "type": "string", "description": "sioul:filed-invoice/<key>; absent: every one." } }), &[]),
+        run: super::filed_invoices::filed_invoices,
     },
     Tool {
         name: "books",
         title: "The books",
-        description: "The person's books for a year (this one by default): the receipts book (each payment received, by its day: client, nature, invoice, means, amount, excluding VAT; refunds negative), the declarations of turnover (each period's turnover excluding VAT, the contributions estimated, the day to declare by), the VAT summary when liable to VAT, the DES (services to businesses in other EU countries), and the thresholds watched. Read-only: nothing is declared or filed. What is kept from agents is left out, and the totals then count only what is shown.",
+        description: "The person's books for a year (this one by default): the receipts book (each payment received, by its day, excluding VAT; refunds negative), the declarations of turnover (each period's, the contributions estimated, the day to declare by), the VAT summary when liable to VAT, the DES (services to businesses in other EU countries), and the thresholds watched. Read-only: nothing is declared or filed. What is kept from agents is left out, and not counted in the totals.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1141,7 +1151,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "get_invoice",
         title: "One invoice, every field",
-        description: "One invoice whole, a draft by its draft id or an issued one by its number (as invoices gives them): the essential, and every field of its record in `fields`, by the `groups` asked for (quantity in thousandths, price and discount in cents, rate in basis points; totals, deposits, notes, its issued file), its payments, the day its mail left, where it stands and what is left. Read-only. One of a project kept from agents, or naming a client whose file holds a health mark while agents may not read clients' files, is refused.",
+        description: "One invoice whole, a draft or an issued one: the essential, and every field of its record in `fields`, by the `groups` asked for (quantity in thousandths, price and discount in cents, rate in basis points; totals, deposits, notes, its issued file), its payments, the day its mail left, where it stands and what is left. Read-only. One kept from agents is refused.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -1772,23 +1782,23 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "draft_invoice",
         title: "Draft an invoice",
-        description: "Saves a draft invoice, only when the person asked for one: from a project's billable time not billed yet (`project`, with `from_time`), with lines of its own (`lines`), or both. Its client is the project's, or `client` as named. A draft has no number: it is never issued, sent nor paid here; the person reads it and issues it from Sioul. Says what the draft still lacks before it can be issued. Nothing else changes.",
+        description: "Saves a draft invoice, only when the person asked for one: from a project's billable time not billed yet (`project`, with `from_time`), with lines of its own (`lines`), or both. Its client is the project's, or `client` as named. It is never issued, sent nor paid here: the person issues it from Sioul. Says what the draft still lacks before it can be issued. Nothing else changes.",
         writes: true,
         idempotent: false,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "project": { "type": "string", "description": "The project, by its id or its address sioul:project/<id>." },
-                    "from_time": { "type": "boolean", "description": "Bill the project's time not billed yet (true by default with a project)." },
+                    "project": { "type": "string", "description": "Its id, or its address." },
+                    "from_time": { "type": "boolean", "description": "True by default with a project." },
                     "client": { "type": "string", "description": "Who it bills, when not the project's client: a name, or sioul:contact/<UID>." },
                     "service_from": { "type": "string", "description": "The day the service was done, or began (2026-10-05); the day of issue when unsaid." },
                     "service_to": { "type": "string", "description": "The day it ended, for a period." },
                     "lines": { "type": "array", "items": { "type": "object", "properties": {
                         "description": { "type": "string" },
                         "quantity": { "type": "number", "description": "1 by default." },
-                        "unit": { "type": "string", "description": "UN/ECE code: C62 (one, the default), HUR, MIN, DAY, MON, KMT, LS; a word such as \"hours\" or \"jours\" is read as its code, any other unit refused." },
-                        "price": { "type": "number", "description": "The unit price excluding tax, in the invoice's currency: 450 or 62.5; never below zero." },
+                        "unit": { "type": "string", "description": "C62 (one, the default), HUR, MIN, DAY, MON, KMT, LS, or a word such as \"hours\"; any other refused." },
+                        "price": { "type": "number", "description": "Per unit, excluding tax, in the invoice's currency; never below zero." },
                         "goods": { "type": "boolean", "description": "Goods rather than a service." }
                     }, "required": ["description", "price"] } },
                 }),
@@ -2804,14 +2814,14 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_invoice",
         title: "Change an invoice draft",
-        description: "Changes a draft invoice's fields, as the invoice editor changes them: `invoice` (its draft id) and the `fields` that change, as get_invoice gives them (its lines by id: a line changed in the fields given, one without an id added, one left out taken out, its time set aside). The change is merged into the draft as it is now, made again as it would be issued, and said with Undo; what the draft still lacks before issue is said. It changes the draft only: nothing is issued, numbered or sent; an issued invoice is never changed (a credit note, made in the window, corrects one). Only when the person asked; say the change first.",
+        description: "Changes a draft invoice's fields: `invoice` (its draft id) and the `fields` that change, as get_invoice gives them (its lines by id: a line changed in the fields given, one without an id added, one left out taken out, its time set aside). Merged into the draft as it is now, said with Undo, with what it still lacks before issue. It changes the draft only: nothing is issued, numbered or sent; an issued invoice is never changed. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "invoice": { "type": "string", "description": "The draft's id, as invoices gives it." },
+                    "invoice": { "type": "string", "description": "The draft's id." },
                     "fields": super::fields::schema("invoice")
                 }),
                 &["invoice", "fields"],
@@ -2822,7 +2832,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "invoice_paid",
         title: "Say an invoice paid, not paid, or sent",
-        description: "Says what became of an issued invoice, as the window's “Paid…” does, in this computer's life of the invoices: `payment` (an `amount` received, its `day` and `means`; never more than is left), `paid` (the rest, settled), `not-paid` (every payment said by hand taken back; what the bank's lines paid stays) or `sent` (the day its mail left: a mail the person sent). Paid in full, its planned budget line becomes real on that day. It changes records only, said with Undo: no money moves, no mail is sent. Only when the person asked; say it first.",
+        description: "Says what became of an issued invoice: `payment` (an `amount` received, its `day` and `means`; never more than is left), `paid` (the rest, settled), `not-paid` (every payment said by hand taken back; what the bank's lines paid stays) or `sent` (the day its mail left: a mail the person sent). Paid in full, its planned budget line becomes real on that day. It changes records only, said with Undo: no money moves, no mail is sent. Only when the person asked; say it first.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2830,10 +2840,10 @@ pub const TOOLS: &[Tool] = &[
             object(
                 json!({
                     "invoice": { "type": "string", "description": "The issued invoice's number." },
-                    "action": { "type": "string", "enum": ["payment", "paid", "not-paid", "sent"], "description": "What to say." },
+                    "action": { "type": "string", "enum": ["payment", "paid", "not-paid", "sent"] },
                     "amount": { "type": "number", "description": "For payment: what was received, in the invoice's currency." },
                     "day": { "type": "string", "description": "The day, as 2026-11-05; today by default." },
-                    "means": { "type": "string", "enum": ["transfer", "card", "cash", "cheque", "direct-debit", "other"], "description": "How it was paid; transfer by default." }
+                    "means": { "type": "string", "enum": ["transfer", "card", "cash", "cheque", "direct-debit", "other"], "description": "transfer by default." }
                 }),
                 &["invoice", "action"],
             )
@@ -2903,31 +2913,75 @@ pub const TOOLS: &[Tool] = &[
         },
         Tool {
         name: "update_external_invoice",
-        title: "Change your own fields of an external invoice",
-        description: "Writes the person's own fields of one external invoice, given in fields: client (a client's id; \"\" unties the one tied by hand), project (sioul:project/…), event (sioul:event/…: its appointment), not_this (the addresses it is not tied to: clients', projects', appointments'; the list given replaces the one said), note (\"\" takes it away). The service's own fields are refused, saying they change at the service: it changes nothing there. Said with Undo. Only when the person asked.",
+        title: "Change an external invoice",
+        description: "Writes the person's own fields of one external invoice, given in fields. The service's own fields are refused: it changes nothing there. Said with Undo. Only when the person asked.",
         writes: true,
         idempotent: true,
         open_world: false,
         schema: || {
             object(
                 json!({
-                    "address": { "type": "string", "description": "Its address, sioul:external-invoice/<extension>/<key>." },
-                    "fields": {
-                        "type": "object",
-                        "properties": {
-                            "client": { "type": "string", "description": "Its client, by its id: tied by hand, over what Sioul found; \"\" unties it." },
-                            "project": { "type": "string", "description": "Its project, sioul:project/<id>: tied by hand." },
-                            "event": { "type": "string", "description": "Its appointment, sioul:event/<uid>: tied by hand." },
-                            "not_this": { "type": "array", "items": { "type": "string" }, "description": "The clients', projects' and appointments' addresses it is not tied to (\"not this one\"), in place of those said." },
-                            "note": { "type": "string", "description": "The person's note on it; \"\" takes it away." },
-                        },
-                        "additionalProperties": true,
-                    },
+                    "address": { "type": "string", "description": "sioul:external-invoice/<extension>/<key>" },
+                    "fields": { "type": "object", "description": "client (its id), project, event (their addresses), not_this (the addresses it is not tied to, in place of those said), note; \"\" takes one away.", "additionalProperties": true },
                 }),
                 &["address"],
             )
         },
         run: super::external::update_external_invoice,
+    },
+    Tool {
+        name: "file_invoice",
+        title: "File an invoice",
+        description: "Files one invoice, received or issued elsewhere, from its file on this computer, copied as it is, and reads what it says. Filed already, nothing changes. Said with Undo. Only when the person asked.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "file": { "type": "string", "description": "Its whole path (~/ for the home folder)." },
+                    "source": { "type": "string", "description": "A site, a mail." },
+                }),
+                &["file"],
+            )
+        },
+        run: super::filed_invoices::file_invoice,
+    },
+    Tool {
+        name: "update_filed_invoice",
+        title: "Change a filed invoice",
+        description: "Writes the fields given of one filed invoice, as filed_invoices gives them, as the person's word over what was read (\"\" empties one). Its file never changes. Said with Undo. Only when the person asked.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "sioul:filed-invoice/<key>" },
+                    "fields": { "type": "object", "description": "Days as 2026-11-20, amounts as 120.50; client by its id, project and event by their address.", "additionalProperties": true },
+                }),
+                &["address"],
+            )
+        },
+        run: super::filed_invoices::update_filed_invoice,
+    },
+    Tool {
+        name: "delete_filed_invoice",
+        title: "Take a filed invoice out",
+        description: "Takes one filed invoice out of Sioul; nothing else changes. One issued elsewhere and numbered is refused without confirmed: ask first. Said with Undo. Only when the person asked.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "address": { "type": "string", "description": "sioul:filed-invoice/<key>" },
+                    "confirmed": { "type": "boolean", "description": "The person said so once more." },
+                }),
+                &["address"],
+            )
+        },
+        run: super::filed_invoices::delete_filed_invoice,
     },
     Tool {
         name: "set_project_state",

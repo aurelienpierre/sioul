@@ -58,6 +58,8 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // kept from; what the person set; invoices that reveal care.
     let for_clients = sioul_core::clients::protect::kept_for_agents(&s.config, loaded, &consent);
     consent.keep_persons(for_clients);
+    // A filed invoice that may be about a client whose file holds a health mark.
+    consent.keep_persons(super::filed_invoices::kept(loaded));
     // A closed person's agendas, and the health and dentist events of an agenda whose
     // person's health is not open to agents (a child's as anyone's).
     let (closed, health_kept) = agendas_for_persons(s);

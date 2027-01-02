@@ -145,7 +145,7 @@ pub struct Ties {
 }
 
 /// A name's words, folded, in order: "EXEMPLE Marie" and "Marie Exemple" are one.
-fn words(name: &str) -> Vec<String> {
+pub(crate) fn words(name: &str) -> Vec<String> {
     let folded: String = crate::text::fold(name).into_iter().collect::<String>().to_lowercase();
     let mut words: Vec<String> = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect();
     words.sort();
@@ -294,14 +294,40 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
     for extension in records.iter().map(|r| r.extension.as_str()).collect::<BTreeSet<&str>>() {
         world.cards.extend(crate::extensions::cards::uids_by_mark(extension, true));
     }
-    // The person's own ties: the local links, both ways; a task's or an event's link to the invoice.
+    let hands = hands(loaded, &addresses);
+    world.found = hands.found;
+    world.hand = hands.hand;
+    // A client tied by Link, in Sioul's links: the person's client too.
+    for (invoice, client) in hands.client {
+        world.hand_client.entry(invoice).or_insert(client);
+    }
+    world.refused = crate::invoice::lives::Lives::load(dir).refused;
+    world.own_numbers = crate::invoice::records_in(dir).into_iter().map(|i| i.number).filter(|n| !n.is_empty()).collect();
+    world.same_shape = pattern.is_some_and(|p| super::overlaps(p, records).is_some());
+    world
+}
+
+/// What Sioul's links, the tasks and the events say of invoices, by their addresses.
+#[derive(Default)]
+pub(crate) struct Hands {
+    /// The client tied by Link, by its id.
+    pub client: BTreeMap<String, String>,
+    /// The other things the person tied.
+    pub hand: BTreeMap<String, Vec<String>>,
+    /// What the rules found.
+    pub found: BTreeMap<String, Vec<String>>,
+}
+
+/// The ties of the invoices at `addresses` outside the clients' files: the
+/// local links, both ways; a task's or an event's link to the invoice.
+pub(crate) fn hands(loaded: &crate::links::Loaded, addresses: &BTreeSet<String>) -> Hands {
+    let mut out = Hands::default();
     let mut hand: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for edge in &loaded.local.links {
         // A rule's tie reads as found; the person's (Link, or This one) as theirs.
         if edge.how == FOUND {
             if addresses.contains(&edge.from) {
-                found.entry(edge.from.clone()).or_default().push(edge.to.clone());
+                out.found.entry(edge.from.clone()).or_default().push(edge.to.clone());
             }
             continue;
         }
@@ -309,15 +335,13 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
             if !addresses.contains(this) {
                 continue;
             }
-            // A client tied by Link, in Sioul's links: the person's client too.
             if let Some(id) = other.strip_prefix(for_invoices::PREFIX) {
-                world.hand_client.entry(this.clone()).or_insert_with(|| id.to_string());
+                out.client.entry(this.clone()).or_insert_with(|| id.to_string());
             } else {
                 hand.entry(this.clone()).or_default().insert(other.clone());
             }
         }
     }
-    world.found = found;
     for task in &loaded.tasks {
         for link in task.links.iter().filter(|l| addresses.contains(&l.uri)) {
             hand.entry(link.uri.clone()).or_default().insert(crate::links::task_uri(&task.uid));
@@ -328,11 +352,8 @@ pub fn world(loaded: &crate::links::Loaded, dir: &std::path::Path, records: &[Re
             hand.entry(link.uri.clone()).or_default().insert(crate::links::event_uri(&event.uid));
         }
     }
-    world.hand = hand.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
-    world.refused = crate::invoice::lives::Lives::load(dir).refused;
-    world.own_numbers = crate::invoice::records_in(dir).into_iter().map(|i| i.number).filter(|n| !n.is_empty()).collect();
-    world.same_shape = pattern.is_some_and(|p| super::overlaps(p, records).is_some());
-    world
+    out.hand = hand.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
+    out
 }
 
 /// Whether a PDF carries an e-invoice's XML: Factur-X's, ZUGFeRD's or XRechnung's file name in it.

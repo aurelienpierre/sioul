@@ -121,7 +121,7 @@ pub const VERSION: i64 = 2;
 const KNOWN_KEYS: &[&str] = &["id", "file", "source", "sender", "why", "reference", "addressee", "case", "project", "status", "task", "task_elsewhere", "problem", "kind", "amount", "received", "dated", "deadline", "appointment", "time", "registered", "linked", "tags", "state", "markdown"];
 
 /// Folded words, punctuation as spaces, padded: " avis d impot 2026 ".
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let words: String = crate::text::fold(text).into_iter().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
     format!(" {} ", words.split_whitespace().collect::<Vec<_>>().join(" "))
 }
@@ -175,7 +175,7 @@ fn numbered(list: &crate::words::Named) -> Vec<(i64, Vec<String>)> {
 
 /// The dates written in a plain text, with where each starts (in words):
 /// "15 novembre 2026", "1er octobre 2026", "15/11/2026", "15.11.26", "November 15, 2026".
-fn dates(lw: &LetterWords, words: &[&str]) -> Vec<(usize, Date)> {
+pub(crate) fn dates(lw: &LetterWords, words: &[&str]) -> Vec<(usize, Date)> {
     let mut out = Vec::new();
     let months = numbered(&lw.months);
     let ordinals = normal(&lw.ordinals);

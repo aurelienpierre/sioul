@@ -18599,6 +18599,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// A filed invoice (`invoice::filed`) travels with the invoices' folder:
+    /// its original as it came, its record, and what was said of it. A
+    /// device whose Sioul knows nothing of it carries its files and puts
+    /// none out. Its removal travels as a word; the original taken out on
+    /// one device once the delay is past goes from the others, and stays
+    /// gone. A file filed on two devices before they exchange is one.
+    #[test]
+    fn a_filed_invoice_travels_and_its_removal_too() {
+        use sioul_core::invoice::filed;
+        let base = scratch("filed-invoice");
+        let folder = base.join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+        let invoices = |c: &Computer| c.path("data/invoices");
+        let bytes = [b"%PDF-1.7\n".as_slice(), &[0, 159, 146, 150, 255], &[7; 4_000]].concat();
+        let offer = filed::Offer { bytes: &bytes, name: "facture.pdf", source: "shop.example", ..filed::Offer::default() };
+        let file = |c: &Computer, name: &str, at: i64| filed::file(&invoices(c), name, &offer, &Default::default(), &sioul_core::words::Words::builtin(), jiff::civil::date(2026, 12, 1), at).unwrap();
+        let filed::Outcome::Filed(address) = file(&desk, "desk", NOW) else { panic!("not filed") };
+        filed::set_fields(&invoices(&desk), "desk", &address, &[("number", "F-42")], NOW).unwrap();
+        file(&phone, "phone", NOW);
+        for n in 0..3 {
+            for c in [&desk, &phone] {
+                let came = c.exchange(&folder, &key, NOW + n * MINUTE);
+                assert!(came.problems.is_empty() && came.pending == 0, "{came:?}");
+            }
+        }
+        let on_phone = filed::all(&invoices(&phone)).unwrap();
+        assert_eq!((on_phone.len(), on_phone[0].get("number"), on_phone[0].original().unwrap() == bytes), (1, "F-42", true));
+        let kept = std::fs::read_dir(phone.path("data/invoices/filed")).unwrap().filter(|e| !e.as_ref().unwrap().file_name().to_string_lossy().starts_with('.')).count();
+        assert_eq!(kept, 2, "the original and its record, no copy of either");
+        // Removed on the desk; the phone, later, takes the original out; the desk's goes with it.
+        filed::remove(&invoices(&desk), "desk", &address, false, NOW).unwrap();
+        desk.exchange(&folder, &key, NOW + 4 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 5 * MINUTE);
+        assert!(filed::all(&invoices(&phone)).unwrap().is_empty());
+        assert_eq!(filed::tidy(&invoices(&phone), "phone", NOW + filed::KEPT_MS + MINUTE).unwrap().purged, 1);
+        phone.exchange(&folder, &key, NOW + 6 * MINUTE);
+        desk.exchange(&folder, &key, NOW + 7 * MINUTE);
+        phone.exchange(&folder, &key, NOW + 8 * MINUTE);
+        let stem = filed::parse_address(&address).unwrap();
+        for c in [&desk, &phone] {
+            assert!(!c.path(&format!("data/invoices/filed/{stem}.pdf")).exists() && !c.path(&format!("data/invoices/filed/{stem}.toml")).exists());
+            assert!(filed::all(&invoices(c)).unwrap().is_empty());
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// A device on an older Sioul still shares a watch's days and the memory
     /// of its offers (taken out on 8 October 2026): left aside here, never
     /// written, never kept waiting, never a problem; the rest of the

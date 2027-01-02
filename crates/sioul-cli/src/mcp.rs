@@ -56,6 +56,8 @@ mod sections;
 mod brands;
 // external: the invoices an extension brought from a service, read whole, the person's own fields written.
 mod external;
+// filed_invoices: the invoices kept from a file, read whole, filed, their fields written, taken out.
+mod filed_invoices;
 // contacts: every field of a contact card, read and written, as the window writes a card.
 mod contacts;
 // fields: every field of a task and an event, read and written (the standing rule of 12 December 2026).

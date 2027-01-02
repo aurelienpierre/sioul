@@ -307,8 +307,8 @@ fn client_places() -> Result<(std::path::PathBuf, Option<Arc<dyn sioul_core::cli
 }
 
 /// Every invoice issued and every draft, those that do not read, the clients external invoices
-/// are tied to (by the person or by a rule), and whether this device holds them all, for a
-/// client's Delete (`clientcard::stays`).
+/// are tied to (by the person or by a rule) and filed ones (by the person), and whether this
+/// device holds them all, for a client's Delete (`clientcard::stays`).
 fn client_invoices(shared: &Shared) -> crate::clientcard::Invoices {
     use sioul_core::invoice::external::ties::Tie;
     let folder = sioul_core::invoice::folder();
@@ -322,7 +322,16 @@ fn client_invoices(shared: &Shared) -> crate::clientcard::Invoices {
             _ => None,
         }).collect()
     };
-    crate::clientcard::Invoices::read_in(&folder, external, invoices_held())
+    let mut external: Vec<String> = external;
+    // Filed invoices not read now may name any client: none is taken for « no invoice ».
+    let (filed, read) = match sioul_core::invoice::filed::all(&folder) {
+        Ok(filed) => (filed, true),
+        Err(_) => (Vec::new(), false),
+    };
+    if !filed.is_empty() {
+        external.extend(sioul_core::invoice::filed::ties::world(&crate::work::loaded(shared), &filed).client.into_values());
+    }
+    crate::clientcard::Invoices::read_in(&folder, external, read && invoices_held())
 }
 
 /// Whether this device holds every invoice the sharing holds: no sharing set up (those here

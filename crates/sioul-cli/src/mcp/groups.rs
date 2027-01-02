@@ -70,6 +70,7 @@ pub(super) const READERS: &[Reader] = &[
     Reader { tool: "get_supply", parts: &[("", "supply", Record)] },
     Reader { tool: "time", parts: &[("sessions", "time", Own)] },
     Reader { tool: "external_invoices", parts: &[("", "external-invoice", Record), ("invoices", "external-invoice", Flat)] },
+    Reader { tool: "filed_invoices", parts: &[("", "filed-invoice", Record), ("invoices", "filed-invoice", Flat)] },
     Reader { tool: "get_invoice", parts: &[("", "invoice", Record)] },
     Reader { tool: "money_records", parts: &[("records", "budget", Record), ("records", "recurring", Record)] },
     Reader { tool: "clients", parts: &[("clients", "client", Record)] },
@@ -95,6 +96,7 @@ const CORE: &[(&str, &[&str])] = &[
     ("contract", &["title", "kind", "party", "renews", "every", "cancel_by", "open"]),
     ("supply", &["name", "category", "unit", "stock", "low", "none_left"]),
     ("external-invoice", &["address", "number", "kind", "status", "date", "due", "total", "currency", "left", "customer_name", "label"]),
+    ("filed-invoice", &["address", "number", "kind", "direction", "day", "due", "total", "currency", "seller", "buyer", "missing"]),
     ("invoice", &["number", "kind", "date", "due", "status", "left", "client", "project_title", "totals"]),
     ("budget", &["title", "period", "target", "area", "status"]),
     ("recurring", &["label", "amount", "every", "day", "budget", "until"]),
@@ -145,11 +147,11 @@ pub(super) fn schema(tool: &Tool) -> Value {
     let mut schema = (tool.schema)();
     if let Some(reader) = reader(tool.name) {
         let flat = reader.parts.iter().all(|(.., shape)| *shape == Flat);
-        let place = if flat { "" } else { " (in `fields`)" };
+        let place = if flat { "Groups of fields to add" } else { "Groups to add in `fields`" };
         schema["properties"]["groups"] = json!({
             "type": "array",
             "items": { "type": "string" },
-            "description": format!("The groups of fields to add to the essential{place}: {}, or \"all\". field_groups: {}.", reader.names().join(", "), reader.kinds().join(", ")),
+            "description": format!("{place}: {}, or \"all\". field_groups: {}.", reader.names().join(", "), reader.kinds().join(", ")),
         });
     }
     schema

@@ -1469,6 +1469,13 @@ fn after_store() {
     // written without them once, through the door opened above (review of
     // 1e8551e, F5).
     crate::spawn_named("sioul-app", pim::tidy_meetings);
+    // Filed invoices left halfway finished, and those removed a month ago
+    // taken out (docs/projects.md, "Filed invoices").
+    crate::spawn_named("sioul-app", || {
+        if let Err(e) = sioul_core::invoice::filed::tidy(&sioul_core::invoice::folder(), &projects::device(), jiff::Timestamp::now().as_millisecond()) {
+            eprintln!("Sioul: the filed invoices are not tidied now; tried again at the next start: {e}");
+        }
+    });
 }
 
 #[cfg(test)]

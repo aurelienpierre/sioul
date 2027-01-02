@@ -100,6 +100,7 @@ PAIRS = [
                 "sioul-cli/src/invoices.rs",
                 "sioul-cli/src/invoices/",
                 "sioul-cli/src/mcp/external.rs",
+                "sioul-cli/src/mcp/filed_invoices.rs",
                 "sioul-cli/src/mcp/external/",
                 "sioul-cli/src/mcp/invoices.rs",
                 "sioul-cli/src/mcp/invoices/",

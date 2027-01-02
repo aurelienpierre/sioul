@@ -329,6 +329,45 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | `conflicts` | read only | Computed each time it is read. | tied_to |
 | `note` | read and written | In the invoices' life files (`[[note]]`), the latest said winning. | tied_to |
 
+#### A filed invoice's fields
+
+An invoice kept from a file (`invoice::filed`, [projects.md](projects.md#filed-invoices)): the facts of its file are read only; each field of what it says is as it was read, or as the person said it, which wins. What an agent writes is written as the person's word. Its path is never given, and its lines are in its original alone.
+
+| Field | Access | Where it is written, or why it is not | Group |
+|---|---|---|---|
+| `address` | read only | Made from the file's bytes, the same on every device. | identity |
+| `format` | internal | Sioul's own: which Sioul wrote the record. | identity |
+| `file_name` | read only | A fact of the file, kept as it came. | document |
+| `file_type` | read only | A fact of the file, kept as it came. | document |
+| `file_size` | read only | A fact of the file, kept as it came. | document |
+| `file_sha256` | read only | A fact of the file, kept as it came. | document |
+| `state` | read only | Computed from the file kept. | document |
+| `source` | read only | Written when it is filed. | identity |
+| `filed_on` | read only | Written when it is filed. | identity |
+| `kind` | read and written | invoice, credit-note, deposit or corrected. As the person's own word: it wins over what was read, on every device. | what |
+| `direction` | read and written | received or issued (elsewhere, by the person). As the person's own word: it wins over what was read, on every device. | what |
+| `number` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `day` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `due` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `currency` | read and written | As the person's own word: it wins over what was read, on every device. | money |
+| `total` | read and written | As the person's own word: it wins over what was read, on every device. | money |
+| `before_tax` | read and written | As the person's own word: it wins over what was read, on every device. | money |
+| `tax` | read and written | As the person's own word: it wins over what was read, on every device. | money |
+| `seller` | read and written | As the person's own word: it wins over what was read, on every device. | who |
+| `seller_ids` | read and written | As the person's own word: it wins over what was read, on every device. | who |
+| `buyer` | read and written | As the person's own word: it wins over what was read, on every device. | who |
+| `buyer_ids` | read and written | As the person's own word: it wins over what was read, on every device. | who |
+| `order` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `reference` | read and written | As the person's own word: it wins over what was read, on every device. | money |
+| `service_from` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `service_to` | read and written | As the person's own word: it wins over what was read, on every device. | what |
+| `known_by` | read only | Computed from what was read and said. | what |
+| `missing` | read only | Computed each time it is read. | what |
+| `client` | read and written | In the client's tie files; `""` unties it. | who |
+| `project` | read and written | As a tie in Sioul's links (link). | tied_to |
+| `event` | read and written | As a tie in Sioul's links (link). | tied_to |
+| `others` | read only | link and unlink make and undo ties. | tied_to |
+
 #### A contact's fields
 
 | Field | Access | Where it is written, or why it is not | Group |
@@ -1083,6 +1122,10 @@ Things are named by their addresses, as links name them ([tasks.md](tasks.md)): 
 | `invoices` | Your invoice drafts first (a draft has no number, only its draft id; a sync app's copy of a draft says "a copy the sync made of draft …"), then the invoices, credit notes and deposit invoices you issued, newest first: number, kind, date, client, amount in its own currency, when payment is due, and where it stands in words ("draft, not numbered", "not paid yet", "partly paid, €120 left", "paid", "credited"; a credit note, never paid nor unpaid, "credits 2026-005", or, with money to pay back, "credits 2026-005, €120.00 to pay back"); as data, the same with the status's id (`credit-note` for a credit note, `to-pay-back` for one with money to pay back), what is left to pay (on a credit note, to pay back), the currency, the project, the client's kind (`client_kind`: business, consumer or public; a business when no client profile says otherwise) and the invoice a credit note corrects. Each kept by its project's consent: an invoice of a closed project is left out and counted, and one for a client whose file holds a health mark is health, always left out. Nothing is issued, sent or marked paid. |
 | `external_invoices` | The invoices an extension brought from a service (`invoice::external`, [projects.md](projects.md#external-invoices)), kept read only, never numbered nor counted in the books by Sioul: every field of each ("An external invoice's fields" above), newest first, or one by its `address`; a line each ("Pennylane F-2026-0042 · 2026-11-20 · Marie Exemple · €120.00 · not paid yet", never "late"). Each kept from agents as an invoice is: its project's consent (the one it is tied to by hand or found, or none while things outside projects are open), its address kept, or the file of a client it may be for holding a health mark: the one tied (by the person or a rule), each one offered (by its customer's card or a name, while the presets are off or have not run yet), the one its customer's card proves even after "not this one", and the client holding the card it bills (`mcp::external::allowed`, since 15 December 2026; before, only a tied client was checked); the rest counted. Nothing is written. |
 | `update_external_invoice` | The person's own fields of one external invoice, in `fields`: `client` (a client's id, in the client's tie files; `""` unties it), `project` and `event` (an address, tied in Sioul's links), `not_this` (the addresses it is not tied to, the list given replacing the one said, in the life files), `note` (in the life files). Said in the window with Undo. The service's own fields are refused ("Pennylane keeps this: … is changed in Pennylane, never in Sioul."); a client is refused while the clients are not open on this computer. Only when the person asked for it. |
+| `filed_invoices` | The invoices kept from a file (`invoice::filed`, [projects.md](projects.md#filed-invoices)), received or issued elsewhere, the newest first: every field of each ("A filed invoice's fields", above), by `groups`; or one, by its `address`. Never numbered nor counted by Sioul. Behind the invoices' row. Left out and counted: one in a project closed to agents, one kept, and one that may be about a client whose file holds a health mark (the client tied to it, or any client named as its seller or its buyer; every one that may be, while the clients' store is not open). While the invoices themselves cannot be read yet, it says so, never « none ». |
+| `file_invoice` | Files one invoice: a PDF, an electronic invoice's XML or a picture (`file`, its whole path, from the same folders as `add_paper`; `source`, where it came from). Its file is copied, never moved, and only its name is kept. What its data or its text says is read. A file filed already is said so and changes nothing. With Undo. |
+| `update_filed_invoice` | Writes one filed invoice's fields, in `fields`, as the person's word: what it says (`""` empties a field), `client` (a client's id; `""` unties it), `project` and `event` (an address, tied in Sioul's links). Every value is checked before anything is written. With Undo. |
+| `delete_filed_invoice` | Takes one filed invoice out of Sioul; its original stays 31 days. One issued elsewhere and numbered is refused until `confirmed` is given, once the person was asked. With Undo. |
 | `books` | The books of a year (`year`, this one by default; `sioul_core::books`, [projects.md](projects.md#the-books)), read only: the receipts book's rows (each payment received, on its day: client, nature, invoice, means, cash, what was received, the amount excluding VAT, a payment in another currency in its own; refunds negative), the declarations of turnover of the year until today's period, a first declaration begun the year before whole (each with its days, its day to declare by, what to declare (`to_declare`, `at_least`), each activity's turnover, the contributions estimated), the VAT summary for an issuer liable to VAT, the DES, and the thresholds watched (each with its amount, the turnover counted, the days it was neared and crossed). Kept to what the person opened to agents: an invoice's payments only when its project is open; a receipt no invoice describes only when its budget is open, as `budgets` keeps them, and not when it bears a label kept from agents; the rest left out and counted (`kept_from_agents`), the year's total then counting only what is shown, which the answer says ("only what is shown"); the VAT summary and the DES from the open projects' invoices; the declarations' amounts and the thresholds, which add up everything, only when nothing is kept from agents (the review of phase 4, P4-11): else each declaration gives its period and its day alone (`"withheld": true`), "The amounts to declare are not given while things are kept from agents: each adds up everything.", and, for the current year, "The thresholds are not given while things are kept from agents: they add up everything.". Nothing is declared, filed or written. |
 | `get_invoice` | One invoice whole (`fields`): a draft by its id, an issued one by its number; its record as kept, its payments, its day sent, where it stands and what is left. Refused, saying so, for one kept from agents or naming a client whose file holds a health mark while agents may not read clients' files. |
 | `money_records` | The budgets' file record by record, each whole (`fields`): budgets, recurring payments, reserves, bank accounts, bank rules; `kind` and `id` narrow it; what is kept from agents left out and counted. |

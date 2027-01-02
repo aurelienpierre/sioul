@@ -74,7 +74,7 @@ pub struct Field {
 /// Every data type Sioul keeps, by the name its table has or will have.
 pub const TYPES: &[&str] = &[
     "task", "event", "routine", "reminder", "project", "time", "timer", "background", "background-stretch", "link", "calendar", "contact", "person", "message", "draft", "text", "text-draft", "call", "phone-message", "note", "bookmark", "capture", "paper", "letter", "contract", "supply", "health", "device", "site", "money-account", "budget",
-    "movement", "invoice", "external-invoice", "client", "rule", "setting", "recurring", "reserve", "bank-rule",
+    "movement", "invoice", "external-invoice", "filed-invoice", "client", "rule", "setting", "recurring", "reserve", "bank-rule",
 ];
 
 /// The types without a table yet, each with the step of the plan that brings
@@ -291,6 +291,43 @@ const EXTERNAL_FACTS: &[Fact] = &[
     ("others", ReadOnly, "Vec<String>", "Tasks and other things tied to it by hand, by their addresses.", "link and unlink make and undo ties.", ""),
     ("conflicts", ReadOnly, "Vec<String>", "What is at odds, in words (another client, a number of the person's own, no PDF yet…).", "Computed each time it is read.", ""),
     ("note", ReadWrite, "String", "The person's note on it; \"\" none.", "", "In the invoices' life files ([[note]]), the latest said winning on every device."),
+];
+
+/// A filed invoice (`invoice::filed::Filed`): the facts of its file, read
+/// only; what it says, as read or as said, written as the person's word; its ties.
+const FILED_INVOICE_FACTS: &[Fact] = &[
+    ("address", ReadOnly, "String", "Its address, sioul:filed-invoice/<key>.", "Made from the file's bytes, the same on every device.", ""),
+    ("format", Internal, "u32", "Its record's format.", "Sioul's own: which Sioul wrote the record.", ""),
+    ("file_name", ReadOnly, "String", "Its file's name as it came, never its path.", "A fact of the file, kept as it came.", ""),
+    ("file_type", ReadOnly, "String", "Its file's type, by its content: application/pdf, application/xml, image/jpeg…", "A fact of the file, kept as it came.", ""),
+    ("file_size", ReadOnly, "u64", "Its file's size, in bytes.", "A fact of the file, kept as it came.", ""),
+    ("file_sha256", ReadOnly, "String", "The SHA-256 of its file.", "A fact of the file, kept as it came.", ""),
+    ("state", ReadOnly, "String", "Where its original stands on this device: kept, damaged, missing, waiting.", "Computed from the file kept.", ""),
+    ("source", ReadOnly, "String", "Where it came from: a site, a mail's address; \"\" unsaid.", "Written when it is filed.", ""),
+    ("filed_on", ReadOnly, "String", "The day it was filed.", "Written when it is filed.", ""),
+    ("kind", ReadWrite, "String", "invoice, credit-note, deposit or corrected.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("direction", ReadWrite, "String", "received or issued (elsewhere, by the person); \"\" while nobody knows.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("number", ReadWrite, "String", "Its number, as its issuer gave it.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("day", ReadWrite, "String", "Its day, 2026-11-20.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("due", ReadWrite, "String", "When payment is due.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("currency", ReadWrite, "String", "Its currency, three letters.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("total", ReadWrite, "String", "Its total with tax, a decimal string: 120.50.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("before_tax", ReadWrite, "String", "Its total before tax.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("tax", ReadWrite, "String", "Its tax.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("seller", ReadWrite, "String", "Who issued it.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("seller_ids", ReadWrite, "String", "Its seller's identifiers, <kind>:<value>, one a line.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("buyer", ReadWrite, "String", "Whom it bills.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("buyer_ids", ReadWrite, "String", "Its buyer's identifiers, <kind>:<value>, one a line.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("order", ReadWrite, "String", "The buyer's order it answers.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("reference", ReadWrite, "String", "The reference its payment carries.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("service_from", ReadWrite, "String", "The first day of what it bills.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("service_to", ReadWrite, "String", "The last day of what it bills.", "", "As the person's own word: it wins over what was read, on every device."),
+    ("known_by", ReadOnly, "Map<String, String>", "How each field is known: said (by the person), data (its electronic invoice), text (its file's text), picture (a picture's text).", "Computed from what was read and said.", ""),
+    ("missing", ReadOnly, "Vec<String>", "What it still lacks among its number, seller, day and total.", "Computed each time it is read.", ""),
+    ("client", ReadWrite, "Tie", "Its client: tied by hand, offered by a name, or none.", "", "In the client's tie files; \"\" unties it."),
+    ("project", ReadWrite, "String", "Its project's address.", "", "As a tie in Sioul's links (link)."),
+    ("event", ReadWrite, "String", "Its appointment's address.", "", "As a tie in Sioul's links (link)."),
+    ("others", ReadOnly, "Vec<String>", "Tasks and other things tied to it, by their addresses.", "link and unlink make and undo ties.", ""),
 ];
 
 /// The person's switches for agents, wherever a table has them: read, never
@@ -718,6 +755,7 @@ fn rules_of(kind: &str) -> Option<(&'static [FormRule], &'static [Fact], &'stati
         "movement" => Some((&[], MOVEMENT_FACTS, &[])),
         // No form: an external invoice's record is the service's, its fields all facts.
         "external-invoice" => Some((&[], EXTERNAL_FACTS, &[])),
+        "filed-invoice" => Some((&[], FILED_INVOICE_FACTS, &[])),
         "contact" => Some((CONTACT_FORM, CONTACT_FACTS, CONTACT_READ_AS)),
         "person" => Some((PERSON_FORM, PERSON_FACTS, &[])),
         "message" => Some((MESSAGE_FORM, MESSAGE_FACTS, &[])),
@@ -1463,7 +1501,7 @@ mod tests {
     #[test]
     fn the_developers_note_lists_every_field() {
         let note = crate::files::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/mcp.md")).expect("docs/mcp.md");
-        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields"), ("external-invoice", "#### An external invoice's fields")] {
+        for (kind, heading) in [("task", "#### A task's fields"), ("event", "#### An event's fields"), ("contact", "#### A contact's fields"), ("person", "#### A person's fields"), ("external-invoice", "#### An external invoice's fields"), ("filed-invoice", "#### A filed invoice's fields")] {
             let section = note.split(heading).nth(1).unwrap_or_else(|| panic!("docs/mcp.md has no “{heading}”")).split("\n#").next().unwrap_or_default();
             for field in table(kind).unwrap() {
                 let access = match field.access {

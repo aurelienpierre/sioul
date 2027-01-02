@@ -25,7 +25,19 @@
 //!   latest said winning on every device;
 //! - `[[refused]]`: "not this one" on an external invoice, a tie Sioul found
 //!   that the person refused (a client, a project, an appointment), or that
-//!   refusal taken back, the latest said winning.
+//!   refusal taken back, the latest said winning;
+//! - `[[filed]]`: an invoice filed from a file (`filed`), or taken out of
+//!   Sioul, with the file's name, where it came from and the day; the
+//!   latest said winning;
+//! - `[[filed-field]]`: one field of a filed invoice, as read (by its data,
+//!   by its text, by its picture) or as the person said it (`FiledLife::take`
+//!   says which wins).
+//!
+//! An older Sioul put back on **this** device drops from this device's file
+//! the lists it does not know, the first time it writes there: what was said
+//! here of a filed invoice (its removal among them) goes with them, the
+//! originals and what the other devices said stay. On the other devices it
+//! writes only its own file, and carries this one as it is.
 //!
 //! Reading merges every device's file by union, an id once (the first
 //! file's word on it), a removal winning; a bank line split across
@@ -109,6 +121,122 @@ pub struct Book {
     pub notes: Vec<Noted>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused: Vec<NotThis>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub filed: Vec<FiledWord>,
+    #[serde(default, rename = "filed-field", skip_serializing_if = "Vec::is_empty")]
+    pub filed_fields: Vec<FiledField>,
+}
+
+/// An invoice filed (`on`), or taken out of Sioul, by its address
+/// (`filed::address`): the latest word wins on every device, so that the same
+/// file filed again after a removal brings it back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FiledWord {
+    pub id: String,
+    pub invoice: String,
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// The file's name as it came, where it came from (a site's host, a
+    /// mail's address), and the day it was filed; empty on a removal.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub day: String,
+    /// Its place among the words, Unix milliseconds: past every word read before it.
+    #[serde(default)]
+    pub at: i64,
+    /// What the device's own clock said then: what a removal's delay counts from.
+    #[serde(default)]
+    pub said: i64,
+}
+
+/// How a field of a filed invoice is known, from the strongest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Way {
+    /// Said by the person.
+    Said,
+    /// Read from the electronic invoice's data.
+    Data,
+    /// Read from the file's text.
+    Text,
+    /// Read from a picture's text, or from a way this Sioul does not know: the least sure.
+    #[default]
+    #[serde(other)]
+    Picture,
+}
+
+impl Way {
+    /// Its word for the window and the agents.
+    pub fn word(self) -> &'static str {
+        match self {
+            Way::Said => "said",
+            Way::Data => "data",
+            Way::Text => "text",
+            Way::Picture => "picture",
+        }
+    }
+}
+
+/// One field of a filed invoice, as read or as said; an empty value is a word
+/// too: the field emptied, or no longer read.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FiledField {
+    pub id: String,
+    pub invoice: String,
+    /// The field (`filed::FIELDS`).
+    pub field: String,
+    #[serde(default)]
+    pub value: String,
+    #[serde(default)]
+    pub way: Way,
+    /// The reader's version, for a field read: a newer reader's word wins over an older one's.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub reader: u32,
+    #[serde(default)]
+    pub at: i64,
+}
+
+fn is_none(n: &u32) -> bool {
+    *n == 0
+}
+
+/// What every device said of one filed invoice.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FiledLife {
+    /// Its latest word: filed, or taken out; none when no device said one yet.
+    pub word: Option<FiledWord>,
+    /// The latest filing, which names its file and its source, whatever was said since.
+    pub filing: Option<FiledWord>,
+    /// Each field's winning word of each way.
+    pub fields: BTreeMap<String, BTreeMap<Way, FiledField>>,
+    /// The place of its latest word, a field's among them (`FiledWord::at`).
+    pub latest: i64,
+}
+
+impl FiledLife {
+    /// Whether it was taken out of Sioul, and not filed again since.
+    pub fn removed(&self) -> bool {
+        self.word.as_ref().is_some_and(|w| !w.on)
+    }
+
+    /// One more word of a field: of one way, the newer reader's wins, then the latest.
+    fn take(&mut self, word: &FiledField) {
+        self.latest = self.latest.max(word.at);
+        let ways = self.fields.entry(word.field.clone()).or_default();
+        if ways.get(&word.way).is_none_or(|kept| (word.reader, word.at, &word.id) > (kept.reader, kept.at, &kept.id)) {
+            ways.insert(word.way, word.clone());
+        }
+    }
+
+    /// A field's word that counts: the person's, whatever its clock, even
+    /// empty; else the surest reading that read something.
+    pub fn field(&self, field: &str) -> Option<&FiledField> {
+        let ways = self.fields.get(field)?;
+        ways.get(&Way::Said).or_else(|| ways.values().find(|w| !w.value.is_empty()))
+    }
 }
 
 /// The person's note on an external invoice, by its address: the latest said
@@ -261,31 +389,62 @@ pub(crate) fn format_of(text: &str) -> u32 {
     text.parse::<toml::Table>().ok().and_then(|t| t.get("format").and_then(toml::Value::as_integer)).map_or(1, |f| u32::try_from(f).unwrap_or(u32::MAX))
 }
 
-/// Every device's file of `dir`, in their names' order, and those a newer
-/// Sioul wrote (read where they could be).
-fn read_books(dir: &Path) -> (Vec<Book>, Vec<PathBuf>) {
-    let Ok(entries) = crate::files::read_dir(dir.join(FOLDER)) else { return (Vec::new(), Vec::new()) };
+/// Every device's file of a folder, as read.
+#[derive(Default)]
+struct AllBooks {
+    /// In their files' names' order.
+    books: Vec<Book>,
+    /// Those a newer Sioul wrote (read where they could be).
+    newer: Vec<PathBuf>,
+    /// Those that do not read, whose words are not known.
+    unread: Vec<PathBuf>,
+    /// Why the folder could not be listed, or a file opened (a store not
+    /// open yet): what was said is not whole then.
+    closed: Option<String>,
+}
+
+/// Every device's file of `dir`, in their names' order.
+fn read_books(dir: &Path) -> AllBooks {
+    let mut all = AllBooks::default();
+    let folder = dir.join(FOLDER);
+    let entries = match crate::files::read_dir(&folder) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return all,
+        Err(e) => return AllBooks { closed: Some(format!("{}: {e}", folder.display())), ..all },
+    };
     let mut paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
     paths.sort();
-    let mut books = Vec::new();
-    let mut newer = Vec::new();
     for path in paths {
-        let Ok(text) = crate::files::read_to_string(&path) else { continue };
+        let text = match crate::files::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+                all.unread.push(path);
+                continue;
+            }
+            Err(e) => {
+                all.closed = Some(format!("{}: {e}", path.display()));
+                continue;
+            }
+        };
         if format_of(&text) > FORMAT {
             eprintln!("Sioul: {}: written by a newer Sioul, read where it can be, never written here", crate::logline::file(&path));
-            newer.push(path.clone());
+            all.newer.push(path.clone());
         }
         match toml::from_str::<Book>(&text) {
-            Ok(book) => books.push(book),
-            Err(e) => eprintln!("Sioul: {}: an invoices' life file that does not read, left as it is: {e}", crate::logline::file(&path)),
+            Ok(book) => all.books.push(book),
+            Err(e) => {
+                eprintln!("Sioul: {}: an invoices' life file that does not read, left as it is: {e}", crate::logline::file(&path));
+                all.unread.push(path);
+            }
         }
     }
-    (books, newer)
+    all
 }
 
 /// Every device's file of `dir`.
 pub fn books(dir: &Path) -> Vec<Book> {
-    read_books(dir).0
+    read_books(dir).books
 }
 
 /// What every device's files say, merged.
@@ -313,13 +472,27 @@ pub struct Lives {
     pub notes: BTreeMap<String, String>,
     /// "Not this one" said and not taken back: (the external invoice's address, what was refused).
     pub refused: BTreeSet<(String, String)>,
+    /// What was said of each filed invoice, by its address.
+    pub filed: BTreeMap<String, FiledLife>,
+    /// Files that do not read: what they say is not known.
+    pub unread: Vec<PathBuf>,
 }
 
 impl Lives {
     /// Every device's file of `dir`, merged by union.
     pub fn load(dir: &Path) -> Lives {
-        let (books, newer) = read_books(dir);
-        Lives { newer, ..Lives::of(&books) }
+        let all = read_books(dir);
+        Lives { newer: all.newer, unread: all.unread, ..Lives::of(&all.books) }
+    }
+
+    /// `load`, and an error when the folder cannot be listed or a file cannot
+    /// be opened (a store not open yet): wait, never take it for nothing said.
+    pub fn load_whole(dir: &Path) -> Result<Lives, String> {
+        let all = read_books(dir);
+        match all.closed {
+            Some(why) => Err(why),
+            None => Ok(Lives { newer: all.newer, unread: all.unread, ..Lives::of(&all.books) }),
+        }
     }
 
     pub fn of(books: &[Book]) -> Lives {
@@ -396,7 +569,32 @@ impl Lives {
             }
         }
         let refused: BTreeSet<(String, String)> = words.into_iter().filter(|(_, r)| r.on).map(|(pair, _)| pair).collect();
-        Lives { payments, settled, sent, removed, ids, newer: Vec::new(), booked, told, declared, notes, refused }
+        // What was said of each filed invoice.
+        let mut filed: BTreeMap<String, FiledLife> = BTreeMap::new();
+        for w in books.iter().flat_map(|b| &b.filed) {
+            ids.insert(w.id.clone());
+            let life = filed.entry(w.invoice.clone()).or_default();
+            life.latest = life.latest.max(w.at);
+            if removed.contains(&w.id) {
+                continue;
+            }
+            let later = |kept: &Option<FiledWord>| kept.as_ref().is_none_or(|k| (w.at, &w.id) > (k.at, &k.id));
+            if later(&life.word) {
+                life.word = Some(w.clone());
+            }
+            if w.on && later(&life.filing) {
+                life.filing = Some(w.clone());
+            }
+        }
+        for f in books.iter().flat_map(|b| &b.filed_fields) {
+            ids.insert(f.id.clone());
+            let life = filed.entry(f.invoice.clone()).or_default();
+            life.latest = life.latest.max(f.at);
+            if !removed.contains(&f.id) {
+                life.take(f);
+            }
+        }
+        Lives { payments, settled, sent, removed, ids, newer: Vec::new(), booked, told, declared, notes, refused, filed, unread: Vec::new() }
     }
 
     /// The records given their life: their payments as read (`counted`),
@@ -522,12 +720,12 @@ fn days_apart(a: &str, b: &str) -> i64 {
 /// When the latest word on the declaration `key` was said, among every
 /// device's life files as they are here (0 for none).
 pub fn latest_declared(dir: &Path, key: &str) -> i64 {
-    read_books(dir).0.iter().flat_map(|b| &b.declared).filter(|d| d.key == key).map(|d| d.at).max().unwrap_or(0)
+    read_books(dir).books.iter().flat_map(|b| &b.declared).filter(|d| d.key == key).map(|d| d.at).max().unwrap_or(0)
 }
 
 /// When what the payment came to was last said, on any device.
 pub fn latest_booked(dir: &Path, payment: &str) -> i64 {
-    read_books(dir).0.iter().flat_map(|b| &b.booked).filter(|b| b.payment == payment).map(|b| b.at).max().unwrap_or(0)
+    read_books(dir).books.iter().flat_map(|b| &b.booked).filter(|b| b.payment == payment).map(|b| b.at).max().unwrap_or(0)
 }
 
 /// This device's own file changed by `change`, under its lock: read,

@@ -225,7 +225,7 @@ fn line_amounts(line: &str) -> Vec<(Amount, String)> {
 
 /// The amounts of a line starting at character `from` (as `fold` counts them:
 /// folding keeps one character per character).
-fn line_amounts_after(line: &str, from: usize) -> Vec<Found> {
+pub(crate) fn line_amounts_after(line: &str, from: usize) -> Vec<Found> {
     let chars: Vec<char> = line.chars().collect();
     all_amounts(&chars)
         .into_iter()

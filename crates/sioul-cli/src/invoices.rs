@@ -7,7 +7,8 @@
 //! it was issued; a draft made from a project's unbilled time, issued by you
 //! at the keyboard; a credit note; a payment received. Issuing follows the
 //! window's rules: one device numbers at a time (`sioul_sync::lease`), and a
-//! device whose sharing leaves invoices out never numbers. With sharing on,
+//! device whose sharing leaves invoices out never numbers. An invoice received
+//! or issued elsewhere is filed from its file (`invoice::filed`). With sharing on,
 //! the command line numbers only while this computer's window holds the
 //! invoices' claim, which it renews with the new number at once.
 
@@ -15,6 +16,8 @@
 use crate::files::Probe as _;
 use crate::{Session, one_line};
 use jiff::civil::Date;
+use sioul_core::invoice::filed::{self, Filed, Outcome};
+use sioul_core::invoice::lives::Way;
 use sioul_core::invoice::{self, Invoice, Kind, Payment, Status, life};
 use sioul_core::money::Money;
 
@@ -83,6 +86,15 @@ pub(crate) enum InvoicesCommand {
         #[arg(long)]
         day: Option<String>,
     },
+    /// Files invoices received or issued elsewhere: PDF, electronic invoices (XML), pictures; each file is copied, never moved.
+    File {
+        /// The files.
+        #[arg(required = true, value_name = "PATH")]
+        paths: Vec<std::path::PathBuf>,
+        /// Where they came from: a site, a mail's address.
+        #[arg(long)]
+        source: Option<String>,
+    },
 }
 
 #[derive(clap::Args, Default)]
@@ -142,6 +154,7 @@ pub(crate) fn run(s: &Session, command: Option<InvoicesCommand>) -> Result<(), S
         }
         InvoicesCommand::Pay { number, day, amount, means, received } => pay(s, &number, day.as_deref(), amount.as_deref(), &means, received.as_deref()),
         InvoicesCommand::Received { number, amount, day } => received(s, &number, &amount, day.as_deref()),
+        InvoicesCommand::File { paths, source } => file(s, &paths, source.as_deref().unwrap_or("")),
     }
 }
 
@@ -201,7 +214,7 @@ fn status_words(s: &Session, i: &Invoice, status: Status, all: &[Invoice]) -> St
 }
 
 /// This device's name, for its own life and journal of the invoices.
-fn device() -> String {
+pub(crate) fn device() -> String {
     sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id
 }
 
@@ -237,6 +250,22 @@ fn list(s: &Session, args: &ListArgs) -> Result<(), String> {
         println!("{}", row(s, i, &all));
         shown += 1;
     }
+    // The filed ones, after Sioul's own, each said so; a status is Sioul's own invoices' alone.
+    if wanted.is_none() {
+        match filed::all(&folder) {
+            Ok(all) => {
+                for filed in all.iter().filter(|f| filed_kept(f, args)) {
+                    println!("{}", filed_row(s, filed));
+                    shown += 1;
+                }
+            }
+            // Not read now: said, never shown as none.
+            Err(why) => {
+                println!("{}", s.say("invoice-filed-wait", &[("why", why)]));
+                shown += 1;
+            }
+        }
+    }
     for number in all.iter().filter(|i| i.unreadable).map(|i| &i.number) {
         println!("{}", s.say("invoice-cli-unreadable", &[("number", number.clone())]));
     }
@@ -260,6 +289,87 @@ fn list(s: &Session, args: &ListArgs) -> Result<(), String> {
         println!("{}", s.tr.text("invoice-cli-none", None));
     }
     Ok(())
+}
+
+/// Whether the list's options keep a filed invoice: a part of either party's name, its day's year.
+fn filed_kept(filed: &Filed, args: &ListArgs) -> bool {
+    args.client.as_deref().is_none_or(|c| ["seller", "buyer"].iter().any(|party| filed.get(party).to_lowercase().contains(&c.to_lowercase()))) && args.year.is_none_or(|y| filed.day().is_some_and(|d| d.year() == y))
+}
+
+/// A filed invoice's line in a list: what names it, its day, its amount,
+/// that it was filed and which way it goes, what it lacks, and its original
+/// when it is not here whole.
+pub(crate) fn filed_row(s: &Session, filed: &Filed) -> String {
+    let title = one_line(&filed.title());
+    let amount = filed.total_cents().map_or("—".into(), |c| s.tr.money_in(Money(c), if filed.get("currency").is_empty() { "EUR" } else { filed.get("currency") }));
+    let way = match filed.get("direction") {
+        "received" => "received",
+        "issued" => "issued",
+        _ => "unsaid",
+    };
+    let missing: Vec<String> = filed.missing().into_iter().map(|f| s.tr.text(&format!("invoice-filed-field-{f}"), None)).collect();
+    let lacks = if missing.is_empty() { String::new() } else { format!(" · {}", s.say("invoice-filed-to-complete", &[("fields", missing.join(", "))])) };
+    let state = if filed.state == filed::State::Kept { String::new() } else { format!(" · {}", s.tr.text(&format!("invoice-filed-original-{}", filed.state.word()), None)) };
+    format!("{} · {} · {amount} · {}{lacks}{state}", if title.is_empty() { filed.address() } else { title }, if filed.get("day").is_empty() { "—" } else { filed.get("day") }, s.tr.text(&format!("invoice-filed-{way}"), None))
+}
+
+/// One file filed: read only when it is no larger than what is kept, its text
+/// read (its own, else its pages' pictures) when it carries no data. Its
+/// name alone is kept, never its path.
+pub(crate) fn file_one(s: &Session, path: &std::path::Path, source: &str) -> Result<Outcome, String> {
+    let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+    if crate::files::metadata(path).map_err(failed)?.len() > filed::LARGEST as u64 {
+        return Ok(Outcome::NotOne(filed::Why::TooLarge));
+    }
+    let bytes = crate::files::read(path).map_err(failed)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let words = sioul_core::words::Words::of(&s.config);
+    let mut offer = filed::Offer { bytes: &bytes, name: &name, source, ..filed::Offer::default() };
+    let text = filed::wants_text(&offer).then(|| text_of(path, &words)).flatten();
+    offer.text = text.as_ref().map(|(way, text)| (*way, text.as_str()));
+    filed::file(&invoice::folder(), &device(), &offer, &settings(s), &words, today(), jiff::Timestamp::now().as_millisecond())
+}
+
+/// A file's text and how it was read; none when nothing here reads it.
+fn text_of(path: &std::path::Path, words: &sioul_core::words::Words) -> Option<(Way, String)> {
+    let own = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")).then(|| sioul_sync::ocr::own_text(path)).flatten();
+    if let Some(text) = own.filter(|t| t.chars().filter(|c| c.is_alphanumeric()).count() > 80) {
+        return Some((Way::Text, text));
+    }
+    let work = sioul_core::config::cache_dir().join("ocr").join(format!("filed-{}", std::process::id()));
+    sioul_sync::ocr::text_of(path, &work, &words.ocr.tesseract).ok().map(|text| (Way::Picture, text))
+}
+
+/// Why a file is not kept, in words.
+pub(crate) fn not_filed(s: &Session, name: &str, why: filed::Why) -> String {
+    s.say(&format!("invoice-filed-not-{}", why.word()), &[("file", one_line(name)), ("most", (filed::LARGEST >> 20).to_string())])
+}
+
+/// `sioul invoices file`: each file, one line each; one not kept stops none of the others.
+fn file(s: &Session, paths: &[std::path::PathBuf], source: &str) -> Result<(), String> {
+    let folder = invoice::folder();
+    if let Err(e) = filed::tidy(&folder, &device(), jiff::Timestamp::now().as_millisecond()) {
+        return Err(s.say("invoice-filed-wait", &[("why", e)]));
+    }
+    let mut refused = Vec::new();
+    for path in paths {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let (word, address) = match file_one(s, path, source) {
+            Ok(Outcome::Filed(address)) => ("done", address),
+            Ok(Outcome::Known { address, repaired }) => (if repaired { "repaired" } else { "known" }, address),
+            Ok(Outcome::NotOne(why)) => {
+                refused.push(not_filed(s, &name, why));
+                continue;
+            }
+            Err(e) => {
+                refused.push(e);
+                continue;
+            }
+        };
+        let row = filed::find(&folder, &address)?.map(|f| filed_row(s, &f)).unwrap_or_default();
+        println!("{}", s.say(&format!("invoice-filed-{word}"), &[("file", one_line(&name)), ("invoice", row)]));
+    }
+    if refused.is_empty() { Ok(()) } else { Err(refused.join("\n")) }
 }
 
 fn show(s: &Session, number: &str) -> Result<(), String> {
