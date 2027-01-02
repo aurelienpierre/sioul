@@ -206,6 +206,11 @@ Item {
             if (line.sioul.statusBackground === "")
                 Qt.callLater(line.ownAnswer)
         }
+        // A task put elsewhere in the day, or why it stays: to a screen reader too.
+        function onDayOrdered(said) {
+            if (said !== "" && typeof line.Accessible.announce === "function")
+                line.Accessible.announce(said)
+        }
     }
     Timer {
         id: statusFor

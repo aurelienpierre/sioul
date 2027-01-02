@@ -315,8 +315,10 @@ pub enum Move {
     None,
     /// `pim::move_event`, on the event's (or the block's) own file.
     Event,
-    /// `blocks::pin`: dragged, a step is pinned there.
+    /// `blocks::pin`: a step pinned to an hour already, dragged, is pinned to another.
     Pin,
+    /// `dayorder`: a step dragged among today's changes their order, and the hours follow; never pinned.
+    Order,
     /// `health::drag_need`.
     Need,
 }
@@ -523,7 +525,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
                     time: Time::Span { start, at: proper.start, until: proper.end, end },
                     certainty: if proper.pinned { Certainty::Held } else { Certainty::Planned },
                     source: Source::Plan { uid: block.key.clone(), date, part: block.part },
-                    can: step_can(task),
+                    can: step_can(task, proper.pinned),
                     privacy: Privacy::Admin,
                     title: proper.title.clone(),
                     line: String::new(),
@@ -599,7 +601,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
             time: Time::Day { date, until: date },
             certainty: Certainty::Planned,
             source: Source::Plan { uid: uid.clone(), date, part: 0 },
-            can: step_can(task),
+            can: step_can(task, false),
             privacy: Privacy::Admin,
             title: task.map(|t| t.title.clone()).unwrap_or_default(),
             line: String::new(),
@@ -634,7 +636,7 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
             time,
             certainty: Certainty::Planned,
             source: Source::Task { uid: uid.clone(), list: task.list_id.clone() },
-            can: step_can(Some(task)),
+            can: step_can(Some(task), false),
             privacy: Privacy::Admin,
             title: task.title.clone(),
             line: String::new(),
@@ -650,11 +652,17 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
     out
 }
 
-/// What may be done to a step: its form, and a drag that pins it there
-/// (`blocks::pin`), never in a list you only read (its writer's rule).
-fn step_can(task: Option<&crate::tasks::Task>) -> Can {
+/// What may be done to a step: its form, and a drag that changes today's order
+/// (`dayorder`), which writes nothing in the task; one `pinned` is pinned to another
+/// hour (`blocks::pin`), never in a list you only read (its writer's rule).
+fn step_can(task: Option<&crate::tasks::Task>, pinned: bool) -> Can {
     let read_only = task.is_some_and(|t| t.read_only);
-    Can { edit: Form::Task, drag: if read_only { Move::None } else { Move::Pin }, ends: false, delete: false, tick: !read_only, why: String::new(), tells: false }
+    let drag = match (pinned, read_only) {
+        (false, _) => Move::Order,
+        (true, false) => Move::Pin,
+        (true, true) => Move::None,
+    };
+    Can { edit: Form::Task, drag, ends: false, delete: false, tick: !read_only, why: String::new(), tells: false }
 }
 
 /// Whether an item is a task's (the person's word of 15 December 2026: What comes is

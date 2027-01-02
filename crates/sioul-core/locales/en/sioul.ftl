@@ -3599,6 +3599,7 @@ link-undone = The tie is undone.
 link-is-plan = This tie is a step or a wait: change it in the task.
 link-in-text = This link is written in the note's text: edit the note to take it out.
 link-is-guest = This person is a guest of the event: change it in the event.
+link-client-elsewhere = What still ties them is in a record, a card, a project or an invoice: change it there.
 link-not-found = This tie is no longer there.
 link-kept-in-meeting = This tie is written in a meeting with others: it stays there, as its guests would hear of any change to the event.
 link-not-made = It could not be made.
@@ -12880,6 +12881,7 @@ rules-event-event-is-made = is made
 rules-event-event-moves = moves
 rules-event-event-starts-soon = starts soon
 rules-event-event-time-comes = has a time within a week
+rules-event-event-session-unwritten = is over with a client, its session not written
 rules-event-event-is-over = is over
 rules-event-movement-appears = appears
 rules-event-movement-did-not-leave = did not leave on its day
@@ -13490,6 +13492,7 @@ rule-heading-event-is-made = When an event is made
 rule-heading-event-moves = When an event moves
 rule-heading-event-starts-soon = When an event starts soon
 rule-heading-event-time-comes = When a time of an event is a week away
+rule-heading-event-session-unwritten = When an appointment of a client is over and its session isn’t written
 rule-heading-event-is-over = When an event is over
 rule-heading-event-is-cancelled = When an event is cancelled
 rule-heading-event-journey-planned = When you plan a journey
@@ -14077,6 +14080,7 @@ rules-tell-body-item = { $event ->
         [event-moves] An event moved: { $title }
         [event-starts-soon] An event starts soon: { $title }
         [event-time-comes] A time of an event is a week away: { $title }
+        [event-session-unwritten] An appointment is over, its session not written
         [event-is-cancelled] An event was cancelled: { $title }
         [event-journey-planned] A journey is planned: { $title }
         [event-is-restored] A cancelled event is back: { $title }
@@ -14977,6 +14981,8 @@ clients-unread = { $n ->
     [one] One client does not open on this device, so they are not in these lists. Their file stays as it is: do not make them again.
    *[other] { $count } clients do not open on this device, so they are not in these lists. Their files stay as they are: do not make them again.
 }
+clients-unread-which = Damaged: { $which }.
+clients-unread-folder = the one kept in { $folder }
 clients-maybe-unread = Perhaps a client that does not open on this device.
 clients-none-found = Nothing in your clients' files holds these words.
 clients-found-damaged = A part of a client's file does not open: it was not searched.
@@ -14998,6 +15004,10 @@ clients-card-gone = A card that is no longer in your contacts
 clients-note-untitled = Untitled note
 clients-session-write = Write the session
 clients-session-open = Open the session
+clients-session-write-of = Write the session of { $day }
+clients-session-open-of = Open the session of { $day }
+clients-session-written = Session written
+clients-save-first = What was changed here is not saved yet: save it first, or cancel.
 clients-billing = Billing details
 clients-tied = Tied to this client
 clients-file = Their file
@@ -15561,6 +15571,8 @@ rules-refused-no-letter = No letter is tied to it.
 rules-refused-paper-gone = The paper is no longer there.
 rules-refused-infected-file = The antivirus refused its file: it is not kept.
 rules-tell-title-item = For one of your rules
+rules-tell-session = Write the session
+rules-tell-session-body = An appointment is over: { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject }: { $paper } was in Papers already.
        *[yes] { $Subject }: { $paper } is in Papers now.
@@ -16770,6 +16782,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Folder “{ $name }” deleted; its letters stay, with no folder.
 letters-folder-kept = “{ $name }” stays: it holds files that are no letters of Sioul's. Its letters left it, with no folder.
 note-moved = “{ $title }” moved.
+note-clients-not-followed = The clients' files did not open: a client tied to it keeps its old name.
 note-tasks-not-followed = { $n ->
     [one] One task still links to its old place: its file could not be written.
    *[other] { $n } tasks still link to its old place: their files could not be written.
@@ -16924,6 +16937,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
 rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.
+rule-preset-name-session-to-write = Tell me to write a client’s session
+rule-preset-session-to-write = When an appointment of a client is over and its session isn’t written, Sioul says so once: « Write the session ». Neither the client nor the title is named.
 
 # A journey made from an event's card (journeys J2).
 journey-no-way = Choose how you go there.
@@ -17299,11 +17314,46 @@ day-line-change = Change
 day-line-remove = Take out
 # « La journée », one list by time (tasks-availability §6.1): a row's few words on its right.
 day-row-by = before { $hour }
+day-row-past = past { $hour }, asked by then
 day-row-until = until { $hour }
 day-row-until-day = until { $day }, { $hour }
 day-row-minutes = { $minutes } min
 day-row-asked = asked for { $date }
 day-row-later = later today
+# The day's order by hand (dayorder.rs): a task's menu, its grip, then where the task went, or why it stays.
+day-order-earlier = Earlier
+day-order-later = Later
+day-order-grip = Drag to change the order of “{ $title }”. Alt+Up, Alt+Down do it too.
+day-order-by-hand = Today's order is the one you set.
+day-order-follows = The hours follow
+day-order-there = “{ $title }” is now at { $time }.
+day-order-past-hour = “{ $title }” is now at { $time }: that is past { $hour }, the hour it is asked by.
+day-order-no-room = “{ $title }” keeps this place in the order, but today's hours have no room for it.
+day-order-waits = “{ $title }” waits for “{ $other }”: it comes after it, at { $time }.
+day-order-waited = “{ $other }” waits for “{ $title }”, which stays before it, at { $time }.
+day-order-not-before = “{ $title }” cannot start before { $hour }: it is at { $time }.
+day-order-trip = Errands are laid by place and by journey: “{ $title }” is at { $time }, as near as it can be.
+day-order-closed = Its place is closed then, or the weather or the light is not right: “{ $title }” is at { $time }, as near as it can be.
+day-order-hours = “{ $title }” has other hours: it is at { $time }, as near as it can be.
+day-order-taken = There is not enough free time there: “{ $title }” is at { $time }, as near as it can be.
+day-order-first = “{ $title }” comes first already.
+day-order-last = “{ $title }” comes last already.
+day-order-same = The tasks are in this order already. “Do at…”, on the task's card, gives it an hour.
+day-order-pinned = “{ $title }” is pinned to { $time }, and the order does not change that. “Do at…”, on its card, does.
+day-order-meal = “{ $title }” is tied to a meal: it stays just before it.
+day-order-firm = “{ $title }” is not negotiable: it stays before its hour.
+day-order-prepares = “{ $title }” goes with “{ $event }”: it stays beside it.
+day-order-held-before = “{ $title }” cannot go earlier: “{ $other }” keeps its place before it.
+day-order-held-after = “{ $title }” cannot go later: “{ $other }” keeps its place after it.
+day-order-nowhere = A task goes before or after what is still to come today.
+day-order-stays = It stays on its day
+day-order-lost-hour = “{ $title }” now ends at { $time }, past { $hour }, the hour it is asked by.
+day-order-lost-room = “{ $title }”, asked for today, has no room left today.
+day-order-lost-more = { $count ->
+    [one] One more task asked for today no longer fits.
+   *[other] { $count } more tasks asked for today no longer fit.
+}
+day-order-not-today = The order is for today's tasks only. “Do at…”, on the task's card, gives another day and its hour.
 day-row-tick = Done: { $title }
 day-line-open = Open
 day-folder-title = Where to keep the days' pages?

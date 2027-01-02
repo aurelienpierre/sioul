@@ -20,6 +20,10 @@
 // - A line pressed: its menu (make it a task or an appointment, take it up
 //   today, strike out, change, take out); a line tied to a task or an
 //   appointment opens its card, its menu by a right click or a long press.
+// - Today's tasks change place by hand (docs/tasks.md, "The day's order by
+//   hand"): a task's grip dragged, Alt+↑ and Alt+↓ on its row, « Plus tôt » and
+//   « Plus tard » in its menu (`moveInDay`); the hours follow, nothing is
+//   pinned. « Refaire le plan » in ⋮ forgets that order.
 // - The clock at the top shows the hours in place (the Agenda's Day, as this
 //   tab showed before), and back; this device keeps the last choice.
 // - The first line ever asks once where to keep the days' pages, proposing
@@ -339,7 +343,7 @@ Item {
         if (!row.done && (row.asked_said || "") !== "")
             words.push(row.asked_said)
         if (!row.done && row.dated && row.by > 0)
-            words.push(page.sioul.textWith("day-row-by", "hour", page.clock(row.by)))
+            words.push(page.sioul.textWith(row.start > 0 && row.end > row.by ? "day-row-past" : "day-row-by", "hour", page.clock(row.by)))
         if (row.minutes > 0)
             words.push(page.sioul.textWith("day-row-minutes", "minutes", String(row.minutes)))
         if (!row.done && row.put_back)
@@ -351,6 +355,84 @@ Item {
     function tick(row) {
         if (row.kind === "task" && !row.done)
             page.sioul.setTaskStatus(row.key, "completed")
+    }
+
+    // Whether `row` is one of today's tasks the day places: what its order is made of.
+    function ordered(row): bool {
+        return page.shown !== null && page.shown.today && row !== null && row.kind === "task" && !row.done && row.rank !== undefined
+    }
+    // A task put elsewhere in today's order; Sioul says its new hour, or why it stays.
+    function reorder(row, to) {
+        if (page.ordered(row))
+            page.sioul.moveInDay(row.key, to)
+    }
+    // Alt+↑ and Alt+↓ on a task's row: whether the key was one of them.
+    function orderKey(event, row): bool {
+        const up = event.key === Qt.Key_Up
+        if (!(event.modifiers & Qt.AltModifier) || (!up && event.key !== Qt.Key_Down))
+            return false
+        page.reorder(row, up ? "earlier" : "later")
+        event.accepted = true
+        return true
+    }
+
+    // A task's grip dragged: its row's key, and where it would go: {index, after}, null for nowhere.
+    property string dragKey: ""
+    property var dropAt: null
+    // The pointer's height in the list's view, while it drags.
+    property real dragY: 0
+
+    // Where a task let go at `dragY` goes: by the middle of the row there, over those the day places only.
+    function aim() {
+        const y = list.contentY + page.dragY
+        let last = -1
+        page.dropAt = null
+        for (let i = 0; i < page.rows.length; ++i) {
+            const row = page.rows[i]
+            if (row.type !== "placed" || (row.rank !== 1 && row.rank !== 2) || row.done)
+                continue
+            // What is over holds no place: above it is before the first thing still to come.
+            if (row.kind === "event" && row.end > 0 && row.end <= Date.now() / 1000)
+                continue
+            const item = list.itemAtIndex(i)
+            if (item) {
+                if (y < item.y + item.height / 2) {
+                    page.dropAt = { index: i, after: false }
+                    return
+                }
+                last = i
+            }
+        }
+        if (last >= 0)
+            page.dropAt = { index: last, after: true }
+    }
+    function endDrag(dropped: bool): void {
+        const key = page.dragKey
+        const at = page.dropAt
+        page.dragKey = ""
+        page.dropAt = null
+        if (!dropped || key === "" || at === null || at.index >= page.rows.length)
+            return
+        const moved = page.rows.find(row => row.type === "placed" && row.rank !== undefined && row.key === key)
+        const row = page.rows[at.index]
+        if (moved && row.key !== key)
+            page.reorder(moved, (at.after ? "after " : "before ") + row.key)
+    }
+    // Near the list's top or bottom, a drag scrolls it.
+    Timer {
+        interval: 16
+        repeat: true
+        running: page.dragKey !== ""
+        onTriggered: {
+            const room = 40
+            const most = Math.max(0, list.contentHeight - list.height)
+            const step = page.dragY < room ? Math.max(-12, (page.dragY - room) / 4) : page.dragY > list.height - room ? Math.min(12, (page.dragY - list.height + room) / 4) : 0
+            const next = Math.max(list.originY, Math.min(list.originY + most, list.contentY + step))
+            if (step !== 0 && next !== list.contentY) {
+                list.contentY = next
+                page.aim()
+            }
+        }
     }
 
     function taskMenuFor(row, item) {
@@ -606,8 +688,11 @@ Item {
 
                             height: Math.max(placedItem.narrow && placedItem.words !== "" ? 56 : 44, implicitHeight)
                             onClicked: page.window.openThing({ kind: placedItem.row.kind, uri: placedItem.row.uri, key: placedItem.row.key, start: placedItem.row.start, title: placedItem.row.title })
-                            // The Menu key: its menu, by the row.
+                            opacity: page.dragKey !== "" && page.dragKey === placedItem.row.key ? 0.5 : 1
+                            // The Menu key: its menu, by the row; Alt+↑ and Alt+↓: its place in the day.
                             Keys.onPressed: event => {
+                                if (page.orderKey(event, placedItem.row))
+                                    return
                                 if (!placedItem.event && page.theme.menuKey(event, placedItem))
                                     page.taskMenuFor(placedItem.row, placedItem)
                             }
@@ -621,6 +706,18 @@ Item {
                                     if (!placedItem.event)
                                         page.taskMenuFor(placedItem.row, placedItem)
                                 }
+                            }
+                            // Where the task dragged would go.
+                            Rectangle {
+                                readonly property var at: page.dropAt !== null && page.dropAt.index === rowLoader.index ? page.dropAt : null
+
+                                objectName: "dayDropLine"
+                                visible: at !== null
+                                width: parent.width
+                                height: 2
+                                y: at !== null && at.after ? parent.height - 2 : 0
+                                color: page.theme.accent
+                                z: 1
                             }
                             contentItem: RowLayout {
                                 spacing: 8
@@ -703,6 +800,55 @@ Item {
                                     text: placedItem.words
                                     textFormat: Text.PlainText
                                     color: page.theme.muted
+                                }
+                                // Its grip: three lines, dragged to change its place in the day; the list holds still.
+                                MouseArea {
+                                    id: grip
+
+                                    objectName: "dayGrip:" + placedItem.row.key
+                                    visible: page.ordered(placedItem.row)
+                                    Layout.preferredWidth: page.theme.compact ? 44 : 28
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: 28
+                                    preventStealing: true
+                                    cursorShape: grip.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    Accessible.role: Accessible.Grip
+                                    Accessible.name: page.sioul.textWith("day-order-grip", "title", placedItem.row.title)
+                                    ToolTip.visible: gripHover.hovered && !grip.pressed
+                                    ToolTip.delay: 600
+                                    ToolTip.text: page.theme.plain(Accessible.name)
+                                    property real from: 0
+
+                                    onPressed: mouse => grip.from = mouse.y
+                                    onPositionChanged: mouse => {
+                                        if (!grip.pressed || (page.dragKey === "" && Math.abs(mouse.y - grip.from) < 8))
+                                            return
+                                        page.dragKey = placedItem.row.key
+                                        page.dragY = grip.mapToItem(list, 0, mouse.y).y
+                                        page.aim()
+                                    }
+                                    onReleased: page.endDrag(true)
+                                    onCanceled: page.endDrag(false)
+
+                                    HoverHandler {
+                                        id: gripHover
+                                    }
+
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: 3
+
+                                        Repeater {
+                                            model: 3
+
+                                            Rectangle {
+                                                width: 12
+                                                height: 2
+                                                radius: 1
+                                                color: page.theme.muted
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -929,6 +1075,21 @@ Item {
             text: page.sioul.text("task-done")
             onTriggered: page.tick(taskMenu.row)
         }
+        // Its place among today's tasks: the hours follow.
+        MenuItem {
+            objectName: "dayTaskEarlier"
+            visible: page.ordered(taskMenu.row)
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("day-order-earlier")
+            onTriggered: page.reorder(taskMenu.row, "earlier")
+        }
+        MenuItem {
+            objectName: "dayTaskLater"
+            visible: page.ordered(taskMenu.row)
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("day-order-later")
+            onTriggered: page.reorder(taskMenu.row, "later")
+        }
         MenuItem {
             objectName: "dayTaskNotNow"
             visible: taskMenu.row !== null && !taskMenu.row.done && page.shown !== null && page.shown.today
@@ -956,6 +1117,14 @@ Item {
                 goField.date = page.day
                 goDialog.open()
             }
+        }
+        // Today's order is one set by hand: forgotten, the plan makes its own.
+        MenuItem {
+            objectName: "dayPlanAgain"
+            visible: page.shown !== null && page.shown.today && page.shown.by_hand === true
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("task-plan-again")
+            onTriggered: page.sioul.planAgain()
         }
     }
 

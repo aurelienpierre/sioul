@@ -1689,6 +1689,13 @@ SioulWindow {
         window.clientsPage.open(id)
     }
 
+    // A record of a client's file (`<kind>/<row>`), over their page.
+    function showClientRecord(id, row) {
+        window.showClient(id)
+        const at = row.split("/")
+        window.clientsPage.openRow(id, at[0], at[1], null)
+    }
+
     // Money ▸ Invoices, an issued invoice in its pane.
     function openInvoice(number) {
         cardHost.leave()

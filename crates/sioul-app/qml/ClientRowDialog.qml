@@ -31,6 +31,9 @@ SafeDialog {
     property var seen: ({})
     property string problem: ""
     property bool saving: false
+    // Which opening of the form this is: an answer that comes once it was left for another is the
+    // page's to say (ClientsPage.qml), and changes nothing here.
+    property int turn: 0
     // Its own health mark as the form holds it, as it is kept, and the version read that taking it
     // off goes over; then what makes it health already, in words: its kind, or a marked field filled.
     property bool health: false
@@ -72,6 +75,7 @@ SafeDialog {
             dialog.time = got.time
             dayField.date = got.day
             timeField.text = got.time
+            dialog.whenSeen = [got.day, got.time]
             dialog.health = got.health === true
             dialog.healthKept = dialog.health
             dialog.read = got.read || ""
@@ -83,8 +87,13 @@ SafeDialog {
     // Its day and hour as they are kept.
     property string day: ""
     property string time: ""
+    // The two as they were last in sight untouched, and what the record holds now when one typed
+    // here was changed elsewhere too, in words ("" nothing to say).
+    property var whenSeen: ["", ""]
+    property string whenNow: ""
 
     function begin(asked) {
+        dialog.turn += 1
         dialog.asked = asked
         dialog.row = null
         dialog.changed = {}
@@ -92,6 +101,7 @@ SafeDialog {
         dialog.problem = ""
         dialog.saving = false
         dialog.rereads = false
+        dialog.whenNow = ""
         dialog.open()
         dialog.rowAsk.kind = "client-row"
         dialog.rowAsk.args = JSON.stringify({ client: asked.client, kind: asked.kind, id: asked.id, start: asked.visit ? asked.visit.start : 0 })
@@ -135,10 +145,20 @@ SafeDialog {
         dialog.look(got)
         if (fixed)
             dialog.problem = ""
-        if (dayField.date === dialog.day)
+        // The day and the hour as the fields: each followed while untouched, said when it was typed.
+        const typedDay = dayField.date !== dialog.day
+        const typedTime = timeField.text.trim() !== dialog.time
+        if (!typedDay)
             dayField.date = got.day
-        if (timeField.text.trim() === dialog.time)
+        if (!typedTime)
             timeField.text = got.time
+        const held = []
+        if (typedDay && got.day !== dayField.date && (fixed || got.day !== dialog.whenSeen[0]))
+            held.push(got.day || "–")
+        if (typedTime && got.time !== timeField.text.trim() && (fixed || got.time !== dialog.whenSeen[1]))
+            held.push(got.time || "–")
+        dialog.whenNow = held.length > 0 ? dialog.sioul.textWith("clients-field-now", "value", held.join("  ·  ")) : ""
+        dialog.whenSeen = [typedDay ? dialog.whenSeen[0] : got.day, typedTime ? dialog.whenSeen[1] : got.time]
         dialog.day = got.day
         dialog.time = got.time
         dialog.healthKept = got.health === true
@@ -151,11 +171,21 @@ SafeDialog {
         changed[id] = value
         dialog.changed = changed
     }
+    // Its appointment's card, over the page; what was typed here first is saved or given up by hand.
+    function openAppointment(about) {
+        if (Object.keys(dialog.changed).length > 0 || dayField.date !== dialog.day || timeField.text.trim() !== dialog.time || dialog.health !== dialog.healthKept) {
+            dialog.problem = dialog.sioul.text("clients-save-first")
+            return
+        }
+        dialog.close()
+        dialog.page.window.openThing({ uri: about.uri, kind: "event", key: about.key, title: about.title, start: about.start })
+    }
     function save() {
         if (dialog.saving || dialog.row === null)
             return
         dialog.saving = true
         dialog.problem = ""
+        const turn = dialog.turn
         const visit = dialog.asked.visit
         const day = dayField.date
         const time = timeField.text.trim()
@@ -168,6 +198,8 @@ SafeDialog {
         if (health !== dialog.healthKept)
             Object.assign(asked, health ? { health: true } : { health: false, generation: dialog.read })
         dialog.page.act("row", asked, answer => {
+            if (turn !== dialog.turn)
+                return
             dialog.saving = false
             if (answer.problem === "") {
                 dialog.close()
@@ -248,6 +280,30 @@ SafeDialog {
                 Item {
                     Layout.fillWidth: true
                 }
+            }
+            Label {
+                objectName: "clientRowWhenNow"
+                visible: dialog.whenNow !== ""
+                Layout.fillWidth: true
+                text: dialog.whenNow
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: dialog.theme.warm
+            }
+            // The appointment it was written on; one no longer there is said, and opens nothing.
+            Button {
+                objectName: "clientRowAppointment"
+                readonly property var about: dialog.row !== null && dialog.row.appointment ? dialog.row.appointment : null
+
+                visible: about !== null
+                enabled: about !== null && (about.key || "") !== ""
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+                flat: true
+                icon.name: "view-calendar"
+                icon.color: dialog.theme.text
+                text: about === null ? "" : dialog.theme.plain([about.day, about.time, about.title].filter(t => (t || "") !== "").join("  ·  "))
+                onClicked: dialog.openAppointment(about)
             }
             HealthMark {
                 objectName: "clientRowHealth"
@@ -336,6 +392,19 @@ SafeDialog {
                         Accessible.name: field.modelData.name
                         onTextEdited: dialog.change(field.modelData.id, lineEdit.text)
                         onAccepted: dialog.save()
+                    }
+                    Loader {
+                        active: textEdit.visible
+                        visible: active
+                        Layout.fillWidth: true
+
+                        sourceComponent: Component {
+                            MarkdownBar {
+                                sioul: dialog.sioul
+                                theme: dialog.theme
+                                field: textEdit
+                            }
+                        }
                     }
                     MarkdownField {
                         id: textEdit

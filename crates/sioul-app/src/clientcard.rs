@@ -481,7 +481,7 @@ fn billed(at: &Where, lives: &Lives, named: &Named, here: &Invoices, contacts: &
     let every = record::every(door).map_err(|e| words(&e))?.items;
     let sources = clients::ties::Sources { contacts, invoices: here.all.as_slice(), profiles: Some(profiles), ..clients::ties::Sources::default() };
     let index = clients::ties::Index::build(door, &every, &sources);
-    Ok(index.of_client(&c.id).iter().any(|t| t.how == clients::ties::TieHow::Invoice))
+    Ok(index.of_client(&c.id).iter().any(clients::keep::bills))
 }
 
 /// Why client `id` stays when its Delete asks (the owner's decision of 25 December 2026, 22:10,

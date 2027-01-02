@@ -110,8 +110,8 @@ msgstr "**Facturer ce client** ouvre un brouillon de facture à son nom."
 
 #. item
 #: docs/guide/client-files.md:35
-msgid "**Tied to this client**: their invoices, projects and appointments, each one press away."
-msgstr "**Lié à ce client** : ses factures, ses projets et ses rendez-vous, chacun à un appui."
+msgid "**Tied to this client**: their invoices, projects and appointments, and anything you tied to them with **Link to…**, a message, a task, a note, a letter; each one press away. **⋮** on an appointment that is over writes its session, or opens the one written. A record shows its appointment, and the appointment's card its record."
+msgstr "**Lié à ce client** : ses factures, ses projets, ses rendez-vous, et tout ce que vous lui avez lié par **Lier à…**, un message, une tâche, une note, un courrier ; chacun à un appui. Le **⋮** d’un rendez-vous terminé écrit sa séance, ou ouvre celle qui est écrite. Une fiche montre son rendez-vous, et la carte du rendez-vous sa fiche."
 
 #. item
 #: docs/guide/client-files.md:36
@@ -292,6 +292,9 @@ msgstr "Pas encore là"
 #: docs/guide/client-files.md:95
 msgid "Taking a photo straight into a file."
 msgstr "Prendre une photo directement dans un dossier de client."
+
+#~ msgid "**Tied to this client**: their invoices, projects and appointments, each one press away."
+#~ msgstr "**Lié à ce client** : ses factures, ses projets et ses rendez-vous, chacun à un appui."
 
 #~ msgid "what it holds, and a number's unit. When you change what a field holds, Sioul says first if something already written may not fit: that stays **as written before**, and nothing of it is lost;"
 #~ msgstr "ce qu’il contient, et l’unité d’un nombre. Quand vous changez ce qu’un champ contient, Sioul dit d’abord si quelque chose de déjà écrit peut ne plus convenir : cela reste **tel qu’écrit avant**, et rien n’en est perdu ;"

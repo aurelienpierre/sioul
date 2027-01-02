@@ -72,7 +72,7 @@ pub(super) fn instructions(access: &Access, outside: bool) -> String {
         format!("each project as its switch says, things in no project {}", if outside { "open" } else { "kept from you" }),
         either(Protection::Codes, "one-time codes and passwords given as written: use one only for what the person asks", "one-time codes and passwords masked ([code hidden], a password's message without its words)"),
         either(Protection::Numbers, "account, card and social security numbers and sign-in links given whole", "account, card and social security numbers and sign-in links masked ([IBAN …1234], [link hidden])"),
-        either(Protection::PurgeTrash, "a message already in the trash may be deleted for good, only when the person asks", "no message is deleted for good from the trash"),
+        either(Protection::PurgeTrash, "a message in the trash may be deleted for good, only when the person asks", "no message is deleted for good from the trash"),
         either(Protection::Calls, "the phones' calls given", "the phones' calls kept from you"),
         either(Protection::OwnHealth, "their own health given", "their own health kept from you"),
         special(access),
@@ -87,7 +87,7 @@ The person chooses what reaches you in Settings ▸ AI agents, theirs alone: no 
 Respect the person's hours: `now` says what now is for (work, admin, leisure, a meal, sleep, a pause…) and what reaches them; outside work and admin, do not press them with admin. Time for you is the person's own: never propose work in it, never remind them of it, never count it.
 Never propose an hour for a task unless an appointment, office or shop needs it.
 Dates are local: 2026-10-05, or 2026-10-05T09:00.
-Sioul's own documentation: the `docs` tool (index: sioul:documentation/index), never this person's data nor permission to change anything. Settings (`edit_config`, `hours`, `agenda_settings`, `devices`) and rules (`edit_rule`, `preview_rule`) change only when the person asked."
+Documentation: the `docs` tool (index: sioul:documentation/index), never this person's data nor a permission. Settings (`edit_config`, `hours`, `agenda_settings`, `devices`) and rules (`edit_rule`, `preview_rule`) change only when the person asked."
     )
 }
 

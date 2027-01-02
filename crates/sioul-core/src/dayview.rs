@@ -201,6 +201,9 @@ struct Openings {
     free: Vec<(i64, i64)>,
     /// Its conditions are set aside that day (`Planned::sky_waived`).
     waived: bool,
+    /// For a step of today's order by hand: what is free from its place on in any of your hours.
+    /// Laid later than that, it is held by what it asks itself, and the steps after it go before.
+    any: Vec<(i64, i64)>,
 }
 
 /// A thing of the day that errands of its place go next to (`lay_on`): a
@@ -487,7 +490,31 @@ pub fn with_slots_of(drawn: &mut DayView, kept: &DayView) {
 /// plan keeps it; a day gone by, its events and the tasks done that day,
 /// where their work was, and no step. `events` are that day's; `drawn` says
 /// whether meals and naps are drawn. Nothing is written, whatever the day.
+///
+/// Today's order set by hand (`Settings::hand`) is followed: each task of it
+/// starts after the one before it. One that no free time holds there is laid
+/// again wherever the day holds it, the nearest to its place (`loose`).
 pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: &[Task], settings: &Settings, drawn: Drawn) -> DayView {
+    let mut loose: BTreeSet<String> = BTreeSet::new();
+    let mut view = lay_with(date, now, events, plan, tasks, settings, drawn, &loose);
+    if date != now.date() || settings.hand.is_empty() {
+        return view;
+    }
+    let places = settings.hand.places();
+    // Each round frees one more task at least.
+    loop {
+        let held: Vec<String> = view.unlaid.iter().filter(|uid| places.contains_key(uid.as_str()) && !loose.contains(*uid)).cloned().collect();
+        if held.is_empty() {
+            return view;
+        }
+        loose.extend(held);
+        view = lay_with(date, now, events, plan, tasks, settings, drawn, &loose);
+    }
+}
+
+/// `lay_on`, the tasks `loose` held to no place of today's order by hand.
+#[allow(clippy::too_many_arguments)]
+fn lay_with(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: &[Task], settings: &Settings, drawn: Drawn, loose: &BTreeSet<String>) -> DayView {
     let zone = now.time_zone().clone();
     let today = now.date();
     // Where each errand is done, and under which sky, as the plan made them.
@@ -932,6 +959,29 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             others.remove(i);
         }
     }
+    // Today's order set by hand (`Settings::hand`): its steps, which `others` holds in that order
+    // already (the plan's), follow each other. Beside each laid in its place, where it ends.
+    let hand_at: BTreeMap<&str, usize> = if is_today { settings.hand.places() } else { BTreeMap::new() };
+    let paced: std::cell::RefCell<Vec<(usize, i64)>> = std::cell::RefCell::new(Vec::new());
+    let (ordered, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| hand_at.contains_key(s.task.uid.as_str()));
+    // When what no order moves and a step was put after ends (`dayorder::Moved::past`).
+    let past_end = |uid: &str| -> Option<i64> {
+        let (key, start) = settings.hand.past(uid)?;
+        if let Some(id) = key.strip_prefix("sioul:event/") {
+            return timed.iter().filter(|e| crate::links::event_uri(&e.uid).strip_prefix("sioul:event/") == Some(id) && (start == 0 || e.start == start)).map(|e| e.end + i64::from(e.margins.after) * 60).max();
+        }
+        let need = key.strip_prefix("need:")?;
+        settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().find(|k| k.key == need).map(|k| k.end)
+    };
+    let floors: BTreeMap<&str, i64> = ordered.iter().filter_map(|s| past_end(&s.task.uid).map(|end| (s.task.uid.as_str(), end))).collect();
+    // Where a step of that order may start at the soonest; None for any other, and for a loose one.
+    let floor_of = |uid: &str, laid: &BTreeMap<&str, i64>| -> Option<i64> {
+        let place = *hand_at.get(uid).filter(|_| !loose.contains(uid))?;
+        let task = settings.hand.past(uid).filter(|(key, _)| key.starts_with("sioul:task/")).and_then(|(key, _)| laid.iter().find(|(one, _)| crate::links::task_uri(one) == key).map(|(_, end)| end));
+        let after = settings.hand.after(uid).and_then(|id| laid.get(id));
+        let before = paced.borrow().iter().filter(|(k, _)| *k < place).map(|(_, end)| *end).max();
+        Some(task.copied().into_iter().chain(after.copied()).chain(before).chain(floors.get(uid).copied()).max().unwrap_or(i64::MIN))
+    };
     // Where the last step laid ends when the next of its run follows it at once (`Planned::run_next`).
     let mut joined: Option<i64> = None;
     // Done by an hour of that day (`Task::due_at`): first, the earliest hour first, so that the room
@@ -982,6 +1032,33 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let hour_of = |task: &Task, planned: &Planned| chain_hour.get(task.uid.as_str()).copied().or_else(|| due_at(task, planned));
     let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| by_hours.contains(s.task.uid.as_str()));
     by_hour.sort_by_key(|s| (hour_of(s.task, s.planned), depth(s.task.uid.as_str())));
+    // What the steps of today's order by hand wait for and that order does not know (made since):
+    // each just before the first that waits for it.
+    let (ordered, others) = {
+        let waits = |uid: &str| ordered.iter().chain(&others).find(|s| s.task.uid == uid).map_or(&[][..], |s| s.planned.waits_for.as_slice());
+        let (mut asked_by, mut known): (Vec<Vec<String>>, BTreeSet<String>) = (Vec::new(), BTreeSet::new());
+        for step in &ordered {
+            let (mut front, mut before) = (vec![step.task.uid.clone()], Vec::new());
+            while let Some(uid) = front.pop() {
+                for w in waits(&uid) {
+                    if others.iter().any(|s| s.task.uid == *w) && known.insert(w.clone()) {
+                        before.push(w.clone());
+                        front.push(w.clone());
+                    }
+                }
+            }
+            asked_by.push(before);
+        }
+        let (awaited, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| known.contains(&s.task.uid));
+        let mut awaited: Vec<Option<Step>> = awaited.into_iter().map(Some).collect();
+        let mut out: Vec<Step> = Vec::new();
+        for (step, before) in ordered.into_iter().zip(asked_by) {
+            // Among themselves as the plan has them: what waits comes after.
+            out.extend(awaited.iter_mut().filter(|s| s.as_ref().is_some_and(|s| before.contains(&s.task.uid))).filter_map(Option::take));
+            out.push(step);
+        }
+        (out, others)
+    };
     // Chores next, in « Ménage »'s hours, as the plan gave them those first (`Settings::chores_first`):
     // the work and admin that may share them go around. One that waits for a step of the day that is
     // not a chore keeps its place among the others.
@@ -1071,6 +1148,9 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             .max()
             .unwrap_or(i64::MIN)
             .max(planned.not_before_at.unwrap_or(i64::MIN));
+        // In its place of today's order by hand.
+        let floor = floor_of(&task.uid, laid);
+        let after = after.max(floor.unwrap_or(i64::MIN));
         // A heavy step is followed by a light one or a quarter of an hour's break, and two heavy ones never touch.
         let mut held = busy.to_vec();
         if step.level != crate::demands::Level::Light && step.level != crate::demands::Level::Rest {
@@ -1087,7 +1167,20 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             let outside = crate::plan::less(&free.iter().map(|&(a, b)| (a, b, Area::ALL)).collect::<Vec<_>>(), &moved).into_iter().map(|(a, b, _)| (a, b));
             free = inside.into_iter().chain(outside).collect();
         }
-        Some(Openings { hours: of_its_kinds, runs, free, waived })
+        let any = floor.map_or_else(Vec::new, |floor| {
+            let all: Vec<(i64, i64, Area)> = hours.iter().map(|h| (h.0, h.1, Area::ALL)).collect();
+            crate::plan::less(&all, &held).into_iter().map(|(from, to, _)| (rounded(from.max(floor)), to)).filter(|(from, to)| to > from).collect()
+        });
+        Some(Openings { hours: of_its_kinds, runs, free, waived, any })
+    };
+    // A step of today's order by hand laid from `from` to `end`: the next ones come after it, unless
+    // what it asks itself (its hours, its place, a wait) made it later than the day had time for it.
+    let pace = |uid: &str, any: &[(i64, i64)], least: i64, from: i64, end: i64| {
+        if let Some(&place) = hand_at.get(uid).filter(|_| !loose.contains(uid))
+            && !any.iter().any(|&(a, b)| b - a >= least && a < from)
+        {
+            paced.borrow_mut().push((place, end));
+        }
     };
     let openings = |step: &Step, laid: &BTreeMap<&str, i64>, busy: &[(i64, i64)], heavy_laid: &[(i64, i64)], joined: Option<i64>, with: &[&str]| openings_in(step, laid, busy, heavy_laid, joined, with, false);
     // The steps laid so far that are not pinned hold their places too, and the way to them.
@@ -1107,8 +1200,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // The errands of one place, one after the other, those of where the person is first; one put
     // back for later is gathered with none.
     let stop_of = |step: &Step| if settings.later.contains(&step.task.uid) { String::new() } else { step.planned.stop.clone() };
-    let at_hand = |step: &Step| is_today && !step.planned.errand.is_empty() && ((step.task.status == crate::tasks::Status::InProcess && !step.planned.waits_its_turn(step.task)) || here.contains(stop_of(step).as_str()));
-    let list: Vec<Step> = by_hour.into_iter().chain(spread_out(before_chores)).chain(spread_out(chores)).chain(spread_out(others)).collect();
+    let at_hand = |step: &Step| is_today && !hand_at.contains_key(step.task.uid.as_str()) && !step.planned.errand.is_empty() && ((step.task.status == crate::tasks::Status::InProcess && !step.planned.waits_its_turn(step.task)) || here.contains(stop_of(step).as_str()));
+    let list: Vec<Step> = by_hour.into_iter().chain(ordered).chain(spread_out(before_chores)).chain(spread_out(chores)).chain(spread_out(others)).collect();
     let (now_there, list): (Vec<Step>, Vec<Step>) = list.into_iter().partition(|s| at_hand(s) && !s.planned.waits_for.iter().any(|w| of_the_day.contains(w.as_str()) && !laid.contains_key(w.as_str())));
     let list: Vec<Step> = now_there.into_iter().chain(list).collect();
     let mut list = crate::itinerary::gather(list, stop_of, |a, b| a.planned.waits_for.contains(&b.task.uid));
@@ -1119,7 +1212,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Where the person is supposed to be, those of the place are for now (below), unless what
         // holds them there is this very thing: then right after it.
         let under_way = anchor.span.0 <= start_at && anchor.span.1 > start_at;
-        let mut wanted: Vec<usize> = (0..list.len()).filter(|&i| (under_way || !at_hand(&list[i])) && stop_of(&list[i]) == anchor.key).collect();
+        let mut wanted: Vec<usize> = (0..list.len()).filter(|&i| !(is_today && settings.hand.moved.contains_key(&list[i].task.uid)) && (under_way || !at_hand(&list[i])) && stop_of(&list[i]) == anchor.key).collect();
         if wanted.is_empty() {
             continue;
         }
@@ -1296,6 +1389,8 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             let own = stop_of(&step);
             let count = if own.is_empty() { 1 } else { list[next..].iter().take_while(|s| stop_of(s) == own).count() };
             let mut members: Vec<Step> = Vec::new();
+            // What is free from each one's place on, in today's order by hand (`Openings::any`).
+            let anywhere_from: BTreeMap<String, Vec<(i64, i64)>> = list[next..].iter().filter(|s| hand_at.contains_key(s.task.uid.as_str())).filter_map(|s| openings_in(s, &laid, &busy, &heavy_laid, None, &[], false).map(|open| (s.task.uid.clone(), open.any))).collect();
             for step in list.drain(next..next + count) {
                 let with: Vec<&str> = members.iter().map(|s| s.task.uid.as_str()).collect();
                 if openings_in(&step, &laid, &busy, &heavy_laid, None, &with, true).is_some() {
@@ -1524,6 +1619,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                     places.push(Held { start, end, spot, point: stop.point, before: (opens && from_home && there > 0) || one.task.margins.before > 0, after: (closes && to_home && back > 0) || last.task.margins.after > 0, band: (0, 0) });
                 }
                 let end = end + back;
+                // In today's order by hand, a trip whole: the next steps come after it.
+                for step in stops.iter().flat_map(|s| &s.steps).filter(|s| hand_at.contains_key(s.task.uid.as_str())) {
+                    let any = anywhere_from.get(step.task.uid.as_str()).cloned().unwrap_or_default();
+                    pace(&step.task.uid, &any, end - (at - there), at - there, end);
+                }
                 busy.push((at - there, end + pause));
                 if gain_on
                     && stops.iter().flat_map(|s| &s.steps).any(|s| after_step == Some(s.task.uid.as_str()))
@@ -1544,7 +1644,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         next += 1;
         let step = &step;
         let (task, planned) = (step.task, step.planned);
-        let Some(Openings { runs, free, waived, .. }) = openings(step, &laid, &busy, &heavy_laid, joined, &[]) else {
+        let Some(Openings { runs, free, waived, any, .. }) = openings(step, &laid, &busy, &heavy_laid, joined, &[]) else {
             view.more += 1;
             view.unlaid.push(task.uid.clone());
             continue;
@@ -1575,7 +1675,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
                 }
                 if owed > 0 { Vec::new() } else { pieces }
             } else {
-                free.iter().find(|(from, to)| to - from >= length).map(|&(from, _)| vec![(from, from + length)]).unwrap_or_default()
+                let holds = |gap: &&(i64, i64)| gap.1 - gap.0 >= length;
+                // Loose: nothing from its place on holds it, so the last that does is the nearest.
+                let gap = if loose.contains(&task.uid) { free.iter().rev().find(holds) } else { free.iter().find(holds) };
+                gap.map(|&(from, _)| vec![(from, from + length)]).unwrap_or_default()
             }
         };
         // Before its hour while the gaps there hold it; else where it fits, as any step (the plan says it is tight).
@@ -1607,6 +1710,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         }
         let end = pieces.last().map_or(0, |p| p.1);
+        pace(&task.uid, &any, if cut { length.min(i64::from(SHORTEST) * 60) } else { length }, pieces.first().map_or(0, |p| p.0), end);
         // At one of the person's places: an errand beside it leaves from there.
         if let (Some(spot), Some(first)) = (settings.spot(task), pieces.first()) {
             places.push(Held { start: first.0, end, spot, point: None, before: false, after: false, band: (0, 0) });

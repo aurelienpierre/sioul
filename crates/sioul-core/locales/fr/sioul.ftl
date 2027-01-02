@@ -3627,6 +3627,7 @@ link-undone = Le lien est défait.
 link-is-plan = Ce lien est une étape ou une attente : il se change dans la tâche.
 link-in-text = Ce lien est écrit dans le texte de la note : modifiez la note pour l’enlever.
 link-is-guest = Cette personne est invitée à l’événement : cela se change dans l’événement.
+link-client-elsewhere = Ce qui les lie encore est dans une fiche, une carte, un projet ou une facture : cela se change là.
 link-not-found = Ce lien n’existe plus.
 link-kept-in-meeting = Ce lien est écrit dans une réunion avec d’autres : il y reste, car ses invités seraient prévenus de tout changement de l’événement.
 link-not-made = Cela n’a pas pu être fait.
@@ -13373,6 +13374,7 @@ rules-event-event-is-made = est créé
 rules-event-event-moves = est déplacé
 rules-event-event-starts-soon = commence bientôt
 rules-event-event-time-comes = a une date dans la semaine
+rules-event-event-session-unwritten = est terminé, avec un client, sa séance pas écrite
 rules-event-event-is-over = est terminé
 rules-event-movement-appears = apparaît
 rules-event-movement-did-not-leave = n’est pas parti à son jour
@@ -13983,6 +13985,7 @@ rule-heading-event-is-made = Quand un événement est créé
 rule-heading-event-moves = Quand un événement est déplacé
 rule-heading-event-starts-soon = Quand un événement commence bientôt
 rule-heading-event-time-comes = Quand une date d’un événement est dans une semaine
+rule-heading-event-session-unwritten = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite
 rule-heading-event-is-over = Quand un événement est fini
 rule-heading-event-is-cancelled = Quand un événement est annulé
 rule-heading-event-journey-planned = Quand vous prévoyez un trajet
@@ -14570,6 +14573,7 @@ rules-tell-body-item = { $event ->
         [event-moves] Un événement a changé d’heure : { $title }
         [event-starts-soon] Un événement commence bientôt : { $title }
         [event-time-comes] Une date d’un événement est dans une semaine : { $title }
+        [event-session-unwritten] Un rendez-vous est terminé, sa séance n’est pas écrite
         [event-is-cancelled] Un événement a été annulé : { $title }
         [event-journey-planned] Un trajet est prévu : { $title }
         [event-is-restored] Un événement annulé est rétabli : { $title }
@@ -15466,6 +15470,8 @@ clients-unread = { $n ->
     [one] La fiche d’un client ne s’ouvre pas sur cet appareil : ce client n’est pas dans ces listes. Son dossier reste tel quel : ne le créez pas de nouveau.
    *[other] Les fiches de { $count } clients ne s’ouvrent pas sur cet appareil : ces clients ne sont pas dans ces listes. Leurs dossiers restent tels quels : ne les créez pas de nouveau.
 }
+clients-unread-which = Abîmé : { $which }.
+clients-unread-folder = celui gardé dans { $folder }
 clients-maybe-unread = Peut-être un client dont la fiche ne s’ouvre pas sur cet appareil.
 clients-none-found = Rien dans les dossiers de vos clients ne contient ces mots.
 clients-found-damaged = Une partie du dossier d’un client ne s’ouvre pas : rien n’y a été cherché.
@@ -15487,6 +15493,10 @@ clients-card-gone = Une carte qui n’est plus dans vos contacts
 clients-note-untitled = Note sans titre
 clients-session-write = Écrire la séance
 clients-session-open = Ouvrir la séance
+clients-session-write-of = Écrire la séance du { $day }
+clients-session-open-of = Ouvrir la séance du { $day }
+clients-session-written = Séance écrite
+clients-save-first = Ce qui a été changé ici n’est pas encore enregistré : enregistrez d’abord, ou annulez.
 clients-billing = Coordonnées de facturation
 clients-tied = Lié à ce client
 clients-file = Son dossier
@@ -16050,6 +16060,8 @@ rules-refused-no-letter = Aucune lettre ne lui est liée.
 rules-refused-paper-gone = Le papier n’est plus là.
 rules-refused-infected-file = L’antivirus a refusé son fichier : il n’est pas gardé.
 rules-tell-title-item = Pour l’une de vos règles
+rules-tell-session = Écrire la séance
+rules-tell-session-body = Un rendez-vous est terminé : { $when }
 rule-act-paper-kept = { $wrote ->
         [no] { $Subject } : { $paper } était déjà dans Papiers.
        *[yes] { $Subject } : { $paper } est maintenant dans Papiers.
@@ -17266,6 +17278,7 @@ tree-holds-folders = { $n ->
 letters-folder-emptied = Dossier « { $name } » supprimé ; ses lettres restent, sans dossier.
 letters-folder-kept = « { $name } » reste : il garde des fichiers qui ne sont pas des lettres de Sioul. Ses lettres l’ont quitté, sans dossier.
 note-moved = « { $title } » déplacée.
+note-clients-not-followed = Les fichiers des clients ne se sont pas ouverts : un client lié à elle garde son ancien nom.
 note-tasks-not-followed = { $n ->
     [one] Une tâche pointe encore vers son ancienne place : son fichier n’a pas pu être écrit.
    *[other] { $n } tâches pointent encore vers son ancienne place : leurs fichiers n’ont pas pu être écrits.
@@ -17420,6 +17433,8 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
 rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.
+rule-preset-name-session-to-write = Me dire d’écrire la séance d’un client
+rule-preset-session-to-write = Quand le rendez-vous d’un client est terminé et que sa séance n’est pas écrite, Sioul le dit une fois : « Écrire la séance ». Ni le client ni le titre n’est nommé.
 
 # Un trajet créé depuis la fiche d’un événement (trajets J2).
 journey-no-way = Choisissez comment vous y allez.
@@ -17795,11 +17810,46 @@ day-line-change = Modifier
 day-line-remove = Retirer
 # « La journée », une seule liste par heure (tasks-availability §6.1) : les quelques mots à droite d’une ligne.
 day-row-by = avant { $hour }
+day-row-past = après { $hour }, l’heure demandée
 day-row-until = jusqu’à { $hour }
 day-row-until-day = jusqu’à { $day }, { $hour }
 day-row-minutes = { $minutes } min
 day-row-asked = demandé pour { $date }
 day-row-later = plus tard aujourd’hui
+# L'ordre du jour mis à la main (dayorder.rs) : le menu d'une tâche, sa poignée, puis où la tâche est allée, ou pourquoi elle reste.
+day-order-earlier = Plus tôt
+day-order-later = Plus tard
+day-order-grip = Glissez pour changer l’ordre de « { $title } ». Alt+Haut et Alt+Bas le font aussi.
+day-order-by-hand = L’ordre du jour est celui que vous avez mis.
+day-order-follows = Les heures suivent
+day-order-there = « { $title } » est maintenant à { $time }.
+day-order-past-hour = « { $title } » est maintenant à { $time } : c’est après { $hour }, l’heure demandée.
+day-order-no-room = « { $title } » garde cette place dans l’ordre, mais les heures du jour n’ont plus de place pour elle.
+day-order-waits = « { $title } » attend « { $other } » : elle vient après, à { $time }.
+day-order-waited = « { $other } » attend « { $title } », qui reste avant, à { $time }.
+day-order-not-before = « { $title } » ne peut pas commencer avant { $hour } : elle est à { $time }.
+day-order-trip = Les courses sont placées par lieu et par trajet : « { $title } » est à { $time }, au plus près.
+day-order-closed = Son lieu est fermé à ce moment-là, ou le temps ou la lumière ne conviennent pas : « { $title } » est à { $time }, au plus près.
+day-order-hours = « { $title } » a d’autres heures : elle est à { $time }, au plus près.
+day-order-taken = Il n’y a pas assez de temps libre à cet endroit : « { $title } » est à { $time }, au plus près.
+day-order-first = « { $title } » vient déjà en premier.
+day-order-last = « { $title } » vient déjà en dernier.
+day-order-same = Les tâches sont déjà dans cet ordre. « Faire à… », sur la fiche de la tâche, lui donne une heure.
+day-order-pinned = « { $title } » est fixée à { $time }, et l’ordre n’y change rien. « Faire à… », sur sa fiche, change l’heure.
+day-order-meal = « { $title } » est liée à un repas : elle reste juste avant.
+day-order-firm = « { $title } » est non négociable : elle reste avant son heure.
+day-order-prepares = « { $title } » va avec « { $event } » : elle reste à côté.
+day-order-held-before = « { $title } » ne peut pas venir plus tôt : « { $other } » garde sa place avant elle.
+day-order-held-after = « { $title } » ne peut pas venir plus tard : « { $other } » garde sa place après elle.
+day-order-nowhere = Une tâche se place avant ou après ce qui reste à venir aujourd’hui.
+day-order-stays = Elle reste à son jour
+day-order-lost-hour = « { $title } » finit maintenant à { $time }, après { $hour }, l’heure demandée.
+day-order-lost-room = « { $title } », demandée pour aujourd’hui, n’a plus de place aujourd’hui.
+day-order-lost-more = { $count ->
+    [one] Une autre tâche demandée pour aujourd’hui ne tient plus.
+   *[other] { $count } autres tâches demandées pour aujourd’hui ne tiennent plus.
+}
+day-order-not-today = L’ordre ne vaut que pour les tâches d’aujourd’hui. « Faire à… », sur la fiche de la tâche, donne un autre jour et son heure.
 day-row-tick = Fait : { $title }
 day-line-open = Ouvrir
 day-folder-title = Où garder les pages des journées ?

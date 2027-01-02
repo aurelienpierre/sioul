@@ -65,7 +65,7 @@ fn the_request_s_example() {
 }
 
 fn statement(n: usize) -> MailRef {
-    MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/statement-{n}")), subject: format!("Bank statement {n}"), from: "bank@bank.example".into(), address: "bank@bank.example".into(), date: NOV_2 - n as i64 * 86_400, refs: Vec::new() }
+    MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/statement-{n}")), subject: format!("Bank statement {n}"), from: "bank@bank.example".into(), address: "bank@bank.example".into(), date: NOV_2 - n as i64 * 86_400, refs: Vec::new(), ..MailRef::default() }
 }
 
 /// A project of 500 messages is reached, then stopped and counted: none of
@@ -102,7 +102,7 @@ fn a_project_of_500_messages_stops_and_counts() {
 fn a_contact_hub() {
     let mut fixture = Fixture::new();
     for n in 0..300 {
-        fixture.mail.insert(&format!("note-{n}@landlord.example"), MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/note-{n}")), subject: format!("Building note {n}"), from: "Mina".into(), address: "mina@landlord.example".into(), date: NOV_2 - (n as i64 + 1) * 3600, refs: Vec::new() });
+        fixture.mail.insert(&format!("note-{n}@landlord.example"), MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/note-{n}")), subject: format!("Building note {n}"), from: "Mina".into(), address: "mina@landlord.example".into(), date: NOV_2 - (n as i64 + 1) * 3600, refs: Vec::new(), ..MailRef::default() });
     }
     let from_one = view(&fixture, &Open, "mid:note-0@landlord.example", &[]);
     let mina = find(&from_one, "sioul:contact/mina").unwrap();
@@ -298,7 +298,7 @@ fn a_collection_shows_each_kind_and_two_per_sender() {
         routes: vec![Route { from_domains: vec!["office.example".into()], ..Route::default() }, Route { from_addresses: vec!["news@platform.example".into()], ..Route::default() }],
         ..Project::default()
     });
-    let message = |id: String, subject: String, address: &str, days: i64| MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/{id}")), subject, from: address.into(), address: address.into(), date: NOV_2 - days * 86_400, refs: Vec::new() };
+    let message = |id: String, subject: String, address: &str, days: i64| MailRef { path: PathBuf::from(format!("/stand-in/mail/cur/{id}")), subject, from: address.into(), address: address.into(), date: NOV_2 - days * 86_400, refs: Vec::new(), ..MailRef::default() };
     for week in 0..12 {
         fixture.mail.insert(&format!("digest-{week}@platform.example"), message(format!("digest-{week}"), format!("Your weekly digest {week}"), "news@platform.example", week * 7));
     }

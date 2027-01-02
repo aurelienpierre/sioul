@@ -27,6 +27,7 @@ Item {
     property var menuAt: null
 
     function openThing(item, fromCard) { root.opened.push(item) }
+    function showClientRecord(client, row) { root.opened.push({ kind: "record", client: client, row: row }) }
     function openMail(ref) { root.opened.push({ kind: "mail", ref: ref }) }
     function openContact(key) { root.opened.push({ kind: "contact", key: key }) }
     function openAccounts() {}
@@ -175,6 +176,11 @@ Item {
                 Qt.callLater(() => mock.answered(kind + " " + json, answer))
                 return ""
             }
+            if (kind === "event-records") {
+                const answer = JSON.stringify(JSON.parse(json).uri === "sioul:event/garage" ? mock.records : [])
+                Qt.callLater(() => mock.answered(kind + " " + json, answer))
+                return ""
+            }
             if (kind !== "event-card")
                 return ""
             const asked = JSON.parse(json)
@@ -186,6 +192,8 @@ Item {
             mock.answered(kind + " " + json, answer)
             return answer
         }
+        // The clients' records written on the garage's time.
+        property var records: []
         // A rotation's turn (`turn`), and the turns given to another holder (`changeTurn`).
         property var turn: null
         property var turnsChanged: []
@@ -380,6 +388,21 @@ Item {
                 save(data.tag + "-" + key)
                 host.destroy()
             }
+        }
+
+        // The record a client has of this time of it is on its card, and opens over their page.
+        function test_the_record_written_on_it() {
+            mock.records = [{ client: "c-1", row: "treatment/r-1", words: "Treatment · Marie Exemple" }]
+            const card = open("garage").eventCard
+            tryVerify(() => shown(card, "eventCardRecord"))
+            const record = root.find(card, "eventCardRecord")
+            compare(record.text, "Treatment · Marie Exemple")
+            record.clicked()
+            compare(root.opened, [{ kind: "record", client: "c-1", row: "treatment/r-1" }])
+            mock.records = []
+            const other = open("light").eventCard
+            wait(50)
+            verify(!shown(other, "eventCardRecord"))
         }
 
         // Custody phase 1: a turn's card says whose it is until when and what the pattern had;

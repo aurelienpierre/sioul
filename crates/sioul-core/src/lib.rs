@@ -290,6 +290,7 @@ pub mod logline;
 #[cfg(test)]
 mod logline_tests;
 pub mod dated;
+pub mod dayorder;
 pub mod days;
 pub mod due;
 pub mod ahead;

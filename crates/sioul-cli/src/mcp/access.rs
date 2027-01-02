@@ -57,7 +57,9 @@ pub fn of(s: &Session, loaded: &Loaded) -> Consent {
     // For clients' sake (docs/clients.md): a client follows what its cards and projects are
     // kept from; what the person set; invoices that reveal care.
     let for_clients = sioul_core::clients::protect::kept_for_agents(&s.config, loaded, &consent);
-    consent.keep_persons(for_clients);
+    consent.keep_persons(for_clients.things);
+    // Their mail, from or to any of their addresses, and what was made of it.
+    consent.keep_addresses(for_clients.mail, loaded);
     // A closed person's agendas, and the health and dentist events of an agenda whose
     // person's health is not open to agents (a child's as anyone's).
     let (closed, health_kept) = agendas_for_persons(s);
@@ -174,11 +176,13 @@ pub fn kept_accounts(config: &sioul_core::config::Config) -> Vec<(String, std::p
     sioul_core::consent::kept_accounts(config)
 }
 
-/// The same for mail alone, lighter: the projects, Sioul's own ties, and
+/// The same for mail alone, lighter: the projects, Sioul's own ties, the
+/// cards while a client may be kept (their addresses say which mail), and
 /// `index` (the mail's headers), which comes back with it.
 pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
     let projects = s.config.records_root().and_then(|root| sioul_core::projects::ProjectStore::load(&root).ok()).map(|store| store.projects).unwrap_or_default();
-    let loaded = Loaded { projects, mail: index.into(), local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
+    let contacts = if sioul_core::clients::protect::keeps_someone(&s.config) { sioul_core::contacts::all() } else { Vec::new() };
+    let loaded = Loaded { projects, contacts, mail: index.into(), local: LocalLinks::load(&LocalLinks::default_path()), ..Loaded::default() };
     let consent = of(s, &loaded);
     (consent, std::sync::Arc::unwrap_or_clone(loaded.mail))
 }
@@ -187,14 +191,14 @@ pub fn for_mail(s: &Session, index: MailIndex) -> (Consent, MailIndex) {
 pub fn left_out(count: usize) -> Option<String> {
     (count > 0).then(|| {
         let things = if count == 1 { "1 more thing belongs".to_string() } else { format!("{count} more things belong") };
-        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, or to someone of the household kept from agents, or are health or a type of thing kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
+        format!("({things} to projects the person keeps from agents, to no project while those are kept from agents, to a work or school account kept from agents, to someone of the household or a client kept from agents, or are health or a type of thing kept from agents: left out on purpose. Do not guess what they are; ask the person if it matters.)")
     })
 }
 
 /// A thing the agent asked for by its address, kept from agents.
 pub fn kept(what: &str) -> String {
     format!(
-        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, or to someone of the household the person has not opened to agents, or it is health or a type of thing kept from agents. Sioul neither reads nor writes it for an agent. The person opens each of these in Settings ▸ AI agents."
+        "{what} is kept from agents: it belongs to a project the person has not opened to agents, to no project while things outside projects are closed to them, to a work or school account kept from agents, to someone of the household the person has not opened to agents, or to a client kept from them, or it is health or a type of thing kept from agents. Sioul neither reads nor writes it for an agent. The person opens each of these in Settings ▸ AI agents."
     )
 }
 

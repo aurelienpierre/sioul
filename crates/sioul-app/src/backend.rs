@@ -1751,10 +1751,17 @@ pub mod qobject {
         #[qinvokable]
         fn set_weather(self: Pin<&mut Sioul>, weather: &QString);
 
-        /// Plan again, in a steady plan: today's order forgotten and kept
-        /// again from the plan made now (`work::plan_again`).
+        /// Plan again: today's order, the one set by hand too, forgotten; a steady
+        /// plan keeps it again from the plan made now (`work::plan_again`).
         #[qinvokable]
         fn plan_again(self: Pin<&mut Sioul>);
+
+        /// A task put elsewhere in today's order, its hour never written: `to`
+        /// "earlier", "later", "before <row>", "after <row>" (a task's UID, an
+        /// event's file) or "at <seconds>" (`dayorder::To`); said with "Undo", or
+        /// why it stays (`work::put_in_day`).
+        #[qinvokable]
+        fn move_in_day(self: Pin<&mut Sioul>, uid: &QString, to: &QString);
 
         /// Deletes a task after ten seconds to undo.
         #[qinvokable]
@@ -1768,8 +1775,8 @@ pub mod qobject {
         fn set_task_at(self: Pin<&mut Sioul>, uid: &QString, at: &QString) -> QString;
 
         /// A task pinned to a time ("2026-10-06T14:30") for `minutes` (0: as
-        /// long as its block is, else as the plan lays it): "Do at…", or a step
-        /// dragged in the day view (docs/tasks.md, "Pinned to a time"); "Undo"
+        /// long as its block is, else as the plan lays it): "Do at…", or a pinned step
+        /// dragged in the day (docs/tasks.md, "Pinned to a time"); "Undo"
         /// offered. Returns what went wrong, else "".
         #[qinvokable]
         fn pin_task(self: Pin<&mut Sioul>, uid: &QString, at: &QString, minutes: i32) -> QString;
@@ -4378,7 +4385,8 @@ pub mod qobject {
         /// The Clients page's (`clientsview`): "clients-view" (its lists), "clients-choices" (whom a
         /// download can be filed with, and their folders), "client-file" (one
         /// client's page: {id}), "client-row" and "client-note" (a record or a note as its form
-        /// reads it), "clients-search" (every file searched: {words}), "clients-templates" (the
+        /// reads it), "event-records" (the clients' records written on an appointment:
+        /// {uri, start}), "clients-search" (every file searched: {words}), "clients-templates" (the
         /// folders and records every file offers), "clients-count-form" (what « Compter » is built
         /// from), "clients-count" (a question answered: {question}), "clients-count-behind" (the
         /// records behind a line of it: {question, key}).
@@ -4402,6 +4410,10 @@ pub mod qobject {
         /// their sheet, review R4): an open sheet reads itself again, each Undo.
         #[qsignal]
         fn person_put_back(self: Pin<&mut Sioul>);
+
+        /// A task put elsewhere in today's order, or not (`move_in_day`): what is said of it, for a screen reader.
+        #[qsignal]
+        fn day_ordered(self: Pin<&mut Sioul>, said: QString);
 
         /// A gesture of the day written, or refused (`save_gesture`): the settings read it again.
         #[qsignal]
@@ -11034,6 +11046,12 @@ impl qobject::Sioul {
         work::plan_again(&self.qt_thread(), &self.shared());
     }
 
+    fn move_in_day(self: Pin<&mut Self>, uid: &QString, to: &QString) {
+        let (qt, shared, uid, to) = (self.qt_thread(), self.shared(), uid.to_string(), to.to_string());
+        // The plan is made twice: on a thread of its own, never the window's.
+        crate::spawn_named("backend", move || work::put_in_day(&qt, &shared, &uid, &to));
+    }
+
     fn set_weather(self: Pin<&mut Self>, weather: &QString) {
         work::set_weather(&self.qt_thread(), &self.shared(), &weather.to_string());
         // The morning's weather, kept with the day's reviews.
@@ -13964,6 +13982,11 @@ impl qobject::Sioul {
             "client-row" => {
                 let (asked, shared) = (json.clone(), self.shared());
                 Arc::new(move || crate::clientsview::row(&shared, &asked))
+            }
+            // The records written on an appointment (EventCard.qml), by {uri, start}.
+            "event-records" => {
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::clientsview::records_on(&shared, &asked))
             }
             "client-note" => {
                 let asked = json.clone();

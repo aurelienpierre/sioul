@@ -361,7 +361,8 @@ impl Engine<'_> {
             let object = once_object(rule, signal.event, &signal.object, signal.at);
             // An agent's rule acts only on what agents may see, whatever its conditions say; one a
             // form of Sioul's made acts on its own agenda alone.
-            if rule.by_agent() && !rule.formed() && !self.agent_reaches(subject) {
+            // What says an appointment is a client's is never for an agent's rule.
+            if rule.by_agent() && !rule.formed() && (signal.event == objects::SESSION || !self.agent_reaches(subject)) {
                 continue;
             }
             if self.acts.made_by(&base_object, &rule.id) {

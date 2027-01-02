@@ -120,6 +120,39 @@ pub(super) fn hold_health(door: &dyn Door, id: &str, settings: &super::template:
     Ok(false)
 }
 
+/// What the other versions kept in a client's file name of the template
+/// (`file::in_use`): a note's and an attachment's folder, a record's kind and
+/// the fields it fills. One that does not read is passed over.
+pub(super) fn name_parts(door: &dyn Door, id: &str, mut folder: impl FnMut(String), mut row: impl FnMut(&str, file::Row)) -> Result<(), Error> {
+    for path in door.copies(&record::folder(id))? {
+        let Some((client, part)) = original(&path).and_then(|(main, _)| part_of(&main)) else { continue };
+        if client != id || matches!(part, Part::Record | Part::Description) {
+            continue;
+        }
+        let bytes = match door.read_copy(&path) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) | Err(Error::Damaged(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        let Ok(text) = String::from_utf8(bytes) else { continue };
+        match &part {
+            Part::Note(note) => folder(file::read_note(note, &text, 0).folder),
+            Part::Attachment(_) => {
+                if let Ok(a) = toml::from_str::<file::Attachment>(&text) {
+                    folder(a.folder);
+                }
+            }
+            Part::Row(kind, id) => {
+                if let Ok(r) = file::parse_row("", kind, id, &text, 0) {
+                    row(kind, r);
+                }
+            }
+            Part::Record | Part::Description => {}
+        }
+    }
+    Ok(())
+}
+
 /// `bytes` kept beside the part at `main` as its other version, as the
 /// sharing keeps one, made at `when` (as a copy's name says it; None: now);
 /// once however often it is met. False, nothing written, for a file whose
