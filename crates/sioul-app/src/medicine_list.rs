@@ -71,14 +71,14 @@ mod tests {
     /// A name never stands without its source and its day, and a box the list does not have says so.
     #[test]
     fn a_name_says_where_it_comes_from() {
-        let edition = Edition { day: "2027-01-02".parse().unwrap(), boxes: 20_000 };
+        let edition = Edition { day: "2020-01-02".parse().unwrap(), boxes: 20_000 };
         let named = Named { name: "EXEMPLINE 500 mg, comprimé".into(), label: "plaquette(s) PVC de 30 comprimé(s)".into(), ..Named::default() };
         let said = words(Some(&named), edition);
         assert_eq!(said.name, "EXEMPLINE 500 mg, comprimé");
-        assert!(said.line.starts_with(&said.name) && said.line.contains("30 comprimés") && said.credit.contains(list::SOURCE) && said.credit.contains("2027"), "{said:?}");
+        assert!(said.line.starts_with(&said.name) && said.line.contains("30 comprimés") && said.credit.contains(list::SOURCE) && said.credit.contains("2020"), "{said:?}");
         let uncounted = words(Some(&Named { label: "1 flacon(s) en verre de 150 ml".into(), ..named }), edition);
         assert_eq!(uncounted.line, uncounted.name);
         let absent = words(None, edition);
-        assert!(absent.name.is_empty() && absent.line.is_empty() && absent.credit.contains("2027"), "{absent:?}");
+        assert!(absent.name.is_empty() && absent.line.is_empty() && absent.credit.contains("2020"), "{absent:?}");
     }
 }

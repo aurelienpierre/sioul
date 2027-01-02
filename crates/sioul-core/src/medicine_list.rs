@@ -254,7 +254,7 @@ fn few(wrong: usize, all: usize) -> bool {
 }
 
 /// A file's rows, each its columns; refused when it is not that file.
-fn rows<'a>(text: &'a str, which: usize) -> Result<Vec<Vec<&'a str>>, Refused> {
+fn rows(text: &str, which: usize) -> Result<Vec<Vec<&str>>, Refused> {
     let lines = || text.lines().filter(|l| !l.trim().is_empty());
     // Counted before a line's columns are kept: a file of short lines stays small in memory.
     let good: Vec<Vec<&str>> = lines().filter(|l| l.split('\t').count() == COLUMNS[which]).map(|l| l.split('\t').collect()).collect();

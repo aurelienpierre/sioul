@@ -189,7 +189,7 @@ From the Supplies page's **Read a code**, or from Health's **Read a box** (besid
 | A code that is no medicine's, read from Health | "This code is not a medicine box’s." in the status line. |
 
 - **The serial and the batch are kept** with the box (`item.serial`, `item.batch`), on this device and in the sealed health part: read by the card, by the second read of a box and, the batch alone, by the line of an expired box ([Expired boxes](#expired-boxes)).
-- **Its name** comes from the official list, when the list has the code ([A box's name](#a-box-s-name)); else it is typed.
+- **Its name** comes from the official list, when the list has the code ([A box's name](#a-boxs-name)); else it is typed.
 - **From the Supplies page**, a medicine's code no supply holds asks "This box is:" too, while Health is on (`BoxWhich.qml`, the same dialog; `which` in `supplies::code_read_among`): it is never a new product. With Health off, it opens a new supply's card, as any product's code does.
 
 ### A box's name

@@ -536,7 +536,7 @@ fn strengths(text: &str) -> Vec<(i64, String)> {
 /// Whether a medicine named `name` has the strength `amount` says; true when
 /// the amount says none (« 2 comprimés », nothing at all).
 fn holds_strength(name: &str, amount: &str) -> bool {
-    let asked = leading_number(amount).is_some_and(|(_, word)| is_strength(&word)).then(|| strengths(amount)).unwrap_or_default();
+    let asked = if leading_number(amount).is_some_and(|(_, word)| is_strength(&word)) { strengths(amount) } else { Vec::new() };
     asked.first().is_none_or(|one| strengths(name).contains(one))
 }
 
