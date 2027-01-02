@@ -120,7 +120,7 @@ fn what_is_said_ends_when_a_device_sees_an_arrival() {
     let t = 1_800_000_000;
     let now = |secs: i64| jiff::Timestamp::from_second(secs).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
     let mut file = File::default();
-    file.see("desk", Some("me/h"), t - 3600);
+    file.see("desk", Some("me/h"), t - 3 * MIN);
     file.say(Some("me/w"), t + 8 * 3600, t);
     file.see("desk", Some("me/h"), t + 6 * MIN);
     assert_eq!(stand(file.clone()).at(&now(t + 6 * MIN)).place, "me/w", "the same home as before: no change");
@@ -166,6 +166,39 @@ fn a_stay_begins_once_and_nothing_of_before_is_kept() {
     alone.see("", Some("me/h"), t);
     alone.see("desk", Some("me/h"), t + MIN);
     assert_eq!(alone.seen.keys().collect::<Vec<_>>(), ["desk"]);
+}
+
+/// « Elsewhere » said at a computer that then sleeps ends when it sees its place again; the stay
+/// under way is not begun anew by a computer that wakes up.
+#[test]
+fn a_computer_that_wakes_up_ends_what_was_said_before() {
+    let (book, t) = (book(), 1_000_000);
+    let mut file = File::default();
+    file.see("desk", Some("me/h"), t);
+    file.say(Some(AWAY), t + 600 * MIN, t + 2 * MIN);
+    file.see("desk", Some("me/h"), t + 4 * MIN);
+    assert_eq!(file.sure_at(&book, "desk", t + 4 * MIN).unwrap().how, How::Said, "still at the computer: the word holds");
+    file.see("desk", Some("me/h"), t + 90 * MIN);
+    let back = file.sure_at(&book, "desk", t + 90 * MIN).unwrap();
+    assert_eq!((back.place.as_str(), back.how), ("me/h", How::Seen));
+    let stay = file.stay.clone().unwrap().since;
+    file.see("desk", Some("me/h"), t + 300 * MIN);
+    assert_eq!(file.stay.unwrap().since, stay);
+}
+
+/// The file holds now alone: a word past its end and a device silent for a day go at the next
+/// look; a word said while the clock was ahead says nothing.
+#[test]
+fn what_no_longer_says_where_is_forgotten() {
+    let (book, t) = (book(), 1_000_000);
+    let mut file = File::default();
+    file.see("laptop", Some("me/a"), t);
+    file.say(Some("me/a"), t + 60 * MIN, t);
+    file.see("desk", Some("me/h"), t + 49 * 60 * MIN);
+    assert!(!toml::to_string(&file).unwrap().contains("me/a"), "{file:?}");
+    let year = 365 * 24 * 60 * MIN;
+    file.say(Some(AWAY), t + year + 60 * MIN, t + year);
+    assert!(file.sure_at(&book, "desk", t + 50 * 60 * MIN).is_none_or(|w| w.how != How::Said));
 }
 
 /// A task's place: met by one of its alternatives; a label and an id are one place; a place gone,

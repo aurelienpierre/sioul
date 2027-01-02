@@ -29,9 +29,18 @@ pub fn record(client: &str, tool: &str, arguments: &Value, outcome: &Result<Answ
         Ok(answer) => (Value::Null, addresses(&answer.text), answer.text.chars().count()),
         Err(message) => (Value::String(short(message)), Vec::new(), 0),
     };
+    let mut arguments = kept(arguments, 0);
+    let mut error = error;
+    // Where the person was is kept nowhere: not the place, nor a refusal that quotes it.
+    if tool == "place_now" {
+        arguments = json!("(a place)");
+        if !error.is_null() {
+            error = json!("(refused)");
+        }
+    }
     let line = json!({
         "at": now.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string(), "client": client, "tool": tool,
-        "arguments": kept(arguments, 0), "error": error, "given": given, "characters": characters,
+        "arguments": arguments, "error": error, "given": given, "characters": characters,
     });
     append(&now, &line);
 }
