@@ -171,14 +171,14 @@ pub fn wait_among(tasks: &[Task], task: &Task, now: &Zoned) -> Wait {
     while let Some(whole) = holders.last().and_then(|t| t.parent()).and_then(|uid| tasks.iter().find(|t| t.uid == uid)).filter(|t| seen.insert(t.uid.as_str())) {
         holders.push(whole);
     }
-    // Every wait said for it, at either end: the longest counts (`Wait::of`). Never for itself, when
-    // its own bigger task waits for it.
+    // Every wait said for it, at either end: the longest counts (`Wait::of`). Never for itself nor
+    // for a bigger task it is a part of, when a bigger task waits for its own step.
     let waits_for = |first: &Task| -> Vec<Gap> {
         let own = holders.iter().filter(|h| h.uid != first.uid).flat_map(|h| h.depends_on().filter(|r| r.uid == first.uid));
         let theirs = first.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid != first.uid && seen.contains(r.uid.as_str()));
         own.chain(theirs).map(|r| r.wait()).collect()
     };
-    let firsts = tasks.iter().filter(|first| first.uid != task.uid).flat_map(|first| waits_for(first).into_iter().map(move |gap| (first, gap)));
+    let firsts = tasks.iter().filter(|first| !seen.contains(first.uid.as_str())).flat_map(|first| waits_for(first).into_iter().map(move |gap| (first, gap)));
     Wait::of(task, firsts, now.timestamp().as_second(), now.date(), now.time_zone())
 }
 
@@ -299,9 +299,9 @@ fn sky_fails(task: &Task, minutes: u32, offices: &Offices) -> bool {
 /// the first of the hours to come that keeps it, its office open then.
 fn comes(task: &Task, minutes: u32, held: Held, firm: bool, moment: &Moment) -> Option<Zoned> {
     let now = moment.offices.now.as_ref()?;
-    let Some(quiet) = moment.quiet.filter(|_| !firm) else { return moment.offices.opens_for(task, now) };
+    let Some(quiet) = moment.quiet.filter(|_| !firm) else { return moment.offices.opens_enough_for(task, minutes, now) };
     if moment.frames.is_empty() {
-        return if held == Held::OfficeClosed { moment.offices.opens_for(task, now) } else { None };
+        return if held == Held::OfficeClosed { moment.offices.opens_enough_for(task, minutes, now) } else { None };
     }
     let area = quiet.areas.of(task);
     let mut opening: Option<Zoned> = None;
@@ -318,7 +318,7 @@ fn comes(task: &Task, minutes: u32, held: Held, firm: bool, moment: &Moment) -> 
         }
         // The next opening, looked for again only once it is behind.
         if opening.as_ref().is_none_or(|at| at.timestamp() <= from.timestamp()) {
-            opening = Some(moment.offices.opens_for(task, from)?);
+            opening = Some(moment.offices.opens_enough_for(task, minutes, from)?);
         }
         if let Some(at) = opening.as_ref().filter(|at| at.timestamp() < to.timestamp()) {
             return Some(at.clone());

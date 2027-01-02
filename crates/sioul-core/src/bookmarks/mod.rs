@@ -617,8 +617,8 @@ fn say_taken_out(door: &dyn Door, paths: &[String]) {
     kept.paths.extend(paths.iter().map(|path| (path.clone(), now)));
     if kept.paths.len() > TAKEN_OUT_MOST {
         let mut all: Vec<(String, i64)> = std::mem::take(&mut kept.paths).into_iter().collect();
-        // This removal's bookmarks first, all of them, then its captures and files, then the
-        // bookmarks of before: most hold no file nor capture.
+        // This removal's bookmarks first, all of them, with its captures and files unless it is a
+        // large one; then the bookmarks of before: most hold no file nor capture.
         let mark = |path: &str| path.starts_with("marks/");
         let now_out: std::collections::BTreeSet<&String> = paths.iter().collect();
         let few = paths.len() <= TAKEN_OUT_MOST / 4;

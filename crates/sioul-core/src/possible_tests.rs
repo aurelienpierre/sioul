@@ -239,6 +239,15 @@ fn on_its_day_a_task_waits_for_nothing_the_plan_leaves_out() {
     assert_eq!(start(due("2026-10-05")), None, "its day is to come: it waits");
     let firm = Task { non_negotiable: true, ..due("2026-10-01") };
     assert!(planned(&[firm, issue.clone()], &usual, &[]).ready.contains(&"t".to_string()));
+    // Nor one it waits for, without a date: it comes first, both today.
+    let middle = Task { due: "2026-10-01".into(), ..after(task("t"), "middle", 0) };
+    let made = planned(&[middle, after(task("middle"), "issue", 0), issue.clone()], &usual, &[]);
+    assert_eq!((made.ready.clone(), ["middle", "t"].map(|uid| made.items[uid].start)), (vec!["middle".to_string()], [Some(day("2026-10-01")); 2]));
+    // A delay after a turn of one that comes back still counts.
+    let turn = crate::tasks::Turn { day: Some(day("2026-09-30")), at: second("2026-09-30T12:00"), how: crate::tasks::TurnEnd::Done };
+    let weekly = Task { repeat: "weekly".into(), start: "2026-10-07".into(), turn: Some(turn), ..issue.clone() };
+    let coat = Task { due: "2026-10-01".into(), ..after(task("t"), "issue", 2 * 1440) };
+    assert_eq!(planned(&[coat, weekly], &usual, &[]).items["t"].tie.held(now().date(), &crate::zone::current()), held(Held::Waits, Some(Back::Day(day("2026-10-02")))));
     // One the plan holds still holds it.
     assert!(!planned(&[due("2026-10-01"), task("issue")], &usual, &[]).ready.contains(&"t".to_string()));
 }
@@ -260,6 +269,10 @@ fn routines_at_rest_in_a_chain_are_all_wanted() {
 fn a_step_never_waits_for_itself() {
     let tasks = [step(task("s"), "whole"), after(task("whole"), "s", 0)];
     assert_eq!(plain(&tasks, "s"), Possible::default());
+    assert!(!wait_among(&tasks, &tasks[0], &now()).any());
+    // Nor a step of that step.
+    let tasks = [step(task("photo"), "s"), step(task("s"), "whole"), after(task("whole"), "s", 0)];
+    assert_eq!(plain(&tasks, "photo"), Possible::default());
     assert!(!wait_among(&tasks, &tasks[0], &now()).any());
 }
 
@@ -344,17 +357,18 @@ fn every_reader_of_a_task_agrees() {
             }
             // The rules, and the plan's own columns.
             let item = &made.items[&t.uid];
-            let rules = crate::composed::waits_open_at(&tasks, t, &now);
-            if rules && !item.tie.wait.any() {
-                // The one case where the plan lets through what a rule leaves: its day has come, and
-                // all it waits for is left out of the plan.
-                let up: Vec<&Task> = std::iter::successors(Some(t), |t| tasks.iter().find(|w| Some(w.uid.as_str()) == t.parent())).collect();
-                let due = up.iter().find_map(|t| t.due_date());
-                let planned: Vec<Task> = tasks.iter().filter(|o| !(o.elsewhere && o.status.is_open()) || up.iter().any(|u| u.uid == o.uid)).cloned().collect();
-                assert!(due.is_some_and(|due| due <= now.date()) && !crate::composed::waits_open_at(&planned, t, &now), "{round} {t:?}");
-                continue;
+            let rules = wait_among(&tasks, t, &now);
+            assert_eq!(crate::composed::waits_open_at(&tasks, t, &now), rules.any(), "{round} {t:?}");
+            assert_eq!((rules.day, rules.at), (item.tie.wait.day, item.tie.wait.at), "{round} {t:?}");
+            if rules.open && !item.tie.wait.open {
+                // The one case where the plan lets through what a rule leaves: a day has come, and
+                // all that is waited for is left out of the plan.
+                let up: BTreeSet<&str> = std::iter::successors(Some(t), |t| tasks.iter().find(|w| Some(w.uid.as_str()) == t.parent())).map(|t| t.uid.as_str()).collect();
+                let held: Vec<Task> = tasks.iter().filter(|o| !(o.elsewhere && o.status.is_open()) || up.contains(o.uid.as_str())).cloned().collect();
+                assert!(!wait_among(&held, t, &now).open, "{round} {t:?}");
+            } else {
+                assert_eq!(rules.open, item.tie.wait.open, "{round} {t:?}");
             }
-            assert_eq!(rules, item.tie.wait.any(), "{round} {t:?}");
             if t.status == Status::NeedsAction {
                 assert_eq!(item.column == Column::Waiting, item.tie.ahead(), "{round} {t:?}");
             }
