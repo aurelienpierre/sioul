@@ -4197,6 +4197,7 @@ download-own-name = Sioul reads a file of this name as one of its own lists: cha
 download-papers-program = Papers do not take programs.
 download-folder-own = That folder is one of Sioul's own: choose another.
 download-in-letters-later = It is read once this computer can read scans; Letters says how.
+download-rescued = A file from a site could not go where you said before Sioul closed: it is in Downloads.
 download-not-kept = { $file } was not kept
 download-too-many = { $host } offers more files while three wait: those are refused.
 download-too-big = { $file } was let go while it waited: it is larger than 1 GB, or the disk is nearly full.

@@ -4225,6 +4225,7 @@ download-own-name = Sioul lit un fichier de ce nom comme l’une de ses propres 
 download-papers-program = Les papiers ne prennent pas de programmes.
 download-folder-own = Ce dossier est l’un de ceux de Sioul : choisissez-en un autre.
 download-in-letters-later = Il sera lu quand cet ordinateur saura lire les scans ; Courrier dit comment.
+download-rescued = Un fichier d’un site n’a pas pu aller où vous l’aviez dit avant la fermeture de Sioul : il est dans Téléchargements.
 download-not-kept = { $file } n’a pas été gardé
 download-too-many = { $host } propose d’autres fichiers alors que trois attendent : ceux-là sont refusés.
 download-too-big = { $file } a été abandonné pendant qu’il attendait : il dépasse 1 Go, ou le disque est presque plein.

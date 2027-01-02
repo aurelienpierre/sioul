@@ -327,6 +327,13 @@ Item {
             named("downloadClientFolder").forceActiveFocus()
             keyClick(Qt.Key_Down)
             compare(downloads.card.clientFolder, "f-1")
+            // A reading that failed, or came without them: the folder stays chosen.
+            mock.answered("clients-choices ", JSON.stringify({ clients: [], unread: "", problem: "not now" }))
+            compare(downloads.card.clientFolder, "f-1")
+            mock.answered("clients-choices ", JSON.stringify({ clients: [], unread: "1", problem: "" }))
+            compare(downloads.card.clientFolder, "f-1")
+            mock.answered("clients-choices ", JSON.stringify(mock.choices))
+            compare(downloads.card.clientFolder, "f-1")
             mouseClick(named("downloadClient"))
             pick("marie")
             verify(named("downloadClientFolder") === undefined, "a file without folders asks for none")
