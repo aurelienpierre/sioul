@@ -73,6 +73,29 @@ fn allowed_by(consent: &Consent, record: &external::Record, found: &Ties, world:
     !marked
 }
 
+/// The addresses of the external invoices kept for a client's health, as
+/// `allowed` tells it: what `access::of` adds to the consent, so that no
+/// other tool names one (`links`, a describe). Every one while who the
+/// clients are cannot be told.
+pub(super) fn kept(loaded: &Loaded) -> std::collections::BTreeSet<String> {
+    let records = external::all_in(&invoice::folder());
+    if records.is_empty() {
+        return Default::default();
+    }
+    let opening = sioul_core::clients::for_invoices::opening();
+    let world = ties::world(loaded, &invoice::folder(), &records, None);
+    // Each client asked once, whatever the number of their invoices.
+    let told: std::cell::RefCell<std::collections::BTreeMap<(String, String), bool>> = Default::default();
+    kept_among(&records, &world, &|reference, card| *told.borrow_mut().entry((reference.to_string(), card.to_string())).or_insert_with(|| sioul_core::clients::for_invoices::health_at_issue(&opening, reference, card, None)))
+}
+
+/// `kept`, the health of a client asked of `health` as `allowed_by` does;
+/// asked of no client and no card it says whether nothing can be told.
+fn kept_among(records: &[external::Record], world: &World, health: &dyn Fn(&str, &str) -> bool) -> std::collections::BTreeSet<String> {
+    let (blind, open) = (health("", ""), Consent::new(&[], true));
+    records.iter().filter(|r| blind || !allowed_by(&open, r, &ties::ties(r, world, &[], None), world, health)).map(external::Record::address).collect()
+}
+
 /// Every external invoice with its ties, as the world says now.
 fn read_all(s: &Session, loaded: &Loaded) -> (Vec<(external::Record, Ties)>, World) {
     let dir = invoice::folder();
@@ -389,5 +412,10 @@ mod tests {
         let other = World { clients: vec![Client { id: "c-other".into(), name: "South Studio".into(), cards: vec!["card-2".into()], mark: String::new() }], cards: [("mark-1".to_string(), "card-2".to_string())].into(), ..World::default() };
         let found = ties::ties(&record, &other, &[], None);
         assert!(allowed_by(&open, &record, &found, &other, &marked), "{found:?}");
+        // The consent keeps the same ones, for every other tool; all while nothing can be told.
+        for (world, kept) in [(&off, 1), (&named, 1), (&refused, 1), (&hand, 1), (&other, 0)] {
+            assert_eq!(kept_among(std::slice::from_ref(&record), world, &marked).len(), kept);
+        }
+        assert_eq!(kept_among(&[record], &other, &|_, _| true), [address].into());
     }
 }

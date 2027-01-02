@@ -3883,6 +3883,36 @@ invoice-filed-not-too-large = { $file } : plus de { $most } Mo, pas classé.
 invoice-filed-not-program = { $file } : un programme, pas classé.
 invoice-filed-not-not-an-invoice = { $file } : pas une facture électronique, pas classé.
 invoice-filed-not-unknown = { $file } : ni un PDF, ni une facture électronique, ni une image : pas classé.
+# Où en est une facture, d’où qu’elle vienne : faite par Sioul, par un service, ou classée.
+invoice-standing-unknown = personne ne l’a encore dit
+invoice-standing-draft = brouillon
+invoice-standing-not-sent = non envoyée
+invoice-standing-sent = envoyée, paiement en attente
+invoice-standing-partly-paid = payée en partie
+invoice-standing-paid = payée
+invoice-standing-credited = annulée par un avoir
+invoice-standing-cancelled = annulée
+invoice-standing-credit-note = avoir
+invoice-standing-to-pay-back = à rembourser
+invoice-standing-to-pay = à payer
+invoice-standing-disputed = contestée
+invoice-remark-never-sent = jamais envoyée
+invoice-remark-marked-paid = payée, selon le service
+invoice-remark-given-up = le service n’attend plus son paiement
+invoice-remark-gone = n’est plus dans le service
+# La même facture par plusieurs voies.
+invoice-also-from = aussi depuis { $source }
+invoice-also-filed = aussi classée depuis un fichier
+invoice-differs = { $source } dit { $amount }
+invoice-differs-file = son fichier dit { $amount }
+invoice-maybe-same = peut-être la même que { $other } : sioul invoices same { $one } { $other }, ou avec --not
+invoice-list-unread = { $what } ne se lit pas ici : il peut manquer à cette liste des factures, ou ce qui a été payé.
+invoice-same-done = Une seule facture désormais.
+invoice-same-not = Deux factures désormais.
+invoice-same-unsaid = Sioul en juge à nouveau seul.
+invoice-same-never = Ces deux-là restent séparées : un avoir et une facture, deux de même origine, ou deux émetteurs.
+invoice-same-nothing = Rien à changer.
+invoice-same-gone = { $name } : aucune facture, ou plusieurs ; donnez son adresse.
 invoice-client-kind-unsaid = une entreprise, faute de fiche client qui dise autre chose ; une fiche avec kind = "consumer" facture un particulier
 invoice-paid-fee = { $amount } gardés par le prestataire de paiement, pour sa commission.
 porch-invoices-twice-who = Factures

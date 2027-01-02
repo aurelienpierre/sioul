@@ -237,7 +237,7 @@ fn sioul_s_numbering_never_gives_a_service_s_number() {
     let day: jiff::civil::Date = "2026-12-01".parse().unwrap();
     assert_eq!(series::next(&pattern, day, &series::Journal::default(), &[], &BTreeMap::new()).0, "2026-001", "without the guard");
     assert_eq!(series::next(&pattern, day, &series::Journal::default(), &taken_numbers(&d), &BTreeMap::new()).0, "2026-005");
-    assert_eq!(crate::invoice::numbers_taken(&d).len(), 1);
+    assert_eq!(crate::invoice::numbers_taken(&d).unwrap().len(), 1);
     assert_eq!(overlaps(&pattern, &all_in(&d)), Some("2026-004".to_string()));
     let other = Pattern::parse("S-{YYYY}-{N:4}", Reset::Yearly).unwrap();
     assert_eq!(overlaps(&other, &all_in(&d)), None);

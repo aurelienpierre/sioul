@@ -16,6 +16,7 @@
 use crate::files::Probe as _;
 use crate::{Session, one_line};
 use jiff::civil::Date;
+use sioul_core::invoice::all::{self, Any, Origin, Standing, Word};
 use sioul_core::invoice::filed::{self, Filed, Outcome};
 use sioul_core::invoice::lives::Way;
 use sioul_core::invoice::{self, Invoice, Kind, Payment, Status, life};
@@ -95,6 +96,18 @@ pub(crate) enum InvoicesCommand {
         #[arg(long)]
         source: Option<String>,
     },
+    /// Says that two are the same invoice, which came by two ways; or that they are not.
+    Same {
+        /// Its number or its address, as the list gives them.
+        one: String,
+        other: String,
+        /// They are two invoices.
+        #[arg(long)]
+        not: bool,
+        /// Neither: takes back what you said of them.
+        #[arg(long, conflicts_with = "not")]
+        unsay: bool,
+    },
 }
 
 #[derive(clap::Args, Default)]
@@ -105,7 +118,7 @@ pub(crate) struct ListArgs {
     /// Only this year's.
     #[arg(long)]
     year: Option<i16>,
-    /// draft, issued, sent, partly-paid, paid, credited, credit-note, to-pay-back.
+    /// draft, not-sent, sent, partly-paid, paid, credited, cancelled, credit-note, to-pay-back, to-pay, disputed, unknown.
     #[arg(long)]
     status: Option<String>,
 }
@@ -154,6 +167,7 @@ pub(crate) fn run(s: &Session, command: Option<InvoicesCommand>) -> Result<(), S
         }
         InvoicesCommand::Pay { number, day, amount, means, received } => pay(s, &number, day.as_deref(), amount.as_deref(), &means, received.as_deref()),
         InvoicesCommand::Received { number, amount, day } => received(s, &number, &amount, day.as_deref()),
+        InvoicesCommand::Same { one, other, not, unsay } => same(s, &one, &other, if unsay { Word::Unsaid } else if not { Word::NotTheSame } else { Word::TheSame }),
         InvoicesCommand::File { paths, source } => file(s, &paths, source.as_deref().unwrap_or("")),
     }
 }
@@ -204,12 +218,14 @@ fn cents(text: &str) -> Result<i64, String> {
 }
 
 /// Where an invoice stands, in words; a credit note says what it credits,
-/// and what it has to pay back.
-fn status_words(s: &Session, i: &Invoice, status: Status, all: &[Invoice]) -> String {
+/// and what it has to pay back. The spreadsheet keeps its own words, which
+/// what reads it may know.
+fn status_words(s: &Session, i: &Invoice, status: Status, all: &[Invoice], spreadsheet: bool) -> String {
     match (&i.corrects, status) {
         (Some(cited), Status::CreditNote) => s.say("invoice-credits", &[("number", cited.number.clone())]),
         (Some(cited), Status::ToPayBack) => format!("{} · {}", s.say("invoice-credits", &[("number", cited.number.clone())]), s.say("invoice-to-pay-back", &[("amount", s.tr.money_in(Money(i.to_pay_back(all)), &i.currency))])),
-        _ => s.tr.text(&format!("invoice-status-{}", status.id()), None),
+        _ if spreadsheet => s.tr.text(&format!("invoice-status-{}", status.id()), None),
+        _ => s.tr.text(&format!("invoice-standing-{}", Standing::of(status).id()), None),
     }
 }
 
@@ -218,7 +234,7 @@ pub(crate) fn device() -> String {
     sioul_sync::share::Here::load(&sioul_core::config::state_dir()).id
 }
 
-/// An invoice's line in a list: its number (or its draft's id), its day,
+/// Sioul's own invoice in one line, before what `show` and `pay` say of it: its number (or its draft's id), its day,
 /// its kind when not an invoice, its client, its amount, where it stands.
 fn row(s: &Session, i: &Invoice, all: &[Invoice]) -> String {
     let status = i.status(all);
@@ -228,46 +244,89 @@ fn row(s: &Session, i: &Invoice, all: &[Invoice]) -> String {
     let left = i.left(all);
     let due = if matches!(status, Status::Issued | Status::Sent | Status::PartlyPaid) && !i.due.is_empty() { format!(" · {}", s.say("invoice-cli-due", &[("date", i.due.clone())])) } else { String::new() };
     let rest = if status == Status::PartlyPaid { format!(" · {}", s.say("invoice-cli-left", &[("amount", s.tr.money_in(Money(left), &i.currency))])) } else { String::new() };
-    format!("{name} · {}{kind} · {} · {} · {}{rest}{due}", if i.date.is_empty() { "—".into() } else { i.date.clone() }, one_line(i.client.first_line()), s.tr.money_in(i.total(), &i.currency), status_words(s, i, status, all))
+    format!("{name} · {}{kind} · {} · {} · {}{rest}{due}", if i.date.is_empty() { "—".into() } else { i.date.clone() }, one_line(i.client.first_line()), s.tr.money_in(i.total(), &i.currency), status_words(s, i, status, all, false))
+}
+
+/// An amount in its currency; one nobody said keeps the sign of none.
+fn money(s: &Session, cents: i64, currency: &str) -> String {
+    s.tr.money_in(Money(cents), if currency.is_empty() { "¤" } else { currency })
+}
+
+/// An invoice's line in the list, whatever store it is in: what names it, its
+/// day, its kind when not an invoice, who it is with, its amount, where it
+/// stands, and how else it came.
+fn line(s: &Session, i: &Any) -> String {
+    let first = &i.carriers[0];
+    let source = if i.origin == Origin::External { format!("{} ", first.source) } else { String::new() };
+    let name = match (i.number.as_str(), i.origin) {
+        ("", Origin::Own) => s.say("invoice-cli-draft", &[("id", i.address.rsplit('/').next().unwrap_or("").to_string())]),
+        ("", _) if i.file_name.is_empty() => i.address.clone(),
+        ("", _) => one_line(&i.file_name),
+        (number, _) => format!("{source}{}", one_line(number)),
+    };
+    let name = if i.copy_of.is_empty() { name } else { format!("{name} ({})", s.say("invoice-cli-draft-copy", &[("id", i.copy_of.clone())])) };
+    let mut parts = vec![name, i.day.map_or("—".into(), |d| d.to_string())];
+    if matches!(i.kind.as_str(), "credit-note" | "deposit") {
+        parts.push(s.tr.text(&format!("invoice-kind-{}", i.kind), None));
+    }
+    parts.push(if i.who.is_empty() { "—".into() } else { one_line(&i.who) });
+    parts.push(i.total.map_or("—".into(), |c| money(s, c, &i.currency)));
+    if i.origin == Origin::Filed {
+        parts.push(s.tr.text(&format!("invoice-filed-{}", i.direction.id()), None));
+    }
+    let credits = (!i.credits.is_empty()).then(|| s.say("invoice-credits", &[("number", i.credits.clone())]));
+    match (i.standing, i.left) {
+        (Standing::CreditNote, _) => parts.extend(credits),
+        (Standing::ToPayBack, Some(left)) => {
+            parts.extend(credits);
+            parts.push(s.say("invoice-to-pay-back", &[("amount", money(s, left, &i.currency))]));
+        }
+        (Standing::PartlyPaid, Some(left)) => parts.extend([s.tr.text("invoice-standing-partly-paid", None), s.say("invoice-cli-left", &[("amount", money(s, left, &i.currency))])]),
+        (standing, _) => parts.push(s.tr.text(&format!("invoice-standing-{}", standing.id()), None)),
+    }
+    parts.extend(i.remarks.iter().map(|r| s.tr.text(&format!("invoice-remark-{}", r.id()), None)));
+    if let (Some(due), Standing::NotSent | Standing::Sent | Standing::PartlyPaid | Standing::ToPay | Standing::Disputed) = (i.due, i.standing) {
+        parts.push(s.say("invoice-cli-due", &[("date", due.to_string())]));
+    }
+    if !i.missing.is_empty() {
+        let missing: Vec<String> = i.missing.iter().map(|f| s.tr.text(&format!("invoice-filed-field-{f}"), None)).collect();
+        parts.push(s.say("invoice-filed-to-complete", &[("fields", missing.join(", "))]));
+    }
+    parts.extend(i.also().iter().map(|c| if c.source.is_empty() { s.tr.text("invoice-also-filed", None) } else { s.say("invoice-also-from", &[("source", one_line(&c.source))]) }));
+    for other in &i.differs {
+        let amount = money(s, other.total, &other.currency);
+        parts.push(if other.source.is_empty() { s.say("invoice-differs-file", &[("amount", amount)]) } else { s.say("invoice-differs", &[("source", one_line(&other.source)), ("amount", amount)]) });
+    }
+    // Its file, when it is known not to be here whole.
+    if let Some(state @ (filed::State::Missing | filed::State::Damaged | filed::State::Waiting)) = i.carriers.iter().find(|c| c.address == i.original).and_then(|c| c.state) {
+        parts.push(s.tr.text(&format!("invoice-filed-original-{}", state.word()), None));
+    }
+    parts.extend(i.maybe.iter().map(|other| s.say("invoice-maybe-same", &[("one", i.address.clone()), ("other", other.clone())])));
+    parts.join(" · ")
+}
+
+/// Whether the list's options keep an invoice: a part of a party's name, its year, where it stands.
+fn kept(i: &Any, args: &ListArgs, wanted: Option<Standing>) -> bool {
+    let draft = i.standing == Standing::Draft && i.origin == Origin::Own;
+    args.client.as_deref().is_none_or(|c| i.names.iter().any(|n| n.to_lowercase().contains(&c.to_lowercase()))) && args.year.is_none_or(|y| i.day.map_or(draft, |d| d.year() == y)) && wanted.is_none_or(|w| i.standing == w)
 }
 
 fn list(s: &Session, args: &ListArgs) -> Result<(), String> {
     let folder = invoice::folder();
+    let wanted = args.status.as_deref().map(|w| Standing::named(w).ok_or_else(|| format!("{}: draft, not-sent, sent, partly-paid, paid, credited, cancelled, credit-note, to-pay-back, to-pay, disputed or unknown.", one_line(w)))).transpose()?;
+    let every = all::every(&folder, &settings(s), None);
+    let shown: Vec<&Any> = every.lines.iter().filter(|i| kept(i, args, wanted)).collect();
+    for i in &shown {
+        println!("{}", line(s, i));
+    }
     let all = invoice::all_in(&folder);
-    let wanted = args.status.as_deref().map(|w| Status::named(w).ok_or_else(|| format!("{}: draft, issued, sent, partly-paid, paid, credited, credit-note or to-pay-back.", one_line(w)))).transpose()?;
-    let keep = |i: &Invoice| {
-        args.client.as_deref().is_none_or(|c| i.client.name.to_lowercase().contains(&c.to_lowercase()))
-            && args.year.is_none_or(|y| i.date.get(..4).and_then(|d| d.parse::<i16>().ok()) == Some(y) || (i.date.is_empty() && i.number.is_empty()))
-            && wanted.is_none_or(|w| i.status(&all) == w)
-    };
-    let drafts = invoice::drafts_in(&folder);
-    let mut shown = 0;
-    for d in drafts.iter().filter(|d| keep(d)) {
-        println!("{}", row(s, d, &all));
-        shown += 1;
-    }
-    for i in all.iter().rev().filter(|i| !i.unreadable && keep(i)) {
-        println!("{}", row(s, i, &all));
-        shown += 1;
-    }
-    // The filed ones, after Sioul's own, each said so; a status is Sioul's own invoices' alone.
-    if wanted.is_none() {
-        match filed::all(&folder) {
-            Ok(all) => {
-                for filed in all.iter().filter(|f| filed_kept(f, args)) {
-                    println!("{}", filed_row(s, filed));
-                    shown += 1;
-                }
-            }
-            // Not read now: said, never shown as none.
-            Err(why) => {
-                println!("{}", s.say("invoice-filed-wait", &[("why", why)]));
-                shown += 1;
-            }
+    // What does not read: said, never shown as none.
+    for unread in &every.unread {
+        match unread.store {
+            "own" if all.iter().any(|i| i.unreadable && i.number == unread.what) => println!("{}", s.say("invoice-cli-unreadable", &[("number", unread.what.clone())])),
+            "filed" => println!("{}", s.say("invoice-filed-wait", &[("why", unread.what.clone())])),
+            _ => println!("{}", s.say("invoice-list-unread", &[("what", unread.what.clone())])),
         }
-    }
-    for number in all.iter().filter(|i| i.unreadable).map(|i| &i.number) {
-        println!("{}", s.say("invoice-cli-unreadable", &[("number", number.clone())]));
     }
     // A number given twice (G9), and files a newer Sioul wrote (G13): said, never hidden.
     for twice in invoice::twice_in(&folder) {
@@ -285,18 +344,52 @@ fn list(s: &Session, args: &ListArgs) -> Result<(), String> {
             None => println!("{}", s.say("invoice-cli-missing-in", &[("sequence", gone.sequence), ("n", gone.counter.to_string())])),
         }
     }
-    if shown == 0 {
+    if shown.is_empty() && every.unread.is_empty() {
         println!("{}", s.tr.text("invoice-cli-none", None));
     }
     Ok(())
 }
 
-/// Whether the list's options keep a filed invoice: a part of either party's name, its day's year.
-fn filed_kept(filed: &Filed, args: &ListArgs) -> bool {
-    args.client.as_deref().is_none_or(|c| ["seller", "buyer"].iter().any(|party| filed.get(party).to_lowercase().contains(&c.to_lowercase()))) && args.year.is_none_or(|y| filed.day().is_some_and(|d| d.year() == y))
+/// `sioul invoices same`: the person's word on two invoices, each by its
+/// address or its number. The address of one record of a line, said not the
+/// same as another of it, takes it out of the line.
+fn same(s: &Session, one: &str, other: &str, word: Word) -> Result<(), String> {
+    let folder = invoice::folder();
+    let read = || all::every(&folder, &settings(s), None).lines;
+    let lines = read();
+    let found = |name: &str| -> Result<(usize, Option<String>), String> {
+        if let Some(n) = lines.iter().position(|l| l.carriers.iter().any(|c| c.address == name)) {
+            return Ok((n, Some(name.to_string())));
+        }
+        let mut named = lines.iter().enumerate().filter(|(_, l)| !l.number.is_empty() && l.number == name).map(|(n, _)| n);
+        named.next().filter(|_| named.next().is_none()).map(|n| (n, None)).ok_or_else(|| s.say("invoice-same-gone", &[("name", one_line(name))]))
+    };
+    let ((a, a_record), (b, b_record)) = (found(one)?, found(other)?);
+    let (these, those) = if a == b {
+        // Two records of one line: the second one named, else the first, apart from all the others.
+        let out = b_record.or(a_record).filter(|r| lines[a].address != *r).or_else(|| lines[a].also().first().map(|c| c.address.clone())).ok_or_else(|| s.tr.text("invoice-same-nothing", None))?;
+        (lines[a].addresses().into_iter().filter(|r| *r != out).collect(), vec![out])
+    } else {
+        (lines[a].addresses(), lines[b].addresses())
+    };
+    let said = all::say(&folder, &device(), &these, &those, word, jiff::Timestamp::now().as_millisecond())?;
+    let joined = read().iter().any(|l| l.addresses().contains(&these[0]) && l.addresses().contains(&those[0]));
+    let text = match word {
+        // It would say nothing: not kept.
+        Word::TheSame if !joined => {
+            filed::take_back(&folder, &device(), &said)?;
+            return Err(s.tr.text("invoice-same-never", None));
+        }
+        _ if said.is_empty() => "nothing",
+        Word::TheSame => "done",
+        Word::NotTheSame => "not",
+        Word::Unsaid => "unsaid",
+    };
+    println!("{}", s.tr.text(&format!("invoice-same-{text}"), None));
+    Ok(())
 }
 
-/// A filed invoice's line in a list: what names it, its day, its amount,
+/// A filed invoice in one line, once filed and for agents: what names it, its day, its amount,
 /// that it was filed and which way it goes, what it lacks, and its original
 /// when it is not here whole.
 pub(crate) fn filed_row(s: &Session, filed: &Filed) -> String {
@@ -439,7 +532,7 @@ fn csv(s: &Session, year: Option<i16>) -> String {
     for i in all.iter().filter(|i| !i.unreadable && year.is_none_or(|y| i.date.get(..4).and_then(|d| d.parse::<i16>().ok()) == Some(y))) {
         let text = [i.number.clone(), s.tr.text(&format!("invoice-kind-{}", i.kind.id()), None), i.date.clone(), i.client.first_line().to_string(), i.currency.clone()].map(|c| quote(&c));
         let numbers = [amount(i.totals.without_tax), amount(i.totals.tax), amount(i.totals.due), amount(i.paid())];
-        let row: Vec<String> = text.into_iter().chain(numbers).chain(std::iter::once(quote(&status_words(s, i, i.status(&all), &all)))).collect();
+        let row: Vec<String> = text.into_iter().chain(numbers).chain(std::iter::once(quote(&status_words(s, i, i.status(&all), &all, true)))).collect();
         out += &row.join(&sep.to_string());
         out.push('\n');
     }
@@ -649,5 +742,23 @@ mod tests {
         assert_eq!(copy_path(&s, &care), Ok(folder.join("2026-007.pdf")));
         let other = Invoice { number: "2026-008".into(), ..Invoice::default() };
         assert!(copy_path(&Session { config: sioul_core::config::Config::default(), ..s }, &other).is_ok(), "another invoice: where invoices go");
+    }
+
+    /// One list over the three stores: each line in the same words, what came
+    /// twice said once, an amount nobody said never a zero.
+    #[test]
+    fn the_list_says_each_invoice_in_the_same_words() {
+        use sioul_core::invoice::external::Record;
+        let s = Session { config: sioul_core::config::Config::default(), config_path: std::path::PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        let own = |number: &str, due: i64, client: &str| Invoice { number: number.into(), date: "2026-11-20".into(), due: "2026-12-20".into(), currency: "EUR".into(), client: invoice::Client { name: client.into(), ..Default::default() }, totals: invoice::Totals { due, with_tax: due, ..Default::default() }, ..Invoice::default() };
+        let service = |number: &str, total: &str, state: &str| Record { extension: "ledger".into(), key: format!("{:0>32}", total.len() + state.len()), number: number.into(), kind: "invoice".into(), date: "2026-11-20".into(), total: total.into(), state: state.into(), customer_name: "North Studio".into(), ..Record::default() };
+        let sources = all::Sources { own: vec![own("2026-001", 12_000, "Marie Exemple")], external: vec![service("2026-001", "150.00", "upcoming"), service("L-7", "", "uncollectible")], ..Default::default() };
+        let lines = all::lines(&sources);
+        let said: Vec<String> = lines.iter().map(|l| line(&s, l)).collect();
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert_eq!(said[0], "Ledger L-7 · 2026-11-20 · North Studio · — · sent, payment pending · the service no longer expects it");
+        assert!(said[1].starts_with("2026-001 · 2026-11-20 · Marie Exemple · ") && said[1].contains(" · not sent · due 2026-12-20 · also from Ledger · Ledger says "), "{}", said[1]);
+        let only = |args: ListArgs, wanted: &str| lines.iter().filter(|l| kept(l, &args, Standing::named(wanted))).count();
+        assert_eq!((only(ListArgs::default(), ""), only(ListArgs::default(), "issued"), only(ListArgs { client: Some("north".into()), ..ListArgs::default() }, ""), only(ListArgs { year: Some(2025), ..ListArgs::default() }, "")), (2, 1, 2, 0));
     }
 }

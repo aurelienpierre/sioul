@@ -1727,8 +1727,9 @@ pub(crate) fn settings_view() -> String {
     asks.dedup();
     let pattern = life::pattern_of(s, Kind::Invoice);
     let folder = invoice::folder();
-    // The numbers external invoices hold are never given (`invoice::numbers_taken`).
-    let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::numbers_taken(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
+    // The numbers of invoices issued elsewhere are never given (`invoice::numbers_taken`); none is said while they cannot be read.
+    let taken = invoice::numbers_taken(&folder).ok();
+    let next = pattern.as_ref().ok().zip(taken).map(|(p, taken)| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &taken, &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
     // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
     let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
     // The rate as the invoice prints it: yours, else the preset's with its note (review 39 R39-5).

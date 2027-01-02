@@ -3,7 +3,8 @@
 
 //! Filed invoices (docs/projects.md, "Filed invoices"): a PDF, an electronic
 //! invoice's XML or a picture, received or issued elsewhere, kept as it came.
-//! Sioul never numbers nor counts them.
+//! Sioul never numbers nor counts them, and never gives a number the person
+//! gave elsewhere (`taken_numbers`).
 //!
 //! - **The original**: `invoices/filed/<key>.<ext>`, its bytes as they came,
 //!   never written again. The key is the first 32 hexadecimal digits of its
@@ -76,7 +77,9 @@ pub const FIELDS: &[&str] = &["kind", "direction", "number", "day", "due", "curr
 /// Those a text gives.
 const FROM_TEXT: &[&str] = &["number", "day", "due", "currency", "total"];
 /// Those without which it is « to complete ».
-const NEEDED: &[&str] = &["number", "seller", "day", "total"];
+pub(super) const NEEDED: &[&str] = &["number", "seller", "day", "total"];
+/// A word of the person's on it, kept as a field and in no list of fields: « disputed ».
+const DISPUTED: &str = "disputed";
 /// The values of `kind` and of `direction`.
 pub const KINDS: &[&str] = &["invoice", "credit-note", "deposit", "corrected"];
 pub const DIRECTIONS: &[&str] = &["received", "issued"];
@@ -127,6 +130,8 @@ pub enum State {
     Missing,
     /// Here, and not readable now (a store not open yet, a disk).
     Waiting,
+    /// Here, of the size its record says, its bytes not checked (`list`).
+    Present,
 }
 
 impl State {
@@ -137,6 +142,7 @@ impl State {
             State::Damaged => "damaged",
             State::Missing => "missing",
             State::Waiting => "waiting",
+            State::Present => "present",
         }
     }
 }
@@ -216,6 +222,16 @@ impl Filed {
         let who = [self.other_party(), self.get("seller")].into_iter().map(|w| w.lines().next().unwrap_or("").trim()).find(|w| !w.is_empty()).unwrap_or("");
         let said = [who, self.get("number")].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
         if said.is_empty() { self.file_name().to_string() } else { said }
+    }
+
+    /// Whether its file holds the data of an electronic invoice.
+    pub fn carries_data(&self) -> bool {
+        self.life.fields.values().any(|ways| ways.contains_key(&Way::Data))
+    }
+
+    /// Whether the person disputes it.
+    pub fn disputed(&self) -> bool {
+        !self.get(DISPUTED).is_empty()
     }
 
     /// The original's bytes, when they are the ones filed.
@@ -465,7 +481,18 @@ fn new_readings(life: &FiledLife, readings: &[(Way, u32, Values)]) -> Vec<FiledF
 /// files cannot be read now (a store not open yet): wait, never « none ».
 /// Nothing is written.
 pub fn all(dir: &Path) -> Result<Vec<Filed>, String> {
-    let mut out: Vec<Filed> = gathered(dir, &Lives::load_whole(dir)?)?.into_iter().filter(|f| !f.life.removed()).collect();
+    listing(dir, &Lives::load_whole(dir)?, true)
+}
+
+/// `all` for a list, with the lives already read: no original is read, and
+/// one that is here says `State::Present`, or `State::Damaged` when its size
+/// alone tells.
+pub fn list(dir: &Path, lives: &Lives) -> Result<Vec<Filed>, String> {
+    listing(dir, lives, false)
+}
+
+fn listing(dir: &Path, lives: &Lives, look: bool) -> Result<Vec<Filed>, String> {
+    let mut out: Vec<Filed> = gathered(dir, lives, look)?.into_iter().filter(|f| !f.life.removed()).collect();
     out.sort_by(|a, b| a.day().is_some().cmp(&b.day().is_some()).then_with(|| b.get("day").cmp(a.get("day"))).then_with(|| super::natural(b.get("number"), a.get("number"))).then_with(|| a.key.cmp(&b.key)));
     Ok(out)
 }
@@ -474,24 +501,25 @@ pub fn all(dir: &Path) -> Result<Vec<Filed>, String> {
 pub fn find(dir: &Path, address: &str) -> Result<Option<Filed>, String> {
     let Some(key) = parse_address(address) else { return Ok(None) };
     let (files, lives) = (listed(dir)?, Lives::load_whole(dir)?);
-    Ok(one(dir, key, files.get(key).cloned().unwrap_or_default(), lives.filed.get(address)).filter(|f| !f.life.removed()))
+    Ok(one(dir, key, files.get(key).cloned().unwrap_or_default(), lives.filed.get(address), true).filter(|f| !f.life.removed()))
 }
 
 /// Every one, those removed and not taken out yet among them.
-fn gathered(dir: &Path, lives: &Lives) -> Result<Vec<Filed>, String> {
+fn gathered(dir: &Path, lives: &Lives, look: bool) -> Result<Vec<Filed>, String> {
     let files = listed(dir)?;
     let keys: BTreeSet<&str> = files.keys().map(String::as_str).chain(lives.filed.keys().filter_map(|a| parse_address(a))).collect();
-    Ok(keys.into_iter().filter_map(|key| one(dir, key, files.get(key).cloned().unwrap_or_default(), lives.filed.get(&address(key)))).collect())
+    Ok(keys.into_iter().filter_map(|key| one(dir, key, files.get(key).cloned().unwrap_or_default(), lives.filed.get(&address(key)), look)).collect())
 }
 
-/// One, from its files and its words; none when there is neither a file nor a filing.
-fn one(dir: &Path, key: &str, (path, recorded): (Option<PathBuf>, bool), life: Option<&FiledLife>) -> Option<Filed> {
+/// One, from its files and its words; none when there is neither a file nor a
+/// filing. Its original's bytes are checked when `look` says so.
+fn one(dir: &Path, key: &str, (path, recorded): (Option<PathBuf>, bool), life: Option<&FiledLife>, look: bool) -> Option<Filed> {
     let life = life.cloned().unwrap_or_default();
     if path.is_none() && !recorded && life.word.is_none() {
         return None;
     }
     let read: Option<Record> = recorded.then(|| crate::files::read_to_string(record_path(dir, key)).ok().and_then(|t| toml::from_str::<Record>(&t).ok())).flatten().filter(|r| r.sha256.starts_with(key));
-    let (state, sha) = path.as_deref().map_or((State::Missing, String::new()), |p| state_of(p, key, read.as_ref()));
+    let (state, sha) = path.as_deref().map_or((State::Missing, String::new()), |p| if look { state_of(p, key, read.as_ref()) } else { (size_of(p, read.as_ref()), String::new()) });
     let record = read.unwrap_or_else(|| {
         let ending = path.as_ref().and_then(|p| p.extension()).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
         Record {
@@ -502,6 +530,16 @@ fn one(dir: &Path, key: &str, (path, recorded): (Option<PathBuf>, bool), life: O
         }
     });
     Some(Filed { key: key.to_string(), record, state, path, recorded, life })
+}
+
+/// Where an original stands, by its size alone.
+fn size_of(path: &Path, record: Option<&Record>) -> State {
+    match crate::files::metadata(path) {
+        Ok(there) if record.is_some_and(|r| r.size != there.len()) => State::Damaged,
+        Ok(_) => State::Present,
+        Err(e) if e.kind() == ErrorKind::NotFound => State::Missing,
+        Err(_) => State::Waiting,
+    }
 }
 
 /// Where an original stands, and its SHA-256 when it reads.
@@ -538,6 +576,32 @@ pub fn set_fields(dir: &Path, device: &str, address: &str, fields: &[(&str, &str
         let words = checked.into_iter().filter(|(field, value)| said(field) != Some(value.as_str())).map(|(field, value)| FiledField { field: field.to_string(), value, way: Way::Said, ..FiledField::default() }).collect();
         say(dir, device, address, &filed.life, None, words, now_ms)
     })
+}
+
+/// The person disputes it (`on`), or no longer: the ids of the words said, as `set_fields`.
+pub fn set_disputed(dir: &Path, device: &str, address: &str, on: bool, now_ms: i64) -> Result<Vec<String>, String> {
+    let key = parse_address(address).ok_or_else(|| format!("{address}: no filed invoice's address"))?;
+    crate::filelock::with_lock(&record_path(dir, key), || {
+        let filed = find(dir, address)?.ok_or_else(|| format!("{address}: no such filed invoice"))?;
+        if filed.disputed() == on {
+            return Ok(Vec::new());
+        }
+        let word = FiledField { field: DISPUTED.into(), value: if on { "yes".into() } else { String::new() }, way: Way::Said, ..FiledField::default() };
+        say(dir, device, address, &filed.life, None, vec![word], now_ms)
+    })
+}
+
+/// The numbers of the invoices the person issued elsewhere (said, or read by
+/// the seller's identifiers, `mine` being theirs), as records Sioul's
+/// numbering reads (`series::next`): it gives none of them. An error when
+/// they cannot be read now: no number is given then.
+pub fn taken_numbers(dir: &Path, mine: &BTreeSet<(String, String)>) -> Result<Vec<super::Invoice>, String> {
+    let issued = |f: &Filed| match f.get("direction") {
+        "issued" => true,
+        "received" => false,
+        _ => !mine.is_disjoint(&identities(f.get("seller_ids"))),
+    };
+    Ok(list(dir, &Lives::load_whole(dir)?)?.iter().filter(|f| !f.get("number").is_empty() && issued(f)).map(|f| super::Invoice { number: f.get("number").to_string(), date: f.get("day").to_string(), ..super::Invoice::default() }).collect())
 }
 
 /// Words taken back by their ids (`set_fields`' Undo): what was said or read before them counts again.
@@ -640,7 +704,7 @@ pub fn tidy(dir: &Path, device: &str, now_ms: i64) -> Result<Tidied, String> {
             let lives = Lives::load_whole(dir)?;
             let life = lives.filed.get(&address).cloned().unwrap_or_default();
             if !life.removed() {
-                if let Some(filed) = one(dir, &key, (original.clone(), recorded), None).filter(|f| f.state == State::Kept && !f.recorded)
+                if let Some(filed) = one(dir, &key, (original.clone(), recorded), None, true).filter(|f| f.state == State::Kept && !f.recorded)
                     && write_record(dir, &key, &filed.record)?
                 {
                     done.recorded += 1;
@@ -712,8 +776,13 @@ fn from_data(data: &EInvoice, settings: &InvoiceSettings, today: Date) -> Values
     values.into_iter().map(|(field, value)| (field, clean(field, &value))).collect()
 }
 
+/// The identifiers of a field (`<kind>:<value>`, one a line), as two parties compare them.
+pub(super) fn identities(field: &str) -> BTreeSet<(String, String)> {
+    field.lines().filter_map(|line| line.split_once(':')).filter_map(|(kind, value)| identity(kind, value)).collect()
+}
+
 /// An identifier as two parties compare it: a SIRET and a French VAT number by the SIREN they hold.
-fn identity(kind: &str, value: &str) -> Option<(String, String)> {
+pub(super) fn identity(kind: &str, value: &str) -> Option<(String, String)> {
     let value = super::ids::compact(value).to_uppercase();
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     match kind {

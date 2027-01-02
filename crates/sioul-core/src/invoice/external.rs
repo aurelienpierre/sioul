@@ -451,6 +451,30 @@ pub fn id_order(a: &str, b: &str) -> std::cmp::Ordering {
     a.len().cmp(&b.len()).then_with(|| a.cmp(b))
 }
 
+/// What of the external invoices of `dir` does not read, by its path in it: a
+/// folder, or a record.
+pub fn unread_in(dir: &Path) -> Vec<String> {
+    let listed = |path: &Path, out: &mut Vec<String>| match crate::files::read_dir(path) {
+        Ok(entries) => entries.filter_map(Result::ok).map(|e| e.path()).collect::<Vec<PathBuf>>(),
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                out.push(path.strip_prefix(dir).unwrap_or(path).display().to_string());
+            }
+            Vec::new()
+        }
+    };
+    let mut out = Vec::new();
+    for folder in listed(&dir.join(FOLDER), &mut out) {
+        if !folder.present_dir() || !folder.file_name().is_some_and(|n| crate::extensions::valid_id(&n.to_string_lossy())) {
+            continue;
+        }
+        let records = listed(&folder, &mut out).into_iter().filter(|p| p.extension().is_some_and(|x| x == "toml") && p.file_stem().is_some_and(|s| valid_key(&s.to_string_lossy())));
+        out.extend(records.filter(|p| p.present_file() && read_record(p).is_none()).map(|p| p.strip_prefix(dir).unwrap_or(&p).display().to_string()).collect::<Vec<_>>());
+    }
+    out.sort();
+    out
+}
+
 /// Every external invoice kept in `dir`, every extension's, the newest first.
 pub fn all_in(dir: &Path) -> Vec<Record> {
     let Ok(entries) = crate::files::read_dir(dir.join(FOLDER)) else { return Vec::new() };

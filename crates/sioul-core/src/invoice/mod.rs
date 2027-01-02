@@ -19,7 +19,10 @@
 //! (service-public.gouv.fr, sheet F31808). Clients ask invoices through
 //! `for_clients` alone, and invoices ask clients through
 //! `clients::for_invoices` (docs/clients.md, "The door with invoices").
+//! Sioul's own, a service's (`external`) and those filed from a file
+//! (`filed`) are three stores; `all` reads them as one list.
 
+pub mod all;
 pub mod cii;
 pub mod edit;
 pub mod epc;
@@ -204,11 +207,15 @@ pub fn records_in(dir: &Path) -> Vec<Invoice> {
 }
 
 /// The numbers Sioul's numbering must never give (`series::next`): its own
-/// records', and those external invoices hold (`external::taken_numbers`).
-pub fn numbers_taken(dir: &Path) -> Vec<Invoice> {
+/// records', those external invoices hold (`external::taken_numbers`), and
+/// those of invoices issued elsewhere and filed (`filed::taken_numbers`). An
+/// error while the filed ones cannot be read: no number is given then.
+pub fn numbers_taken(dir: &Path) -> Result<Vec<Invoice>, String> {
     let mut out = records_in(dir);
+    let mine = out.iter().flat_map(|i| &i.issuer.ids).filter_map(|i| filed::identity(&i.kind, &i.value)).collect();
     out.extend(external::taken_numbers(dir));
-    out
+    out.extend(filed::taken_numbers(dir, &mine)?);
+    Ok(out)
 }
 
 /// The numbers two different records of `dir` hold (`Twice`).

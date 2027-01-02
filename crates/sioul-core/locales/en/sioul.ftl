@@ -3855,6 +3855,36 @@ invoice-filed-not-too-large = { $file }: larger than { $most } MB, not filed.
 invoice-filed-not-program = { $file }: a program, not filed.
 invoice-filed-not-not-an-invoice = { $file }: not an electronic invoice, not filed.
 invoice-filed-not-unknown = { $file }: neither a PDF, nor an electronic invoice, nor a picture: not filed.
+# Where an invoice of any store stands: made by Sioul, by a service, or filed.
+invoice-standing-unknown = nobody said yet
+invoice-standing-draft = draft
+invoice-standing-not-sent = not sent
+invoice-standing-sent = sent, payment pending
+invoice-standing-partly-paid = partly paid
+invoice-standing-paid = paid
+invoice-standing-credited = cancelled by a credit note
+invoice-standing-cancelled = cancelled
+invoice-standing-credit-note = credit note
+invoice-standing-to-pay-back = to pay back
+invoice-standing-to-pay = to pay
+invoice-standing-disputed = disputed
+invoice-remark-never-sent = never sent
+invoice-remark-marked-paid = paid, by the service's word
+invoice-remark-given-up = the service no longer expects it
+invoice-remark-gone = no longer at the service
+# The same invoice by several ways.
+invoice-also-from = also from { $source }
+invoice-also-filed = also filed from a file
+invoice-differs = { $source } says { $amount }
+invoice-differs-file = its file says { $amount }
+invoice-maybe-same = maybe the same as { $other }: sioul invoices same { $one } { $other }, or with --not
+invoice-list-unread = { $what } cannot be read here: invoices, or what was paid, may be missing from this list.
+invoice-same-done = One invoice now.
+invoice-same-not = Two invoices from now on.
+invoice-same-unsaid = Sioul tells again by itself.
+invoice-same-never = These two stay apart: a credit note and an invoice, two of one origin, or two issuers.
+invoice-same-nothing = Nothing to change.
+invoice-same-gone = { $name }: no such invoice, or several; give its address.
 invoice-client-kind-unsaid = a business, as no client profile says otherwise; a profile with kind = "consumer" bills a person
 invoice-paid-fee = { $amount } kept by the processor, as its fee.
 porch-invoices-twice-who = Invoices
