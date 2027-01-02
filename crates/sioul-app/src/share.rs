@@ -1033,7 +1033,7 @@ fn problem_text(code: &str) -> String {
             say("share-host-behind", &[("left", bytes(left)), ("behind", bytes(behind))])
         }
         None if code == "share-files-unreadable" => tr().text("share-files-unreadable", None),
-        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown" | "share-rules-lines-lost" | "share-lines-lost") => tr().text(code, None),
+        None if matches!(code, "share-no-seal" | "share-sealed-otherwise" | "share-twin" | "share-own-ahead" | "share-own-cut" | "share-device-counts" | "share-device-unknown" | "share-rules-lines-lost" | "share-lines-lost" | "share-conflict-bookmark" | "share-conflict-bookmark-gone") => tr().text(code, None),
         _ => code.to_string(),
     }
 }

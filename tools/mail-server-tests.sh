@@ -117,16 +117,20 @@ against() {
     local name=$1 tests=() found=()
     shift
     if [ ${#asked[@]} -gt 0 ]; then
+        # `--exact` with a name no test has is a success: each name is looked for first.
+        for test in "${asked[@]}"; do
+            run --list --ignored --exact "$test" | grep -q ': test$' || { echo "No test named $test"; exit 1; }
+        done
         tests=("${asked[@]}")
     else
         for filter in "$@"; do
             mapfile -t found < <(run --list --ignored "$filter" | sed -n 's/: test$//p')
+            if [ ${#found[@]} -eq 0 ]; then
+                echo "No test $filter found for $name"
+                exit 1
+            fi
             tests+=("${found[@]}")
         done
-    fi
-    if [ ${#tests[@]} -eq 0 ]; then
-        echo "No test found for $name"
-        exit 1
     fi
     for test in "${tests[@]}"; do
         echo "== $name: $test"

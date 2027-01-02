@@ -85,6 +85,12 @@ pub fn detect(words: &Words, card: &Card) -> Option<Payment> {
     Some(read(words, card, kind, &start))
 }
 
+/// The amount stated at the top of a message about a payment, whatever kind it is
+/// (a refused one is none of `detect`'s), a list's mail too; none when it states none.
+pub fn amount_of(words: &Words, card: &Card) -> Option<Amount> {
+    read(words, card, PaymentKind::Paid, &start(card)).amount
+}
+
 /// The kind a message's subject, then the top of its text (`start`), says.
 /// None for a subject about money that is no payment (`not_payments`), or
 /// one that says a parcel (`kinds.parcel`, as the rules' kinds read it): a

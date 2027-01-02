@@ -139,7 +139,11 @@ fn an_agent_leaves_the_line_on_where_the_person_stopped_at_their_word() {
     let (journal, _) = sioul_core::agentwrites::since(0);
     let entry = journal.into_iter().rev().find(|said| said.line.contains("the second page")).expect("said in the window");
     assert!(entry.put_back(), "Undo");
-    assert_eq!(std::fs::read_to_string(&path).ok(), kept, "put back");
+    // None left before: the file stays and holds none, so that the sharing takes the line out elsewhere too.
+    match &kept {
+        Some(_) => assert_eq!(std::fs::read_to_string(&path).ok(), kept, "put back"),
+        None => assert!(path.exists() && sioul_core::stopped::Stopped::load(&path).is_none(), "no line left"),
+    }
     // "" takes it away: done.
     sioul_core::stopped::Stopped::keep(&path, "a line left", "", 1_790_000_000).unwrap();
     let done = call(&mut server, "say_now", json!({ "action": "stopped", "text": "", "person_asked": true }));

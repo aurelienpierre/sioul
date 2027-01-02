@@ -126,7 +126,7 @@ fn fields_of(record: &external::Record, found: &Ties, world: &World, lives: &inv
     let empty = |out: &mut Map<String, Value>, key: &str, value: Value| {
         out.entry(key.to_string()).or_insert(value);
     };
-    for key in ["number", "state", "date", "due", "service_from", "service_to", "currency", "total", "before_tax", "tax", "left", "label", "customer", "customer_name", "credits", "external_reference", "purchase_order", "e_invoicing", "updated", "file_name", "file_sha256"] {
+    for key in ["number", "state", "date", "due", "service_from", "service_to", "currency", "total", "before_tax", "tax", "left", "label", "customer", "customer_name", "credits", "external_reference", "purchase_order", "e_invoicing", "updated", "file_name", "file_sha256", "file_updated"] {
         empty(&mut out, key, json!(""));
     }
     for key in ["draft", "paid", "factur_x", "gone"] {

@@ -180,6 +180,10 @@ pub struct Record {
     pub file_name: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub file_sha256: String,
+    /// Its last change at the service that the kept file is of, when the record
+    /// is of a later one whose file did not come yet; absent: the same.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_updated: Option<String>,
     /// No longer at the service: a numbered invoice, never removed, said so.
     #[serde(skip_serializing_if = "is_false")]
     pub gone: bool,
@@ -228,6 +232,7 @@ impl Record {
             updated: item.updated.and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|t| t.to_string()).unwrap_or_default(),
             file_name: String::new(),
             file_sha256: String::new(),
+            file_updated: None,
             gone: false,
             lines: item
                 .lines
@@ -236,6 +241,11 @@ impl Record {
                 .collect(),
             key: key(extension, &item.id),
         }
+    }
+
+    /// Its last change at the service that the kept file is of.
+    fn file_change(&self) -> &str {
+        self.file_updated.as_deref().unwrap_or(&self.updated)
     }
 
     /// Its bytes, the same on every device for the same record.
@@ -373,12 +383,12 @@ pub fn of_extension(dir: &Path, extension: &str) -> Vec<Record> {
 }
 
 /// The service's ids of an extension's invoices kept in `dir` without their
-/// file, the service's oldest first (its ids in the order of their numbers):
+/// file, or with that of an earlier change, the service's oldest first (its ids in the order of their numbers):
 /// what a refresh asks again until each is here. Never a draft's, whose PDF
 /// has no final number, nor that of an invoice no longer at the service, nor
 /// one a newer Sioul wrote.
 pub fn without_file(dir: &Path, extension: &str) -> Vec<String> {
-    let mut ids: Vec<String> = of_extension(dir, extension).into_iter().filter(|r| !r.draft && !r.gone && r.format <= FORMAT && r.file_sha256.is_empty()).map(|r| r.id).collect();
+    let mut ids: Vec<String> = of_extension(dir, extension).into_iter().filter(|r| !r.draft && !r.gone && r.format <= FORMAT && (r.file_sha256.is_empty() || r.file_updated.is_some())).map(|r| r.id).collect();
     ids.sort_by(|a, b| id_order(a, b));
     ids
 }
@@ -414,7 +424,7 @@ pub fn wants_file(dir: &Path, extension: &str, item: &InvoiceItem) -> bool {
     let key = key(extension, &item.id);
     let Some(kept) = find(dir, extension, &key) else { return true };
     let updated = item.updated.and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|t| t.to_string()).unwrap_or_default();
-    kept.file_sha256.is_empty() || kept.updated != updated || !kept_file_matches(dir, &kept)
+    kept.file_sha256.is_empty() || kept.file_change() != updated || !kept_file_matches(dir, &kept)
 }
 
 /// Whether the PDF kept beside `record` is the one it names.
@@ -480,6 +490,15 @@ pub fn take_in(dir: &Path, extension: &str, set: &InvoiceSet, files: &BTreeMap<S
             taken.newer += 1;
             continue;
         }
+        // The file kept before stays (the same bytes on every device that has it), and with it
+        // which change at the service it is of: a later one's is still to fetch (`wants_file`).
+        let keep = |record: &mut Record| {
+            if let Some(b) = before.filter(|b| kept_file_matches(dir, b)) {
+                record.file_name = b.file_name.clone();
+                record.file_sha256 = b.file_sha256.clone();
+                record.file_updated = Some(b.file_change()).filter(|of| *of != record.updated).map(str::to_string);
+            }
+        };
         if !item.draft && let Some(file) = &item.file {
             match files.get(&item.id).filter(|bytes| bytes.starts_with(b"%PDF-")) {
                 Some(bytes) => {
@@ -495,18 +514,17 @@ pub fn take_in(dir: &Path, extension: &str, set: &InvoiceSet, files: &BTreeMap<S
                     record.file_name = file.name.clone();
                     record.file_sha256 = sha;
                 }
-                // Not fetched now: the file kept before stays (the same bytes on every device
-                // that has it), and is asked again when the service changed it since.
+                // Not fetched now: asked again when there is none, or the service changed it since.
                 None => {
-                    if let Some(b) = before.filter(|b| kept_file_matches(dir, b)) {
-                        record.file_name = b.file_name.clone();
-                        record.file_sha256 = b.file_sha256.clone();
-                    }
-                    if record.file_sha256.is_empty() || before.is_some_and(|b| b.updated != record.updated) {
+                    keep(&mut record);
+                    if record.file_sha256.is_empty() || record.file_updated.is_some() {
                         taken.wanted.push(item.id.clone());
                     }
                 }
             }
+        } else if !item.draft {
+            // Handed without a link to its file, which says nothing of the one kept here.
+            keep(&mut record);
         } else if before.is_some_and(|b| !b.file_sha256.is_empty()) {
             // A draft keeps no file (one turned back into a draft loses the one it had).
             let _ = crate::files::remove_file(pdf_path(dir, extension, &record.key));

@@ -112,7 +112,7 @@ fn each_new_field_is_read_and_named() {
     let from_card = super::of_text(&sms, "+33612345678", Some(("card-1", "Ilsa Fernwood")), "safe", "Small phone", fr, &zone);
     let clock = super::of_clock(&mode(crate::areas::Time::Work, crate::quiet::Reason::Working, Some("2026-11-23T17:00")), None, &at_zoned("2026-11-23T09:05"), &Default::default());
     let work = clock.iter().find(|i| i.list == "moment").unwrap();
-    let mark = crate::bookmarks::Bookmark { format: 1, id: "b1".into(), title: "Hosts list".into(), address: Some("https://list.example/hosts".into()), file: None, folder: "Health".into(), categories: vec!["HDS".into()], note: String::new(), links: vec!["sioul:project/home".into()], made: "2026-11-23T11:00:00+00:00".into(), changed: String::new() };
+    let mark = crate::bookmarks::Bookmark { format: 1, id: "b1".into(), title: "Hosts list".into(), address: Some("https://list.example/hosts".into()), file: None, folder: "Health".into(), categories: vec!["HDS".into()], note: String::new(), links: vec!["sioul:project/home".into()], made: "2026-11-23T11:00:00+00:00".into(), changed: String::new(), other: Default::default() };
     let bookmark = super::of_bookmark(&mark);
     let project = super::of_project(&crate::projects::Project { id: "shop".into(), title: "Shop".into(), kind: Some("project".into()), client: Some("Fernwood Studio".into()), area: Some("work".into()), status: Some("waiting".into()), ..Default::default() });
     let cases: Vec<(&Item, &str, &str, &[&str], &str)> = vec![

@@ -447,6 +447,42 @@ fn a_device_joining_after_a_translation_holds_each_session_once() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// The month's file no longer reading between the look and the write, as such
+/// a session comes: nothing says that the session was taken out.
+#[test]
+fn a_month_that_stops_reading_as_a_translation_comes_takes_no_session_out() {
+    let base = scratch("sw-r9-unread");
+    super::format_tests::from_fixtures("a", &base);
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, PASSPHRASE).unwrap();
+    let (desk, phone) = (super::format_tests::fixed(&base, "desk", super::format_tests::DESK), super::format_tests::fixed(&base, "phone", super::format_tests::PHONE));
+    let desk_notes = base.join("desk-notes");
+    announce(&folder, &key, &phone, 2, NOW + 15 * MINUTE);
+    desk.exchange_notes(&folder, &key, NOW + 20 * MINUTE, &desk_notes);
+    let later = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("format-1").join("b").join("Sioul");
+    for name in [format!("{}-1.jsonl", super::format_tests::PHONE), format!("{}.toml", super::format_tests::PHONE)] {
+        std::fs::copy(later.join(&name), folder.join(&name)).unwrap();
+    }
+    let months = || -> Vec<PathBuf> { std::fs::read_dir(desk.path("data/time")).unwrap().flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("2026-"))).collect() };
+    let whole: Vec<(PathBuf, Vec<u8>)> = months().into_iter().map(|p| (p.clone(), std::fs::read(&p).unwrap())).collect();
+    assert!(!whole.is_empty());
+    let broken: Vec<PathBuf> = whole.iter().map(|(p, _)| p.clone()).collect();
+    super::tests::PRESS_BEFORE_WRITES.with(|hook| *hook.borrow_mut() = Some(Box::new(move || broken.iter().for_each(|p| std::fs::write(p, "[[").unwrap()))));
+    let taken_out = || Memory::read_all(&desk.memory, &desk.id).entries.into_iter().filter(|(key, known)| key.starts_with("data/time/2026-") && known.w == desk.id && known.h.is_empty()).map(|(key, _)| key).collect::<Vec<_>>();
+    let before = taken_out();
+    desk.exchange_notes(&folder, &key, NOW + 21 * MINUTE, &desk_notes);
+    assert_eq!(taken_out(), before, "no session said taken out");
+    // Read again: what waited comes, the session once.
+    for (path, bytes) in &whole {
+        std::fs::write(path, bytes).unwrap();
+    }
+    desk.exchange_notes(&folder, &key, NOW + 22 * MINUTE, &desk_notes);
+    desk.exchange_notes(&folder, &key, NOW + 23 * MINUTE, &desk_notes);
+    let admin = sioul_core::timelog::sessions_in(&desk.path("data/time")).into_iter().filter(|s| s.project == "admin").count();
+    assert_eq!(admin, 1);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 // ---------------------------------------------------------------- R10: convergence through the switch, eDrive between
 
 /// eDrive as `tests::Edrive` models it: a file changed on the phone goes up;

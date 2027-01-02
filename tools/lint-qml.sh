@@ -23,13 +23,15 @@ fi
 lint=$(mktemp -d "${TMPDIR:-/tmp}/lint-qml.XXXX")
 trap 'rm -rf "$lint"' EXIT
 module=$lint/com/aurelienpierre/sioul
-mkdir -p "$module/qml/style" "$module/qml-desktop"
+mkdir -p "$module/qml/style" "$module/qml-desktop" "$module/qml/android"
 cp "$generated/com/aurelienpierre/sioul/qmldir" "$generated/com/aurelienpierre/sioul/plugin.qmltypes" "$module/"
 cp "$repo"/crates/sioul-app/qml/*.qml "$module/qml/"
 # Sioul's overrides of the Basic style (cpp/style.cpp).
 cp "$repo"/crates/sioul-app/qml/style/*.qml "$module/qml/style/"
 # The desktop's own pages (the system tray), apart from what the phone's build reads.
 cp "$repo"/crates/sioul-app/qml-desktop/*.qml "$module/qml-desktop/"
+# The phone's own pages, which take the place of their namesakes in its build.
+cp "$repo"/crates/sioul-app/qml/android/*.qml "$module/qml/android/"
 cd "$module"
 # Fedora names the Qt 6 tool qmllint-qt6; a bare qmllint may be Qt 5's. QMLLINT names
 # another: CI gives the one of the Qt it installed (`$QT_ROOT_DIR/bin/qmllint`).
@@ -41,6 +43,7 @@ fi
 echo "lint-qml.sh: $("$qmllint" --version 2>/dev/null || echo "$qmllint") on $types"
 status=0
 "$qmllint" --max-warnings 0 -I "$lint" qml/*.qml qml/style/*.qml qml-desktop/*.qml || status=$?
+"$qmllint" --max-warnings 0 -I "$lint" qml/android/*.qml || status=$?
 python3 "$repo/tools/check-plain-text.py" || status=1
 python3 "$repo/tools/check-kept-rows.py" || status=1
 # A line that starts with "(" right after a call continues that call: JavaScript
@@ -49,7 +52,7 @@ python3 "$repo/tools/check-kept-rows.py" || status=1
 # while, for) or a comment may come before such a line.
 joined=$(awk 'FNR == 1 { before = "" }
     before ~ /\)[ \t]*$/ && $0 ~ /^[ \t]*\(/ && before !~ /^[ \t]*(\}[ \t]*)?(else[ \t]+)?(if|while|for)[ \t]*\(/ && before !~ /^[ \t]*\/\// { print FILENAME ":" FNR ": " $0 }
-    { before = $0 }' qml/*.qml qml/style/*.qml qml-desktop/*.qml)
+    { before = $0 }' qml/*.qml qml/style/*.qml qml-desktop/*.qml qml/android/*.qml)
 if [ -n "$joined" ]; then
     echo "A line that starts with ( continues the call above it: put that step in braces" >&2
     echo "$joined" >&2

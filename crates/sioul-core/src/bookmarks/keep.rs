@@ -49,9 +49,7 @@ fn below(folder: &str) -> String {
 pub fn remove(door: &dyn Door, bookmark: &str, capture: &str) -> Result<(), Error> {
     let found = find(door, bookmark, capture)?;
     super::say_taken_out(door, &[below(&found.folder)]);
-    for path in door.list(&found.folder)? {
-        door.remove(&path)?;
-    }
+    super::remove_in(door, &found.folder)?;
     super::part::Mark::forget(&super::part::Mark::path(bookmark, &found.record.id));
     Ok(())
 }
@@ -69,9 +67,7 @@ pub fn prune(door: &dyn Door, bookmark: &str) -> Result<usize, Error> {
             continue;
         }
         super::say_taken_out(door, &[below(&found.folder)]);
-        for path in door.list(&found.folder)? {
-            door.remove(&path)?;
-        }
+        super::remove_in(door, &found.folder)?;
         super::part::Mark::forget(&super::part::Mark::path(bookmark, &found.record.id));
         gone += 1;
     }

@@ -1978,7 +1978,7 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         file("settings", "state/do-not-disturb.toml", s.join(sioul_core::everywhere::SWITCH_FILE), Shape::Toml(&DND_RULES)),
         file("time", "state/today.toml", s.join("today.toml"), Shape::Toml(&TODAY_RULES)),
         file("time", "state/quiet.toml", s.join("quiet.toml"), Shape::Toml(&QUIET_RULES)),
-        file("time", "state/stopped.toml", s.join("stopped.toml"), Shape::Toml(&PLAIN_RULES)),
+        file("time", STOPPED, s.join("stopped.toml"), Shape::Toml(&PLAIN_RULES)),
         file("health", "state/health-state.toml", s.join("health-state.toml"), Shape::Toml(&PLAIN_RULES)),
         // Each dose that fell due and the answers your devices captured (docs/health.md,
         // "Doses as records"): a file of its own, which an older Sioul leaves alone.
@@ -2333,19 +2333,24 @@ struct Listed {
     /// When it was last listed whole (milliseconds, this computer's clock).
     whole_at: i64,
     dirs: BTreeMap<PathBuf, ListedDir>,
+    /// While a look lists it: the folders told of a change meanwhile (`told_folders`).
+    told: Option<Vec<PathBuf>>,
 }
 
 /// One folder as listed: its time then (nanoseconds, read before it was
 /// read), when it was listed (milliseconds), the names of its files and of
 /// the folders listed below it. Only a folder whose listing had nothing to
 /// say (no name that is not text, no link, nothing left half written, read
-/// whole) is ever taken as listed.
+/// whole) is ever taken as listed; one where a link stands is kept for its time alone.
 #[derive(Debug, Clone)]
 struct ListedDir {
     modified: u64,
     listed: i64,
     files: Vec<String>,
     dirs: Vec<String>,
+    /// A link stands in it: listed again at each look, since what a link took the place of is
+    /// said there; its time all the same tells whether anything changed (`listed_still`).
+    linked: bool,
 }
 
 /// Folders of notes or papers a watch was told of (the window's, inotify on
@@ -2358,6 +2363,9 @@ pub fn told_folders(dirs: &[PathBuf]) {
         for listed in all.values_mut() {
             for dir in dirs {
                 listed.dirs.remove(dir);
+            }
+            if let Some(told) = &mut listed.told {
+                told.extend_from_slice(dirs);
             }
         }
     }
@@ -2386,6 +2394,10 @@ const RACY_MS: i64 = 2_000;
 thread_local! {
     /// How often a folder of notes is listed whole in this test's thread: at each exchange, unless a test says.
     pub(super) static RELIST: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+    /// Run once as an exchange's look at the files ends, in this test's thread.
+    pub(super) static AFTER_LOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+    /// Run once as a folder of notes or papers ends being listed, in this test's thread.
+    pub(super) static WHILE_LISTED: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
     /// The notes and papers whose time this test's thread asked of the disk (`read_file`).
     pub(super) static ASKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -2473,16 +2485,27 @@ fn gather(stores: &[Store], known: &BTreeMap<String, Stat>, look: &Look) -> Foun
             let mut carried = Vec::new();
             if matches!(store.shape, Shape::Files) {
                 // An exchange's look: what this process listed of it last (`Listed`), listed whole again when due.
-                let mut listed = look.quiet.then(|| LISTED.lock().ok().and_then(|mut all| all.remove(&store.path)).unwrap_or_default());
+                let mut listed = look.quiet.then(|| LISTED.lock().ok().and_then(|mut all| all.insert(store.path.clone(), Listed { told: Some(Vec::new()), ..Listed::default() })).unwrap_or_default());
                 let whole = listed.as_ref().is_some_and(|l| look.clock - l.whole_at >= relist_ms() || look.clock < l.whole_at);
                 if let Some(l) = listed.as_mut().filter(|_| whole) {
-                    *l = Listed { whole_at: look.clock, dirs: BTreeMap::new() };
+                    *l = Listed { whole_at: look.clock, ..Listed::default() };
                 }
                 // The notes' listing handed over (`exchange_with`), when it is this store's folder.
                 let raw = look.notes.filter(|raw| raw.root == store.path);
                 let mut listing = Listing { store: &store.name, root: &store.path, skip: store.skip, never: &store.never, known, confirmed: look.confirmed, files: &mut files, found: &mut found, sweep: true, listed: listed.as_mut(), carried: &mut carried, clock: look.clock, raw };
                 listing.list(&store.path);
-                if let (Some(listed), Ok(mut all)) = (listed, LISTED.lock()) {
+                #[cfg(test)]
+                WHILE_LISTED.with(|hook| {
+                    if let Some(hook) = hook.borrow_mut().take() {
+                        hook();
+                    }
+                });
+                if let (Some(mut listed), Ok(mut all)) = (listed, LISTED.lock()) {
+                    // Told of a change while it was listed: listed again at the next look.
+                    for dir in all.get_mut(&store.path).and_then(|now| now.told.take()).unwrap_or_default() {
+                        listed.dirs.remove(&dir);
+                    }
+                    listed.told = None;
                     all.insert(store.path.clone(), listed);
                 }
             } else {
@@ -2623,7 +2646,7 @@ impl Listing<'_> {
             None => crate::files::metadata(dir).map_or(0, |m| modified_ns(&m)),
         };
         // Unchanged since this process listed it (`Listed`): as listed then.
-        let unchanged = self.listed.as_deref().and_then(|l| l.dirs.get(dir)).filter(|seen| modified > 0 && seen.modified == modified && seen.listed - (modified / 1_000_000) as i64 > RACY_MS).cloned();
+        let unchanged = self.listed.as_deref().and_then(|l| l.dirs.get(dir)).filter(|seen| !seen.linked && modified > 0 && seen.modified == modified && seen.listed - (modified / 1_000_000) as i64 > RACY_MS).cloned();
         if let Some(seen) = unchanged {
             let mut count = 0;
             for name in &seen.files {
@@ -2644,6 +2667,7 @@ impl Listing<'_> {
         let mut count = 0;
         // What this folder holds, for the next look (`Listed`), while it has nothing to say.
         let mut clean = true;
+        let mut linked = false;
         let (mut own_files, mut own_dirs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
         // Its entries: from the notes' listing handed over when it holds this folder, else read now.
         match self.entries_of(dir) {
@@ -2668,7 +2692,7 @@ impl Listing<'_> {
                         continue;
                     }
                     if kind == EntryKind::Link {
-                        clean = false;
+                        linked = true;
                         // A folder or a file put back as a link (moved out of
                         // the notes, and linked back): links are never
                         // followed, and what was there is unknown, said as a
@@ -2713,7 +2737,7 @@ impl Listing<'_> {
         }
         if let Some(listed) = self.listed.as_deref_mut() {
             if clean && whole && modified > 0 {
-                listed.dirs.insert(dir.to_path_buf(), ListedDir { modified, listed: self.clock, files: own_files, dirs: own_dirs });
+                listed.dirs.insert(dir.to_path_buf(), ListedDir { modified, listed: self.clock, files: own_files, dirs: own_dirs, linked });
             } else {
                 listed.dirs.remove(dir);
             }
@@ -3147,6 +3171,9 @@ pub const LETTERS_LIST: &str = "files/notes/letters/letters.toml";
 /// from the one change that comes next. Until 18 November 2026 the health
 /// file alone was guarded so (docs/database.md, "Sioul's own lists").
 pub const LISTS: &[&str] = &["notes/sioul-cases.toml", CLIENTS, SUPPLIES, "notes/sioul-budgets.toml", "notes/sioul-bank.toml", "notes/sioul-contracts.toml", MOVEMENTS, "notes/sioul-papers.toml", LETTERS_LIST];
+
+/// The line « Where I stopped » (`sioul_core::stopped`).
+const STOPPED: &str = "state/stopped.toml";
 
 /// How long a list written of no bytes is left to its writer before the
 /// guard takes it for lost (`lists_lost`).
@@ -3892,7 +3919,17 @@ fn said_since(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], look
     let wanted: BTreeSet<&str> = changes.iter().map(|(entry, _)| *entry).collect();
     let now: BTreeMap<String, String> = read.into_iter().filter(|(entry, _)| wanted.contains(entry.as_str())).map(|(entry, value)| (entry, hash(&value))).collect();
     let moved = |entry: &str| now.get(entry).map(String::as_str) != look.held.get(entry).copied().flatten();
-    changes.iter().filter(|(entry, value)| moved(entry) && (look.rebuilt || now.get(*entry) != value.map(hash).as_ref())).map(|(entry, _)| (*entry).to_string()).collect()
+    let left: BTreeSet<String> = changes.iter().filter(|(entry, value)| moved(entry) && (look.rebuilt || now.get(*entry) != value.map(hash).as_ref())).map(|(entry, _)| (*entry).to_string()).collect();
+    // The line « Where I stopped », its time and its task are one word.
+    if store.name == STOPPED && !left.is_empty() { all() } else { left }
+}
+
+/// Whether a key's file reads now, one not there included.
+fn reads_here(stores: &[Store], key: &str) -> bool {
+    locate(stores, file_of(key)).is_some_and(|(store, path)| match crate::files::read_current(&path) {
+        Ok(bytes) => entries_of(store, &bytes).is_some(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    })
 }
 
 /// Writes entries into one file: each `(entry, value)`, `None` taking it out;
@@ -5114,6 +5151,11 @@ struct Memory {
     /// as `gestures_open`. Missing: not yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     bookmarks_open: bool,
+    /// Bookmarks another device took out, by id: that record's clock and
+    /// writer, while a change to one of them waits here. What it took out with
+    /// the bookmark stays when the bookmark does (`bookmark_back`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    bookmarks_taken: BTreeMap<String, (u64, String)>,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -6460,13 +6502,46 @@ struct Known {
 const RUN_KEPT: usize = 64;
 
 /// Whether two devices' changes to a file merge (`merged_note`,
-/// `merged_client_file`): a note's own text, in the notes' part; a client's
-/// record and the questions kept of Count, in the clients'.
+/// `merged_client_file`, `merged_bookmark`): a note's own text, in the notes'
+/// part; a client's record and the questions kept of Count, in the clients';
+/// a bookmark's own file.
 fn merges(key: &str) -> bool {
     let file = file_of(key);
+    if let Some(inside) = file.strip_prefix(BOOKMARKS_STORE) {
+        return sioul_core::bookmarks::merging::mark_of(inside).is_some();
+    }
     match file.strip_prefix(CLIENT_FILES_STORE) {
         Some(inside) => sioul_core::clients::merging::merges(inside),
         None => file.starts_with("files/notes/") && file.to_lowercase().ends_with(".md"),
+    }
+}
+
+/// The bookmark a record is of (`marks/<id>.toml`), by its id.
+fn bookmark_of(key: &str) -> Option<&str> {
+    file_of(key).strip_prefix(BOOKMARKS_STORE).and_then(sioul_core::bookmarks::merging::mark_of)
+}
+
+/// How far apart a bookmark's take-out and its files' are written, at most:
+/// one removal takes all of them out, and one look finds them.
+const TAKEN_TOGETHER: i64 = 10 * MINUTE;
+
+/// Whether `key`, a file or a capture another device takes out, went there
+/// with its bookmark (`Memory::bookmarks_taken`) while the bookmark stays: a
+/// change to it, made here or elsewhere, is later than its take-out. None
+/// while this device cannot say (the bookmark's own file is not read yet). A
+/// capture taken out by itself, its bookmark left, went on purpose.
+fn bookmark_back(memory: &Memory, winners: &BTreeMap<String, (Option<String>, u64, String)>, found: &Found, key: &str) -> Option<bool> {
+    let Some(id) = file_of(key).strip_prefix(BOOKMARKS_STORE).and_then(sioul_core::bookmarks::merging::held_by) else { return Some(false) };
+    let (Some((taken, by)), Some((_, clock, writer))) = (memory.bookmarks_taken.get(id), winners.get(key)) else { return Some(false) };
+    let apart = (taken >> 16).abs_diff(clock >> 16) as i64;
+    if by != writer || apart > TAKEN_TOGETHER {
+        return Some(false);
+    }
+    let mark = format!("{BOOKMARKS_STORE}marks/{id}.toml#");
+    match winners.get(&mark) {
+        Some((None, ..)) => (!found.is_unknown(&mark)).then_some(false),
+        Some((Some(_), ..)) => Some(true),
+        None => Some(memory.entries.get(&mark).is_some_and(|known| !known.h.is_empty())),
     }
 }
 
@@ -6520,6 +6595,14 @@ fn merged_note(sharing: &Sharing, base: &str, mine: &Path, theirs: &Path) -> Opt
 fn merged_client_file(sharing: &Sharing, inside: &str, base: Option<&str>, mine: &Path, theirs: &Path) -> Option<sioul_core::clients::merging::Merged> {
     let base = base.and_then(|base| agreed_read(sharing, base, mine, small_text));
     sioul_core::clients::merging::merged(inside, base.as_deref(), &small_text(mine)?, &small_text(theirs)?)
+}
+
+/// A bookmark changed on two devices, both changes in one text, from the last
+/// content both held (`bookmarks::merging`); None when it is not known.
+fn merged_bookmark(sharing: &Sharing, inside: &str, base: Option<&str>, mine: &Path, theirs: &Path) -> Option<sioul_core::bookmarks::merging::Merged> {
+    let id = sioul_core::bookmarks::merging::mark_of(inside)?;
+    let base = agreed_read(sharing, base?, mine, small_text)?;
+    sioul_core::bookmarks::merging::merged(id, &base, &small_text(mine)?, &small_text(theirs)?)
 }
 
 /// The text of a file to merge line by line; None when it is no text, or too long.
@@ -9539,7 +9622,13 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // Notes and papers only when asked (not for a dose's alarm, a button
     // pressed, Sioul closing), and while no hurried exchange waits for this
     // one: their work stops where it is, and goes on at the next.
-    let hurried = || sharing.hurry.is_some_and(|hurry| hurry.load(std::sync::atomic::Ordering::Relaxed));
+    // Hurried once, it may have left something: never taken for settled, the hurry withdrawn since or not.
+    let was_hurried = std::cell::Cell::new(false);
+    let hurried = || {
+        let now = sharing.hurry.is_some_and(|hurry| hurry.load(std::sync::atomic::Ordering::Relaxed));
+        was_hurried.set(was_hurried.get() || now);
+        now
+    };
     // A single file sealed apart (the spam filter's table), in every exchange:
     // one file of Sioul's own, quick to read, never in a shared storage.
     let reads = |store: &Store| reads_now(sharing, store);
@@ -9886,6 +9975,12 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let confirmed: BTreeSet<String> = memory.sealed.confirmed.iter().cloned().chain(said_taken_out(stores)).collect();
     _stage = sioul_core::stages::enter("share: files looked at");
     let mut found = gather(stores, &memory.files, &Look { reads: &reads, hurry: &hurried, confirmed: &confirmed, clock, changing: &memory.sealed.changing, quiet: true, notes });
+    #[cfg(test)]
+    AFTER_LOOK.with(|hook| {
+        if let Some(hook) = hook.borrow_mut().take() {
+            hook();
+        }
+    });
     // Large notes and papers settling: those of the stores read now as this
     // look found them, the others' as they were (`Sealed::changing`).
     let mut changing = std::mem::take(&mut found.changing);
@@ -10930,6 +11025,12 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     continue;
                 }
                 if change.k.starts_with(FILES) {
+                    if change.v.is_none()
+                        && let Some(id) = bookmark_of(&change.k)
+                        && memory.bookmarks_taken.get(id).is_none_or(|(c, _)| *c < record.c)
+                    {
+                        memory.bookmarks_taken.insert(id.to_string(), (record.c, computer.clone()));
+                    }
                     if merges(&change.k)
                         && let Some(version) = change.v.as_deref().map(|v| value_hash(&change.k, v))
                     {
@@ -11068,6 +11169,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     let mut left_where_it_is: Vec<String> = Vec::new();
     // Files sealed apart already as the others' change says: known, nothing written.
     let mut settled: BTreeSet<String> = BTreeSet::new();
+    // Files of bookmarks that stay, taken out elsewhere: sent again from here (`bookmark_back`).
+    let mut sent_back: Vec<String> = Vec::new();
     let history = crate::history::root(sharing.memory);
     let mut kept = false;
     let mut names: Option<Names> = None;
@@ -11153,6 +11256,25 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             // the third review of 26 November 2026 (C1), a take-out met the
             // folder as unknown and waited, and one pressed on two devices came
             // back at every exchange, the whole folder hashed each time.
+            // What another device took out with a bookmark that stays, changed since here or
+            // elsewhere: its file and its captures stay with it, and go to every device again.
+            if value.is_none() && reads(store) && !found.is_unknown(file) && path.present_file() {
+                match bookmark_back(&memory, &winners, &found, key) {
+                    Some(true) => {
+                        settled.insert(key.clone());
+                        memory.sealed.missing.remove(key);
+                        memory.sealed.failing.remove(key);
+                        sent_back.push(key.clone());
+                        continue;
+                    }
+                    // Whether it stays is not known yet: its own file is being written here.
+                    None => {
+                        *outcome.waits.entry("unknown".into()).or_default() += 1;
+                        continue;
+                    }
+                    Some(false) => {}
+                }
+            }
             let never = never_travels(store, file) || (value.is_none() && memory.never_takes.contains(key));
             if !out_of_time && never && value.is_none() && reads(store) && !hurried() {
                 settled.insert(key.clone());
@@ -11263,8 +11385,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     memory.sealed.failing.remove(key);
                 }
                 Ok(Received::Later) => *outcome.waits.entry("later".into()).or_default() += 1,
-                Ok(Received::Written { stat, copy, kept: into_history }) => {
+                Ok(Received::Written { stat, copy, kept: into_history, replaced }) => {
                     kept |= into_history;
+                    if replaced {
+                        let said = if value.is_some() { "share-conflict-bookmark" } else { "share-conflict-bookmark-gone" }.to_string();
+                        if !outcome.problems.contains(&said) {
+                            outcome.problems.push(said);
+                        }
+                    }
                     outcome.written.insert(store.name.clone());
                     outcome.paths.insert(path.clone());
                     outcome.received += 1;
@@ -11311,7 +11439,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             }
             continue;
         }
-        if found.unknown.contains(file) && !matches!(store.shape, Shape::Whole) && path.present() {
+        // The first line « Where I stopped » of this device, said since the look: compared as one
+        // said over another (`said_since`), from a look that read none.
+        let first_line = file == STOPPED && !found.files.contains_key(file);
+        if found.unknown.contains(file) && !first_line && !matches!(store.shape, Shape::Whole) && path.present() {
             // Half written, or written by hand and broken: left as it is. The days' file is said
             // in its own words, a change coming or not (`share-days-unreadable`, below); one that
             // reads as an earlier version too (`share-behind`, above).
@@ -11333,9 +11464,9 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         // other out everywhere at the next look; rebuilt whole from every
         // device's records at the next exchange (`rebuild`'s way), what came
         // waiting meanwhile (the check of 1b6795e, M3).
-        // One of Sioul's own lists (`LISTS`) gone since this exchange looked
+        // One of Sioul's own lists (`LISTS`) gone, or left blank, since this exchange looked
         // (`lists_lost` took it before): the same, never written from what came alone.
-        let list_gone = is_list(file) && !path.present() && known_here(&memory, file) && !rebuilt(file);
+        let list_gone = is_list(file) && (!path.present() || blank(&path)) && known_here(&memory, file) && !rebuilt(file);
         if (of_medicines(store) && !path.present() && sioul_core::health::witnessed(&path) && !rebuilt(file)) || list_gone {
             outcome.problems.push(format!("{}:{file}", if list_gone { "share-list-back" } else { "share-not-medicines" }));
             if !memory.rebuild.contains(file.as_str()) {
@@ -11430,7 +11561,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         let toml = matches!(store.shape, Shape::Toml(_));
         let of_hashes = (rebuilt(file) && toml) || matches!(store.shape, Shape::Lines);
         let behind = matches!(store.shape, Shape::Whole) && found.behind.contains(file);
-        let look = (!of_the_doses(store) && !store.appended && ((rebuilt(file) && toml) || behind || !found.is_unknown(file))).then(|| {
+        let look = (!of_the_doses(store) && !store.appended && ((rebuilt(file) && toml) || behind || first_line || !found.is_unknown(file))).then(|| {
             let read: BTreeMap<&str, &str> = found.files.get(file).filter(|_| !of_hashes).map(|stat| stat.entries.iter().map(|(entry, h)| (entry.as_str(), h.as_str())).collect()).unwrap_or_default();
             let held = entries.iter().map(|(entry, _)| (*entry, if of_hashes { found.hashes.get(&format!("{file}#{entry}")).map(String::as_str) } else { read.get(entry).copied() })).collect();
             AtTheLook { held, rebuilt: rebuilt(file) && toml, behind }
@@ -11540,8 +11671,16 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // of it would give taken out, so that every device, one joining later
     // too, holds it once.
     // One changed here since the look goes as it is here now, under that id too.
-    for (name, fallback) in again.into_iter().filter(|(name, _)| written_keys.contains(name) || left_keys.contains(name)) {
+    // The line « Where I stopped » is one record of several entries: one of them said here
+    // meanwhile, every one that came for them goes as it is here, never half of each.
+    let stopped: Vec<(String, String)> = left_keys.iter().filter(|key| file_of(key) == STOPPED).map(|key| (key.clone(), key.clone())).collect();
+    for (name, fallback) in again.into_iter().chain(stopped).filter(|(name, _)| written_keys.contains(name) || left_keys.contains(name)) {
         let value = value_of(stores, &name);
+        // A file that no longer reads says nothing of what was taken out: it waits.
+        if value.is_none() && !reads_here(stores, &name) {
+            continue;
+        }
+        memory.pending.remove(&name);
         let clock = memory.tick(now_ms);
         memory.entries.insert(name.clone(), Known { c: clock, w: sharing.computer.to_string(), h: value.as_deref().map(hash).unwrap_or_default(), b: String::new(), r: Vec::new() });
         out.push((name.clone(), value, clock, String::new()));
@@ -11551,6 +11690,19 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             out.push((fallback, None, clock, String::new()));
         }
     }
+    // A bookmark's file and captures taken out with it elsewhere, while it stays: they go out
+    // again, later than what took them out. One that cannot be sealed now goes at the next look.
+    for key in sent_back {
+        let Some(value) = value(&key) else { continue };
+        if seal_apart(sharing, stores, &key, &value, &mut memory.sealed, &mut outcome.problems, now_ms) {
+            let clock = memory.tick(now_ms);
+            memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: value_hash(&key, &value), b: String::new(), r: Vec::new() });
+            out.push((key, Some(value), clock, String::new()));
+        }
+    }
+    // Forgotten once nothing of that bookmark waits.
+    let waits: BTreeSet<&str> = memory.pending.keys().filter_map(|key| key.strip_prefix(BOOKMARKS_STORE)).map(file_of).filter_map(|inside| sioul_core::bookmarks::merging::mark_of(inside).or_else(|| sioul_core::bookmarks::merging::held_by(inside))).collect();
+    memory.bookmarks_taken.retain(|id, _| waits.contains(id.as_str()));
     // A letter's scan taken out under its own name since the storage move
     // (`LETTERS_FILES`), here or on another device: its record under the name
     // the notes folder gave it (`LETTERS_RECORDS`), which no store of this
@@ -11649,7 +11801,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         let back = serde_json::to_string(&Reference { h: known.h.clone(), s: before.size, t: (before.modified / 1_000_000) as i64 }).unwrap_or_default();
         let came = if hurried() || !writable(store, &path, sharing) { Ok(Received::Later) } else { receive(&receiving, store, &file, &path, Some(&back), found.hashes.get(&key).map(String::as_str), &|_| false, Some(known), found.files.get(&file), None, &mut memory.sealed.damaged) };
         match came {
-            Ok(Received::Written { stat, copy, kept: into_history }) => {
+            Ok(Received::Written { stat, copy, kept: into_history, .. }) => {
                 kept |= into_history;
                 // Named as every file the exchange writes: the window's kept reading reads the
                 // version put back and the copy kept beside by their names (review 50, R50-11:
@@ -11997,7 +12149,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     // The doses' part held (a newer format met): this device's answers wait
     // here, unsent, so its export claims nothing (`Entry::exported`): the
     // others then doubt rather than know (docs/health.md, "Knowing").
-    outcome.looked = if memory.newer.contains_key("health") { 0 } else { clock };
+    let doses_unread = stores.iter().any(|store| of_the_doses(store) && found.is_unknown(&store.name) && store.path.present());
+    outcome.looked = if memory.newer.contains_key("health") || doses_unread { 0 } else { clock };
     outcome.wrote = memory.joined.then_some((memory.round.max(1), memory.seq));
     // Who holds rounds back, by sealed facts, kept for the sending, which
     // has no key (`rounds_past`); the past rounds of the devices that no
@@ -12083,7 +12236,8 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         }
     }
     let settled = outcome.problems.iter().all(standing_so)
-        && (!sharing.files || (outcome.written.is_empty() && outcome.waits.is_empty() && !left_for_whole && !hurried() && apart_settled(stores, &memory, &found)))
+        && (!sharing.files || (outcome.written.is_empty() && outcome.waits.is_empty() && !left_for_whole && !hurried() && !was_hurried.get() && apart_settled(stores, &memory, &found)))
+        && all_read_here(&standing, stores, &found)
         && memory.joined
         && !memory.switch
         && memory.part_switch.is_empty()
@@ -12186,6 +12340,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             problems: outcome.problems.clone(),
             withheld: outcome.withheld.clone(),
             client_files: (outcome.client_files_open, outcome.client_files_held, outcome.client_files_elsewhere),
+            apart: stores.iter().filter(|store| store.folder && matches!(store.shape, Shape::Files) && reads(store)).map(|store| store.path.clone()).collect(),
             watched,
         };
         if let Ok(mut all) = QUIET.lock() {
@@ -12234,6 +12389,9 @@ struct Standing {
     apart: Vec<(PathBuf, bool, Vec<String>)>,
     folder: BTreeMap<PathBuf, Option<FileStamp>>,
     entries: BTreeMap<String, String>,
+    /// What the other devices' notes ask of this one: a full round after one of its own
+    /// (`Seen::full`), and the folders they say never travel (`Seen::never`).
+    asked: BTreeMap<String, (Option<u32>, BTreeSet<String>)>,
     overlay: Option<PathBuf>,
     /// Full rounds waiting (`set_frugal`, `set_importing`), and this device in
     /// use (its notes then restated each quarter of an hour, `write_seen`).
@@ -12271,6 +12429,12 @@ impl Standing {
         }
         let (entries, unread) = crate::devices::all(sharing.folder, sharing.key);
         standing.entries = entries.iter().filter(|e| e.id != sharing.computer).map(|e| (e.id.clone(), crate::devices::steady(e))).chain(unread.into_iter().map(|id| (id, String::new()))).collect();
+        standing.asked = computers(sharing.folder)
+            .into_iter()
+            .filter(|c| c != sharing.computer)
+            .filter_map(|c| read_seen(sharing.folder, &c).map(|seen| (c, (seen.full.get(sharing.computer).copied(), seen.never.into_iter().collect()))))
+            .filter(|(_, (full, never)): &(_, (_, BTreeSet<String>))| full.is_some() || !never.is_empty())
+            .collect();
         standing.overlay = overlay;
         standing.learns.0 = crate::devices::own(&sharing.memory.with_file_name("device.toml")).learns;
         #[cfg(test)]
@@ -12287,7 +12451,7 @@ impl Standing {
     /// there; none when anything else moved, or a file came or went.
     fn restamped<'a>(&'a self, was: &Standing) -> Option<Vec<&'a PathBuf>> {
         // Each field named: one added later is compared too, or this does not build.
-        let Standing { sharing, learns, stores, files, whole, apart, folder, entries, overlay, waits, in_use } = self;
+        let Standing { sharing, learns, stores, files, whole, apart, folder, entries, asked, overlay, waits, in_use } = self;
         let same = *sharing == was.sharing
             && *learns == was.learns
             && *stores == was.stores
@@ -12295,6 +12459,7 @@ impl Standing {
             && *apart == was.apart
             && *folder == was.folder
             && *entries == was.entries
+            && *asked == was.asked
             && *overlay == was.overlay
             && *waits == was.waits
             && *in_use == was.in_use
@@ -12314,6 +12479,12 @@ fn apart_settled(stores: &[Store], memory: &Memory, found: &Found) -> bool {
             found.unknown.iter().filter(within).all(|file| found.too_big.contains(file))
                 && found.files.range(store.name.clone()..).take_while(|(file, _)| within(file)).all(|(_, s)| s.seen == 0 || (s.modified / 1_000_000) as i64 + settling_ms() < s.seen)
         })
+}
+
+/// Whether every settings file and log stamped as it stood was read: one that
+/// did not read once may hold a change its stamp will not show again.
+fn all_read_here(standing: &Standing, stores: &[Store], found: &Found) -> bool {
+    found.unknown.iter().filter(|file| !found.too_big.contains(*file)).all(|file| locate(stores, file).is_none_or(|(_, path)| !standing.files.contains_key(&path)))
 }
 
 /// Whether a folder of notes or papers stands as this process last listed it
@@ -12445,6 +12616,9 @@ struct Quiet {
     problems: Vec<String>,
     withheld: Option<Vec<Withheld>>,
     client_files: (bool, bool, bool),
+    /// The folders of files sealed apart it read: one behind a gate is left out,
+    /// and the gates open on what the other devices' entries say (`Standing::entries`).
+    apart: BTreeSet<PathBuf>,
     /// The notes of the devices that contents taken out wait for (`Leaving::unread`),
     /// here and fetched beside, as they stood: one changed, and the next exchange sweeps.
     watched: Vec<(PathBuf, Option<FileStamp>)>,
@@ -12473,7 +12647,7 @@ fn quiet(sharing: &Sharing, standing: &Standing, taken: i64, now_ms: i64) -> Opt
         && memory_stamps(sharing.memory) == quiet.own
         && quiet.watched.iter().all(|(path, stamp)| stamp_at(path) == *stamp)
         && (!sharing.files || (0..relist_ms()).contains(&(taken - quiet.taken)))
-        && standing.apart.iter().all(|(path, there, never)| !there || listed_still(path, never, taken))
+        && standing.apart.iter().all(|(path, there, never)| !there || !quiet.apart.contains(path) || listed_still(path, never, taken))
         && standing.restamped(&quiet.standing).is_some_and(|restamped| quiet.reread.says_the_same(&restamped));
     if !still {
         if let Ok(mut all) = QUIET.lock()
@@ -12755,7 +12929,9 @@ enum Received {
     /// Written: the file as it is now, for the next look to compare with
     /// (none once taken out); the copy kept beside of a version changed here
     /// too, if one was made; whether a version went into the history.
-    Written { stat: Option<Stat>, copy: Option<String>, kept: bool },
+    /// `replaced`: that version was changed here too, and is among the earlier
+    /// ones alone (a bookmark's: no page would show a copy beside it).
+    Written { stat: Option<Stat>, copy: Option<String>, kept: bool, replaced: bool },
     /// The file changed here since it was looked at: left for the next
     /// exchange, which sends that change, both kept.
     Later,
@@ -12837,7 +13013,10 @@ thread_local! {
 /// next change; both versions stay among the earlier ones. A client's record
 /// and the questions of Count hold both changes too, that content known or not
 /// (`merged_client_file`); a key both changed stays as the other's version
-/// says, and this device's is kept beside all the same. Nothing is written without room for it,
+/// says, and this device's is kept beside all the same. A bookmark merges so
+/// from that content (`merged_bookmark`), and no file of the bookmarks is kept
+/// beside: this device's version is among the earlier ones, and it is said.
+/// Nothing is written without room for it,
 /// for the copy kept, and some left (`disk::kept_free`).
 #[allow(clippy::too_many_arguments)]
 fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Option<&str>, current: Option<&str>, seen: &dyn Fn(&str) -> bool, known: Option<&Known>, gathered: Option<&Stat>, agreed: Option<&str>, damaged: &mut BTreeMap<String, (u64, u64, u64)>) -> Result<Received, crate::blobs::Fault> {
@@ -12913,10 +13092,12 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
             }
         }
     }
+    let of_bookmarks = file.strip_prefix(BOOKMARKS_STORE).filter(|inside| sioul_core::bookmarks::merging::mark_of(inside).or_else(|| sioul_core::bookmarks::merging::held_by(inside)).is_some());
     // Both changes in one note, written beside it; else its version here is kept under a name that says so.
     let text = (diverged && wanted.is_some())
         .then(|| match file.strip_prefix(CLIENT_FILES_STORE) {
             Some(inside) => merged_client_file(sharing, inside, agreed, path, &temporary).map(|m| (m.text, m.apart)),
+            None if of_bookmarks.is_some() => merged_bookmark(sharing, of_bookmarks.unwrap_or_default(), agreed, path, &temporary).map(|m| (m.text, m.apart)),
             None => agreed.and_then(|base| merged_note(sharing, base, path, &temporary)).map(|text| (text, false)),
         })
         .flatten();
@@ -12951,8 +13132,9 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
         if !same {
             return Ok(None);
         }
+        let both_kept = diverged && (apart || merged.is_none());
         let copy = match &current {
-            Some(here) if diverged && (apart || merged.is_none()) => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
+            Some(here) if both_kept && of_bookmarks.is_none() => Some(conflict_copy(path, here, known, how.now_ms).map_err(Fault::Local)?),
             _ => None,
         };
         let mut kept = false;
@@ -13011,7 +13193,7 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
                 None
             }
         };
-        Ok(Some((stat, copy, kept)))
+        Ok(Some((stat, copy, kept, both_kept && of_bookmarks.is_some())))
     })();
     if !matches!(placed, Ok(Some(_))) {
         let _ = crate::files::remove_file(&temporary);
@@ -13021,7 +13203,7 @@ fn receive(how: &Receiving, store: &Store, file: &str, path: &Path, value: Optio
     }
     let in_store = |copy: PathBuf| copy.strip_prefix(&store.path).map_or_else(|_| copy.display().to_string(), |r| r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
     Ok(match placed? {
-        Some((stat, copy, kept)) => Received::Written { stat, copy: copy.map(in_store), kept },
+        Some((stat, copy, kept, replaced)) => Received::Written { stat, copy: copy.map(in_store), kept, replaced },
         None => Received::Later,
     })
 }

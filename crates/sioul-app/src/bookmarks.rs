@@ -1069,7 +1069,7 @@ mod tests {
         assert_eq!(edit_of("categories", &json!(["A", "B"])).unwrap().categories, Some(vec!["A".to_string(), "B".to_string()]));
         assert_eq!(edit_of("folder", &json!("")).unwrap().folder.as_deref(), Some(""), "back to the whole list");
         assert!(edit_of("address", &json!("https://other.example.org")).is_err(), "another address is another bookmark");
-        let mark = bookmarks::Bookmark { format: 1, id: "aaaaaaaaaaaaaaaa".into(), title: "Hours".into(), address: Some("https://library.example.org/hours".into()), file: None, folder: "Town".into(), categories: Vec::new(), note: "Closed".into(), links: Vec::new(), made: String::new(), changed: String::new() };
+        let mark = bookmarks::Bookmark { format: 1, id: "aaaaaaaaaaaaaaaa".into(), title: "Hours".into(), address: Some("https://library.example.org/hours".into()), file: None, folder: "Town".into(), categories: Vec::new(), note: "Closed".into(), links: Vec::new(), made: String::new(), changed: String::new(), other: Default::default() };
         let record = record_of(&mark, vec![json!({ "id": "c1" })], "");
         let sheet = sioul_core::sheets::sheet("bookmark").unwrap();
         for spot in sheet.spots.iter().filter(|s| !s.only_new) {

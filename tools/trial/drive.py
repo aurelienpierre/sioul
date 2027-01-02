@@ -10,6 +10,7 @@ state (the extension's record, its log), never for a fixed time, and says in one
 stopped. What it said is kept in OUT/report.txt, the window's own words in OUT/window.log.
 
 trial.toml:
+    id = "service"                      the extension's id, as its manifest says it
     host = "service.example"            the service's name, which leads to the stand-in
     server = ["python3", "server.py", "--cert", "{cert}", "--key", "{key}", …]    also {journal}, {scenario}
     secret = '{"t":"…"}'                what the extension keeps in the keyring once signed in
@@ -42,7 +43,9 @@ class Trial:
         self.sioul, self.window_program = programs / "sioul", programs / "sioul-app"
         self.standin, self.out = standin, out
         self.trial = tomllib.loads((standin / "trial.toml").read_text(encoding="utf-8"))
-        self.id = self.trial["id"]
+        self.id = self.trial.get("id")
+        if not self.id:
+            sys.exit("drive.py: trial.toml names no id: the extension's, as its manifest says it")
         self.window = None
         self.failed = 0
 
@@ -69,9 +72,15 @@ class Trial:
             raise Stopped("the sandbox's keyring does not give back what it was given")
 
     def kept(self, path):
-        """A file Sioul keeps, through the seal; "" while there is none."""
+        """A file Sioul keeps, through the seal; "" while there is none, never for one that did not read."""
         read = subprocess.run([self.sioul, "store", "cat", path, "--any"], capture_output=True, text=True)
-        return read.stdout if read.returncode == 0 else ""
+        if read.returncode == 0:
+            return read.stdout
+        # Listed, or not to be listed: the file is there, or nobody knows.
+        listed = subprocess.run([self.sioul, "store", "ls", path, "--any"], capture_output=True, text=True)
+        if listed.returncode or listed.stdout.strip():
+            raise Stopped(f"{path} did not read: {read.stderr.strip()}")
+        return ""
 
     def record(self):
         try:

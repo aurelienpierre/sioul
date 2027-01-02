@@ -316,6 +316,7 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | `updated` | read only | The service's own. | identity |
 | `file_name` | read only | The service's own. | document |
 | `file_sha256` | read only | Sioul's hash of the PDF it keeps. | document |
+| `file_updated` | read only | The change at the service that the PDF kept here is of, while the one of its last change did not come yet. | document |
 | `has_file` | read only | Computed from the file kept. | document |
 | `gone` | read only | Written by Sioul when a whole read no longer finds a numbered invoice. | identity |
 | `lines` | read only | The service's own. | money |
@@ -1398,6 +1399,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `made` | read only | Stamped when it is made. | identity |
 | `changed` | read only | Stamped at each change. | identity |
 | `uri` | read only | Made from its id. | identity |
+| `other` | internal | Keys a newer Sioul wrote that this one does not know: kept and written back, never read nor changed by agents. | identity |
 
 #### A capture's fields
 

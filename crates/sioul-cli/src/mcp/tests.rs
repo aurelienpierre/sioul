@@ -5921,7 +5921,12 @@ fn the_bins_are_set_up_through_their_form() {
     assert_eq!(twice["isError"], true, "taken once: {twice}");
     let (said, _) = sioul_core::agentwrites::since(journal);
     assert!(said.into_iter().last().expect("said in the window").put_back(), "Undo");
-    assert_eq!(std::fs::read_to_string(&rules_path).ok(), rules_before, "the rules as they were");
+    // No rules' file before: it stays and says that it holds none, so that the sharing takes them out elsewhere too.
+    let rules_now = std::fs::read_to_string(&rules_path).ok();
+    match &rules_before {
+        Some(_) => assert_eq!(rules_now, rules_before, "the rules as they were"),
+        None => assert!(rules_now.is_some_and(|text| text.lines().count() == 1 && text.starts_with('#')), "no rule left"),
+    }
     let gone = call(&mut server, "get_task", json!({ "task": data["tasks"][0] }));
     assert_eq!(gone["isError"], true, "the routine taken back: {gone}");
     // Review 25 R25-12: the agenda it made gone with the Undo, as the window's Undo takes it.

@@ -86,7 +86,6 @@ fn ids_name_nothing_else() {
     assert_eq!(crate::links::kind_of(&uri(&id)), crate::links::Kind::Bookmark);
 }
 
-
 /// A folder renamed onto one that is there merges into it, and its Undo
 /// takes back exactly what it brought: its own bookmarks and folders go
 /// back, the other folder keeps its own, and a bookmark put there since stays.
@@ -115,4 +114,57 @@ fn a_merged_folder_is_put_back_exactly() {
     assert_eq!(folder_of(&deeper), "Archive/Banque/Old");
     rename_folder_back(&door, &moved).unwrap();
     assert_eq!((folder_of(&deeper), list(&door).unwrap().folders), ("Banque/Old".to_string(), before));
+}
+
+/// Another writer's folder that comes while a folder is renamed, between the
+/// read of the bookmarks and the write of the folders, is still there after.
+#[test]
+fn a_folder_that_comes_during_a_rename_stays() {
+    struct Meanwhile(Memory);
+    impl Door for Meanwhile {
+        fn read(&self, path: &str) -> Result<Option<crate::clients::door::Opened>, crate::clients::Error> {
+            self.0.read(path)
+        }
+        fn write(&self, path: &str, bytes: &[u8], expect: Expect) -> Result<u64, crate::clients::Error> {
+            // The exchange writes the other device's folder as the bookmark moves.
+            if path.contains("/marks/") && bytes.windows(4).any(|w| w == b"Home") {
+                self.0.write(&folders_path(), b"format = 1\n[[folder]]\npath = \"Town\"\ncolour = \"red\"\n[[folder]]\npath = \"Came meanwhile\"\n", Expect::Any)?;
+            }
+            self.0.write(path, bytes, expect)
+        }
+        fn remove(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.remove(path)
+        }
+        fn list(&self, folder: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.list(folder)
+        }
+        fn folders(&self, under: &str) -> Result<Vec<String>, crate::clients::Error> {
+            self.0.folders(under)
+        }
+        fn purge(&self, path: &str) -> Result<bool, crate::clients::Error> {
+            self.0.purge(path)
+        }
+        fn purge_under(&self, folder: &str) -> Result<usize, crate::clients::Error> {
+            self.0.purge_under(folder)
+        }
+    }
+    let door = Meanwhile(Memory::new());
+    add_folder(&door, "Town").unwrap();
+    add(&door, New { address: Some("https://a.example/".into()), folder: "Town".into(), ..New::default() }).unwrap();
+    rename_folder(&door, "Town", "Home").unwrap();
+    assert_eq!(list(&door).unwrap().folders, ["Came meanwhile", "Home"]);
+    // What a later version says of a folder follows it.
+    assert!(text_now(&door, &folders_path()).unwrap().unwrap().contains("colour = \"red\""));
+}
+
+/// What a later version of Sioul writes in a bookmark stays when this one changes it.
+#[test]
+fn a_later_version_s_fields_stay() {
+    let door = Memory::new();
+    let mark = add(&door, New { address: Some("https://a.example/".into()), ..New::default() }).unwrap();
+    let text = text_now(&door, &file_of(&mark.id)).unwrap().unwrap();
+    door.write(&file_of(&mark.id), format!("{text}colour = \"red\"\n").as_bytes(), Expect::Any).unwrap();
+    change(&door, &mark.id, Edit { note: Some("Read".into()), ..Edit::default() }).unwrap();
+    let text = text_now(&door, &file_of(&mark.id)).unwrap().unwrap();
+    assert!(text.contains("colour = \"red\"") && text.contains("Read"), "{text}");
 }

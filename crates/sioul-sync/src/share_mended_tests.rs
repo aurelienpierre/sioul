@@ -1261,3 +1261,98 @@ fn a_line_left_done_and_a_take_undone_reach_the_other_device() {
     assert!(there().0.is_none() && !there().1.contains("sam@example.org"), "{:?}", there());
     assert_eq!(Stopped::load(&stopped), None);
 }
+
+/// A list left blank between the look and the write (an editor, half way), as
+/// an entry new to it comes: it comes back whole, and nothing of it is taken out.
+#[test]
+fn a_list_left_blank_between_the_look_and_the_write_loses_nothing() {
+    let pair = lists_pair("between-blank");
+    let list = &LISTS_HERE[1];
+    let (desk, phone) = (pair.desk.path("data/records"), pair.phone.path("data/records"));
+    let turns = |n: usize| {
+        for _ in 0..n {
+            for device in [&pair.desk, &pair.phone] {
+                pair.now.set(pair.now.get() + MINUTE);
+                exchange_lists(&pair, device);
+            }
+        }
+    };
+    for id in ["one", "two"] {
+        (list.set)(&desk, id, id);
+    }
+    list.settled(&desk);
+    turns(2);
+    (list.set)(&phone, "three", "three");
+    exchange_lists(&pair, &pair.phone);
+    let path = desk.join(list.file);
+    while_it_runs(move || files::write(&path, "\n").unwrap());
+    exchange_lists(&pair, &pair.desk);
+    assert!(list.held(&pair.desk).is_empty() || list.held(&pair.desk).len() == 3, "never the new one alone: {:?}", list.held(&pair.desk));
+    turns(4);
+    for device in [&pair.desk, &pair.phone] {
+        assert_eq!(list.held(device).len(), 3, "{:?}", list.held(device));
+    }
+}
+
+/// The first entry of a list, made by an agent and taken back by its Undo, is
+/// gone on both devices.
+#[test]
+fn a_list_s_first_entry_undone_stays_gone_everywhere() {
+    let pair = lists_pair("lists-undone");
+    let root = pair.desk.path("data/records");
+    let turns = |n: usize| {
+        for _ in 0..n {
+            for device in [&pair.desk, &pair.phone] {
+                pair.now.set(pair.now.get() + MINUTE);
+                exchange_lists(&pair, device);
+            }
+        }
+    };
+    turns(1);
+    let changes: Vec<sioul_core::agentwrites::Said> = LISTS_HERE
+        .iter()
+        .map(|list| {
+            (list.set)(&root, "only", "one");
+            list.settled(&root);
+            sioul_core::agentwrites::Said { at: 1, line: "An agent made it.".into(), files: vec![sioul_core::agentwrites::FileChange::of(&root.join(list.file), None)] }
+        })
+        .collect();
+    turns(2);
+    for (list, change) in LISTS_HERE.iter().zip(&changes) {
+        assert_eq!(list.held(&pair.phone).len(), 1, "{}", list.file);
+        assert!(change.put_back(), "{}", list.file);
+        list.settled(&root);
+    }
+    turns(6);
+    for list in &LISTS_HERE {
+        assert!(list.held(&pair.desk).is_empty() && list.held(&pair.phone).is_empty(), "{}: {:?}, {:?}", list.file, list.held(&pair.desk), list.held(&pair.phone));
+    }
+}
+
+/// The line « Where I stopped » said here while another device's comes, with
+/// the task it is about: the line kept is never about the other one's task,
+/// this device's first line or not.
+#[test]
+fn a_line_left_here_while_another_comes_is_about_its_own_task() {
+    use sioul_core::stopped::Stopped;
+    for before in [false, true] {
+        let pair = Pair::new(&format!("between-stopped-{before}"), true);
+        put(&pair.desk, BLOCKED, "a@example.org\n");
+        let (here, there) = (pair.desk.path("state/stopped.toml"), pair.phone.path("state/stopped.toml"));
+        if before {
+            Stopped::keep(&here, "an earlier line", "", NOW / 1000 - 60).unwrap();
+            pair.settle();
+            Stopped::keep(&here, "", "", NOW / 1000 - 30).unwrap();
+        }
+        pair.settle();
+        Stopped::keep(&there, "the phone's line", "t9", NOW / 1000).unwrap();
+        pair.exchange(&pair.phone);
+        let at = here.clone();
+        while_it_runs(move || Stopped::keep(&at, "the desk's line", "", NOW / 1000 + 60).unwrap());
+        let said = pair.exchange(&pair.desk);
+        assert!(said.problems.is_empty(), "{said:?}");
+        pair.settle();
+        let line = Some(Stopped { text: "the desk's line".into(), at: NOW / 1000 + 60, task: String::new() });
+        assert_eq!((Stopped::load(&here), Stopped::load(&there)), (line.clone(), line), "{before}");
+    }
+}

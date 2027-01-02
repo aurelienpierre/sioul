@@ -34,6 +34,7 @@ pub mod challenge;
 pub mod dom;
 pub mod extract;
 pub mod keep;
+pub mod merging;
 pub mod mhtml;
 pub mod pager;
 mod part;
@@ -146,7 +147,7 @@ pub fn opened() -> Result<Arc<dyn Door>, Error> {
 // ---------------------------------------------------------------- one bookmark
 
 /// One bookmark, as its file keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Bookmark {
     #[serde(default = "format_one")]
     pub format: u32,
@@ -176,6 +177,9 @@ pub struct Bookmark {
     pub made: String,
     #[serde(default)]
     pub changed: String,
+    /// What a later version writes here, kept as it is when this one changes the bookmark.
+    #[serde(flatten)]
+    pub other: toml::Table,
 }
 
 fn format_one() -> u32 {
@@ -263,7 +267,7 @@ fn mark_path(id: &str) -> String {
     format!("{FOLDER}/marks/{id}.toml")
 }
 
-fn folders_path() -> String {
+pub(crate) fn folders_path() -> String {
     format!("{FOLDER}/folders.toml")
 }
 
@@ -313,27 +317,58 @@ struct FolderFile {
     format: u32,
     #[serde(default)]
     folder: Vec<FolderEntry>,
+    /// What a later version writes here, kept as it is; the same in each folder.
+    #[serde(flatten)]
+    other: toml::Table,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct FolderEntry {
     path: String,
+    #[serde(flatten)]
+    other: toml::Table,
 }
 
 fn kept_folders(door: &dyn Door) -> Result<Vec<String>, Error> {
     let Some((text, _)) = door.read_text(&folders_path())? else { return Ok(Vec::new()) };
     let file: FolderFile = toml::from_str(&text).map_err(|_| Error::Damaged(folders_path()))?;
-    Ok(file.folder.into_iter().map(|f| clean_folder(&f.path)).filter(|f| !f.is_empty()).collect())
+    Ok(folders_of(&file))
 }
 
-fn write_folders(door: &dyn Door, folders: &[String]) -> Result<(), Error> {
-    let mut sorted: Vec<String> = folders.iter().map(|f| clean_folder(f)).filter(|f| !f.is_empty()).collect();
-    sorted.sort();
-    sorted.dedup();
-    let file = FolderFile { format: FORMAT, folder: sorted.into_iter().map(|path| FolderEntry { path }).collect() };
-    let text = toml::to_string(&file).map_err(|e| Error::Io(e.to_string()))?;
-    door.write(&folders_path(), text.as_bytes(), Expect::Any)?;
+fn folders_of(file: &FolderFile) -> Vec<String> {
+    file.folder.iter().map(|f| clean_folder(&f.path)).filter(|f| !f.is_empty()).collect()
+}
+
+/// The folders kept, changed as they are at that moment (`Door::update`): one
+/// that another device's or program's write brought meanwhile stays. `change`
+/// is given them, and says for each what becomes of it (its new path, or none
+/// for one taken out), and those added. None written when nothing changes.
+fn change_folders(door: &dyn Door, change: &mut dyn FnMut(&[String]) -> (Vec<Option<String>>, Vec<String>)) -> Result<(), Error> {
+    use crate::clients::Error as Of;
+    door.update(&folders_path(), &mut |current| {
+        let damaged = || Of::Damaged(folders_path());
+        let mut file: FolderFile = match current {
+            Some(bytes) => toml::from_str(std::str::from_utf8(bytes).map_err(|_| damaged())?).map_err(|_| damaged())?,
+            None => FolderFile { format: FORMAT, ..FolderFile::default() },
+        };
+        file.folder.retain(|f| !clean_folder(&f.path).is_empty());
+        let before = folders_of(&file);
+        let (kept, added) = change(&before);
+        file.folder = file.folder.into_iter().zip(kept).filter_map(|(entry, path)| Some(FolderEntry { path: clean_folder(&path?), ..entry })).chain(added.iter().map(|path| FolderEntry { path: clean_folder(path), other: toml::Table::new() })).filter(|f| !f.path.is_empty()).collect();
+        // Sorted, each once; of two folders merged, the one that holds more stays.
+        file.folder.sort_by(|a, b| a.path.cmp(&b.path).then(b.other.len().cmp(&a.other.len())));
+        file.folder.dedup_by(|a, b| a.path == b.path);
+        if folders_of(&file) == before {
+            return Ok(None);
+        }
+        toml::to_string(&file).map(|text| Some(text.into_bytes())).map_err(|e| Of::Io(e.to_string()))
+    })?;
     Ok(())
+}
+
+/// Folders kept in the tree beside those there.
+fn add_folders(door: &dyn Door, paths: &[String]) -> Result<(), Error> {
+    change_folders(door, &mut |kept| (kept.iter().cloned().map(Some).collect(), paths.to_vec()))
 }
 
 /// One bookmark read; `NotFound` when there is none of this id.
@@ -442,6 +477,7 @@ fn add_made(door: &dyn Door, new: New, made: Option<String>) -> Result<Bookmark,
         links: new.links.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(),
         made: made.clone(),
         changed: made,
+        other: toml::Table::new(),
     };
     if let Some((_, bytes, text)) = &new.file {
         door.write_unversioned(&file_path(&id), bytes, Expect::Absent)?;
@@ -513,11 +549,26 @@ pub fn remove(door: &dyn Door, id: &str) -> Result<(), Error> {
     get(door, id)?;
     say_taken_out(door, &[format!("marks/{id}.toml"), format!("files/{id}/"), format!("captures/{id}/")]);
     for folder in std::iter::once(format!("{FOLDER}/files/{id}")).chain(door.folders(&format!("{FOLDER}/captures/{id}"))?).chain(std::iter::once(format!("{FOLDER}/captures/{id}"))) {
-        for path in door.list(&folder)? {
-            door.remove(&path)?;
-        }
+        remove_in(door, &folder)?;
     }
     door.remove(&mark_path(id))?;
+    for copy in door.copies(&format!("{FOLDER}/marks"))? {
+        if crate::clients::copies::original(&copy).is_some_and(|(of, _)| of == mark_path(id)) {
+            door.remove_copy(&copy)?;
+        }
+    }
+    Ok(())
+}
+
+/// Every file of a folder taken out, the other versions too that an earlier
+/// Sioul's sharing kept beside them, which no page shows.
+fn remove_in(door: &dyn Door, folder: &str) -> Result<(), Error> {
+    for path in door.list(folder)? {
+        door.remove(&path)?;
+    }
+    for copy in door.copies(folder)? {
+        door.remove_copy(&copy)?;
+    }
     Ok(())
 }
 
@@ -566,9 +617,7 @@ pub fn add_folder(door: &dyn Door, path: &str) -> Result<String, Error> {
     if path.is_empty() {
         return Err(Error::Refused("a folder's name"));
     }
-    let mut folders = kept_folders(door)?;
-    folders.push(path.clone());
-    write_folders(door, &folders)?;
+    add_folders(door, std::slice::from_ref(&path))?;
     Ok(path)
 }
 
@@ -594,14 +643,18 @@ pub fn rename_folder(door: &dyn Door, from: &str, to: &str) -> Result<FolderMove
         return Err(Error::Refused("a folder's name"));
     }
     let moved = |folder: &str| if under(folder, &from) { format!("{to}{}", &folder[from.len()..]) } else { folder.to_string() };
-    let kept = kept_folders(door)?;
-    let mut done = FolderMoved { from: from.clone(), to: to.clone(), folders: kept.iter().filter(|f| under(f, &from)).cloned().collect(), there: kept.iter().filter(|f| under(f, &to)).cloned().collect(), marks: Vec::new() };
+    // The folders' file read first: one that does not read stops it before anything moves.
+    kept_folders(door)?;
+    let mut done = FolderMoved { from: from.clone(), to: to.clone(), ..FolderMoved::default() };
     for mark in list(door)?.bookmarks.into_iter().filter(|b| under(&b.folder, &from)) {
         change(door, &mark.id, Edit { folder: Some(moved(&mark.folder)), ..Edit::default() })?;
         done.marks.push(mark.id);
     }
-    let folders: Vec<String> = kept.iter().map(|f| moved(f)).chain(std::iter::once(to.clone())).collect();
-    write_folders(door, &folders)?;
+    change_folders(door, &mut |kept| {
+        done.folders = kept.iter().filter(|f| under(f, &from)).cloned().collect();
+        done.there = kept.iter().filter(|f| under(f, &to)).cloned().collect();
+        (kept.iter().map(|f| Some(moved(f))).collect(), vec![to.clone()])
+    })?;
     Ok(done)
 }
 
@@ -622,8 +675,7 @@ pub fn rename_folder_back(door: &dyn Door, moved: &FolderMoved) -> Result<(), Er
         }
     }
     let made: std::collections::BTreeSet<String> = moved.folders.iter().map(|f| forth(f)).chain(std::iter::once(to.clone())).filter(|f| !moved.there.contains(f)).collect();
-    let folders: Vec<String> = kept_folders(door)?.into_iter().filter(|f| !made.contains(f)).chain(moved.folders.iter().cloned()).collect();
-    write_folders(door, &folders)
+    change_folders(door, &mut |kept| (kept.iter().map(|f| (!made.contains(f)).then(|| f.clone())).collect(), moved.folders.clone()))
 }
 
 /// A folder taken out: refused while it holds a bookmark, unless `with_bookmarks`; the folders below go with it.
@@ -636,8 +688,7 @@ pub fn remove_folder(door: &dyn Door, path: &str, with_bookmarks: bool) -> Resul
     for mark in &inside {
         remove(door, &mark.id)?;
     }
-    let folders: Vec<String> = kept_folders(door)?.into_iter().filter(|f| !under(f, &path)).collect();
-    write_folders(door, &folders)?;
+    change_folders(door, &mut |kept| (kept.iter().map(|f| (!under(f, &path)).then(|| f.clone())).collect(), Vec::new()))?;
     Ok(inside.len())
 }
 

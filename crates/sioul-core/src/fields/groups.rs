@@ -88,7 +88,7 @@ const GROUPS: &[(&str, &[Group])] = &[
             group("money", MONEY, &["currency", "total", "before_tax", "tax", "left", "paid", "paid_on", "credits", "lines"]),
             group("who", WHO, &["customer", "customer_name", "client", "contact"]),
             group("tied_to", TIED_TO, &["project", "event", "others", "conflicts", "not_this", "note"]),
-            group("document", "Its file.", &["file_name", "file_sha256", "has_file", "factur_x", "e_invoicing"]),
+            group("document", "Its file.", &["file_name", "file_sha256", "file_updated", "has_file", "factur_x", "e_invoicing"]),
             group("identity", IDENTITY, &["address", "source", "extension", "id", "format", "external_reference", "purchase_order", "updated", "gone"]),
         ],
     ),
@@ -347,7 +347,7 @@ const GROUPS: &[(&str, &[Group])] = &[
         &[
             group("what", WHAT, &["title", "address", "file", "folder", "categories", "note"]),
             group("tied_to", TIED_TO, &["links"]),
-            group("identity", IDENTITY, &["id", "uri", "made", "changed", "format"]),
+            group("identity", IDENTITY, &["id", "uri", "made", "changed", "format", "other"]),
         ],
     ),
     (

@@ -1810,7 +1810,7 @@ fn a_payment_that_goes_through_closes_the_task_its_refusal_made() {
     crate::config::stand_ins_only();
     let base = scratch("paid-after");
     let desk = Device::new(&base, "desk");
-    let says = |n: u32, at: &str, subject: &str| raw_in(&desk, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n"));
+    let says = |n: u32, at: &str, subject: &str| raw_in(&desk, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPayment of 620.00 EUR.\r\n"));
     let acts = |out: &Outcome| out.done.iter().filter(|d| ["preset:payment-refused-task", "preset:payment-through-closes-task"].contains(&d.act.rule.as_str())).map(|d| d.act.clone()).collect::<Vec<Act>>();
     let names = |out: &Outcome| acts(out).iter().map(|a| a.act.clone()).collect::<Vec<String>>();
     let status = |uid: &str| crate::tasks::task_of_text(&std::fs::read_to_string(desk.list.dir.join(format!("{uid}.ics"))).unwrap(), &jiff::tz::TimeZone::UTC).unwrap().status;
@@ -1850,6 +1850,37 @@ fn a_payment_that_goes_through_closes_the_task_its_refusal_made() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A receipt closes the task of a refused payment for that amount alone:
+/// another amount, or none said, by the receipt or by a notice, leaves the
+/// task open.
+#[test]
+fn a_receipt_for_another_amount_leaves_the_refused_payment_s_task_open() {
+    crate::config::stand_ins_only();
+    let base = scratch("paid-other");
+    let (refused, paid) = ("Your payment was declined", "Your receipt for your payment");
+    for (case, notices, receipt, closes) in [
+        ("same", &["Payment of 620.00 EUR."][..], "Payment of 620.00 EUR.", true),
+        ("other", &["Payment of 620.00 EUR."], "Payment of 9.99 EUR.", false),
+        ("currency", &["Payment of 620.00 EUR."], "Payment of 620.00 USD.", false),
+        ("unsaid", &["Payment of 620.00 EUR."], "Hello.", false),
+        ("unsaid-notice", &["Hello."], "Payment of 620.00 EUR.", false),
+        ("neither", &["Hello."], "Hello.", false),
+        ("two-payments", &["Payment of 620.00 EUR.", "Payment of 9.99 EUR."], "Payment of 9.99 EUR.", false),
+    ] {
+        let desk = Device::new(&base, case);
+        let says = |n: usize, subject: &str, body: &str| raw_in(&desk, "", n as u32, &format!("{:02}:00", 8 + n), &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <other-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{body}\r\n"));
+        for (n, body) in notices.iter().enumerate() {
+            desk.arrive(&[], &[says(n, refused, body)], false);
+        }
+        assert_eq!(desk.tasks().len(), 1, "{case}");
+        let out = desk.arrive(&[], &[says(notices.len(), paid, receipt)], false);
+        assert_eq!(out.done.iter().any(|d| d.act.act == "paid-closed"), closes, "{case}: {:?}", out.problems);
+        let task = crate::tasks::task_of_text(&std::fs::read_to_string(&desk.tasks()[0]).unwrap(), &jiff::tz::TimeZone::UTC).unwrap();
+        assert_eq!(task.status == crate::tasks::Status::NeedsAction, !closes, "{case}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Two devices that fetched a sender's two notices in opposite orders made a
 /// task each: the receipt closes both, once their lists and records met.
 #[test]
@@ -1857,7 +1888,7 @@ fn a_receipt_closes_the_task_of_each_device() {
     crate::config::stand_ins_only();
     let base = scratch("paid-after-two");
     let (desk, phone) = (Device::new(&base, "desk"), Device::new(&base, "phone"));
-    let says = |device: &Device, n: u32, at: &str, subject: &str| raw_in(device, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nBonjour.\r\n"));
+    let says = |device: &Device, n: u32, at: &str, subject: &str| raw_in(device, "", n, at, &format!("Authentication-Results: mx.provider.example; {GENUINE}\r\nFrom: Shop <shop@shop.example.org>\r\nTo: you@you.example.org\r\nMessage-ID: <paid-{n}@shop.example.org>\r\nDate: Sun, 22 Nov 2026 10:00:00 +0000\r\nSubject: {subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPayment of 620.00 EUR.\r\n"));
     let (refused, paid) = ("Your payment was declined", "Your receipt for your payment");
     desk.arrive(&[], &[says(&desk, 1, "09:00", refused)], false);
     desk.arrive(&[], &[says(&desk, 2, "09:30", refused)], false);

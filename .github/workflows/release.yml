@@ -413,15 +413,16 @@ jobs:
             echo "The AppImage does not start with the Qt it carries." >&2
             exit 1
           fi
-          # Nothing learnt about the window in this runner: said, the release goes on, as for the Flatpak.
+          # It extracts itself and has its own screen: nothing of this runner excuses a start that says nothing.
           if ! grep -q -E "sioul-perf|style: " "$RUNNER_TEMP/start.log"; then
-            echo "::warning::The AppImage could not be started in this runner (status $status): its window was not tried."
-            exit 0
+            echo "The AppImage ended before its window (status $status)." >&2
+            exit 1
           fi
           if [ "$status" -ne 0 ]; then
             echo "The AppImage did not end its steps (status $status)." >&2
             exit 1
           fi
+          grep -q "style: Sioul's overrides in place" "$RUNNER_TEMP/start.log" || { echo "Sioul's overrides of the Basic style did not load." >&2; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: package-appimage

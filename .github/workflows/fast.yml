@@ -51,7 +51,8 @@ permissions:
 # A newer run on the same branch replaces the one still going: the next one
 # tests from the last green commit, so nothing goes untested.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The night's run has its own group: a push never cancels it, as it alone runs the mail servers.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-night' || '' }}
   cancel-in-progress: true
 
 env:

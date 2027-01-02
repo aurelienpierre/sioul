@@ -1244,15 +1244,33 @@ impl<'a> Engine<'a> {
 
     /// The tasks made for a payment the sender of a message had refused, that
     /// this message may close (`message/refused-payment`): still open, made
-    /// for a message that came before it, and never closed by a rule already
-    /// (one you opened again is yours to close).
+    /// for a message that came before it, never closed by a rule already
+    /// (one you opened again is yours to close), and for the amount this
+    /// message states: each notice of the task states that same amount
+    /// (`Act::amount`). An amount that one of them does not say may be
+    /// another payment's: the task is left to you.
     fn refused_payment(&self, work: &Work, seen: &Seen, arrived: Option<i64>) -> Vec<String> {
         let Some((sender, arrived)) = self.sender_named(seen).zip(arrived) else { return Vec::new() };
+        let amount = self.amount_stated(seen);
+        if amount.is_empty() {
+            return Vec::new();
+        }
+        let rule = format!("preset:{}", declare::PAYMENT_REFUSED);
+        let same_amount = |uid: &str| {
+            let of_it = |a: &&Act| a.rule == rule && matches!(a.act.as_str(), "task" | "task-joined") && (links::id_of(&a.result) == uid || task_uid(&rule, &a.object) == uid);
+            self.acts.all.iter().chain(&work.records).filter(of_it).all(|a| a.amount == amount)
+        };
         let closed = |uid: &str| {
             let task = links::task_uri(uid);
             self.acts.all.iter().chain(&work.records).any(|a| a.act == "paid-closed" && a.result == task)
         };
-        self.sender_tasks(work, &format!("preset:{}", declare::PAYMENT_REFUSED), &sender).into_iter().filter(|(uid, task)| task.created <= arrived && !closed(uid)).map(|(uid, _)| uid).collect()
+        self.sender_tasks(work, &rule, &sender).into_iter().filter(|(uid, task)| task.created <= arrived && !closed(uid) && same_amount(uid)).map(|(uid, _)| uid).collect()
+    }
+
+    /// The amount a message states, as the record of acts keeps it
+    /// (`Act::amount`): "12.34 EUR"; empty when it states none.
+    fn amount_stated(&self, seen: &Seen) -> String {
+        crate::payments::amount_of(&self.words, seen.card()).map(|a| format!("{}.{:02} {}", a.money.cents() / 100, a.money.cents() % 100, a.currency)).unwrap_or_default()
     }
 
     /// Make a task from a model: in the model's list (else the usual one),
@@ -1296,12 +1314,13 @@ impl<'a> Engine<'a> {
         let object = crate::wiring::objects::base_of(&c.base.object).to_string();
         // One per sender: while a task of this rule is open for who sent this, the message is tied to it, and makes none.
         let sender = matches!(rule.then.with.get("one-per-sender"), Some(Param::Flag(true))).then(|| c.subject.seen().and_then(|seen| self.sender_named(seen))).flatten().unwrap_or_default();
+        let amount = if sender.is_empty() { String::new() } else { c.subject.seen().map(|seen| self.amount_stated(seen)).unwrap_or_default() };
         if !sender.is_empty()
             && let Some((uid, _)) = self.sender_tasks(c.work, &rule.id, &sender).into_iter().find(|(uid, _)| *uid != task_uid(&rule.id, &c.base.object))
         {
             let edge = Edge { from: links::task_uri(&uid), to: object, how: MADE.into() };
             let there = c.work.ties.links.contains(&edge) || c.work.new_ties.contains(&edge);
-            let act = Act { act: "task-joined".into(), result: edge.from.clone(), wrote: !there, sender, ..c.base.clone() };
+            let act = Act { act: "task-joined".into(), result: edge.from.clone(), wrote: !there, sender, amount, ..c.base.clone() };
             return Ok(vec![Doing { act, ties: if there { Vec::new() } else { vec![edge] }, ..Doing::default() }]);
         }
         // A route's task converted into a rule keeps the route's identifier: the route on an older
@@ -1318,7 +1337,7 @@ impl<'a> Engine<'a> {
         let stamp = self.stamp(c.at);
         let due = asked.unwrap_or_else(|| self.workdays.date_asked(stamp.date(), days));
         let ties = if tied { Vec::new() } else { vec![Edge { from: task.clone(), to: object.clone(), how: MADE.into() }] };
-        let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), sender, ..c.base.clone() }, ties, ..Doing::default() };
+        let mut doing = Doing { act: Act { act: "task".into(), result: task, wrote: !found, list: format!("{}/{}", list.account, list.id), sender, amount, ..c.base.clone() }, ties, ..Doing::default() };
         if !found {
             // Its supplies, the person's own in a list someone shares with them (review-2 S6).
             let supplies = crate::supplies::for_list(&model.supplies, &list, &self.own);

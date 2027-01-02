@@ -231,6 +231,8 @@ impl Said {
             if let (Some(path), Some(door)) = (crate::bookmarks::store_path(&f.path), door.as_ref()) {
                 return match text {
                     Some(text) => door.write(path, text.as_bytes(), crate::clients::door::Expect::Any).map(drop).map_err(|e| e.to_string()),
+                    // The folders made by the change: the tree says it holds none (`emptied`).
+                    None if path == crate::bookmarks::folders_path() => door.write(path, crate::files::list_text(String::new()).as_bytes(), crate::clients::door::Expect::Any).map(drop).map_err(|e| e.to_string()),
                     None => door.remove(path).map(drop).map_err(|e| e.to_string()),
                 };
             }
@@ -239,6 +241,8 @@ impl Said {
                 // kinds of what changed (a theme an agent set and Undo took back: `Looks`).
                 Some(text) if is_config(&f.path) => text.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string()).and_then(|doc| crate::config::write_document(&f.path, &doc)),
                 Some(text) => crate::vdir::write_item(&f.path, text).map_err(|e| e.to_string()),
+                // A file of entries made by the change: it stays, and says that it holds none.
+                None if emptied(&f.path).is_some() => crate::vdir::write_item(&f.path, &emptied(&f.path).unwrap_or_default()).map_err(|e| e.to_string()),
                 // Gone already (made, then moved on by the same change): removed.
                 None if !f.path.present() => Ok(()),
                 // A draft message: discarded as the person discards one, its copy on the server too.
@@ -309,6 +313,19 @@ impl Said {
     pub fn kinds(&self) -> std::collections::BTreeSet<crate::changes::Kind> {
         self.files.iter().flat_map(|f| crate::changes::kinds_of_file(&f.path, f.after.as_deref(), f.before.as_deref())).collect()
     }
+}
+
+/// What a file of entries that the sharing carries holds once its first one is
+/// taken back: one of Sioul's lists, the rules, the line « Where I stopped ».
+/// None for any other file, which goes. Gone, such a file reads there as lost
+/// or not read, and what was taken back would come back from the other devices.
+fn emptied(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    if path == crate::stopped::Stopped::default_path() {
+        return toml::to_string(&crate::stopped::Stopped { text: String::new(), at: jiff::Timestamp::now().as_second(), task: String::new() }).ok();
+    }
+    let lists = [crate::projects::FILE, crate::projects::OLD_FILE, crate::clients::FILE, crate::supplies::FILE, crate::budget::LEDGER, crate::bank::MANIFEST, crate::contracts::MANIFEST, crate::movements::STORE, crate::papers::MANIFEST, crate::letters::MANIFEST];
+    (lists.contains(&name) || path == crate::wiring::store::path()).then(|| crate::files::list_text(String::new()))
 }
 
 /// Whether `path` is a configuration (`config.toml`): put back through its one writer.
@@ -518,6 +535,24 @@ mod tests {
         assert!(said.put_back());
         assert_eq!(std::fs::read_to_string(&edited).unwrap(), "before");
         assert!(!made.exists(), "one it made: gone");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The line « Where I stopped » and a list an agent made: taken back, their files stay and say
+    /// that they hold nothing, so that the sharing takes it out elsewhere too.
+    #[test]
+    fn a_file_of_entries_taken_back_stays_and_holds_none() {
+        let stopped: crate::stopped::Stopped = toml::from_str(&emptied(&crate::stopped::Stopped::default_path()).unwrap()).unwrap();
+        assert!(stopped.text.is_empty() && stopped.task.is_empty() && stopped.at > 0);
+        assert!(crate::wiring::store::Rules::parse(Path::new("rules.toml"), &emptied(&crate::wiring::store::path()).unwrap()).is_ok());
+        assert_eq!((emptied(Path::new("/x/a.ics")), emptied(Path::new("/x/pgp/stopped.toml"))), (None, None));
+        let dir = std::env::temp_dir().join(format!("sioul-agentwrites-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join(crate::contracts::MANIFEST);
+        std::fs::write(&list, "[[contract]]\nid = \"a\"\n").unwrap();
+        let said = Said { at: 1, line: "An agent made it.".into(), files: vec![FileChange::of(&list, None)] };
+        assert!(said.put_back() && !said.undoable(), "once");
+        assert_eq!(std::fs::read_to_string(&list).unwrap(), crate::files::list_text(String::new()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

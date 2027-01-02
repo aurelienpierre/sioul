@@ -194,6 +194,18 @@ fn a_file_not_fetched_is_wanted_again() {
     assert!(wants_file(&d, "ledger", &changed.items[0]));
     assert_eq!(take_in(&d, "ledger", &changed, &BTreeMap::new()).unwrap().wanted, vec!["1001".to_string()]);
     assert!(kept_file_matches(&d, &find(&d, "ledger", &key("ledger", "1001")).unwrap()));
+    // Not fetched then either: wanted at each refresh, until the file of that change is kept.
+    assert!(wants_file(&d, "ledger", &changed.items[0]), "the record is of the change, its file is not");
+    assert_eq!(take_in(&d, "ledger", &changed, &BTreeMap::new()).unwrap().wanted, vec!["1001".to_string()]);
+    assert_eq!(without_file(&d, "ledger"), vec!["1001".to_string()]);
+    // Handed without a link to its file: the one kept stays, still of the change before.
+    let unlinked = set(vec![item("1001", json!({ "updated": "2026-11-21T09:00:00Z", "file": null }))], json!({}));
+    take_in(&d, "ledger", &unlinked, &BTreeMap::new()).unwrap();
+    assert!(kept_file_matches(&d, &find(&d, "ledger", &key("ledger", "1001")).unwrap()), "never lost for a link not given");
+    assert!(wants_file(&d, "ledger", &changed.items[0]));
+    let files: BTreeMap<String, Vec<u8>> = [("1001".to_string(), pdf("two"))].into();
+    assert!(take_in(&d, "ledger", &changed, &files).unwrap().wanted.is_empty());
+    assert!(!wants_file(&d, "ledger", &changed.items[0]) && without_file(&d, "ledger").is_empty());
     // A draft has no file to fetch.
     let draft = set(vec![item("d-1", json!({ "draft": true }))], json!({}));
     assert!(!wants_file(&d, "ledger", &draft.items[0]));

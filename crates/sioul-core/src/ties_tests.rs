@@ -295,6 +295,7 @@ fn bookmarks_supplies_and_texts_are_found_to_link() {
         links: vec!["https://aid.example.org/form".into()],
         made: String::new(),
         changed: String::new(),
+        other: Default::default(),
     };
     let text = links::text_uri("0123456789abcdef0123456789abcdef");
     let sources = Sources {

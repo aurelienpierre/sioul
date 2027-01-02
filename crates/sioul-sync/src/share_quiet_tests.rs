@@ -3435,6 +3435,113 @@ fn a_note_waited_for_or_a_hurried_exchange_is_never_passed_over() {
     w.done();
 }
 
+/// Told to hurry only after its look at the files, and no longer at its end:
+/// the note it left is never taken for sent.
+#[cfg(unix)]
+#[test]
+fn a_hurry_withdrawn_leaves_no_note_behind() {
+    static HURRY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let set = |hurry: bool| HURRY.store(hurry, std::sync::atomic::Ordering::Relaxed);
+    let w = Windows::new("quiet-hurry-withdrawn");
+    w.turn(&w.desk);
+    w.turn(&w.phone);
+    w.settle(&w.desk);
+    std::fs::write(w.notes(&w.desk).join("plan.md"), "the plan\n").unwrap();
+    AFTER_LOOK.with(|hook| *hook.borrow_mut() = Some(Box::new(move || set(true))));
+    super::tests::PRESS_BEFORE_WRITES.with(|hook| *hook.borrow_mut() = Some(Box::new(move || set(false))));
+    assert_eq!(w.exchange(&w.desk, true, Some(&HURRY)).sent, 0);
+    assert_eq!(w.turn(&w.desk).sent, 1, "at the next one");
+    w.done();
+}
+
+/// A settings file that did not read: looked at again at each exchange, and
+/// no answer captured here is said to be in the records meanwhile.
+#[cfg(unix)]
+#[test]
+fn a_file_that_did_not_read_is_never_settled() {
+    let w = Windows::new("quiet-unread");
+    let desk = &w.desk;
+    let marks = desk.path("state/health-state.toml");
+    desk.write("state/health-state.toml", "[taken]\n\"a@100\" = 100\n");
+    w.turn(desk);
+    w.settle(desk);
+    desk.write("state/health-state.toml", "[taken\n");
+    dated(&marks, std::time::Duration::from_secs(60));
+    for _ in 0..4 {
+        let whole = w.turn(desk);
+        assert!(!whole.quiet && whole.looked == 0, "{whole:?}");
+    }
+    desk.write("state/health-state.toml", "[taken]\n\"a@100\" = 100\n\"b@200\" = 200\n");
+    let went = w.turn(desk);
+    assert!(went.sent == 1 && went.looked > 0, "{went:?}");
+    w.done();
+}
+
+/// Another device asks for a full round in its notes: seen at the next exchange.
+#[cfg(unix)]
+#[test]
+fn a_full_round_asked_for_is_never_passed_over() {
+    let w = Windows::new("quiet-asked");
+    let desk = &w.desk;
+    desk.write("config/safe-senders.txt", "a@example.org\n");
+    w.turn(desk);
+    w.turn(&w.phone);
+    w.settle(desk);
+    let round = Memory::load(&desk.memory, &desk.id).round;
+    std::fs::write(seen_path(&w.folder, &w.phone.id), format!("at = {}\nround = 1\n\n[full]\n\"{}\" = {round}\n", w.now.get() / 1000, desk.id)).unwrap();
+    assert!(!w.turn(desk).quiet, "what it asks is read");
+    assert!(Memory::load(&desk.memory, &desk.id).full_round > round, "and done");
+    w.done();
+}
+
+/// A link among the notes, never followed: the exchanges with nothing to do are passed over all the same.
+#[cfg(unix)]
+#[test]
+fn a_link_among_the_notes_keeps_no_exchange_awake() {
+    let w = Windows::new("quiet-link");
+    let notes = w.notes(&w.desk);
+    std::fs::create_dir_all(notes.join("admin")).unwrap();
+    std::fs::write(notes.join("admin/plan.md"), "the plan\n").unwrap();
+    std::os::unix::fs::symlink("/nowhere", notes.join("admin/elsewhere")).unwrap();
+    w.settle(&w.desk);
+    std::fs::write(notes.join("admin/other.md"), "another\n").unwrap();
+    assert_eq!(w.turn(&w.desk).sent, 1, "a note beside it goes");
+    // The link put in a note's place: said, its note never taken out.
+    w.settle(&w.desk);
+    std::fs::remove_file(notes.join("admin/other.md")).unwrap();
+    std::os::unix::fs::symlink("/nowhere", notes.join("admin/other.md")).unwrap();
+    for _ in 0..3 {
+        let said = w.turn(&w.desk);
+        assert!(!said.quiet && said.sent == 0 && said.problems.iter().any(|p| p.starts_with("share-vanished")), "{said:?}");
+    }
+    w.done();
+}
+
+/// A note written in place, its folder told of it while an exchange lists the notes: it goes at the next.
+#[cfg(unix)]
+#[test]
+fn a_folder_told_while_it_is_listed_is_listed_again() {
+    let w = Windows::new("quiet-told-meanwhile");
+    let desk = &w.desk;
+    let notes = w.notes(desk);
+    std::fs::write(notes.join("plan.md"), "the plan\n").unwrap();
+    w.turn(desk);
+    w.settle(desk);
+    desk.write("config/safe-senders.txt", "a@example.org\n");
+    let at = notes.clone();
+    WHILE_LISTED.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            std::fs::write(at.join("plan.md"), "the plan, changed in place\n").unwrap();
+            told_folders(std::slice::from_ref(&at));
+        }))
+    });
+    w.turn(desk);
+    w.turn(desk);
+    w.turn(&w.phone);
+    assert_eq!(w.note(&w.phone, "plan.md"), "the plan, changed in place\n");
+    w.done();
+}
+
 /// The window's exchanges allowed to be passed over against the same ones
 /// run whole: two identical worlds, one random script, notes among what changes.
 #[cfg(unix)]

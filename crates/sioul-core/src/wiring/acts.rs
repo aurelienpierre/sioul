@@ -162,6 +162,10 @@ pub struct Act {
     /// line without it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub sender: String,
+    /// With `sender`: the amount that message states, "12.34 EUR"; empty when it
+    /// states none. An older Sioul reads the line without it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub amount: String,
     /// An automatic reply owed while your devices settle which one sends it
     /// (`OWED`, written when it was planned: an older Sioul reads it as a
     /// reply sent, and neither answers that sender again nor takes that

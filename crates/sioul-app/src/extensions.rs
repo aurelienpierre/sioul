@@ -601,15 +601,22 @@ pub(crate) fn take_in_readings(dir: &std::path::Path, today_path: &std::path::Pa
 }
 
 /// The files a refresh asks for next: `changed` first (the service changed
-/// them since the ones kept here), then `missing`, every invoice kept
-/// without its file, in turn, from after the last one asked before
-/// (`before`) and round again, `reply::MOST_WANTED` in all: each has its turn
-/// however many the service refuses.
-fn wanted_next(changed: Vec<String>, mut missing: Vec<String>, before: &[String]) -> Vec<String> {
-    if let Some(last) = before.last() {
+/// them since the ones kept here), those not tried now before those tried;
+/// then `missing`, every invoice kept without its file, in turn, from after
+/// the last one tried of those asked before (`before`; of them all when none
+/// was tried) and round again, `reply::MOST_WANTED` in all, half of them at
+/// least left to `missing`: each has its turn however many the service
+/// refuses, though fewer are tried than asked (`MOST_FILES`).
+fn wanted_next(mut changed: Vec<String>, mut missing: Vec<String>, before: &[String], tried: &BTreeSet<String>) -> Vec<String> {
+    // All tried at each refresh: no turn to take.
+    if missing.len() > MOST_FILES
+        && let Some(last) = before.iter().rev().find(|id| tried.contains(*id)).or(before.last())
+    {
         let from = missing.partition_point(|id| sioul_core::invoice::external::id_order(id, last).is_le());
         missing.rotate_left(from);
     }
+    changed.sort_by_key(|id| tried.contains(id));
+    changed.truncate(reply::MOST_WANTED - missing.len().min(reply::MOST_WANTED / 2));
     let mut wanted = changed;
     let first: BTreeSet<String> = wanted.iter().cloned().collect();
     wanted.extend(missing.into_iter().filter(|id| !first.contains(id)));
@@ -627,7 +634,7 @@ fn wanted_next(changed: Vec<String>, mut missing: Vec<String>, before: &[String]
 /// without its file when nothing was.
 pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants: &Grants, reply: &RefreshReply, write: bool, fetched: i64, wanted_before: &[String]) -> InvoicesTaken {
     let Some(set) = &reply.invoices else {
-        let wanted = if wanted_before.is_empty() { wanted_next(Vec::new(), door.without_file(extension), &[]) } else { wanted_before.to_vec() };
+        let wanted = if wanted_before.is_empty() { wanted_next(Vec::new(), door.without_file(extension), &[], &BTreeSet::new()) } else { wanted_before.to_vec() };
         return InvoicesTaken { brought: None, wanted, more: false, log: Vec::new() };
     };
     let mut log = Vec::new();
@@ -638,13 +645,17 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
     }
     let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut refused: BTreeMap<String, usize> = BTreeMap::new();
-    let mut asked = 0;
-    for item in set.items.iter().filter(|i| door.wants(extension, i)) {
+    let mut tried: BTreeSet<String> = BTreeSet::new();
+    // Those asked before first, in the order asked: their turn came (`wanted_next`).
+    let turn: BTreeMap<&str, usize> = wanted_before.iter().enumerate().map(|(n, id)| (id.as_str(), n)).collect();
+    let mut items: Vec<_> = set.items.iter().collect();
+    items.sort_by_key(|item| turn.get(item.id.as_str()).copied().unwrap_or(usize::MAX));
+    for item in items.into_iter().filter(|i| door.wants(extension, i)) {
         let Some(file) = &item.file else { continue };
-        if asked >= MOST_FILES {
+        if tried.len() >= MOST_FILES {
             break;
         }
-        asked += 1;
+        tried.insert(item.id.clone());
         // The host's fetch is a GET without the sign-in's token; still never
         // given to an offer whose accepted methods leave GET out.
         if !grants.methods.contains("GET") {
@@ -685,7 +696,7 @@ pub(crate) fn take_in_invoices(door: &dyn InvoicesDoor, extension: &str, grants:
             if taken.newer > 0 {
                 log.push(format!("invoices {}: {} written by a newer Sioul, left as they are", set.id, taken.newer));
             }
-            wanted = wanted_next(changed, missing, wanted_before);
+            wanted = wanted_next(changed, missing, wanted_before, &tried);
         }
         Err(problem) => {
             brought.problem = Some("written".into());
@@ -4611,13 +4622,24 @@ mod tests {
         let refusing = MemoryInvoices { held: RefCell::new(all.iter().cloned().collect()), ..Default::default() };
         let mut wanted: Vec<String> = Vec::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
-        for _ in 0..3 {
+        for _ in 0..6 {
             let turn = take_in_invoices(&refusing, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted);
             assert!(!turn.more && turn.wanted.len() == reply::MOST_WANTED);
             seen.extend(turn.wanted.iter().cloned());
             wanted = turn.wanted;
         }
         assert_eq!(seen.len(), 450, "none left out");
+        assert_eq!(refusing.asked.borrow().iter().collect::<BTreeSet<_>>().len(), 450, "each tried, not only asked for");
+        // A hundred the service refuses never keep the others out.
+        for (held, refused) in [(150, 100), (200, 100), (450, 150)] {
+            let files = all[refused..held].iter().map(|id| (format!("https://app.example.org/{id}.pdf"), Ok(b"%PDF-1.7".to_vec()))).collect();
+            let door = MemoryInvoices { held: RefCell::new(all[..held].iter().cloned().collect()), files, ..Default::default() };
+            let mut wanted: Vec<String> = Vec::new();
+            for _ in 0..12 {
+                wanted = take_in_invoices(&door, "ledger", &hosts, &handed(&wanted), true, 1_795_000_000, &wanted).wanted;
+            }
+            assert_eq!(door.kept_files.borrow().len(), held - refused, "{held} without their file, {refused} refused");
+        }
         // Nothing handed and nothing wanted, invoices without their file all the same: asked at the next.
         let first = take_in_invoices(&refusing, "ledger", &hosts, &RefreshReply::default(), true, 1_795_000_000, &[]);
         assert_eq!((first.wanted.first().map(String::as_str), first.wanted.len(), first.more), (Some("1"), reply::MOST_WANTED, false));

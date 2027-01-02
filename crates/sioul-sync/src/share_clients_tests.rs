@@ -455,6 +455,148 @@ fn bookmarks_travel_sealed_once_every_device_reads_them() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Two sealed devices that share their bookmarks, each with its door.
+struct Shelves {
+    base: PathBuf,
+    folder: PathBuf,
+    key: [u8; 32],
+    devices: [Computer; 2],
+    doors: [Sealed; 2],
+    _mounts: [files::Mounted; 2],
+    now: std::cell::Cell<i64>,
+}
+
+impl Shelves {
+    fn new(name: &str) -> Shelves {
+        let base = scratch(name);
+        let folder = base.join("Sync").join("Sioul");
+        let key = quick_key(&folder, "four words make a passphrase").unwrap();
+        let devices = [Computer::new(&base, "desk"), Computer::new(&base, "laptop")];
+        let ((one, desk), (two, laptop)) = (sealed(&base, "desk", 9), sealed(&base, "laptop", 10));
+        std::fs::create_dir_all(base.join("notes")).unwrap();
+        for c in &devices {
+            says_every_store(c, &folder, &key);
+            says_bookmarks(c, &folder, &key, true);
+        }
+        Shelves { base, folder, key, devices, doors: [desk, laptop], _mounts: [one, two], now: std::cell::Cell::new(NOW) }
+    }
+
+    fn exchange(&self, n: usize) -> Outcome {
+        self.now.set(self.now.get() + MINUTE);
+        exchange_in(&self.devices[n], &self.folder, &self.key, self.now.get(), &self.base.join("notes"))
+    }
+
+    /// What was said, device after device, until nothing moves.
+    fn settle(&self) -> Vec<String> {
+        (0..8).flat_map(|n| self.exchange(n % 2).problems).collect()
+    }
+
+    /// The other versions kept beside a bookmark's file, which no page shows.
+    fn copies(&self) -> usize {
+        self.doors.iter().map(|door| door.copies(sioul_core::bookmarks::FOLDER).unwrap().len()).sum()
+    }
+}
+
+/// A bookmark changed on two devices before they exchange: what each changed
+/// stands on both; a same field changed on both is the later one's, said, and
+/// nothing is kept beside that no page would show.
+#[test]
+fn a_bookmark_changed_on_two_devices_holds_both_changes() {
+    use sioul_core::bookmarks::{self, Edit, New};
+    let s = Shelves::new("bookmarks-both");
+    let id = bookmarks::add(&s.doors[0], New { title: "Rules".into(), address: Some("https://example.org/rules".into()), folder: "Town".into(), ..New::default() }).unwrap().id;
+    assert!(s.settle().is_empty());
+    bookmarks::change(&s.doors[0], &id, Edit { note: Some("Chapter 3".into()), ..Edit::default() }).unwrap();
+    bookmarks::change(&s.doors[1], &id, Edit { folder: Some("Home".into()), ..Edit::default() }).unwrap();
+    let said = s.settle();
+    assert!(said.is_empty(), "both changes are there: {said:?}");
+    for door in &s.doors {
+        let mark = bookmarks::get(door, &id).unwrap();
+        assert_eq!((mark.note.as_str(), mark.folder.as_str()), ("Chapter 3", "Home"));
+    }
+    bookmarks::change(&s.doors[0], &id, Edit { title: Some("One".into()), ..Edit::default() }).unwrap();
+    bookmarks::change(&s.doors[1], &id, Edit { title: Some("Two".into()), ..Edit::default() }).unwrap();
+    let said = s.settle();
+    assert_eq!(said, ["share-conflict-bookmark"]);
+    assert_eq!(bookmarks::get(&s.doors[0], &id), bookmarks::get(&s.doors[1], &id));
+    assert_eq!(s.copies(), 0);
+    let _ = std::fs::remove_dir_all(&s.base);
+}
+
+/// A bookmark taken out on one device and changed later on the other: it
+/// stays on both, with its file and its captures. Changed before it is taken
+/// out, nothing of it stays. A capture taken out by itself stays out.
+#[test]
+fn a_bookmark_that_stays_keeps_its_file_and_its_captures() {
+    use sioul_core::bookmarks::{self, Edit, New};
+    use sioul_core::clients::door::Expect;
+    let s = Shelves::new("bookmarks-stays");
+    let pdf = |name: &str| bookmarks::add(&s.doors[0], New { file: Some((format!("{name}.pdf"), format!("%PDF {name}").into_bytes(), format!("The text of {name}."))), ..New::default() }).unwrap().id;
+    let (id, gone) = (pdf("norm"), pdf("leaflet"));
+    let page = |id: &str, at: &str| format!("{}/captures/{id}/{at}/001.md", bookmarks::FOLDER);
+    for at in ["20261231T080000", "20261231T090000"] {
+        s.doors[0].write(&page(&id, at), at.as_bytes(), Expect::Absent).unwrap();
+    }
+    s.settle();
+    // One capture taken out by itself, the bookmark changed elsewhere meanwhile.
+    s.doors[0].remove(&page(&id, "20261231T080000")).unwrap();
+    bookmarks::change(&s.doors[1], &id, Edit { note: Some("Read".into()), ..Edit::default() }).unwrap();
+    s.now.set(s.now.get() + 20 * MINUTE);
+    s.settle();
+    s.now.set(s.now.get() + 20 * MINUTE);
+    s.settle();
+    let held = |door: &Sealed, path: &str| door.read(path).unwrap().map(|o| o.bytes);
+    for door in &s.doors {
+        assert_eq!((held(door, &page(&id, "20261231T080000")), bookmarks::get(door, &id).unwrap().note.as_str()), (None, "Read"));
+    }
+    // Taken out on the desk, changed later on the laptop.
+    bookmarks::remove(&s.doors[0], &id).unwrap();
+    s.exchange(0);
+    bookmarks::change(&s.doors[1], &id, Edit { title: Some("The norm".into()), ..Edit::default() }).unwrap();
+    s.settle();
+    for door in &s.doors {
+        assert_eq!(bookmarks::get(door, &id).unwrap().title, "The norm");
+        assert_eq!(held(door, &bookmarks::file_path(&id)).as_deref(), Some(b"%PDF norm".as_slice()));
+        assert_eq!(held(door, &bookmarks::file_text_path(&id)).as_deref(), Some(b"The text of norm.".as_slice()));
+        assert_eq!(held(door, &page(&id, "20261231T090000")).as_deref(), Some(b"20261231T090000".as_slice()));
+    }
+    // Changed on the laptop, then taken out on the desk, which had not read it.
+    bookmarks::change(&s.doors[1], &gone, Edit { title: Some("The leaflet".into()), ..Edit::default() }).unwrap();
+    s.exchange(1);
+    bookmarks::remove(&s.doors[0], &gone).unwrap();
+    assert!(s.settle().iter().all(|p| p == "share-conflict-bookmark-gone"));
+    for door in &s.doors {
+        assert_eq!(bookmarks::get(door, &gone), Err(bookmarks::Error::NotFound));
+        assert_eq!(held(door, &bookmarks::file_path(&gone)), None);
+    }
+    assert_eq!(s.copies(), 0);
+    // Nothing more is said nor sent.
+    assert_eq!((s.exchange(0).sent, s.exchange(1).sent), (0, 0));
+    let _ = std::fs::remove_dir_all(&s.base);
+}
+
+/// The bookmarks behind their gate (an older Sioul among the devices): an
+/// exchange with nothing to do is passed over all the same, and the first
+/// after that device says it reads them sends them.
+#[cfg(unix)]
+#[test]
+fn a_closed_gate_keeps_no_exchange_awake() {
+    use sioul_core::bookmarks::{self, New};
+    let s = Shelves::new("bookmarks-gate-quiet");
+    super::RELIST.with(|r| r.set(10 * MINUTE));
+    says_bookmarks(&s.devices[1], &s.folder, &s.key, false);
+    bookmarks::add(&s.doors[0], New { address: Some("https://example.org/".into()), ..New::default() }).unwrap();
+    std::fs::File::open(s.base.join("notes")).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60)).unwrap();
+    s.settle();
+    s.now.set(s.now.get() - MINUTE + 1_000);
+    assert!(s.exchange(0).quiet || s.exchange(0).quiet, "nothing to do");
+    says_bookmarks(&s.devices[1], &s.folder, &s.key, true);
+    let open = s.exchange(0);
+    assert!(!open.quiet && open.sent > 0, "{open:?}");
+    super::RELIST.with(|r| r.set(0));
+    let _ = std::fs::remove_dir_all(&s.base);
+}
+
 /// The part « bookmarks » alone carries `data/bookmarks/`: off, no store of
 /// the sharing lies there nor above it.
 #[test]

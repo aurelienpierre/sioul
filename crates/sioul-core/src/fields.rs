@@ -279,6 +279,7 @@ const EXTERNAL_FACTS: &[Fact] = &[
     ("updated", ReadOnly, "String", "Its last change at the service.", SERVICE, ""),
     ("file_name", ReadOnly, "String", "Its PDF's name as the service gave it.", SERVICE, ""),
     ("file_sha256", ReadOnly, "String", "The SHA-256 of the PDF kept beside it; \"\" while none is kept.", "Sioul's own hash of the file it fetched.", ""),
+    ("file_updated", ReadOnly, "String", "The change at the service that the PDF kept here is of, while the one of its last change did not come yet; \"\" otherwise.", "Written by Sioul with the file it fetched.", ""),
     ("has_file", ReadOnly, "bool", "Its PDF is kept on this computer.", "Computed from the file kept.", ""),
     ("gone", ReadOnly, "bool", "No longer at the service: a numbered invoice stays, marked so.", "Written by Sioul when a whole read no longer finds it.", ""),
     ("lines", ReadOnly, "Vec<Line>", "Its lines: label, description, quantity, unit, unit price, the service's VAT code, amount, discount.", SERVICE, ""),
@@ -1226,6 +1227,7 @@ const BOOKMARK_FORM: &[FormRule] = &[
     ("links", ReadWrite, "", "Each an address Sioul knows or a web page, as link checks them; a thing kept from agents refused."),
     ("made", ReadOnly, "Stamped when it is made.", ""),
     ("changed", ReadOnly, "Stamped at each change.", ""),
+    ("other", Internal, "Keys a newer Sioul wrote that this one does not know: kept as they are and written back, never read or changed here.", ""),
 ];
 
 const BOOKMARK_FACTS: &[Fact] = &[("uri", ReadOnly, "String", "Its address, sioul:bookmark/<id>.", "Made from its id.", "")];
@@ -1913,7 +1915,7 @@ mod tests {
             created: Some(1),
         };
         check("note", serde_json::to_value(&note).unwrap());
-        let bookmark = crate::bookmarks::Bookmark { format: 1, id: "a".repeat(16), title: "A list".into(), address: Some("https://example.org/list".into()), file: Some("Norm.pdf".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "A note.".into(), links: vec!["sioul:project/home".into()], made: "2026-12-14T10:00:00+01:00".into(), changed: "2026-12-14T10:00:00+01:00".into() };
+        let bookmark = crate::bookmarks::Bookmark { format: 1, id: "a".repeat(16), title: "A list".into(), address: Some("https://example.org/list".into()), file: Some("Norm.pdf".into()), folder: "Health".into(), categories: vec!["HDS".into()], note: "A note.".into(), links: vec!["sioul:project/home".into()], made: "2026-12-14T10:00:00+01:00".into(), changed: "2026-12-14T10:00:00+01:00".into(), other: Default::default() };
         check("bookmark", serde_json::to_value(&bookmark).unwrap());
         let page = crate::bookmarks::capture::Page { n: 1, address: "https://example.org/list".into(), title: "A list".into(), saved: "2026-12-14T10:00:00+01:00".into(), text_hash: "sha256:ab".into(), rows: 12, bytes: crate::bookmarks::capture::Bytes { html: 1, mhtml: 2, md: 3 }, asked: "https://example.org/l".into(), depth: 1 };
         let record = crate::bookmarks::capture::Record {
@@ -2059,6 +2061,7 @@ mod tests {
             updated: x(),
             file_name: x(),
             file_sha256: x(),
+            file_updated: Some(x()),
             gone: true,
             lines: vec![crate::invoice::external::Line::default()],
             key: x(),

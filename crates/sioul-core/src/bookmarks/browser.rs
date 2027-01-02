@@ -10,7 +10,7 @@
 
 use super::capture;
 use super::dom::{Data, Dom};
-use super::{Bookmark, Error, FORMAT, Listed, New, add_made, clean_folder, get, kept_folders, list, remove, web_address, write_folders};
+use super::{Bookmark, Error, FORMAT, Listed, New, add_folders, add_made, change_folders, clean_folder, get, list, remove, web_address};
 
 use crate::clients::door::Door;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -185,11 +185,7 @@ pub fn import(door: &dyn Door, html: &str) -> Result<Imported, Error> {
     made.sort();
     made.dedup();
     if done.stopped.is_none() && !made.is_empty() {
-        let kept = kept_folders(door).and_then(|mut kept| {
-            kept.extend(made.iter().cloned());
-            write_folders(door, &kept)
-        });
-        match kept {
+        match add_folders(door, &made) {
             Ok(()) => done.folders = made,
             Err(e) => done.stopped = Some(e),
         }
@@ -212,12 +208,10 @@ pub fn take_back(door: &dyn Door, imported: &Imported) -> Result<usize, Error> {
         }
     }
     let used: Vec<String> = list(door)?.bookmarks.into_iter().map(|mark| mark.folder).collect();
-    let kept = kept_folders(door)?;
-    let holds = |folder: &String| used.iter().any(|f| super::under(f, folder)) || kept.iter().any(|f| f != folder && super::under(f, folder) && !imported.folders.contains(f));
-    let left: Vec<String> = kept.iter().filter(|folder| !imported.folders.contains(folder) || holds(folder)).cloned().collect();
-    if left != kept {
-        write_folders(door, &left)?;
-    }
+    change_folders(door, &mut |kept| {
+        let holds = |folder: &String| used.iter().any(|f| super::under(f, folder)) || kept.iter().any(|f| f != folder && super::under(f, folder) && !imported.folders.contains(f));
+        (kept.iter().map(|folder| (!imported.folders.contains(folder) || holds(folder)).then(|| folder.clone())).collect(), Vec::new())
+    })?;
     Ok(stayed)
 }
 
