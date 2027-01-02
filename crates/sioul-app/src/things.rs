@@ -1210,6 +1210,39 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
     );
 }
 
+/// One line added to a contact's `field` ("emails", "phones", "addresses") from the sender of a
+/// message (SenderCard.qml): every line there kept as its file holds it, the new one last,
+/// unlabelled; written, said and undone as a change of the card's own (`changed`), on the forms'
+/// thread after every order asked before it. One the card holds already, however it is written,
+/// writes nothing. The window told by `thing_written` with `token`, as `change` tells it.
+pub(crate) fn add_line(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String, field: String, value: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let at = moved_since(&shared, "contact", &id);
+            let (now, written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| line_added(&qt, &shared, &at, &field, &value))).unwrap_or_else(|_| Err(broke())) {
+                Ok((now, written)) => (now, written, String::new()),
+                Err(problem) => (at.clone(), None, problem),
+            };
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = change_answer("contact", &at, &now, &field, &problem, written).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+        }),
+    );
+}
+
+/// `add_line`'s work: the card read now, its list and the new line written through `changed`.
+fn line_added(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &str, value: &str) -> Result<(String, Option<Value>), String> {
+    let record = read("contact", id)?;
+    match crate::sendercard::with_line(&record, field, value, sioul_core::reach::region(&load_config()))? {
+        Some(list) => changed(qt, shared, "contact", id, field, &list.to_string(), "null"),
+        None => Ok((id.to_string(), None)),
+    }
+}
+
 /// The ids the forms' thread moved, newest last: {kind, the id before, the id after} (a contact
 /// moved to another book, a stretch whose key moves with its start, task, project or minutes),
 /// so that a change sent before the card heard of the move is written where it went

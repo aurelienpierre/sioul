@@ -109,9 +109,10 @@ Item {
         function siteForSender(address) {
             return "null"
         }
-        function contactFor(address) {
-            return ""
-        }
+        // Sioul's acts off the window's thread: none, unless a test sets what hears them.
+        property var actOff: undefined
+        signal actedOff(string token, string answer)
+        signal contactsChanged()
         // A message opened, marked read by the mail acts' worker (`opened`), answered by `messageOpened`.
         signal messageOpened(string key, bool hereOnly)
         property var openedKeys: []
@@ -983,7 +984,7 @@ Item {
             }
         }
 
-        // A sender who is a contact: ⋮ opens their card, Add… still offers a new contact
+        // A sender who is a contact: « Contact card » in the row opens their card, Add… still offers a new contact
         // (a different act); a message no rule sees (held on the Porch): no door to a rule.
         function test_the_reader_s_known_sender_and_held_mail() {
             mock.ruleWanted = false
@@ -991,7 +992,25 @@ Item {
             compare(shown.senderContact, "ana-card")
             const acts = readerActs(shown)
             const every = checkOnce(acts, "known sender")
-            verify(acts.more.indexOf("act:contact") >= 0, "Open the contact, in ⋮")
+            verify(acts.row.indexOf("act:contact") >= 0, "their card, in the row: " + acts.row)
+            // Their card deleted, or its making taken back: looked for again.
+            mock.actOff = (token, act, json) => mock.actedOff(token, JSON.stringify(act === "sender-card" && JSON.parse(json).email ? { key: "" } : {}))
+            mock.contactsChanged()
+            tryCompare(shown, "senderContact", "", 5000, "no card any more: the sheet is offered")
+            // Changes that come together are looked up once; an address on two people's cards is
+            // known, and the sheet chooses.
+            let looks = 0
+            mock.actOff = (token, act, json) => {
+                if (act === "sender-card")
+                    looks += 1
+                mock.actedOff(token, JSON.stringify({ key: "", holders: [{ key: "a" }, { key: "b" }] }))
+            }
+            for (let i = 0; i < 3; i++)
+                mock.contactsChanged()
+            tryCompare(shown, "senderSeveral", true)
+            compare(looks, 1)
+            verify(shown.source.known, "Add… offers no one you have")
+            mock.actOff = undefined
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 

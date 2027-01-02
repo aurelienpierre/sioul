@@ -129,6 +129,8 @@ Papers and letters each keep their own tags: a paper's "car" and a letter's "car
 
 A date read wrong is put right from the letter's date in the Agenda: its card's **Edit** opens a small form, until the letter has its task or its event ([Dates asked of you](agenda.md#dates)).
 
+**Contact card**, on a received letter's card, opens its sender's contact card, or makes one with the postal address read from the letter ([From a message to a contact card](contacts.md#from-a-message)).
+
 ### Writing a letter {#writing-a-letter}
 
 **New ▾ ▸ A paper letter ▸ A letter to write** opens the editor; **Reply by letter** on a received letter's card opens it with that letter's sender as the recipient and its reference as yours; the letter received then says that your answer is a draft, or the day you answered, so that you can press **Done, filed**. From an e-mail, **Add ▾ ▸ A letter to the sender** opens it with the sender, their postal address when their contact has one, and the subject; the two are tied. On a computer, the letter is on the left and its page on the right; on a phone, **Write** and **Page** switch between them.
