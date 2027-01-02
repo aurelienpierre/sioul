@@ -232,4 +232,8 @@ fn a_large_removal_notes_every_bookmark() {
     say_taken_out(&door, &paths);
     let text = door.read_text(&format!("{FOLDER}/{TAKEN_OUT}")).unwrap().unwrap().0;
     assert_eq!(taken_out(&text).iter().filter(|path| path.starts_with("marks/")).count(), 4_100);
+    // One more removed before any exchange: the first ones stay noted.
+    say_taken_out(&door, &["captures/one/".into(), "files/one/".into(), "marks/one.toml".into()]);
+    let text = door.read_text(&format!("{FOLDER}/{TAKEN_OUT}")).unwrap().unwrap().0;
+    assert_eq!(taken_out(&text).iter().filter(|path| path.starts_with("marks/")).count(), 4_101);
 }

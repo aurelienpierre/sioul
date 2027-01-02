@@ -599,7 +599,7 @@ fn remove_in(door: &dyn Door, folder: &str) -> Result<(), Error> {
 pub const TAKEN_OUT: &str = "taken-out.toml";
 /// How long it is kept (seconds), and how many at most: an exchange follows within minutes.
 const TAKEN_OUT_KEPT: i64 = 90 * 86_400;
-const TAKEN_OUT_MOST: usize = 4_000;
+const TAKEN_OUT_MOST: usize = 12_000;
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 struct TakenOut {
@@ -617,9 +617,9 @@ fn say_taken_out(door: &dyn Door, paths: &[String]) {
     kept.paths.extend(paths.iter().map(|path| (path.clone(), now)));
     if kept.paths.len() > TAKEN_OUT_MOST {
         let mut all: Vec<(String, i64)> = std::mem::take(&mut kept.paths).into_iter().collect();
-        // Of one removal, the bookmarks themselves first, all of them: most hold no file nor capture.
+        // The bookmarks themselves first, all of this removal's: most hold no file nor capture.
         let mark = |path: &str| path.starts_with("marks/");
-        all.sort_by_key(|(path, at)| (std::cmp::Reverse(*at), !mark(path)));
+        all.sort_by_key(|(path, at)| (!mark(path), std::cmp::Reverse(*at)));
         all.truncate(TAKEN_OUT_MOST.max(paths.iter().filter(|path| mark(path)).count()));
         kept.paths.extend(all);
     }
