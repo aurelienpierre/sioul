@@ -1091,11 +1091,16 @@ ColumnLayout {
         planning.save(false)
     }
 
+    // The order is today's: said, to a screen reader too.
+    function notToday() {
+        planning.sioul.status = planning.sioul.text("day-order-not-today")
+        planning.announce(planning.sioul.status)
+    }
     // A step of the plan let go at `to`: today's order, for a step of today left on its day; the
     // day draws it once laid again.
     function order(row, to) {
         if (row.date !== planning.today || to.column !== row.day || to.away === true)
-            planning.sioul.status = planning.sioul.text("day-order-not-today")
+            planning.notToday()
         else
             paths.drop(row, "body", to, false)
     }
@@ -1260,7 +1265,7 @@ ColumnLayout {
             if (planning.nudge !== null)
                 planning.nudgeEnd()
             if (days || row.date !== planning.today)
-                planning.sioul.status = planning.sioul.text("day-order-not-today")
+                planning.notToday()
             else
                 planning.sioul.moveInDay(row.owner, steps < 0 ? "earlier" : "later")
             return
