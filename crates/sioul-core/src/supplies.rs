@@ -1314,7 +1314,8 @@ pub struct Move {
     /// A count of one lot alone (`item`): how many that lot holds, the others
     /// left as they are (`lots`). `quantity` is then the product's total as
     /// it stood, which is what an older Sioul reads. None for a count of the
-    /// product, and for a count an older Sioul wrote.
+    /// product, and for a count an older Sioul wrote. With its `task` said, a box
+    /// taken back to a pharmacy (`returned`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holds: Option<Qty>,
     /// A dose's line in the health list (`healthsupplies`): the dose it was
@@ -1365,6 +1366,11 @@ pub struct Plan {
 }
 
 impl Move {
+    /// A box taken back to a pharmacy (`medicine_returns`), which no hand counted.
+    pub fn returned(&self) -> bool {
+        self.kind == Kind::Count && self.holds.is_some() && !self.task.is_empty()
+    }
+
     /// When it happened.
     pub fn when(&self) -> i64 {
         self.on.unwrap_or(self.at)
@@ -1384,6 +1390,24 @@ pub struct Moves {
     pub own_unreadable: bool,
     /// What each device last saw of each medicine's plan (the health list alone).
     pub plans: Vec<Plan>,
+    /// The expired boxes put on a task to take them back, by any device (the health list alone).
+    pub listed: Vec<Listed>,
+}
+
+/// A medicine's expired box put on the task that takes it back to a
+/// pharmacy (`medicine_returns`), kept in the file of movements of the
+/// device that wrote it: a box listed once, by any device, is never listed again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listed {
+    /// The task's UID as it was made.
+    pub task: String,
+    pub supply: String,
+    /// The box (`Item::id`).
+    pub item: String,
+    /// Its line on the task's checklist, as written.
+    pub line: String,
+    /// When, Unix seconds.
+    pub at: i64,
 }
 
 /// The movements' folder in `root`.
@@ -1442,6 +1466,13 @@ pub fn read_moves(root: &Path, device: &str) -> Moves {
         for item in table.get("made").and_then(toml::Value::as_array).map(Vec::as_slice).unwrap_or_default() {
             if let Some(task) = item.as_table().and_then(|t| t.get("task")).and_then(toml::Value::as_str).filter(|t| !t.is_empty()) {
                 moves.made.insert(task.to_string());
+            }
+        }
+        for one in table.get("listed").and_then(toml::Value::as_array).map(Vec::as_slice).unwrap_or_default().iter().filter_map(toml::Value::as_table) {
+            let text = |key: &str| one.get(key).and_then(toml::Value::as_str).unwrap_or("").to_string();
+            let listed = Listed { task: text("task"), supply: text("supply"), item: text("item"), line: text("line"), at: one.get("at").and_then(toml::Value::as_integer).unwrap_or(0) };
+            if !listed.task.is_empty() && !listed.supply.is_empty() && !listed.item.is_empty() {
+                moves.listed.push(listed);
             }
         }
     }
@@ -1602,6 +1633,42 @@ pub fn note_plan(root: &Path, device: &str, plan: &Plan) -> Result<(), String> {
     })
 }
 
+/// The expired boxes put on a task (`Listed`), written into this device's
+/// own file of movements under its lock; one it says already is left as it
+/// is, every other line and table kept. Never over a file that does not read.
+pub fn note_listed(root: &Path, device: &str, boxes: &[Listed]) -> Result<(), String> {
+    if boxes.is_empty() {
+        return Ok(());
+    }
+    let file = moves_dir(root).join(device_file(device));
+    crate::files::create_below(root, &moves_dir(root)).map_err(|e| format!("{}: {e}", file.display()))?;
+    crate::filelock::with_lock(&file, || {
+        let text = match crate::files::read_list_in(&file, root) {
+            Ok(Some(text)) => text,
+            Ok(None) => String::new(),
+            Err(e) => return Err(format!("{}: {e}", file.display())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", file.display()))?;
+        toml::from_str::<toml::Table>(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let list = doc.entry("listed").or_insert(Node::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| format!("{}: `listed`", file.display()))?;
+        for one in boxes {
+            let says = |t: &toml_edit::Table, key: &str, value: &str| t.get(key).and_then(Node::as_str) == Some(value);
+            if list.iter().any(|t| says(t, "task", &one.task) && says(t, "supply", &one.supply) && says(t, "item", &one.item)) {
+                continue;
+            }
+            let mut table = toml_edit::Table::new();
+            for (key, value) in [("task", &one.task), ("supply", &one.supply), ("item", &one.item), ("line", &one.line)] {
+                table.insert(key, toml_edit::value(value.as_str()));
+            }
+            table.insert("at", toml_edit::value(one.at));
+            list.push(table);
+        }
+        write_whole(&file, &doc.to_string())?;
+        crate::changes::said(crate::changes::Kind::Supplies);
+        Ok(())
+    })
+}
+
 /// The line `id` taken out of this device's own file, under its lock (a count taken back by
 /// its Undo: the inventory's row given back); every other line kept. None there: nothing done.
 pub fn unrecord(root: &Path, device: &str, id: &str) -> Result<(), String> {
@@ -1664,10 +1731,10 @@ pub fn stock_of(lines: &[&Move]) -> Qty {
 /// lots hold together (`lots`). Without a count of one lot alone
 /// (`Move::holds`) that is `stock_of`; a medicine's, `stock_of_followed`.
 pub fn stock_in(supply: &Supply, lines: &[&Move]) -> Qty {
-    if !supply.medicine.is_empty() {
-        stock_of_followed(lines)
-    } else if lines.iter().any(|m| m.holds.is_some()) {
+    if lines.iter().any(|m| m.holds.is_some()) {
         lots(supply, lines, false).iter().map(|l| l.quantity).sum()
+    } else if !supply.medicine.is_empty() {
+        stock_of_followed(lines)
     } else {
         stock_of(lines)
     }
@@ -1840,7 +1907,8 @@ impl Lot {
 /// the use while another box holds something; and an arrival on a stock
 /// reckoned below nothing forgives what the plan alone took out past the
 /// last unit, never a dose marked taken (`below_forgiven`). Its total is
-/// then `stock_of_followed`'s, not `stock_of`'s.
+/// then `stock_of_followed`'s, not `stock_of`'s, as long as no box was
+/// counted alone (`Move::holds`: one taken back to a pharmacy).
 pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     let mut lots: Vec<Lot> = Vec::new();
     let opening = opening_id(&supply.id);
@@ -1899,7 +1967,7 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
     let day_zone = crate::zone::current();
     let day_of = |when: i64| jiff::Timestamp::from_second(when).ok().map(|t| t.to_zoned(day_zone.clone()).date().to_string());
     // The latest count of the product, as `stock_of` finds it: the last in this order. One of a lot alone sets that lot and passes nothing over.
-    let latest = lines.iter().rposition(|m| m.kind == Kind::Count && (followed || m.holds.is_none())).map(|i| (i, lines[i].when()));
+    let latest = lines.iter().rposition(|m| m.kind == Kind::Count && m.holds.is_none()).map(|i| (i, lines[i].when()));
     // What the plan alone took out below nothing since the stock last held something (`below_forgiven`).
     let mut forgiven = Qty::ZERO;
     // The opening item's day in: its latest count's, else its first line's.
@@ -1963,11 +2031,17 @@ pub fn lots(supply: &Supply, lines: &[&Move], empty: bool) -> Vec<Lot> {
                 }
                 None => take(&mut lots, line.quantity, when, None),
             },
+            // One box of a medicine alone, taken back to a pharmacy (`medicine_returns`): it holds so
+            // many, and what its doses owe stays as it was.
+            Kind::Count if followed && line.returned() => {
+                let i = index(&mut lots, &line.item, || lot_of(&line.item, when));
+                lots[i].quantity = line.holds.unwrap_or_default();
+            }
             Kind::Count => {
                 forgiven = Qty::ZERO;
                 let total: Qty = lots.iter().map(|l| l.quantity).sum();
                 let difference = line.quantity - total;
-                if let Some(holds) = line.holds.filter(|_| !followed) {
+                if let Some(holds) = line.holds {
                     // That lot holds so many, a fact: what is owed below nothing is not taken out of it.
                     for lot in lots.iter_mut().filter(|l| l.quantity < Qty::ZERO) {
                         lot.quantity = Qty::ZERO;
@@ -2268,15 +2342,12 @@ pub fn receive(root: &Path, device: &str, supply: &str, quantity: Qty, now: i64)
 }
 
 /// The line of a count of lot `item` alone: `holds` is that lot's own number, and `quantity` the
-/// product's, the others as they stand: an older Sioul reads the product's new total. A box of
-/// the health list: the total alone, the difference that box's.
+/// product's, the others as they stand: an older Sioul reads the product's new total. The same for
+/// a box of the health list: another device may have emptied another box meanwhile.
 fn lot_count(root: &Path, supply: &Supply, lines: &[&Move], item: &str, quantity: Qty, now: i64) -> Move {
-    let others = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item).map(|l| l.quantity);
-    if !is_plain(root) || !supply.medicine.is_empty() {
-        return Move { item: item.to_string(), ..by_hand(&supply.id, Kind::Count, others.sum::<Qty>() + quantity, now) };
-    }
-    let others: Qty = others.filter(|q| *q > Qty::ZERO).sum();
-    Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, count_moment(lines, now)) }
+    let others: Qty = lots(supply, lines, true).into_iter().filter(|l| l.item.id != item && l.quantity > Qty::ZERO).map(|l| l.quantity).sum();
+    let at = if !is_plain(root) || !supply.medicine.is_empty() { now } else { count_moment(lines, now) };
+    Move { item: item.to_string(), holds: Some(quantity), ..by_hand(&supply.id, Kind::Count, others + quantity, at) }
 }
 
 /// The line of a count of the whole product. What it changes is given to a lot that is there: the

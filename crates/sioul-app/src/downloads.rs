@@ -36,8 +36,9 @@
 //! - **Failed or cut** (`failed`): its held folder taken away; said in the
 //!   status line and by a notice.
 //! - **Cancel** (`drop`): what came is deleted.
-//! - **At start** (`at_start`), the whole held folder goes (no download can be
-//!   under way then), and hidden files a day old that a stopped placing left
+//! - **At start** (`at_start`), a file you had answered and that Sioul closed
+//!   on before it was placed goes to Downloads, and is said (`rescue`); then the
+//!   whole held folder goes (no download can be under way then), and hidden files a day old that a stopped placing left
 //!   in the papers' folder and where scans arrive.
 //!
 //! Once placed, the rules hooked on "a site offers a file" act on it
@@ -465,14 +466,20 @@ fn offer_client_back(qt: &QtThread, shared: &Arc<Shared>, line: String, hold: Pa
         move |qt, _| {
             match crate::clientsview::unfile_download(&made) {
                 Ok(true) => {}
-                // Changed since: it stays there whole, and its held copy goes.
+                // Changed since, its bytes still there: it stays whole, and its held copy goes.
                 Ok(false) => {
                     let _ = crate::files::remove_dir_all(&held);
                     let hold = held.display().to_string();
                     let _ = qt.queue(move |mut sioul| sioul.as_mut().download_filed(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::default(), cxx_qt_lib::QString::default()));
                     return crate::clientsview::changed_since();
                 }
-                Err(problem) => return problem,
+                // Not known to be whole there: the held copy stays, its card back, saying why.
+                Err(problem) => {
+                    let hold = held.display().to_string();
+                    let why = problem.clone();
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().download_refused(cxx_qt_lib::QString::from(&hold), cxx_qt_lib::QString::from(&why)));
+                    return problem;
+                }
             }
             crate::tell::settle(&about);
             let hold = held.display().to_string();
@@ -598,6 +605,7 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             return;
         };
         let file = hold.join(&held);
+        mark_answered(&hold, &held, &name);
         let about = notice_address(&hold);
         // As an attachment is: one call to the antivirus; "Checking…" said
         // only when one is there to ask (none on a phone, nor without ClamAV).
@@ -631,6 +639,7 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
         let program = rules::is_program(&name, &asked.mime);
         let (notice, opens, line) = notice_of(&about, place, &placed, program, &verdict);
         if let Some(made) = in_client {
+            forget_answered(&hold);
             tell_notice(&shared.hours, notice, opens);
             over(hold.display().to_string(), place.id(), placed.id.clone());
             offer_client_back(&qt, &shared, line, hold, about, made);
@@ -654,6 +663,90 @@ pub(crate) fn done(qt: &QtThread, shared: &Arc<Shared>, asked: &str) {
             crate::letters::tick(&qt, &shared);
         }
     });
+}
+
+/// Beside a held folder: its file was answered, so that one Sioul closed on goes to Downloads (`rescue`).
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct Answered {
+    /// Its name in the held folder.
+    held: String,
+    /// The name it gets.
+    name: String,
+}
+
+const ANSWERED: &str = ".answered";
+
+fn answered_mark(hold: &Path) -> PathBuf {
+    let mut mark = hold.as_os_str().to_owned();
+    mark.push(ANSWERED);
+    PathBuf::from(mark)
+}
+
+fn mark_answered(hold: &Path, held: &str, name: &str) {
+    let mark = serde_json::to_string(&Answered { held: held.to_string(), name: name.to_string() }).unwrap_or_default();
+    if let Err(e) = crate::files::write(answered_mark(hold), mark) {
+        eprintln!("sioul: downloads: {e}");
+    }
+}
+
+/// In a client's file: its held copy waits for « Annuler » alone.
+fn forget_answered(hold: &Path) {
+    let _ = crate::files::remove_file(answered_mark(hold));
+}
+
+/// What became of the files answered before Sioul closed, told at its next minute (`tell_rescued`).
+#[cfg(not(target_os = "android"))]
+static RESCUED: Mutex<Vec<(Notice, String)>> = Mutex::new(Vec::new());
+
+/// Every file answered that an earlier Sioul left in `root` (the held folder, renamed aside) put in
+/// `downloads`, under a free name, checked first as any other; false when one could not be: `root` stays.
+#[cfg(not(target_os = "android"))]
+fn rescue(root: &Path, downloads: &Path) -> (Vec<(Notice, String)>, bool) {
+    let (mut told, mut whole) = (Vec::new(), true);
+    for entry in crate::files::read_dir(root).into_iter().flatten().filter_map(Result::ok) {
+        let mark = entry.path();
+        let Some(hold) = mark.to_str().and_then(|m| m.strip_suffix(ANSWERED)).map(PathBuf::from) else { continue };
+        let said: Answered = crate::files::read_to_string(&mark).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let (held, name) = (rules::clean_name(&said.held), rules::clean_name(&said.name));
+        let file = hold.join(&held);
+        if held != said.held || !file.present_file() {
+            continue;
+        }
+        let about = notice_address(&hold);
+        let verdict = antivirus::scan(&file);
+        let shown = rules::shortened(&name, SHOWN_CHARS);
+        let decision = decided(&verdict, &shown);
+        if decision.does == Does::Refuse {
+            let line = decision.said(decision.line);
+            told.push((Notice::new(&about, Kind::Minor, say("download-not-kept", &[("file", shown)]), line), String::new()));
+            continue;
+        }
+        let names = |n: u32| rules::numbered(&name, n, Place::Downloads.numbering());
+        match sioul_core::filelock::place_new(&file, downloads, &names, true) {
+            Ok(path) => {
+                crate::backend::mark_from_outside(&path);
+                let folder = format!("{}/", crate::backend::file_url(downloads).trim_end_matches('/'));
+                let body = unchecked(&verdict).unwrap_or_else(|| downloads.display().to_string());
+                let show = Act::Open { address: folder.clone(), hint: String::new() };
+                told.push((Notice::new(&about, Kind::Minor, tr().text("download-rescued", None), body).action(tr().text("file-show-folder", None), show), folder));
+            }
+            Err(e) => {
+                eprintln!("sioul: downloads: a file answered stays held: {:?}", e.kind());
+                whole = false;
+            }
+        }
+    }
+    (told, whole)
+}
+
+/// What the start rescued, said once: the status line and a notice each.
+#[cfg(not(target_os = "android"))]
+pub(crate) fn tell_rescued(qt: &QtThread, shared: &Shared) {
+    for (notice, opens) in std::mem::take(&mut *RESCUED.lock().unwrap_or_else(PoisonError::into_inner)) {
+        crate::backend::tell(qt, shared, notice.title.clone());
+        tell_notice(&shared.hours, notice, opens);
+    }
 }
 
 /// How many held files are on their way to their place now.
@@ -757,13 +850,21 @@ pub(crate) fn at_start() {
     let moved = crate::files::rename(&root, &aside).is_ok();
     let cache = config::cache_dir();
     crate::spawn_named("downloads", move || {
+        let clear = |root: &Path| {
+            let (told, whole) = rescue(root, &config::downloads_dir());
+            RESCUED.lock().unwrap_or_else(PoisonError::into_inner).extend(told);
+            // One that could not be placed (the disk full) is tried again at the next start.
+            if whole {
+                let _ = crate::files::remove_dir_all(root);
+            }
+        };
         if moved {
-            let _ = crate::files::remove_dir_all(&aside);
+            clear(&aside);
         }
         // Left by an earlier start stopped while removing.
         for entry in crate::files::read_dir(&cache).into_iter().flatten().filter_map(Result::ok) {
-            if entry.file_name().to_string_lossy().starts_with("downloads-gone-") {
-                let _ = crate::files::remove_dir_all(entry.path());
+            if entry.file_name().to_string_lossy().starts_with("downloads-gone-") && entry.path() != aside {
+                clear(&entry.path());
             }
         }
         let config = load_config();
@@ -940,6 +1041,40 @@ mod tests {
         assert_eq!(failed_why(1), "download-failed-disk");
         assert_eq!(failed_why(40), "download-failed-cut");
         assert_eq!(failed_why(0), "download-failed-cut");
+    }
+
+    /// A file answered and not placed when Sioul closed goes to Downloads at the next start, said
+    /// without its name; one never answered, or waiting for its Undo alone, goes.
+    #[test]
+    #[cfg(not(target_os = "android"))]
+    fn a_file_answered_before_the_close_is_never_lost() {
+        let own = Own::new("downloads-rescued", "");
+        let (root, downloads) = (own.base.join("holds"), own.base.join("Downloads"));
+        std::fs::write(downloads.join("statement.pdf"), b"older").unwrap();
+        let held = |name: &str, answered: bool| {
+            let hold = new_hold(&root).unwrap();
+            std::fs::write(hold.join(name), name).unwrap();
+            if answered {
+                mark_answered(&hold, name, "statement.pdf");
+            }
+            hold
+        };
+        held("one.pdf", true);
+        held("two.pdf", false);
+        forget_answered(&held("three.pdf", true));
+        // Placed already, its held folder not taken away yet.
+        std::fs::remove_file(held("four.pdf", true).join("four.pdf")).unwrap();
+        let (told, whole) = rescue(&root, &downloads);
+        assert!(whole);
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].0.title, tr().text("download-rescued", None));
+        assert_eq!(own.names("Downloads"), ["statement (2).pdf", "statement.pdf"]);
+        assert_eq!(std::fs::read(downloads.join("statement (2).pdf")).unwrap(), b"one.pdf");
+        // Nowhere to put it: kept, and tried again.
+        held("five.pdf", true);
+        std::fs::write(own.base.join("no-folder"), b"").unwrap();
+        assert!(!rescue(&root, &own.base.join("no-folder")).1);
+        assert_eq!(rescue(&root, &downloads).0.len(), 1);
     }
 
     /// The card: the name made plain, the host, the size, a program's

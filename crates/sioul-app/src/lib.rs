@@ -218,6 +218,7 @@ mod languages;
 // The last view this device showed, shown with the next start's first frame until the fresh views replace it.
 mod lastview;
 mod mail;
+mod medicine_returns;
 mod mailsearch;
 mod mailnote;
 mod mirrors;

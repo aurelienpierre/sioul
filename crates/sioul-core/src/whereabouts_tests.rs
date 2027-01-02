@@ -199,6 +199,8 @@ fn what_no_longer_says_where_is_forgotten() {
     let mut alone = File::default();
     alone.see("laptop", Some("me/a"), t);
     alone.see("laptop", None, t + 49 * 60 * MIN);
+    assert_eq!(alone.stay.as_ref().map(|s| s.since), Some(t), "its network may come back in a minute");
+    alone.see("laptop", None, t + 49 * 60 * MIN + 11 * MIN);
     assert_eq!(alone, File::default(), "nothing seen for two days: nothing kept");
     let year = 365 * 24 * 60 * MIN;
     file.say(Some(AWAY), t + year + 60 * MIN, t + year);
