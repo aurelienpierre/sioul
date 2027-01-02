@@ -1940,11 +1940,11 @@ pub(crate) fn choose_account(qt: &QtThread, shared: &std::sync::Arc<crate::backe
     shared.extension_choices.ask(move || account_chosen(&qt, &id, &set, &choice));
 }
 
-/// The kind of a new account's card: the payment service one of the extension's `hosts` belongs to,
+/// The kind of a new account's card: the payment service all the extension's `hosts` belong to,
 /// so that what goes from it to the bank is the person's own money moved, else a bank's.
 fn kind_of_card(hosts: &[String]) -> String {
     let known = sioul_core::processors::known();
-    hosts.iter().find_map(|h| known.by_domain(h)).map_or_else(|| "bank".into(), |p| p.id.clone())
+    hosts.first().and_then(|h| known.by_domain(h)).filter(|p| hosts.iter().all(|h| p.sends_from(h))).map_or_else(|| "bank".into(), |p| p.id.clone())
 }
 
 fn account_chosen(qt: &QtThread, id: &str, set: &str, choice: &str) {
@@ -4157,6 +4157,8 @@ mod tests {
         let of = |hosts: &[&str]| kind_of_card(&hosts.iter().map(|h| h.to_string()).collect::<Vec<_>>());
         assert_eq!(of(&["api-m.paypal.com"]), "paypal");
         assert_eq!(of(&["api.bank.example"]), "bank");
+        assert_eq!(of(&["api.bank.example", "api-m.paypal.com"]), "bank");
+        assert_eq!(of(&["api-m.paypal.com", "api.bank.example"]), "bank");
         assert_eq!(of(&["paypal.com.example", "notpaypal.com"]), "bank");
         assert_eq!(of(&[]), "bank");
     }

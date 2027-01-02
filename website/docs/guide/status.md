@@ -204,6 +204,8 @@ These changes are on `main` and come with the next version; whether each was tri
 - **A file saved from a site just before Sioul quits** is never lost: one that could not reach its place goes to Downloads at the next start, and Sioul says so. Tried with stand-ins only.
 - **A dose reminder Android refused to show**, because Sioul's notifications or its "Doses" channel are off, is shown once you allow them, and your other devices no longer take it for shown. Tried with stand-ins only.
 - **Two doses due at the same time on a phone** each make their sound, one after the other. Tried with stand-ins only.
+- **A nap ended in the minute it began** lasts no time: version 0.7.1 counts a day in bed. One noted that way reads right again. Tried with stand-ins only.
+- **Two payments of the same amount**, at most a day apart, both stay when an extension brings an account you also fill from exports: version 0.7.1 can leave the second out. Tried with stand-ins only.
 
 ## Systems {#systems}
 
