@@ -82,9 +82,10 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// This answer in place of `before`, the same device's: what a later version wrote in it stays.
+    /// This answer in place of `before`, the same device's: what a later version wrote in it stays while
+    /// the answer says the same; taken, then not taken, is another answer.
     fn in_place_of(mut self, before: Option<&Answer>) -> Answer {
-        for (key, value) in before.into_iter().flat_map(|before| &before.other.0) {
+        for (key, value) in before.filter(|before| before.state == self.state).into_iter().flat_map(|before| &before.other.0) {
             self.other.0.entry(key.clone()).or_insert_with(|| value.clone());
         }
         self
@@ -401,16 +402,17 @@ mod tests {
         kept(TAKEN, 1_800_000_060);
         DoseRecords::update(&path, now, |r| r.answer(KEY, "desk-id", said(TAKEN, 1_800_000_030, now, "desk"))).unwrap();
         kept(TAKEN, 1_800_000_030);
-        DoseRecords::update(&path, now, |r| r.choose(KEY, "desk-id", said(SKIPPED, now, now, "desk"))).unwrap();
-        kept(SKIPPED, now);
-        DoseRecords::update(&path, now, |r| r.take_back(KEY)).unwrap();
-        kept(SKIPPED, now);
+        DoseRecords::update(&path, now, |r| r.choose(KEY, "desk-id", said(TAKEN, 1_800_000_040, now, "desk"))).unwrap();
+        kept(TAKEN, 1_800_000_040);
         // What a later version says anew is never written over by what it said before.
-        let anew = Answer { other: crate::later::Later(toml::Table::from_iter([("later_stamp".to_string(), toml::Value::Integer(9))])), ..said(SKIPPED, now, now, "desk") };
+        let anew = Answer { other: crate::later::Later(toml::Table::from_iter([("later_stamp".to_string(), toml::Value::Integer(9))])), ..said(TAKEN, now, now, "desk") };
         let mut records = DoseRecords::read(&path).unwrap();
         records.answer(KEY, "desk-id", anew);
         let other = &records.dose[KEY].answer["desk-id"].other.0;
         assert_eq!((other["later_stamp"].as_integer(), other.contains_key("later_site")), (Some(9), true));
+        // Not taken after all: nothing of what was said of the take.
+        records.choose(KEY, "desk-id", said(SKIPPED, now, now, "desk"));
+        assert!(records.dose[KEY].answer["desk-id"].other.0.is_empty());
 
         let plain = "# Each dose that fell due, and the answers your devices captured (docs/health.md).\n[dose.\"levo@1800000000\"]\nmedicine = \"levo\"\ndue = 1800000000\n\n[dose.\"levo@1800000000\".opened]\ndesk-id = 1800000010\n\n[dose.\"levo@1800000000\".answer.desk-id]\nstate = \"taken\"\nat = 1800000060\nnoted = 1800000090\nname = \"desk\"\nkind = \"computer\"\n";
         std::fs::write(&path, plain).unwrap();

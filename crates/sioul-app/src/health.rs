@@ -3587,6 +3587,9 @@ pub(crate) fn alarm_decide(hours: &crate::hours::Hours, key: &str) -> String {
             Some(elsewhere_said(&elsewhere, since, tr()))
         }
     };
+    // Refused by Android until now, past the half hour: it may have been taken unreminded, said
+    // first as a computer says a reminder that failed to show.
+    let first = first.or_else(|| (refused_here(key) && stamp > since + GRACE_MINUTES * 60).then(|| say("dose-doubt-late", &[("when", moment_said(since))])));
     // A take tied to a meal: what looks back counts from the earlier of its two times, a
     // device that does not know its meal reminding at the clock's (`Dose::doubt_times`).
     let (looked_from, opened_from) = dose.doubt_times(since);
@@ -3754,7 +3757,7 @@ fn refused_here(key: &str) -> bool {
 
 /// A dose's reminder Android refuses to show: noted as not shown, once, in this phone's own
 /// entry and in the doses' record, as a computer notes one its desktop did not show, and sent:
-/// your other devices remind it, and the question on the past says why. Never `reminded` nor
+/// one of your other devices that keeps the doses may remind it, and the question on the past says why. Never `reminded` nor
 /// `shown`: the dose is still to remind. `held`: the record's hold, let go once noted.
 fn refused(hours: &crate::hours::Hours, key: &str, stamp: i64, held: std::sync::MutexGuard<'static, ()>) -> String {
     if !refused_here(key) {
@@ -9231,6 +9234,13 @@ mod tests {
         assert!(state.reminded.contains_key(&key) && !state.reminder_unshown(&key), "{state:?}");
         assert!(told().unwrap().of(&key, "phone-refused").unwrap().shown > 0);
         assert_eq!(decide()["show"], false, "once");
+
+        // Refused for three hours, then allowed: to check first, never said as if it just fell due.
+        let (since, late) = (now - 3 * 3600, format!("orvane@{}", now - 3 * 3600));
+        std::fs::write(&health_path, format!("[[medicine]]\nid = \"orvane\"\nname = \"Orvane\"\n[medicine.schedule]\nevery = \"hours\"\nhours = 6\nfrom = {since}\n")).unwrap();
+        assert!(tell_mine(&late, |mine| mine.unshown = since + 60));
+        let said: serde_json::Value = serde_json::from_str(&alarm_decide(&crate::hours::Hours::default(), &late)).unwrap();
+        assert!(said["show"] == true && said["body"].as_str().unwrap().contains(&say("dose-doubt-late", &[("when", moment_said(since))])), "{said}");
 
         // Refused, then a later dose of the medicine answered: the earlier one is not shown any more.
         let (earlier, later) = (format!("orvane@{}", now - 7 * 3600), format!("orvane@{}", now - 3600));
