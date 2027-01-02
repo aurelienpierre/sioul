@@ -8452,16 +8452,19 @@ struct FoundView {
 }
 
 /// A message laid out for reading (`message_json`), with its sender's
-/// contact found here (`sender_contact`: its file, "" when none), off the
+/// contact found here (`sender_contact`: its file, "" when none; `sender_several`:
+/// several people's cards hold the address, none opens by itself), off the
 /// window's thread: finding it reads every address book, which the window's
 /// thread did for each message opened (8 December 2026).
 fn with_sender_contact(reading: String) -> String {
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&reading) else { return reading };
     let address = value.get("from_address").and_then(|a| a.as_str()).unwrap_or_default().to_string();
-    let contact = if address.is_empty() { String::new() } else { pim::contact_for(&address) };
+    let name = value.get("from_name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+    let (contact, several) = if address.is_empty() { (String::new(), false) } else { crate::sendercard::of_email(&address, &name) };
     match value.as_object_mut() {
         Some(fields) => {
             fields.insert("sender_contact".into(), serde_json::Value::String(contact));
+            fields.insert("sender_several".into(), serde_json::Value::Bool(several));
             value.to_string()
         }
         None => reading,

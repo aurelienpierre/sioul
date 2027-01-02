@@ -2483,11 +2483,6 @@ pub(crate) fn invite_said(key: &str, edit: &str, calendar: &str) -> String {
     }
 }
 
-/// The contact with this address, by file; empty when there is none.
-pub(crate) fn contact_for(address: &str) -> String {
-    contacts::by_address(&contacts::all(), address).map(|c| c.key.clone()).unwrap_or_default()
-}
-
 #[derive(serde::Serialize)]
 struct InvitationView {
     /// "REQUEST": answer; "CANCEL": take it out; "PUBLISH": add; "REPLY": a

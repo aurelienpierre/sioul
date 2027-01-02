@@ -153,7 +153,7 @@ SafeDialog {
     modal: true
     width: Math.min(520, (parent ? sheet.roomWidth : 520) - 2 * sheet.theme.gap)
     height: Math.min(implicitHeight, (parent ? sheet.roomHeight : 640) - 2 * sheet.theme.gap)
-    title: sheet.shown === null ? "" : sheet.theme.plain(sheet.several ? sheet.sioul.textWith("sender-several", "name", sheet.value) : sheet.shown.same === true ? sheet.sioul.textWith("sender-same", "name", sheet.shown.name) : sheet.known ? sheet.sioul.textWith("sender-known", "name", sheet.shown.card) : (sheet.shown.name || sheet.value) !== "" ? sheet.sioul.textWith("sender-unknown", "name", sheet.shown.name || sheet.value.split("\n")[0]) : sheet.sioul.text("sender-nobody"))
+    title: sheet.shown === null ? "" : sheet.theme.plain(sheet.several && sheet.value !== "" ? sheet.sioul.textWith("sender-several", "name", sheet.value) : sheet.shown.same === true ? sheet.sioul.textWith("sender-same", "name", sheet.shown.name) : sheet.known ? sheet.sioul.textWith("sender-known", "name", sheet.shown.card) : (sheet.shown.name || sheet.value) !== "" ? sheet.sioul.textWith("sender-unknown", "name", sheet.shown.name || sheet.value.split("\n")[0]) : sheet.sioul.text("sender-nobody"))
 
     header: DialogHead {
         sioul: sheet.sioul
@@ -205,7 +205,7 @@ SafeDialog {
             }
             Button {
                 objectName: "senderNew"
-                visible: !sheet.known && !sheet.several
+                visible: !sheet.known && (!sheet.several || sheet.value === "")
                 Layout.maximumWidth: parent.width
                 Layout.preferredHeight: sheet.theme.touch ? 48 : implicitHeight
                 highlighted: sheet.chosen === null
@@ -228,7 +228,7 @@ SafeDialog {
                 }
             }
             Label {
-                visible: sheet.value !== ""
+                visible: sheet.value !== "" || sheet.several
                 Layout.fillWidth: true
                 Layout.topMargin: sheet.theme.rowGap
                 text: sheet.several ? sheet.sioul.text("sender-which") : sheet.sioul.text("sender-existing")
@@ -254,7 +254,7 @@ SafeDialog {
                 onTriggered: sheet.search()
             }
             Repeater {
-                model: sheet.value !== "" ? sheet.cards : []
+                model: sheet.value !== "" || sheet.several ? sheet.cards : []
 
                 delegate: RadioDelegate {
                     id: cardRow

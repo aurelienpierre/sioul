@@ -230,6 +230,17 @@ Item {
             compare(mock.writes, [])
         }
 
+        function test_a_letter_s_name_on_two_cards_without_the_address() {
+            const two = [{ key: "/w.vcf", name: "Example Water", detail: "" }, { key: "/x.vcf", name: "example water", detail: "" }]
+            shown({ letter: "l1" }, Object.assign({}, root.water, { value: "", key: "", card: "", same: true, near: two, holders: two }))
+            verify(sheet.title.indexOf("sender-same") === 0, sheet.title)
+            verify(root.find("senderNew") !== null, "neither may be theirs")
+            root.find("senderChoice").clicked()
+            root.find("senderAdd").clicked()
+            compare(fakeWindow.opened, [["contact", "/w.vcf", false]])
+            compare(mock.writes, [])
+        }
+
         function test_no_address_read_is_said() {
             shown({ letter: "l1" }, Object.assign({}, root.water, { value: "", key: "", card: "", near: [], fill: { name: "Example Water" } }))
             compare(root.find("senderNothing").text, "sender-no-address")

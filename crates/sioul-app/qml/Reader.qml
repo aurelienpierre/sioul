@@ -148,6 +148,10 @@ CardFrame {
     property var invite: null
     // The sender's contact, by file; empty when the sender is not one.
     property string senderContact: ""
+    // Several people's cards hold its address: the one to open is chosen (SenderCard.qml).
+    property bool senderSeveral: false
+    // The contacts changed since the sender was looked for.
+    property bool senderStale: false
     // The site this message announces ("a new item in your secure mailbox"), when it is one of yours.
     readonly property var announces: reader.reading && reader.reading.from_address ? JSON.parse(reader.sioul.siteForSender(reader.reading.from_address) || "null") : null
     // The message, as what new things are tied to.
@@ -158,7 +162,7 @@ CardFrame {
             title: reader.reading ? reader.reading.subject : "",
             name: reader.reading ? reader.reading.from_name : "",
             address: reader.reading && reader.reading.from_address ? reader.reading.from_address : "",
-            known: reader.senderContact !== "",
+            known: reader.senderContact !== "" || reader.senderSeveral,
             // How far its sender is proven: a payment from it says to check it first when not.
             trust: reader.item ? reader.item.trust_level || "" : "",
             // The project whose conversation it cites without being its: « Link to… » opens on it.
@@ -370,6 +374,8 @@ CardFrame {
         reader.reading = null
         reader.invite = null
         reader.senderContact = ""
+        reader.senderSeveral = false
+        reader.senderStale = false
         reader.unread = false
         reader.readHereOnly = false
         reader.marked = false
@@ -391,14 +397,26 @@ CardFrame {
             return
         const key = reader.key
         reader.acts.act("sender-card", { verb: "find", email: reader.reading.from_address, name: reader.reading.from_name || "" }, () => "{}", answer => {
-            if (key === reader.key && reader.reading !== null && answer.key !== undefined)
+            if (key === reader.key && reader.reading !== null && answer.key !== undefined) {
                 reader.senderContact = answer.key
+                reader.senderSeveral = answer.key === "" && (answer.holders || []).length > 0
+            }
         })
+    }
+    // Once for all the changes that come together, and only for a message in view: each look
+    // reads every address book.
+    readonly property Timer senderLook: Timer {
+        interval: 200
+        running: reader.senderStale && reader.visible
+        onTriggered: {
+            reader.senderStale = false
+            reader.findSender()
+        }
     }
     function contactWritten(text) {
         const written = JSON.parse(text || "{}")
         if (written.kind === "contact" && !written.problem)
-            reader.findSender()
+            reader.senderStale = true
     }
 
     Connections {
@@ -412,7 +430,7 @@ CardFrame {
             reader.contactWritten(answer)
         }
         function onContactsChanged() {
-            reader.findSender()
+            reader.senderStale = true
         }
         // The message read (`readMessage`): shown if it is still the one asked
         // for; read again (opened with the security key), its words only change.
@@ -437,6 +455,7 @@ CardFrame {
                 return
             // Found with the message, off the window's thread (every address book is read for it).
             reader.senderContact = reader.reading && reader.reading.sender_contact ? reader.reading.sender_contact : ""
+            reader.senderSeveral = reader.reading !== null && reader.reading.sender_several === true
             reader.flagged = reader.reading ? reader.reading.flagged : false
             // Marked read off the window's thread (`opened`); read here only, said by `messageOpened`.
             if (reader.reading)
@@ -611,7 +630,7 @@ CardFrame {
                     theme: reader.theme
                     folds: reader.folds
                     rank: 2
-                    offered: reader.reading !== null && (reader.senderContact !== "" || (reader.signKind === "" && !reader.gated && !!reader.reading.from_address))
+                    offered: reader.reading !== null && (reader.senderContact !== "" || reader.senderSeveral || (reader.signKind === "" && !reader.gated && !!reader.reading.from_address))
                     iconName: reader.theme.kindIcons["contact"] || ""
                     label: reader.sioul.text("sender-contact")
                     onClicked: {

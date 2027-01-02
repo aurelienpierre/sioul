@@ -936,8 +936,11 @@ CardFrame {
         if (card.making && (card.typedTitle.trim() !== "" || card.standInHeld))
             card.makeNow(true)
         // A contact given a number or an address and left without a name: not made, said.
-        else if (card.making && card.there && card.kind === "contact" && ["phones", "emails", "addresses"].some(f => card.given(f)))
+        else if (card.making && card.there && card.kind === "contact" && ["phones", "emails", "addresses"].some(f => card.given(f))) {
             card.said(card.sioul.textWith("thing-not-made-empty", "field", card.askedSpot.word))
+            // Said once: the next card shown leaves this one again.
+            card.making = false
+        }
     }
 
     function stepBack() {

@@ -996,8 +996,21 @@ Item {
             // Their card deleted, or its making taken back: looked for again.
             mock.actOff = (token, act, json) => mock.actedOff(token, JSON.stringify(act === "sender-card" && JSON.parse(json).email ? { key: "" } : {}))
             mock.contactsChanged()
+            tryCompare(shown, "senderContact", "", 5000, "no card any more: the sheet is offered")
+            // Changes that come together are looked up once; an address on two people's cards is
+            // known, and the sheet chooses.
+            let looks = 0
+            mock.actOff = (token, act, json) => {
+                if (act === "sender-card")
+                    looks += 1
+                mock.actedOff(token, JSON.stringify({ key: "", holders: [{ key: "a" }, { key: "b" }] }))
+            }
+            for (let i = 0; i < 3; i++)
+                mock.contactsChanged()
+            tryCompare(shown, "senderSeveral", true)
+            compare(looks, 1)
+            verify(shown.source.known, "Add… offers no one you have")
             mock.actOff = undefined
-            compare(shown.senderContact, "", "no card any more: the sheet is offered")
             verify(every.indexOf("act:rule") < 0, "no rule from mail no rule sees")
         }
 

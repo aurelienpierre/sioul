@@ -2425,6 +2425,9 @@ Item {
             bare.leave()
             compare(mock.made.length, 1, "no name: none made")
             verify(mock.status.indexOf("thing-not-made-empty") === 0, mock.status)
+            mock.status = "something else"
+            bare.leave()
+            compare(mock.status, "something else", "said once")
         }
 
         // An office's card on a phone: its hours in its block, « Rappeler… » within the screen.

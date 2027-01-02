@@ -183,15 +183,33 @@ fn one_of<'a>(cards: &[&'a Contact], name: &str) -> Option<&'a Contact> {
     only(cards.to_vec()).or_else(|| if name.trim().is_empty() { None } else { only(cards.iter().copied().filter(|c| key(c) == sioul_core::persons::key(name)).collect()) }).or_else(|| if alike { only(cards.iter().copied().filter(|c| !c.read_only).collect()) } else { None })
 }
 
+/// The sender of an e-mail as it opens: their card's file, as « Contact card » would open it
+/// (`one_of`), "" for none; and whether several people's cards hold the address.
+pub(crate) fn of_email(address: &str, name: &str) -> (String, bool) {
+    of_email_in(&contacts::all(), address, name)
+}
+
+fn of_email_in(all: &[Contact], address: &str, name: &str) -> (String, bool) {
+    let holders: Vec<&Contact> = all.iter().filter(|c| holds(&lines_of(c, "emails"), "emails", address, None)).collect();
+    let one = one_of(&holders, name);
+    (one.map(|c| c.key.clone()).unwrap_or_default(), one.is_none() && !holders.is_empty())
+}
+
 /// Who they are to you: {field, value, name (cut for a title), key (their card's file, "" for
 /// none), card (its name), whole (the card says all the message gives: it opens at once), near
 /// (cards of the same name, offered first to add the line to), holders (several people's cards
-/// hold that number or address: one to open is chosen), same (several cards bear the name),
+/// hold that number or address, or bear the name of a letter without one: one to open is chosen), same (several cards bear the name),
 /// fill (a new card's fields)}. A number or a mail address finds the card that holds it
 /// (`one_of`); a letter's sender, its one card of that very name, or the one of them that has
 /// the address.
 fn found(sender: &Sender, all: &[Contact], region: Option<&Region>) -> Value {
-    let named = contacts::named(all, &sender.name);
+    let mut named = contacts::named(all, &sender.name);
+    // A letter's name was read without its civility: a card may be written with one (a shop's
+    // name may begin like one too).
+    if named.is_empty() && sender.field == "addresses" && !sender.name.trim().is_empty() {
+        let key = sioul_core::persons::key(&sender.name);
+        named = all.iter().filter(|c| sioul_core::letters::without_civility(&c.name).is_some_and(|name| sioul_core::persons::key(name) == key)).collect();
+    }
     let holders: Vec<&Contact> = match sender.field {
         _ if sender.value.is_empty() => Vec::new(),
         "phones" => contacts::by_number(all, &sender.value, region),
@@ -199,8 +217,10 @@ fn found(sender: &Sender, all: &[Contact], region: Option<&Region>) -> Value {
         _ => named.iter().copied().filter(|c| holds(&lines_of(c, "addresses"), "addresses", &sender.value, region)).collect(),
     };
     let held = one_of(&holders, &sender.name).or_else(|| if sender.field == "addresses" && named.len() == 1 { named.first().copied() } else { None });
-    let several: Vec<Value> = if held.is_none() { holders.iter().take(MOST).map(|c| row(c)).collect() } else { Vec::new() };
     let same = held.is_none() && named.len() > 1 && sender.field == "addresses";
+    // No address to add: the cards of that name are only there to be opened.
+    let listed = if same && sender.value.is_empty() { &named } else { &holders };
+    let several: Vec<Value> = if held.is_none() { listed.iter().take(MOST).map(|c| row(c)).collect() } else { Vec::new() };
     let whole = held.is_some_and(|c| c.read_only || sender.value.is_empty() || holds(&lines_of(c, sender.field), sender.field, &sender.value, region));
     let card = held.map(row).unwrap_or_default();
     json!({
@@ -294,6 +314,11 @@ mod tests {
         assert_eq!(of("noa@example.org", "Someone")["key"], "b");
         let new = of("kim@example.org", "Kim");
         assert_eq!((new["key"].as_str(), &new["fill"]), (Some(""), &json!({ "name": "Kim", "emails": [{ "label": "", "value": "kim@example.org" }] })));
+        // A shared address, as the message opens: neither card, said; the one it names.
+        let shared = [card("a", "Lou Exemple", "", "us@example.org"), card("b", "Noa Linden", "", "US@example.org")];
+        assert_eq!(of_email_in(&shared, "us@example.org", ""), (String::new(), true));
+        assert_eq!(of_email_in(&shared, "us@example.org", "Noa Linden"), ("b".into(), false));
+        assert_eq!(of_email_in(&shared, "kim@example.org", ""), (String::new(), false));
         // A sender who writes the name of someone you know is not them: their card is only offered.
         let posing = of("other@example.net", "Noa Linden");
         assert_eq!((posing["key"].as_str(), posing["near"][0]["key"].as_str()), (Some(""), Some("b")));
@@ -339,6 +364,10 @@ mod tests {
         let two = [card("w", "Example Water", "", ""), card("x", "example water", "", "")];
         let answer = found(&sender, &two, france());
         assert_eq!((answer["key"].as_str(), answer["near"].as_array().unwrap().len(), answer["same"].as_bool()), (Some(""), 2, Some(true)));
+        let answer = found(&none, &two, france());
+        assert_eq!((answer["holders"].as_array().unwrap().len(), answer["same"].as_bool()), (2, Some(true)), "one to open is chosen");
+        let shop = Sender { name: "BRICOLAGE".into(), ..none.clone() };
+        assert_eq!(found(&shop, &[card("m", "Mr Bricolage", "", "")], france())["key"], "m");
         let [mut first, second] = two;
         first.addresses = vec![Labeled { label: String::new(), value: sender.value.clone() }];
         assert_eq!(found(&sender, &[first, second], france())["key"], "w", "the one of them that has the address");
