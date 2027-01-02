@@ -17,7 +17,7 @@ What is about you goes here; knowledge about the world (a public list, a norm's 
 - An attachment becomes a paper only after your antivirus checked it (Android has none Sioul can call: there it is kept unchecked, and Sioul says so), and a program never does.
 - Between your devices, the papers' and letters' files travel by their folder's own sync, or through Sioul's sharing once you switch **Papers** on: each file sealed apart, so that the folder and its server see neither names nor contents. Their lists travel sealed in the part **Projects and money** ([Sharing](sharing.md)).
 - The tasks made from a letter or a renewal go to your task list: if that list is on your calendar server, their titles are there too. Choose a list kept on this device if you would rather not.
-- An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, what it is, the amount, the date asked; of a file you attached to a letter, or a scan left elsewhere on your disk, its name alone) and what each paper is, with its dates and where its file is; it never opens a scan or a paper's file. A letter's whole text reaches it only while it is still in your notes folder (before Sioul's lists move, or until you take the old files out), with codes and account numbers masked. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do.
+- An AI agent, only if you connect one, is told what Sioul read of each letter (who wrote, from what address, about what, the amount, the date asked, and its text; of a file you attached to a letter, or a scan left elsewhere on your disk, its name alone) and what each paper is, with its dates and where its file is; it never opens a scan or a paper's file. Codes and account numbers are masked. What you confirmed of a letter, it cannot change. Papers for one of your people reach it only once you open that person, and nobody's health papers but yours ever do.
 
 ## Papers {#papers}
 
@@ -114,6 +114,7 @@ On the Letters page, each letter waiting is a card: who sent it and what it is, 
 Then:
 
 - **See the scan**;
+- **Correct…**: what Sioul read, put right ([below](#correct));
 - **A task for that date**: a task in your usual list, due that day, tied to the scan, such as "Pay Eau Exemple €86.40", from the sender's name and the amount;
 - **Into the agenda**, for an appointment;
 - **A payment…**: a payment in your budgets, its card filled from what the letter says ([Mail about money](budgets.md#mail-about-money));
@@ -122,6 +123,12 @@ Then:
 - the project it belongs to;
 - **Done, filed**: the scan moves to `<state>/<year>/` in the letters' folder (inside your folder when it has one), named by its day, its sender and its kind; its text is kept. A linked scan stays where it is. The letter then shows among those filed, under its year, its scan one click away. **Undo** sets it waiting again; its scan stays where it was filed.
 - **Move…**: another state or folder ([above](#states-and-folders)); **Undo** moves it back.
+
+### What was read, put right {#correct}
+
+**Correct…**, on a letter waiting or filed, on a computer or a phone, shows what Sioul read: the sender and their address, the subject, what it is, its date, the amount, the date asked, the appointment and your number with them. Change what is wrong, then **Save**; **Everything is right** confirms the rest too. What you confirm is never changed afterwards, by a new reading nor by an AI agent.
+
+"To check" beside a field says that Sioul guessed it, or that an AI agent wrote it. An address stays empty when Sioul cannot tell the sender's from yours. **Read again** looks once more in the letter's text for the fields you have not confirmed, and keeps nothing before you save. A task or an event already made from the letter keeps its own day: the card says so.
 
 ### Icons and colours {#tags-looks}
 
