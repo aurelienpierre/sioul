@@ -81,7 +81,9 @@ TextArea {
     function put(change): bool {
         if (!change)
             return false
+        field.putting = true
         reading.replace(field, change.from, change.to, change.insert)
+        field.putting = false
         if (change.start === change.end)
             field.cursorPosition = change.start
         else
@@ -89,6 +91,25 @@ TextArea {
         return true
     }
 
+    // A phone's keyboard may give Enter as a line's end written in the text, with no key: in a list,
+    // the next item all the same. Never for a text shown, an action, nor what Undo or Redo brings back.
+    property bool putting: false
+    property int lengthWas: 0
+    onTextChanged: {
+        const grown = field.length - field.lengthWas
+        field.lengthWas = field.length
+        const at = field.cursorPosition
+        if (grown === 1 && !field.showing && !field.putting && field.activeFocus && !field.canRedo && at > 0 && field.getText(at - 1, at) === "\n")
+            Qt.callLater(field.lineGiven, at)
+    }
+    function lineGiven(at: int) {
+        const text = field.exact()
+        if (field.cursorPosition !== at || text[at - 1] !== "\n")
+            return
+        const change = field.formats.enter(text.slice(0, at - 1) + text.slice(at), at - 1)
+        if (change)
+            field.put({ from: change.from, to: change.to + 1, insert: change.insert, start: change.start, end: change.end })
+    }
     // The selection stays while the keyboard is in the bar, reached by Shift+Tab.
     property bool keepsSelection: false
     persistentSelection: field.keepsSelection
@@ -193,6 +214,8 @@ TextArea {
             field.act(field.formatOf(event))
             event.accepted = true
         } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !field.readOnly && (event.modifiers & ~(Qt.ShiftModifier | Qt.KeypadModifier)) === 0) {
+            // The word still composed is the item's that ends here.
+            Qt.inputMethod.commit()
             const change = event.modifiers & Qt.ShiftModifier ? field.formats.lineUnder(field.exact(), field.selectionStart, field.selectionEnd)
                 : field.selectionStart === field.selectionEnd ? field.formats.enter(field.exact(), field.cursorPosition) : null
             if (field.put(change))

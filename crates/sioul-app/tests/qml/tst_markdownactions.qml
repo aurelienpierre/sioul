@@ -35,6 +35,61 @@ Item {
             return done(from, actions.change(id, from.text, from.start, from.end))
         }
 
+        // Bold, italics or strike-through over any words: all of them have it, or none when it was taken
+        // off; the other emphases keep their words.
+        function worn(text, kind) {
+            const all = actions.spans(text, 0, text.length).filter(s => s.kind === kind)
+            return Array.from(text).map((c, i) => /[a-z]/.test(c) ? (all.some(s => s.open < i && i < s.close) ? c.toUpperCase() : c) : "").join("")
+        }
+        function test_every_word_chosen_wears_it() {
+            const ids = ["bold", "italic", "strike"]
+            let seed = 7
+            const next = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
+            for (let round = 0; round < 1500; ++round) {
+                let text = "ab cd ef gh ij kl"
+                const path = []
+                for (let step = 0; step < 4; ++step) {
+                    const places = []
+                    for (let i = 0; i < text.length; ++i)
+                        if (/[a-z]/.test(text[i]))
+                            places.push(i)
+                    const one = next(places.length)
+                    const two = next(places.length)
+                    // Whole words, as a person chooses them.
+                    const first = Math.min(one, two) & ~1
+                    const last = Math.max(one, two) | 1
+                    const id = ids[next(3)]
+                    const change = actions.change(id, text, places[first], places[last] + 1)
+                    const after = text.slice(0, change.from) + change.insert + text.slice(change.to)
+                    path.push(id + " " + first + "-" + last + ": " + after)
+                    const now = worn(after, id)
+                    const chosen = now.slice(first, last + 1)
+                    verify(chosen === chosen.toUpperCase() || chosen === chosen.toLowerCase(), path.join("\n"))
+                    for (const other of ids)
+                        if (other !== id)
+                            compare(worn(after, other), worn(text, other), path.join("\n"))
+                    verify(!/[*~]/.test(drawn(after)), "a mark drawn: " + path.join("\n"))
+                    text = after
+                }
+            }
+        }
+        // The text without the marks a reader takes for marks.
+        function drawn(text) {
+            const gone = {}
+            for (const s of actions.spans(text, 0, text.length))
+                for (let i = 0; i < s.size; ++i)
+                    gone[s.open + i] = gone[s.close + i] = true
+            return Array.from(text).filter((c, i) => !gone[i]).join("")
+        }
+        // A long text of lines without a blank one between them: no freeze.
+        function test_a_long_text_is_quick() {
+            const text = Array(1500).fill("Some words of an address list, a line each, no blank").join("\n")
+            const begun = Date.now()
+            const change = actions.change("bold", text, 0, text.length)
+            verify(change !== null)
+            verify(Date.now() - begun < 1500, (Date.now() - begun) + " ms")
+        }
+
         function test_actions_data() {
             return [
                 // Asked again: back to the text before.
@@ -48,7 +103,28 @@ Item {
                 { id: "strike", before: "⟦no⟧ yes", after: "~~⟦no⟧~~ yes", back: true },
                 { id: "italic", before: "**⟦x⟧**", after: "***⟦x⟧***", back: true },
                 { id: "bold", before: "*⟦x⟧*", after: "***⟦x⟧***", back: true },
-                { id: "bold", before: "⟦l’⟧eau", after: "**⟦l’⟧**eau", back: true },
+                // Inside a word, marks beside a sign are read by nobody: the sign stays out.
+                { id: "bold", before: "⟦l’⟧eau", after: "**⟦l**’⟧eau", back: true },
+                { id: "bold", before: "dire⟦« oui »⟧x", after: "dire⟦« **oui** »⟧x", back: true },
+                // Another emphasis crossed is taken whole; nothing of it is lost.
+                { id: "bold", before: "a ⟦b ~~c⟧~~ d", after: "a **⟦b ~~c⟧~~** d", back: true },
+                { id: "bold", before: "⟦a *b⟧ c*", after: "**⟦a *b⟧ c***" },
+                { id: "italic", before: "*a ⟦b c* *d⟧ e*", after: "a ⟦b c d⟧ e" },
+                { id: "bold", before: "a ⟦b `c⟧ d` e", after: "a **⟦b `c⟧ d`** e" },
+                { id: "bold", before: "see [the ⟦page](http://a.or⟧g) now", after: "see **[the ⟦page](http://a.or⟧g)** now" },
+                { id: "bold", before: "[the ⟦page⟧](http://a.org)", after: "[the **⟦page⟧**](http://a.org)", back: true },
+                // Nothing in code, in an address, in a note's properties, on a rule.
+                { id: "bold", before: "`a b¦c`", after: "nothing" },
+                { id: "bold", before: "[x](http://a.or¦g)", after: "nothing" },
+                { id: "link", before: "`a b¦c`", after: "nothing" },
+                { id: "bold", before: "```\na¦b\n```", after: "nothing" },
+                { id: "list", before: "~~~\na¦b", after: "nothing" },
+                { id: "list", before: "- - ¦-", after: "nothing" },
+                { id: "list", before: "⟦---\ntags: [a]\n---\none⟧", after: "⟦---\ntags: [a]\n---\n- one⟧" },
+                { id: "bold", before: "⟦---\ntags: [a]\n---\none⟧", after: "⟦---\ntags: [a]\n---\n**one⟧**", back: true },
+                // An item no more, in the middle of a list: a paragraph of its own.
+                { id: "tick", before: "- [ ] milk\n- [x] bre¦ad\n- [ ] eggs", after: "- [ ] milk\n\nbre¦ad\n- [ ] eggs" },
+                { id: "numbers", before: "1. milk\n2. bre¦ad\n3. eggs", after: "1. milk\n\nbre¦ad\n\n3. eggs" },
                 // Each line's words apart, the marks that begin a line outside.
                 { id: "bold", before: "⟦- one\n\n- [ ] two⟧", after: "⟦- **one**\n\n- [ ] **two⟧**", back: true },
                 { id: "bold", before: "⟦# Title⟧", after: "⟦# **Title⟧**", back: true },
@@ -140,7 +216,8 @@ Item {
                 { before: "-¦ a", after: "nothing" },
                 { before: "-5 degrees¦", after: "nothing" },
                 { before: "**a**¦", after: "nothing" },
-                { before: "```\n- a¦", after: "nothing" }
+                { before: "```\n- a¦", after: "nothing" },
+                { before: "- - -¦", after: "nothing" }
             ].map(row => Object.assign({ tag: row.before.replace(/\n/g, "⏎") }, row))
         }
         function test_enter(data) {

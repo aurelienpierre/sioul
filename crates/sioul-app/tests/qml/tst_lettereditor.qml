@@ -612,7 +612,7 @@ Item {
             verify(bar.visible)
             compare(bar.offered.filter(id => id === "tick" || id === "strike"), [])
             body.select(0, 7)
-            body.act("italic")
+            findChild(bar, "markdown-italic").clicked()
             compare([editor.body, body.selectedText], ["*Bonjour* à vous.", "Bonjour"])
             for (let i = 0; i < 2 && editor.body !== "Bonjour à vous."; ++i)
                 body.undo()

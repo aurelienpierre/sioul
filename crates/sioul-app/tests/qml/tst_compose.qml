@@ -144,28 +144,44 @@ Item {
             return item.contentItem && item.contentItem !== item ? find(item.contentItem, name) : null
         }
 
+        function autosaved() {
+            wait(900)
+        }
+
         // The bar formats what is selected in the mail, and what is sent holds the marks; Ctrl+Enter still sends.
         function test_the_bar_formats_the_mail() {
             const body = find(compose, "composeBody")
             const bar = find(compose, "markdownBar")
             verify(body && bar && bar.visible)
             const before = body.written()
+            below.front = false
+            below.visible = false
             body.show("Hello Jane")
             body.forceActiveFocus()
             body.select(6, 10)
             body.act("bold")
             compare([body.written(), body.selectedText], ["Hello **Jane**", "Jane"])
             compare(compose.words(), "Hello **Jane**")
+            // A press while the keyboard is in another field: kept, and typing goes on in the text.
+            autosaved()
+            find(compose, "composeSubject").forceActiveFocus()
+            body.select(0, 5)
+            mock.saved = 0
+            mouseClick(find(bar, "markdown-italic"))
+            compare(body.written(), "*Hello* **Jane**")
+            verify(body.activeFocus)
+            tryVerify(() => mock.saved === 1, 2000, "saved by itself")
+            body.show("Hello **Jane**")
             compose.previewing = true
             verify(!bar.visible, "read: nothing to format")
             compose.previewing = false
             verify(bar.visible)
-            below.front = false
             body.forceActiveFocus()
             keyClick(Qt.Key_Return, Qt.ControlModifier)
             compare([mock.sent, mock.lastEdit.body], [["d1"], "Hello **Jane**"])
             compare(body.written(), "Hello **Jane**", "no line added")
             below.front = true
+            below.visible = true
             body.show(before)
         }
 

@@ -597,6 +597,7 @@ Item {
                 TextField {
                     id: subject
 
+                    objectName: "composeSubject"
                     Layout.fillWidth: true
                     text: compose.draft ? compose.draft.subject : ""
                     Accessible.name: compose.sioul.text("compose-subject")
@@ -639,8 +640,8 @@ Item {
                         background: null
                         // Ctrl+Enter sends.
                         finishes: false
-                        // Typed, or formatted from its bar by keys.
-                        onTextChanged: if (body.activeFocus || body.keepsSelection) autosave.restart()
+                        // Typed or formatted, never as it is shown.
+                        onTextChanged: if (!body.showing) autosave.restart()
 
                         // Formatted text pasted as Markdown (frommarkup.rs), one step of undo;
                         // Ctrl+Shift+V pastes its plain words.

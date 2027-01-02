@@ -128,6 +128,27 @@ Item {
             compare(field.text, "1. Papers\n2. Forms\n   - One\n   - [ ] Call")
         }
 
+        // Enter written by a phone's keyboard as a line's end, without a key: the next item too; in words, a line.
+        function test_a_line_end_without_a_key() {
+            field.show("- [x] milk")
+            field.forceActiveFocus()
+            field.cursorPosition = field.length
+            field.insert(field.length, "\n")
+            tryCompare(field, "text", "- [x] milk\n- [ ] ")
+            compare(field.cursorPosition, field.length)
+            field.insert(field.length, "\n")
+            tryCompare(field, "text", "- [x] milk\n", 1000, "an item without words ends the list")
+            field.show("words")
+            field.cursorPosition = field.length
+            field.insert(field.length, "\n")
+            wait(20)
+            compare(field.text, "words\n")
+            // Shown, or changed from elsewhere, it is as given.
+            field.show("- a\n")
+            wait(20)
+            compare(field.written(), "- a\n")
+        }
+
         // Each field written in place is this one.
         function test_each_page_that_writes_markdown_uses_it_with_its_bar() {
             for (const name of ["CardNotes.qml", "NotesPage.qml", "EventDialog.qml", "Compose.qml", "SignatureForm.qml", "DayReview.qml", "LetterEditor.qml"]) {

@@ -87,9 +87,9 @@ Item {
         bar.around = null
     }
     function act(id) {
-        const byKeys = bar.held || menu.byKeys
         bar.field.act(id)
-        if (byKeys)
+        // The keyboard is the text's: what is typed next goes there, and Undo is its own.
+        if (!bar.field.activeFocus)
             bar.field.forceActiveFocus(Qt.OtherFocusReason)
     }
     // Words that are drawn as plain text, and never as a mnemonic.
