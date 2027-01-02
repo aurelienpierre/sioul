@@ -22,6 +22,7 @@ These changes are on `main` and come with the next version; whether each was tri
 
 - **A list on the phone's home screen**: the card "Sioul — List" shows a note or a task's checklist, its boxes ticked from the home screen ([Notes](notes.md#reading-and-writing)). Not tried on a phone yet.
 - **The sender's contact card, one press away**: **Contact card** on a text, an e-mail, a phone's message and a received paper letter opens the sender's card, or fills a new one, or adds the number or the address to a card you have ([From a message to a contact card](contacts.md#from-a-message)). A contact added from a text now has its number. Tried with stand-ins only.
+- **What a paper letter says, put right**: **Correct…** on a scanned letter shows its sender, their address, its subject, its dates and its amount; what you confirm is never changed by a new reading nor by an AI agent. The subject shows under the sender, and **Into the agenda** no longer makes a second event for one letter ([Papers and letters](papers.md#correct)). Tried with stand-ins only.
 - **A page for your clients**: today's and tomorrow's, every client, one search, and a file for each with its sessions, notes and attachments ([Your clients' files](client-files.md)).
 - **Your signature** can hold a photo, a logo and links ([Your accounts](accounts.md#your-signature)).
 - **Your signature's picture on a letter**: drawn above your name when you ask for it, letter by letter; **Write a letter** beside a contact's postal address opens one addressed to them; a letter you answered by letter says so; **A letter to the sender** in an e-mail's **Add ▾** ([Papers and letters](papers.md#writing-a-letter)). Tried with stand-ins only.
@@ -250,6 +251,7 @@ On a phone, some parts of Sioul are missing or different: sites gather no notifi
 | OpenPGP key on a security key, on a phone (NFC or USB-C) | yes | yes | no | a stand-in card |
 | Attachments checked by the antivirus | yes | yes | Linux, with and without ClamAV; never run on Windows | — |
 | [Paper letters](papers.md) read from their scans (OCR) | yes, on computers | yes | Tesseract, by hand, on a French letter | — |
+| [A paper letter's sender, address, subject, dates and amount](papers.md#correct) put right | yes | no | no | the tests |
 | Forged mail kept apart, under **Forged** | yes | yes | unknown | the tests |
 
 ## Tasks, agenda, contacts and notes {#tasks-agenda}

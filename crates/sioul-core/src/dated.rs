@@ -153,6 +153,27 @@ pub fn letter_event(letters: &Letters, letter: &crate::letters::Letter, at: Opti
         .or_else(|| at.and_then(|at| events.iter().position(|e| e.yours && (e.start - at).abs() <= 3_600)))
 }
 
+/// The event « Into the agenda » made for a letter, on whatever day it is now: one that carries
+/// the letter's address beside its own scan's (by its path, or its file's name, kept when it is
+/// filed elsewhere); or, as an event tied by hand, one that carries the address, or its own
+/// scan's path, and begins `near` the appointment (from, to). Never one that carries other
+/// letters' addresses alone (two scans may have one file name), one cancelled, nor one being
+/// deleted (`gone`).
+pub fn event_made<'a>(letters: &Letters, letter: &crate::letters::Letter, events: &'a [crate::agenda::EventRef], near: Option<(i64, i64)>, gone: &dyn Fn(&str) -> bool) -> Option<&'a crate::agenda::EventRef> {
+    let address = crate::links::letter_uri(&letter.id);
+    let scan = letter.file.replace('\\', "/");
+    let name = scan.rsplit('/').next().unwrap_or_default();
+    let there = |e: &&crate::agenda::EventRef| !e.cancelled && !gone(&e.key);
+    let tied = |e: &crate::agenda::EventRef| e.links.iter().any(|l| l.uri.trim() == address);
+    let links = |e: &crate::agenda::EventRef, file: &str| !file.is_empty() && e.links.iter().any(|l| links_scan(l.uri.trim(), file, &letters.docs.base));
+    let another_s = |e: &crate::agenda::EventRef| !tied(e) && e.links.iter().any(|l| l.uri.trim().starts_with("sioul:letter/"));
+    let made = events.iter().filter(there).find(|e| tied(e) && (links(e, &scan) || links(e, name)));
+    made.or_else(|| {
+        let (from, to) = near?;
+        events.iter().filter(there).find(|e| (from..to).contains(&e.start) && !another_s(e) && (tied(e) || links(e, &scan)))
+    })
+}
+
 /// Whether a LINK's address names the scan at `scan` (relative to the notes
 /// folder `root`, or absolute): a `file:` address whose path ends with it,
 /// so that the same scan reads on a device whose notes folder lies elsewhere.
@@ -431,6 +452,33 @@ mod tests {
             reading: crate::letters::Reading { sender: "CAF".into(), deadline: deadline.map(day), appointment: appointment.map(|(d, t)| (day(d), t)), ..Default::default() },
             ..Default::default()
         }
+    }
+
+    /// The event made for a letter's appointment is found on another day than the appointment's
+    /// now; one tied to the letter by hand counts on that day alone; one cancelled or being
+    /// deleted never, nor another letter's.
+    #[test]
+    fn the_event_made_for_a_letter_is_found_on_any_day() {
+        let event = |key: &str, start: i64, links: &[&str]| crate::agenda::EventRef { key: key.into(), start, links: links.iter().map(|l| crate::tasks::Link { uri: l.to_string(), ..Default::default() }).collect(), ..Default::default() };
+        let letters = Letters { docs: crate::storage::Places::under(std::path::Path::new("/notes")).letters, root: "/notes".into(), ..Default::default() };
+        let of_letter = crate::letters::Letter { id: "l1".into(), file: "letters/received/2030/a.pdf".into(), ..Default::default() };
+        let of = |e: &crate::agenda::EventRef, day: Option<(i64, i64)>| event_made(&letters, &of_letter, std::slice::from_ref(e), day, &|key| key == "gone").is_some();
+        let made = event("made", 1_000, &["file:///notes/letters/a.pdf", "sioul:letter/l1"]);
+        assert!(of(&made, Some((90_000, 176_400))) && of(&made, None));
+        let tied = event("tied", 1_000, &["sioul:letter/l1"]);
+        assert!(!of(&tied, Some((90_000, 176_400))) && !of(&tied, None) && of(&tied, Some((0, 86_400))));
+        assert!(!of(&crate::agenda::EventRef { cancelled: true, ..made.clone() }, None) && !of(&crate::agenda::EventRef { key: "gone".into(), ..made.clone() }, None));
+        // Tied by hand, another file linked: no more than a tie by hand.
+        let other_file = event("by-hand", 1_000, &["file:///notes/papers/other.pdf", "sioul:letter/l1"]);
+        assert!(!of(&other_file, Some((90_000, 176_400))) && !of(&other_file, None) && of(&other_file, Some((0, 86_400))));
+        assert!(!of(&event("other", 1_000, &["file:///notes/letters/a.pdf", "sioul:letter/l10"]), None));
+        // Another letter's event near this one's appointment, its scan of the same name: not this one's.
+        let near = Some((0, 86_400));
+        assert!(!of(&event("other", 1_000, &["file:///notes/letters/other/a.pdf", "sioul:letter/l2"]), near));
+        assert!(!of(&event("same-name", 1_000, &["file:///notes/letters/other/a.pdf"]), near) && of(&event("its-scan", 1_000, &["file:///notes/letters/received/2030/a.pdf"]), near));
+        // The one made for it before one tied by hand.
+        let both = [tied.clone(), event("made", 200_000, &["file:///notes/letters/a.pdf", "sioul:letter/l1"])];
+        assert_eq!(event_made(&letters, &of_letter, &both, near, &|_| false).map(|e| e.key.as_str()), Some("made"));
     }
 
     /// A letter's date asked gives way to its open task; its appointment to an

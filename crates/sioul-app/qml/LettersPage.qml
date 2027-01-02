@@ -542,6 +542,17 @@ Item {
                                         onClicked: Qt.openUrlExternally(typeof page.sioul.openableUrl === "function" ? page.sioul.openableUrl(filed.modelData.file) : page.theme.fileUrl(filed.modelData.file))
                                     }
                                 }
+                                // What it is about, on one line.
+                                Label {
+                                    objectName: "letterSubject"
+                                    visible: text !== ""
+                                    Layout.fillWidth: true
+                                    text: filed.modelData.subject || ""
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                    color: page.theme.muted
+                                }
                                 // Its tags, each with its icon and colour if given (TagChip.qml, docs/looks.md),
                                 // then "Tags…": on a line of their own, which wraps on a phone.
                                 Flow {
@@ -575,6 +586,13 @@ Item {
                                         flat: true
                                         text: page.sioul.text("letters-tags")
                                         onClicked: section.editTags(filed.modelData)
+                                    }
+                                    Button {
+                                        objectName: "letterCorrect"
+                                        visible: filed.modelData.corrects === true
+                                        flat: true
+                                        text: page.sioul.text("letters-correct")
+                                        onClicked: section.correct(filed.modelData)
                                     }
                                     Button {
                                         objectName: "letterMove"

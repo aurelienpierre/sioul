@@ -95,6 +95,8 @@ ColumnLayout {
             return
         section.forAsked = ""
         section.problem = JSON.parse(text || "{}").problem || ""
+        if (recordForm.form)
+            recordForm.form.readWhom(section.problem)
         section.reload()
     }
     // A letter's task, its appointment and its Done, made by the forms' thread, never the
@@ -146,6 +148,12 @@ ColumnLayout {
                 section.reload()
             return problem
         })
+    }
+
+    // « Correct… » (LetterRecordForm.qml): what a scan says, put right, on a card or a filed row.
+    function correct(letter) {
+        section.problem = ""
+        recordForm.now().edit(letter.id)
     }
 
     spacing: 8
@@ -212,6 +220,18 @@ ColumnLayout {
                         font.pixelSize: 12
                         color: section.theme.muted
                     }
+                }
+                // What it is about, as its record or its text says it.
+                CopyText {
+                    objectName: "letterSubject"
+                    visible: text !== ""
+                    sioul: section.sioul
+                    theme: section.theme
+                    copyButton: false
+                    Layout.fillWidth: true
+                    text: card.modelData.subject || ""
+                    wrapMode: Text.Wrap
+                    color: section.theme.text
                 }
                 Repeater {
                     model: card.modelData.lines
@@ -310,6 +330,13 @@ ColumnLayout {
                         onClicked: Qt.openUrlExternally(typeof section.sioul.openableUrl === "function" ? section.sioul.openableUrl(card.modelData.file) : section.theme.fileUrl(card.modelData.file))
                     }
                     Button {
+                        objectName: "letterCorrect"
+                        visible: card.modelData.corrects === true
+                        flat: true
+                        text: section.sioul.text("letters-correct")
+                        onClicked: section.correct(card.modelData)
+                    }
+                    Button {
                         objectName: "letterTask"
                         width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
                         visible: card.modelData.deadline !== "" && card.modelData.task === ""
@@ -400,6 +427,24 @@ ColumnLayout {
             TagsDialog {
                 sioul: section.sioul
                 theme: section.theme
+            }
+        }
+    }
+
+    Later {
+        id: recordForm
+
+        sourceComponent: Component {
+            LetterRecordForm {
+                sioul: section.sioul
+                theme: section.theme
+                choosable: (section.shown.choices || []).length > 1
+                onSaved: section.reload()
+                onWhomWanted: letter => {
+                    forMenu.letter = letter
+                    forMenu.popup()
+                }
+                onRefused: why => section.problem = why
             }
         }
     }

@@ -169,8 +169,16 @@ macro_rules! set_over {
 /// state and its files are the moving code's.
 fn letter_over(old: &Letter, changed: &Letter, mut now: Letter) -> Letter {
     set_over!(old, changed, now: received, project, status, task, tags);
-    set_over!(old, changed, now: reading.sender, reading.kind, reading.amount, reading.dated, reading.deadline, reading.why, reading.appointment, reading.registered, reading.reference, reading.addressee);
+    set_over!(old, changed, now: reading.sender, reading.kind, reading.amount, reading.dated, reading.deadline, reading.why, reading.appointment, reading.registered, reading.reference, reading.addressee, reading.subject, reading.sender_address);
+    for field in fields_changed(old, changed) {
+        now.wrote_by_agent(field);
+    }
     now
+}
+
+/// The fields of its reading an agent changed of a letter.
+fn fields_changed<'a>(old: &'a Letter, changed: &'a Letter) -> impl Iterator<Item = letters::Field> + 'a {
+    letters::Field::ALL.into_iter().filter(|f| old.reading.value(*f) != changed.reading.value(*f))
 }
 
 /// The same for a paper.
@@ -412,6 +420,11 @@ fn read_fields(args: &Args, letter: &mut Letter) -> Result<(), String> {
     if args.has("addressee") {
         r.addressee = args.line("addressee")?.unwrap_or_default();
     }
+    for field in [letters::Field::Subject, letters::Field::SenderAddress] {
+        if args.has(field.id()) {
+            let _ = r.put(field, &args.body(field.id())?);
+        }
+    }
     if args.has("tags") {
         letter.tags = sioul_core::looks::tags_kept(args.list("tags")?.iter().map(|t| crate::one_line(t)));
     }
@@ -441,13 +454,17 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let looked = sioul_core::words::Words::of(&s.config);
     let read = sioul_sync::ocr::text_of(&source, &sioul_core::config::cache_dir().join("ocr").join(&id), &looked.ocr.tesseract);
     let mut letter = Letter { id: id.clone(), source: scan, received: Some(received), state, ..Letter::default() };
+    // Whom the scan itself names, whatever the agent says of it and whichever way it went.
+    let mut named = String::new();
     let text = match read {
         Ok(text) => {
             letter.reading = letters::read(&looked, &text, received);
+            letter.reading.addressee = sioul_core::persons::letter_addressee(&text, &sioul_core::persons::Persons::default_path(), &s.config, &papers_kept(&places));
+            named = letter.reading.addressee.clone();
             // The reading understands letters received: of one sent or a draft, the person's own,
-            // only its reference counts (an amount, a date asked or a sender read there would be the person's figures).
+            // only its reference and its subject count (an amount, a date asked or a sender read there would be the person's figures).
             if state != State::Received {
-                letter.reading = letters::Reading { reference: letter.reading.reference.clone(), dated: letter.reading.dated, ..letters::Reading::default() };
+                letter.reading = letters::Reading { reference: letter.reading.reference.clone(), subject: letter.reading.subject.clone(), dated: letter.reading.dated, ..letters::Reading::default() };
             }
             text
         }
@@ -458,6 +475,11 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         Err(sioul_sync::ocr::Unread::Missing(_)) => String::new(),
     };
     read_fields(args, &mut letter)?;
+    for (field, argument) in super::filed::LETTER_ARGUMENTS {
+        if let Some(field) = letters::Field::of(field).filter(|_| args.has(argument)) {
+            letter.wrote_by_agent(field);
+        }
+    }
     if !letter.reading.sender.is_empty() {
         letter.problem.clear();
     }
@@ -468,7 +490,10 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
         projects.push(letter.project.clone());
     }
     write::may_write(&consent, &projects)?;
-    if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
+    if !named.is_empty() && sioul_core::persons::household_unread(&sioul_core::persons::Persons::default_path()) {
+        return Err("The household's list can't be read now, so whom this letter names can't be told from those the person keeps from agents. Nothing was written: try again later.".into());
+    }
+    if access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), named), (id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
         return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
     }
     // Something to do while received or a draft; done once sent, unless said.
@@ -538,7 +563,7 @@ fn letter_said(letter: &Letter, uri: &str, how: &str) -> String {
 fn letter_json(letter: &Letter, uri: &str, tied: &[String]) -> Value {
     let r = &letter.reading;
     json!({
-        "letter": uri, "file": super::filed::letter_file(&letter.file), "state": letter.state.id(), "status": letter.status, "sender": r.sender, "kind": r.kind.id(),
+        "letter": uri, "file": super::filed::letter_file(&letter.file), "state": letter.state.id(), "status": letter.status, "sender": r.sender, "subject": r.subject, "kind": r.kind.id(),
         "date": r.dated.map(|d| d.to_string()), "deadline": r.deadline.map(|d| d.to_string()), "received": letter.received.map(|d| d.to_string()),
         "amount": r.amount.map(|a| a.cents() as f64 / 100.0), "project": letter.project, "task": if letter.task.is_empty() { Value::Null } else { json!(links::task_uri(&letter.task)) }, "tied": tied,
     })
@@ -593,6 +618,9 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     } else if args.raw("task").is_some_and(|v| v.as_str().is_some_and(|t| t.trim().is_empty() || t.trim() == "none")) {
         changed.task = String::new();
     }
+    if changed.reading.addressee != old.reading.addressee && sioul_core::persons::household_unread(&sioul_core::persons::Persons::default_path()) {
+        return Err("The household's list can't be read now, so a letter's addressee can't be changed: it may be someone the person keeps from agents. Nothing was written: try again later.".into());
+    }
     // A new addressee who is someone of the household kept from agents: the letter would be kept.
     if changed.reading.addressee != old.reading.addressee && access::kept_for_persons_in(s, &loaded.local, &papers_kept(&places), &[(id.clone(), changed.reading.addressee.clone())]).contains(&uri) {
         return Err("This letter would be kept from agents once written: its addressee is someone of the household the person keeps from agents, or someone deleted while kept from agents. Nothing was written.".into());
@@ -627,6 +655,15 @@ pub fn update_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     let letter = Letters::try_change_at(&places, |all| {
         // Over the letter as the list says it now (another change meanwhile); the move code files it.
         let current = all.get(&id).cloned().ok_or_else(|| format!("No letter is at <{uri}> any more. Nothing was written."))?;
+        // What the person confirmed or corrected is theirs: refused before anything moves.
+        let theirs: Vec<&str> = fields_changed(&old, &changed).filter(|f| current.is_said(*f)).map(letters::Field::id).collect();
+        if !theirs.is_empty() {
+            return Err(format!("The person confirmed or corrected this letter's {}: only they change it, in the window. Nothing was written.", theirs.join(", ")));
+        }
+        // Another name there since it was read may be someone's kept from agents.
+        if changed.reading.addressee != old.reading.addressee && current.reading.addressee != old.reading.addressee {
+            return Err("This letter's addressee changed meanwhile: read it again with get_letter. Nothing was written.".into());
+        }
         let mut letter = letter_over(&old, &changed, current);
         if moves {
             let folder = folder.clone().unwrap_or_else(|| all.folder_of(&letter));

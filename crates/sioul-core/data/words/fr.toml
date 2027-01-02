@@ -291,6 +291,8 @@ references = [
     "numero allocataire", "numero fiscal", "numero de dossier", "n dossier", "reference", "ref",
     "numero de securite sociale", "numero client",
 ]
+# Labels of what a letter is about ("Objet : …").
+subjects = ["objet"]
 
 # What a letter is, the gravest first (the order is the code's).
 [letters.kinds]
