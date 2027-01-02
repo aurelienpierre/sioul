@@ -114,6 +114,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
     ("say_now", Gate::Type(&["settings"])),
+    // Where the person says they are; `[mcp] whereabouts` closes it (`nowsaid::place_now`).
+    ("place_now", Gate::Type(&["settings"])),
     // One day's meal, nap or night changed: the person's own health, a write.
     ("need_day", Gate::Protection(Protection::OwnHealth)),
     // The record of sleep, read and changed: the person's own health.

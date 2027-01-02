@@ -98,9 +98,7 @@ impl PlaceBook {
 /// each with its label as written and its address on one line.
 pub fn places_of(me: &crate::persons::Person) -> Vec<(String, String, String)> {
     let mut out: Vec<(String, String, String)> = Vec::new();
-    let mut ordered: Vec<(&String, &crate::persons::Place)> = me.places.iter().filter(|(_, p)| !p.is_empty()).collect();
-    ordered.sort_by_key(|(_, p)| p.order);
-    for (id, place) in ordered {
+    for (id, place) in me.places_by_id() {
         let key = crate::persons::label_key(&place.label);
         let token = if crate::location::LABELS.contains(&key.as_str()) && !out.iter().any(|(t, _, _)| *t == key) { key } else { crate::location::mine_by_id(id) };
         let label = if place.label.trim().is_empty() { token.clone() } else { place.label.trim().to_string() };
@@ -113,16 +111,11 @@ pub fn places_of(me: &crate::persons::Person) -> Vec<(String, String, String)> {
 /// "work") with the token of its id (`me/<id>`): what an event writes, its
 /// place being one address, the writer's (places §2.2).
 pub fn label_ids(me: &crate::persons::Person) -> Vec<(String, String)> {
-    let ids: Vec<(String, String)> = {
-        let mut ordered: Vec<(&String, &crate::persons::Place)> = me.places.iter().filter(|(_, p)| !p.is_empty()).collect();
-        ordered.sort_by_key(|(_, p)| p.order);
-        ordered.into_iter().map(|(id, p)| (crate::location::mine_by_id(id), p.one_line())).collect()
-    };
     places_of(me)
         .into_iter()
-        .zip(ids)
+        .zip(me.places_by_id())
         .filter(|((token, _, _), _)| crate::location::LABELS.contains(&token.as_str()))
-        .map(|((token, _, _), (id, _))| (token, id))
+        .map(|((token, _, _), (id, _))| (token, crate::location::mine_by_id(id)))
         .collect()
 }
 
@@ -386,7 +379,7 @@ pub fn places_named(w: &CaptureWords, word: &str, book: &PlaceBook) -> Vec<Place
     if let Some((token, label, address)) = book.mine.iter().find(|(_, label, _)| fold(label) == wanted) {
         return vec![mine(token, label, address)];
     }
-    for (token, list) in [("home", &w.place_words.home), ("work", &w.place_words.work)] {
+    for (token, list) in [("home", &w.place_words.home), ("work", &w.place_words.work), (crate::location::COMPUTER, &w.place_words.computer)] {
         if list.iter().any(|p| fold(p) == wanted) {
             let found = book.mine.iter().find(|(t, _, _)| t == token);
             return vec![mine(token, found.map_or(token, |(_, label, _)| label.as_str()), found.map_or("", |(_, _, address)| address.as_str()))];
@@ -615,6 +608,11 @@ mod tests {
         }
         assert_eq!(read("Rapport @travail").edit.place.map(|p| p.mine), Some(vec!["work".to_string()]));
         assert_eq!(read("Poncer @atelier").edit.place.map(|p| p.mine), Some(vec!["me/a1".to_string()]), "a label of the person's own, by its id");
+        for (line, token) in [("Sauvegarder @ordinateur", "computer"), ("Back up @computer", "computer")] {
+            let got = read(line);
+            assert_eq!(got.edit.place.as_ref().map(|p| p.mine.clone()), Some(vec![token.to_string()]), "{line}");
+            assert!(got.edit.location.is_empty() && !got.edit.title.contains('@'), "{line}: {:?}", got.edit);
+        }
         let errand = read("Pain @courses @demain @boul");
         assert_eq!((errand.edit.kind.as_str(), errand.edit.start.is_empty()), ("out", false), "@courses stays a kind, @demain a day");
         let place = errand.edit.place.expect("one card, one address");
@@ -635,6 +633,11 @@ mod tests {
         };
         let mine = places_of(&me);
         assert_eq!(mine.iter().map(|(t, l, _)| (t.as_str(), l.as_str())).collect::<Vec<_>>(), [("home", "home"), ("me/a1", "Atelier")]);
+        // A place known by its network alone is named too, with no address.
+        let mut workshop = me.clone();
+        workshop.places.insert("n1".into(), crate::persons::Place { label: "Labo".into(), networks: vec!["Demo".into()], order: 3, ..Default::default() });
+        let named = places_of(&workshop);
+        assert_eq!(named.iter().find(|(t, _, _)| t == "me/n1").map(|(_, l, a)| (l.as_str(), a.as_str())), Some(("Labo", "")));
         let card = crate::contacts::Contact { uid: "b1".into(), name: "Boulangerie des Tilleuls".into(), addresses: vec![crate::contacts::Labeled { label: String::new(), value: "3 rue Haute\nLyon".into() }], ..Default::default() };
         let built = PlaceBook::of(&mine, &[card, crate::contacts::Contact { uid: "n1".into(), name: "No address".into(), ..Default::default() }]);
         assert_eq!(built.cards, vec![("sioul:contact/b1".to_string(), "Boulangerie des Tilleuls".to_string(), vec![(String::new(), "3 rue Haute, Lyon".to_string())])]);

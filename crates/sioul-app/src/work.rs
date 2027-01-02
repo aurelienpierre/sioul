@@ -476,7 +476,7 @@ impl Desk {
         let filter = Filter { quiet: if anyway { None } else { situation.quiet_tasks() }, ..Filter::default() };
         let quiet = situation.mode.quiet;
         let outings = sioul_core::pairs::outings(&loaded.events);
-        Desk { loaded, read, filter, offices: taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, today, sessions, spent, stopped, settings, quiet, outings }
+        Desk { loaded, read, filter, offices: taskview::Offices { sky: settings.sky.clone(), here: settings.stand.here(&now), ..situation.offices }, plan, today, sessions, spent, stopped, settings, quiet, outings }
     }
 
     /// "Until Thursday 8 October: about 2 h of steps, 6 h of room.", for a date asked.
@@ -2634,11 +2634,15 @@ pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> se
     if task.place.is_empty() && task.location.trim().is_empty() {
         return serde_json::Value::Null;
     }
-    if let Some(token) = task.place.mine.first() {
+    if let Some(token) = task.place.mine.iter().find(|t| *t != sioul_core::location::COMPUTER) {
         let found = task.place.mine.iter().find_map(|t| loaded.my_places.iter().find(|(own, _, _)| own == t));
         let (label, address) = found.map_or_else(|| (token.clone(), task.location.trim().to_string()), |(_, label, address)| (label.clone(), address.clone()));
         let name = crate::eventplace::label_said(&label, "place");
         return serde_json::json!({ "name": name, "address": address, "card": "", "mine": true, "geo": "" });
+    }
+    // « With a computer » alone names no place to open a way to.
+    if !task.place.says_where() && task.location.trim().is_empty() {
+        return serde_json::Value::Null;
     }
     let shown = sioul_core::location::shown(&task.location, &task.place, &loaded.contacts, None);
     let name = if shown.name.trim().is_empty() { shown.address.clone() } else { shown.name.clone() };

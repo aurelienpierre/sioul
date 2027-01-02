@@ -42,13 +42,21 @@ fn relation_of(person: &Person) -> &'static str {
 }
 
 /// One person's details, as agents read them.
-fn details(person: &Person, language: &str) -> Value {
+fn details(person: &Person, language: &str, signs: bool) -> Value {
     let home = person.country().unwrap_or_default();
     let reaches = |list: Vec<&persons::Reach>| list.into_iter().map(|r| json!({ "label": r.label, "value": r.value })).collect::<Vec<_>>();
+    // Those known by a network or a point alone with them; their signs while where the person is reaches agents.
     let places: Vec<Value> = person
-        .places_in_order()
+        .places_by_id()
         .into_iter()
-        .map(|p| json!({ "label": p.label, "name": p.name, "lines": p.lines, "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country, "latitude": p.latitude, "longitude": p.longitude, "text": p.text(&home, language) }))
+        .filter(|(_, p)| signs || !p.is_empty())
+        .map(|(id, p)| {
+            let mut place = json!({ "id": id, "label": p.label, "name": p.name, "lines": p.lines, "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country, "text": p.text(&home, language) });
+            if signs {
+                (place["latitude"], place["longitude"], place["radius"], place["networks"]) = (json!(p.latitude), json!(p.longitude), json!(p.radius), json!(p.networks));
+            }
+            place
+        })
         .collect();
     json!({
         "uri": persons::uri(&person.id),
@@ -132,6 +140,12 @@ fn raw_record(person: &Person) -> Map<String, Value> {
     }
     map.insert("other".into(), plain_dates(serde_json::to_value(&person.other).unwrap_or_else(|_| json!({}))));
     map.insert("id".into(), json!(person.id));
+    // A place's networks as a list, as every list an agent reads and gives whole.
+    for (id, place) in map.get_mut("places").and_then(Value::as_object_mut).into_iter().flatten() {
+        if let Some(named) = person.places.get(id).filter(|p| !p.networks.is_empty()) {
+            place["networks"] = json!(named.networks);
+        }
+    }
     for field in table::table("person").unwrap_or_default().into_iter().filter(|f| f.access != Access::Internal) {
         if !map.contains_key(&field.name) {
             map.insert(field.name.clone(), default_of(&field.shape));
@@ -148,6 +162,38 @@ pub(super) struct Kept {
     of: Vec<String>,
 }
 
+/// What recognises a place, kept from agents with where the person is (`Consent::whereabouts`).
+const SIGNS: [&str; 4] = ["latitude", "longitude", "radius", "networks"];
+
+/// Refused when it gives a place's signs while they are kept from agents.
+fn signs_refused(consent: &Consent, places: Option<&Value>) -> Result<(), String> {
+    let gives = |place: &Value| SIGNS.iter().any(|sign| place.get(sign).is_some());
+    let any = match places {
+        Some(Value::Array(list)) => list.iter().any(gives),
+        Some(Value::Object(map)) => map.values().any(gives),
+        _ => false,
+    };
+    if any && !consent.whereabouts { Err(super::access::WHEREABOUTS_CLOSED.into()) } else { Ok(()) }
+}
+
+/// A place as an agent gives it: its point whole and real, its radius in metres, its networks each once.
+fn signs_read(place: &mut persons::Place) -> Result<(), String> {
+    let point = match (place.latitude, place.longitude) {
+        (None, None) => true,
+        (Some(lat), Some(lon)) => sioul_core::itinerary::Point::at(lat, lon, false).is_some(),
+        _ => false,
+    };
+    if !point {
+        return Err("A place's “latitude” and “longitude” come together, in degrees: -90 to 90, and -180 to 180.".into());
+    }
+    let (least, most) = sioul_core::whereabouts::RADII;
+    if place.radius.is_some_and(|r| !(f64::from(least)..=f64::from(most)).contains(&r)) {
+        return Err(format!("A place's “radius” is in metres, {least} to {most}."));
+    }
+    place.networks = persons::networks_tidy(std::mem::take(&mut place.networks));
+    Ok(())
+}
+
 /// A person's whole record, as agents read it (`profile`'s `fields`): every
 /// field as stored (`raw_record`), a card kept from agents and a child
 /// closed to them left out (returned apart), masked as every answer goes out.
@@ -157,6 +203,11 @@ pub(super) fn person_record(consent: &Consent, store: &Persons, person: &Person,
     let (of, kept_of): (Vec<String>, Vec<String>) = person.of.iter().cloned().partition(|id| store.get(id).is_some_and(|p| p.agents));
     map.insert("cards".into(), json!(cards));
     map.insert("of".into(), json!(of));
+    if !consent.whereabouts {
+        for place in map.get_mut("places").and_then(Value::as_object_mut).into_iter().flat_map(Map::values_mut).filter_map(Value::as_object_mut) {
+            SIGNS.iter().for_each(|sign| drop(place.remove(*sign)));
+        }
+    }
     // Masked as every answer goes out, by what the person opened (Settings ▸ AI agents).
     let mut map = match super::mask::json_as(Value::Object(map), mask) {
         Value::Object(map) => map,
@@ -233,8 +284,12 @@ fn patched(store: &mut Persons, consent: &Consent, id: &str, patch: &Map<String,
         let country = place.country.trim().to_string();
         place.country = sioul_core::clients::country(&country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
         place.other = fresh.places.get(key).map(|b| b.other.clone()).unwrap_or_default();
+        signs_read(place)?;
+        if let Some(was) = fresh.places.get(key) {
+            *place = std::mem::take(place).moved_from(was);
+        }
     }
-    next.places.retain(|_, p| !p.is_empty());
+    next.places.retain(|_, p| !p.says_nothing());
     if id != ME {
         if next.name.is_empty() {
             return Err("A person of the household keeps a name.".into());
@@ -340,7 +395,7 @@ fn person_id(given: &str) -> String {
 
 /// One person as `profile` gives them: their details, and every field in `fields`.
 fn shown(consent: &Consent, store: &Persons, person: &Person, language: &str, mask: super::mask::Mask) -> Value {
-    let mut out = details(person, language);
+    let mut out = details(person, language, consent.whereabouts);
     out["fields"] = Value::Object(person_record(consent, store, person, mask).0);
     out
 }
@@ -391,10 +446,14 @@ fn reaches_given(value: &Value, name: &str) -> Result<Vec<persons::Reach>, Strin
         .collect()
 }
 
-/// The places given whole: each `{label, name, lines, postcode, city, state, country}`, and
-/// `{latitude, longitude}`, both or none (left out: the point the same place had stays).
-fn places_given(value: &Value) -> Result<Vec<persons::Place>, String> {
-    let list = value.as_array().ok_or("“places” is a list of {label, name, lines, postcode, city, state, country, latitude, longitude}.")?;
+/// A place given whole, its id when given, and which of its signs were given: one left out stays as it was.
+type GivenPlace = (Option<String>, persons::Place, [bool; 3]);
+
+/// The places given whole: each `{id, label, name, lines, postcode, city, state, country}`, and
+/// its signs: `{latitude, longitude}`, both or none, `radius`, `networks` (left out: those the same
+/// place had stay; null or [] takes them out).
+fn places_given(value: &Value) -> Result<Vec<GivenPlace>, String> {
+    let list = value.as_array().ok_or("“places” is a list of {id, label, name, lines, postcode, city, state, country, latitude, longitude, radius, networks}.")?;
     list.iter()
         .map(|item| {
             let text = |key: &str| item[key].as_str().unwrap_or("").trim().to_string();
@@ -405,17 +464,21 @@ fn places_given(value: &Value) -> Result<Vec<persons::Place>, String> {
             };
             let country = text("country");
             let country = sioul_core::clients::country(&country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
-            let place = persons::Place { label: if text("label").is_empty() { "other".into() } else { text("label") }, name: text("name"), lines, postcode: text("postcode"), city: text("city"), state: text("state"), country, latitude: item["latitude"].as_f64(), longitude: item["longitude"].as_f64(), ..persons::Place::default() };
-            let read = [&item["latitude"], &item["longitude"]].iter().all(|v| v.is_null() || v.is_number());
-            let point = match (place.latitude, place.longitude) {
-                (None, None) => true,
-                (Some(lat), Some(lon)) => sioul_core::itinerary::Point::at(lat, lon, false).is_some(),
-                _ => false,
+            let networks: Option<Vec<String>> = match &item["networks"] {
+                Value::Null => Some(Vec::new()),
+                Value::Array(names) => names.iter().map(|n| n.as_str().map(str::to_string)).collect(),
+                _ => None,
             };
-            if !read || !point {
-                return Err("A place's “latitude” and “longitude” come together, in degrees: -90 to 90, and -180 to 180.".to_string());
+            let networks = networks.ok_or("A place's “networks” are its wireless networks' names, a list of texts.")?;
+            let mut place = persons::Place { label: if text("label").is_empty() { "other".into() } else { text("label") }, name: text("name"), lines, postcode: text("postcode"), city: text("city"), state: text("state"), country, latitude: item["latitude"].as_f64(), longitude: item["longitude"].as_f64(), radius: item["radius"].as_f64(), networks, ..persons::Place::default() };
+            if let Some(odd) = ["latitude", "longitude", "radius"].into_iter().find(|key| !item[*key].is_null() && !item[*key].is_number()) {
+                return Err(format!("A place's “{odd}” is a number."));
             }
-            if place.is_empty() { Err("Each place has a name, a street, a postcode or a city.".to_string()) } else { Ok(place) }
+            signs_read(&mut place)?;
+            let given = [item.get("latitude").is_some(), item.get("radius").is_some(), item.get("networks").is_some()];
+            let id = item["id"].as_str().map(|id| id.trim().trim_start_matches("me/").to_string()).filter(|id| !id.is_empty());
+            // One given by its id alone keeps its signs: whether it says something is known once they are back.
+            if place.says_nothing() && id.is_none() { Err("Each place has a name, a street, a postcode, a city, a network or a point.".to_string()) } else { Ok((id, place, given)) }
         })
         .collect()
 }
@@ -463,6 +526,9 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     let phones = args.raw("phones").map(|v| reaches_given(v, "phones")).transpose()?;
     let emails = args.raw("emails").map(|v| reaches_given(v, "emails")).transpose()?;
     let places = args.raw("places").map(places_given).transpose()?;
+    if let Some(unknown) = places.iter().flatten().filter_map(|(given, _, _)| given.as_deref()).find(|given| !store.profile(&id).is_some_and(|p| p.places.contains_key(*given))) {
+        return Err(format!("No place has the id “{}”: profile gives them; a new place has none.", one_line(unknown)));
+    }
     let names = (said(args, "full_name")?, said(args, "usual_name")?, said(args, "name")?);
     // A signature: a PNG in base64 (or a data URL), made transparent and cropped as the window makes it; "" takes it out.
     let signature: Option<String> = match args.raw("signature") {
@@ -474,6 +540,8 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
+    signs_refused(&consent, args.raw("places"))?;
+    signs_refused(&consent, args.raw("fields").map(|f| &f["places"]))?;
     // Every field (`fields`), merged over the person as the agent reads them (`profile`'s `fields`):
     // a field given as it reads changes nothing; one given here and as an argument too, refused.
     let asked = match super::fields::given(args)? {
@@ -549,13 +617,34 @@ pub fn update_profile(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         if let Some(places) = places {
             let before = person.places.clone();
-            person.places = keep_ids(places, &person.places, |a, b| a.name == b.name && a.lines == b.lines && a.postcode == b.postcode && a.city == b.city, |p, at| p.order = at);
-            for (id, place) in person.places.iter_mut() {
-                let Some(was) = before.get(id) else { continue };
-                place.other = was.other.clone();
-                if place.latitude.is_none() {
-                    (place.latitude, place.longitude) = (was.latitude, was.longitude);
-                }
+            let same = |a: &persons::Place, b: &persons::Place| a.name == b.name && a.lines == b.lines && a.postcode == b.postcode && a.city == b.city && (!a.is_empty() || a.label == b.label);
+            let mut free: Vec<String> = before.keys().filter(|id| !places.iter().any(|(given, _, _)| given.as_ref() == Some(*id))).cloned().collect();
+            let named: Vec<(String, persons::Place)> = places
+                .into_iter()
+                .map(|(id, mut place, given)| {
+                    // By the id given, else the place that reads the same.
+                    let id = id.or_else(|| free.iter().position(|id| same(&before[id], &place)).map(|at| free.remove(at))).unwrap_or_default();
+                    if let Some(was) = before.get(&id) {
+                        place.other = was.other.clone();
+                        if !given[0] {
+                            (place.latitude, place.longitude) = (was.latitude, was.longitude);
+                            place = place.moved_from(was);
+                        }
+                        if !given[1] {
+                            place.radius = was.radius;
+                        }
+                        if !given[2] {
+                            place.networks = was.networks.clone();
+                        }
+                    }
+                    (id, place)
+                })
+                .filter(|(_, place)| !place.says_nothing())
+                .collect();
+            person.places = persons::keyed(named, &before, |p, at| p.order = at);
+            // A place known by its signs alone is not read while they are kept: never taken out unseen.
+            if !consent.whereabouts {
+                person.places.extend(before.into_iter().filter(|(_, p)| p.is_empty() && p.has_sign()));
             }
         }
         if let Some(signature) = &signature {

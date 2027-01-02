@@ -650,9 +650,9 @@ impl Drop for SettingsBack {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 64] = [
+    const TOOLS: [&str; 65] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
-        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
+        "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "draft_dossier", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile", "place_now",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.
         "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project",
         // Contracts and supplies, every field (step 5 of the plan of 12 December 2026).
@@ -964,7 +964,7 @@ fn the_agents_texts_say_this_computer() {
 }
 
 // need_day is not listed while the person's own health is closed, as `health` (its gate).
-const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "place_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "day_weather", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_dossier", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -3376,6 +3376,8 @@ fn health_never_reaches_an_agent() {
         // home, and the person's word needed (person_asked): refused, nothing written.
         ("say_now", json!({ "action": "to_bed", "person_asked": true }), Refused),
         ("say_now", json!({ "action": "up" }), Refused),
+        // Where the person is, without their word: refused, nothing written.
+        ("place_now", json!({ "place": "home" }), Refused),
         ("agenda_settings", json!({ "action": "list" }), Answers),
         ("devices", json!({ "action": "list" }), Answers),
         ("access", json!({}), Answers),
@@ -6989,7 +6991,7 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     assert_eq!(std::fs::read(&home.config).unwrap(), before, "a refused change leaves the profile as it was");
 
     // One range of one day at a time, as Settings ▸ Hours offers them: a day holds one range or several.
-    let row = |day: &str, start: &str, end: &str| WindowValue { day: day.into(), start: start.into(), end: end.into(), minutes: 0 };
+    let row = |day: &str, start: &str, end: &str| WindowValue { day: day.into(), start: start.into(), end: end.into(), minutes: 0, place: None };
     let hours = |start: &str, end: &str| Some((start.to_string(), end.to_string()));
     let week = vec![row("tue", "09:00", "17:00")];
     assert_eq!(hours_after(&week, "add", "work", "monday", None, hours("08:00", "21:00")).unwrap(), vec![row("monday", "08:00", "21:00"), row("tue", "09:00", "17:00")]);
@@ -8541,7 +8543,7 @@ fn a_task_given_a_time_shows_on_a_day_off() {
     assert_eq!(calendar.items().len(), 1);
     // Today a day off: hours on tomorrow's day of the week alone.
     let tomorrow = sioul_core::zone::now().date().tomorrow().unwrap().weekday();
-    s.config.windows = vec![sioul_core::window::AdminWindow { day: format!("{tomorrow:?}").to_lowercase(), start: "09:00".into(), end: Some("10:00".into()), minutes: 0, kind: None }];
+    s.config.windows = vec![sioul_core::window::AdminWindow { day: format!("{tomorrow:?}").to_lowercase(), start: "09:00".into(), end: Some("10:00".into()), minutes: 0, kind: None, place: None }];
     let desk = super::read::Desk::read(&s);
     let today = super::read::tasks_today(&s, &desk);
     let instant = super::read::instant;
@@ -8826,6 +8828,8 @@ mod masked_back;
 mod agents_page;
 // The card « Maintenant » read in `now` and said through `say_now` (the redesign of « now »).
 mod now_said;
+// The signs of the person's places, where they are, and the switch that keeps both from agents.
+mod places;
 // The scenarios of a life (tests/life/), played through MCP's tools (docs/building.md, "Scenarios of a life").
 mod life;
 /// The groups of fields: what a read gives, `field_groups`, and the size of the tools' list.

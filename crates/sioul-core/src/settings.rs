@@ -958,7 +958,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("looks.category.events", "category-looks", Kind::TagLooks, SettingValue::Text(crate::looks::CATEGORY.to_string()));
         }
         "tasks" => {
-            let office = config.office_hours().iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect();
+            let office = config.office_hours().iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0, place: None }).collect();
             b.push("office_hours", "office-hours", Kind::Windows, SettingValue::Windows(office));
             let kinds = config.task_kinds(tr).into_iter().map(|(id, label)| crate::config::NamedValue { id, label, ..Default::default() }).collect();
             b.push("tasks.kind", "task-kinds", Kind::Kinds, SettingValue::Named(kinds));
@@ -1286,7 +1286,7 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             args.set("zone", crate::zone::name_of(&device, jiff::Timestamp::now()));
             s.choices = vec![Choice { value: SettingValue::Text(String::new()), label: tr.text("set-agenda-time-zone-device", Some(&args)) }];
             b.group = tr.text("set-hours-group", None);
-            let week = |windows: &[crate::window::AdminWindow]| SettingValue::Windows(windows.iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect());
+            let week = |windows: &[crate::window::AdminWindow]| SettingValue::Windows(windows.iter().map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0, place: None }).collect());
             // Working hours and hours for your own admin, each its own week; leisure
             // is every other time (docs/areas.md).
             let of = |kind: &str| config.windows.iter().filter(|w| w.kind() == kind).cloned().collect::<Vec<_>>();
@@ -3017,7 +3017,7 @@ mod tests {
         // A Monday's hours: named by their rank, replaced only while the window
         // there is the one shown; changed elsewhere too, the other device's stays
         // beside this change (nothing of a day's hours is lost to a shifted rank).
-        let window = |start: &str, end: &str| WindowValue { day: "mon".into(), start: start.into(), end: end.into(), minutes: 0 };
+        let window = |start: &str, end: &str| WindowValue { day: "mon".into(), start: start.into(), end: end.into(), minutes: 0, place: None };
         let windows = |list: Vec<WindowValue>| SettingValue::Windows(list);
         assert_eq!(rebase(&windows(vec![window("09:00", "17:00")]), &windows(vec![window("09:00", "18:00")]), &windows(vec![window("09:00", "17:00"), window("19:00", "20:00")])), windows(vec![window("09:00", "18:00"), window("19:00", "20:00")]));
         assert_eq!(rebase(&windows(vec![window("09:00", "17:00")]), &windows(vec![window("09:00", "18:00")]), &windows(vec![window("08:00", "17:00")])), windows(vec![window("09:00", "18:00"), window("08:00", "17:00")]));
@@ -3034,7 +3034,7 @@ mod tests {
     #[test]
     fn a_window_changed_here_while_another_was_added_that_day() {
         use crate::config::WindowValue;
-        let w = |start: &str, end: &str| WindowValue { day: "mon".into(), start: start.into(), end: end.into(), minutes: 0 };
+        let w = |start: &str, end: &str| WindowValue { day: "mon".into(), start: start.into(), end: end.into(), minutes: 0, place: None };
         let shown = SettingValue::Windows(vec![w("09:00", "12:00"), w("14:00", "17:00")]);
         let value = SettingValue::Windows(vec![w("09:00", "12:00"), w("14:00", "18:00")]);
         let current = SettingValue::Windows(vec![w("07:00", "08:00"), w("09:00", "12:00"), w("14:00", "17:00")]);

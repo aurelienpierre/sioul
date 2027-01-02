@@ -276,7 +276,8 @@ fn sections() -> Vec<Section> {
         Section { id: SECTION_SIOUL.into(), name: tr().text("rules-section-sioul", None), order: 0, add: String::new(), kind: String::new(), feature_off: String::new(), off_said: String::new() },
         Section { id: SECTION_REACH.into(), name: tr().text("rules-section-reach", None), order: 1, add: String::new(), kind: String::new(), feature_off: String::new(), off_said: String::new() },
     ];
-    for t in declare::TYPES.iter().filter(|t| !t.events.is_empty()) {
+    let places = places_offered();
+    for t in declare::TYPES.iter().filter(|t| !t.events.is_empty() && (places || t.id != "place")) {
         let name = tr().text(&format!("rules-section-{}", t.id), None);
         let add = say("rules-section-add", &[("name", name.clone())]);
         out.push(Section { id: t.id.into(), name, order: out.len(), add, kind: t.id.into(), feature_off: String::new(), off_said: String::new() });
@@ -958,8 +959,13 @@ pub(crate) fn set_preset_choice(qt: &QtThread, shared: &Shared, id: &str, choice
 /// The declarations, in your words. "A voicemail is left" is offered only on
 /// a device whose phone's history ever held one (`wiring::call::voicemail_file`,
 /// written as the phone reads its history); elsewhere it is greyed, and says why.
+/// Arriving at a place, and where a task can be done, are left out until one of
+/// the person's places has a network or a point to be recognised by.
 pub(crate) fn catalogue() -> String {
     let mut value = serde_json::to_value(declare::catalogue(tr())).unwrap_or_default();
+    if !places_offered() {
+        without_places(&mut value);
+    }
     if !has_voicemails() {
         let why = tr().text("rules-voicemail-none", None);
         for t in value["types"].as_array_mut().into_iter().flatten().filter(|t| t["id"] == "call") {
@@ -970,6 +976,24 @@ pub(crate) fn catalogue() -> String {
         }
     }
     json(&value)
+}
+
+/// Whether the page speaks of places: one of the person's has a sign, or a rule already reads one.
+fn places_offered() -> bool {
+    let read = |r: &Rule| r.when.kind == "place" || r.when.conditions.iter().any(|c| c.field == sioul_core::wiring::objects::DONE_AT);
+    crate::persons::store().me.places.values().any(|p| p.has_sign()) || rules().is_ok_and(|r| r.rules.iter().any(read))
+}
+
+/// Takes the places out of the declarations: the type, and the task's field that reads them.
+fn without_places(value: &mut serde_json::Value) {
+    if let Some(types) = value["types"].as_array_mut() {
+        types.retain(|t| t["id"] != "place");
+        for t in types.iter_mut().filter(|t| t["id"] == "task") {
+            if let Some(fields) = t["fields"].as_array_mut() {
+                fields.retain(|f| f["id"] != sioul_core::wiring::objects::DONE_AT);
+            }
+        }
+    }
 }
 
 /// Whether this device's phone history ever held a voicemail (a row of type 4).
@@ -2209,6 +2233,22 @@ mod tests {
         assert_eq!(said.feature_off, "budgets");
         assert!(!said.off_said.is_empty() && !said.off_said.starts_with("rules-"), "{}", said.off_said);
         assert_ne!(all.iter().find(|s| s.id == movement).unwrap().off_said, said.off_said, "its own type's sentence kept");
+    }
+
+    /// With no place a device can recognise, the editor offers neither arriving somewhere nor where
+    /// a task can be done; everything else it offers stays.
+    #[test]
+    fn places_are_offered_only_once_one_has_a_sign() {
+        let whole = serde_json::to_value(declare::catalogue(tr())).unwrap();
+        let mut value = whole.clone();
+        without_places(&mut value);
+        let types = |v: &serde_json::Value| v["types"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let fields = |v: &serde_json::Value| v["types"].as_array().unwrap().iter().map(|t| t["fields"].as_array().unwrap().len()).sum::<usize>();
+        assert!(types(&whole).iter().any(|t| t == "place"));
+        assert_eq!(types(&value), types(&whole).into_iter().filter(|t| t != "place").collect::<Vec<_>>());
+        let of_place = whole["types"].as_array().unwrap().iter().find(|t| t["id"] == "place").unwrap()["fields"].as_array().unwrap().len();
+        assert_eq!(fields(&value), fields(&whole) - of_place - 1);
+        assert!(!value.to_string().contains("\"done-at\""), "{value}");
     }
 
     /// What a rule did on the server at a fetch has no Undo in its history

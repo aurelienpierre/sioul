@@ -76,6 +76,10 @@ pub struct Consent {
     /// their errands reach agents only then (never their doses, which wait
     /// for the dose sync's redesign). False until read.
     pub own_health: bool,
+    /// Whether where the person is, and what recognises their places (their
+    /// networks, their points), reach agents (`agents::Access::whereabouts`).
+    /// False until read.
+    pub whereabouts: bool,
     /// What another shares for its availability alone, by address: never given to an agent (`keep_private`).
     private: BTreeSet<String>,
     /// The legs (a ride, a walk) of an appointment kept from agents, by address (`keep_legs`).
@@ -129,7 +133,7 @@ pub fn kept_accounts(config: &crate::config::Config) -> Vec<(String, std::path::
 impl Consent {
     /// Every project closed, things outside projects as `outside` says; nothing tied.
     pub fn new(projects: &[Project], outside: bool) -> Consent {
-        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
+        Consent { outside, projects: projects.iter().map(|c| (c.id.clone(), c.ai)).collect(), listed: projects.to_vec(), tied: HashMap::new(), gate: None, kept_accounts: BTreeMap::new(), kept_mail: BTreeSet::new(), health: BTreeSet::new(), health_unread: false, own_health: false, whereabouts: false, private: BTreeSet::new(), legs: BTreeSet::new(), persons: BTreeSet::new(), made: Vec::new(), calls: false, texts: false, made_of_calls: BTreeMap::new(), kept_kinds: BTreeSet::new(), features_off: BTreeSet::new(), budget_links: HashMap::new() }
     }
 
     /// Keeps the things of each optional feature that is off from agents
@@ -150,6 +154,7 @@ impl Consent {
         // The person's own health, by its row (rules-audit §3): their errands, health items and
         // prescriptions' dates reach agents only while it is open (`keep_errands` otherwise).
         self.own_health = access.opens(crate::agents::Protection::OwnHealth);
+        self.whereabouts = access.whereabouts;
     }
 
     /// Keeps the events of the agendas shared for their availability alone

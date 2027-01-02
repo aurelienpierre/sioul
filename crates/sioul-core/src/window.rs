@@ -32,6 +32,10 @@ pub struct AdminWindow {
     /// « Ménage » kept in a list of their own (`Config::day_hours`).
     #[serde(default)]
     pub kind: Option<String>,
+    /// Where the person usually is during it: "home", "work", `me/<id>` or "away"
+    /// (`whereabouts::Hours`); None unsaid.
+    #[serde(default)]
+    pub place: Option<String>,
 }
 
 impl AdminWindow {
@@ -43,6 +47,11 @@ impl AdminWindow {
             Some("household") => "household",
             _ => "work",
         }
+    }
+
+    /// Where the person usually is during it, when they said so.
+    pub fn usual_place(&self) -> Option<&str> {
+        self.place.as_deref().map(str::trim).filter(|p| !p.is_empty())
     }
 
     /// This window's opening on `date`, if `date` is its weekday.
@@ -94,7 +103,7 @@ pub fn open_day(windows: &[AdminWindow], date: Date) -> bool {
 
 /// Offices' usual hours when the configuration says none: Monday to Friday, 9:00 to 17:00.
 pub fn default_office_hours() -> Vec<AdminWindow> {
-    ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect()
+    ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect()
 }
 
 /// The days a set of hours opens, Monday first.
@@ -155,7 +164,7 @@ pub fn parse_ranges(text: &str) -> Vec<AdminWindow> {
             let Some((start, end)) = range.trim().split_once('-') else { continue };
             let (Some(start), Some(end)) = (tidy_time(start), tidy_time(end)) else { continue };
             for &day in &chosen {
-                out.push(AdminWindow { day: NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None });
+                out.push(AdminWindow { day: NAMES[day].into(), start: start.clone(), end: Some(end.clone()), minutes: 0, kind: None, place: None });
             }
         }
     }
@@ -304,8 +313,8 @@ mod tests {
 
     fn windows() -> Vec<AdminWindow> {
         vec![
-            AdminWindow { day: "mardi".into(), start: "10:00".into(), end: None, minutes: 45, kind: None },
-            AdminWindow { day: "friday".into(), start: "10:00".into(), end: Some("10:45".into()), minutes: 0, kind: None },
+            AdminWindow { day: "mardi".into(), start: "10:00".into(), end: None, minutes: 45, kind: None, place: None },
+            AdminWindow { day: "friday".into(), start: "10:00".into(), end: Some("10:45".into()), minutes: 0, kind: None, place: None },
         ]
     }
 
@@ -346,11 +355,11 @@ mod tests {
         let odd = parse_ranges("mo 24:00-23:00; tu 9:75-10:00");
         let monday = at("2026-10-05T10:00[Europe/Paris]");
         assert!(current(&odd, &monday).is_none() && next_opening(&odd, &monday).is_none());
-        let bad = AdminWindow { day: "monday".into(), start: "25:00".into(), end: Some("26:00".into()), minutes: 0, kind: None };
+        let bad = AdminWindow { day: "monday".into(), start: "25:00".into(), end: Some("26:00".into()), minutes: 0, kind: None, place: None };
         assert!(spans_on(&[bad], monday.date(), monday.time_zone()).is_empty());
         // A night across the change of hour (Sunday 25 October 2026) ends at 6:00 on the clock; "24:00" is midnight.
-        let night = AdminWindow { day: "saturday".into(), start: "22:00".into(), end: Some("06:00".into()), minutes: 0, kind: None };
-        let evening = AdminWindow { day: "saturday".into(), start: "20:00".into(), end: Some("24:00".into()), minutes: 0, kind: None };
+        let night = AdminWindow { day: "saturday".into(), start: "22:00".into(), end: Some("06:00".into()), minutes: 0, kind: None, place: None };
+        let evening = AdminWindow { day: "saturday".into(), start: "20:00".into(), end: Some("24:00".into()), minutes: 0, kind: None, place: None };
         let spans = spans_on(&[night, evening], "2026-10-24".parse().unwrap(), monday.time_zone());
         let ends: Vec<String> = spans.iter().map(|(_, c)| c.datetime().to_string()).collect();
         assert_eq!(ends, vec!["2026-10-25T00:00:00", "2026-10-25T06:00:00"]);

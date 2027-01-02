@@ -2116,6 +2116,7 @@ task-why-no-hours = No hours are set for what it is for: the plan gives it no ti
 task-why-day-closed = No time for it today: the day is closed.
 task-why-place-shut = No time for it today: its place is not open long enough in your hours.
 task-why-sky = No time for it today: not enough daylight or dry weather in its hours.
+task-why-elsewhere = No time for it today: you are elsewhere during its hours.
 task-why-day-heavy = No time for it today: the day already holds enough.
 task-why-too-short = No time for it today: its hours have no moment long enough.
 task-why-day-full = No time for it today: its hours are already taken.
@@ -8162,6 +8163,8 @@ agent-need-said = An AI agent said “{ $what }” at { $time }, as you asked.
 agent-day-weather = An AI agent said how today is: { $weather }, as you asked.
 agent-stopped-said = An AI agent left your line on where you stopped: “{ $text }”, as you asked.
 agent-stopped-done = An AI agent took away your line on where you stopped, as you asked.
+agent-place-said = An agent noted where you are now.
+agent-place-unsaid = An agent gave back where you are: Sioul follows what your devices see.
 agent-day-changed = An AI agent changed that day's meals, naps or night ({ $day }), as you asked.
 # Free time's menu in the status line, and coming back from it.
 free-menu-keep = Keep my usual end ({ $time })
@@ -10967,6 +10970,8 @@ person-label-place-home = Home
 person-label-place-work = Work
 person-label-place-school = School
 person-label-place-other = Other
+# A task that can be done wherever one of your computers is.
+person-label-place-computer = With a computer
 person-label-phone-mobile = Mobile
 person-label-phone-home = Home
 person-label-phone-work = Work
@@ -12769,6 +12774,7 @@ rules-type-invoice = An invoice
 rules-type-external-invoice = An invoice from another service
 rules-type-site = A site
 rules-type-clock = The clock
+rules-type-place = A place of yours
 rules-type-none = Sioul
 rules-event-message-arrives = arrives
 rules-event-message-is-sent = is sent
@@ -12802,6 +12808,8 @@ rules-event-site-notifies = sends a notification
 rules-event-clock-moment-begins = a moment of your day begins
 rules-event-clock-moment-ends = a moment of your day ends
 rules-event-clock-day-comes = a day begins
+rules-event-place-you-arrive = you arrive there
+rules-event-place-you-leave = you leave it
 rules-field-message-sender = its sender
 rules-field-message-sender-domain = its sender's domain
 rules-field-message-from = From
@@ -13154,6 +13162,7 @@ rules-close-all = Close all
 rules-section-message = Mail
 rules-section-task = Tasks
 rules-section-event = Appointments
+rules-section-place = Your places
 rules-section-note = Notes
 rules-section-contact = Contacts
 rules-section-movement = Money movements
@@ -15575,6 +15584,14 @@ rules-field-text-hour = its time
 rules-field-clock-moment = which moment
 rules-field-clock-weekday = the day of the week
 rules-field-clock-hour = the time it begins
+rules-field-place-place = which place
+rules-field-task-done-at = where it can be done
+rule-if-task-done-at = { $test ->
+        [exists] which needs one of your places
+        [missing] which can be done anywhere
+        [is-not] which can’t be done at { $value }
+       *[is] which can be done at { $value }
+    }
 rules-field-bookmark-title = its title
 rules-field-bookmark-folder = its folder
 rules-field-bookmark-category = one of its categories

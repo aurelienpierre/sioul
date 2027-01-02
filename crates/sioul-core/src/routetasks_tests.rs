@@ -27,7 +27,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn hours(days: &[&str], kind: &str) -> Vec<AdminWindow> {
-    days.iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: Some(kind.into()) }).collect()
+    days.iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: Some(kind.into()), place: None }).collect()
 }
 
 /// The title: the route's words of the subject and the brackets around them

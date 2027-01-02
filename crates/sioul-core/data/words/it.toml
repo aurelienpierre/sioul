@@ -164,6 +164,7 @@ sunday = ["domenica"]
 [capture.place_words]
 home = ["casa"]
 work = ["lavoro", "ufficio"]
+computer = ["computer"]
 
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]

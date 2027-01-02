@@ -81,7 +81,9 @@ use serde::Serialize;
 /// Phase 36 (`HANDED_OVER`): a letter that left by mail is marked sent, and a
 /// project whose page left waits for its answer. Phase 37 (`PAID_AFTER`): a
 /// payment refused is one task, closed by the payment that goes through.
-pub const PHASE: u8 = PAID_AFTER;
+/// Phase 38 (`WHERE`): one of your places (`place`: you arrive there, you
+/// leave it), and where a task can be done (`done-at`), for conditions.
+pub const PHASE: u8 = WHERE;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -778,6 +780,7 @@ const ESTIMATE_TESTS: &[Test] = &[test("above", Value::Number), test("below", Va
 const CONTACT_TESTS: &[Test] = &[test("is", Value::Contact), test("exists", Value::None), test("missing", Value::None)];
 const CONTAINS: &[Test] = &[test("contains", Value::Text), test("not-contains", Value::Text)];
 const WORDS: &[Test] = &[test("has-words", Value::Words)];
+const PLACE_TESTS: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text), test("exists", Value::None), test("missing", Value::None)];
 const SAME_TEXT: &[Test] = &[test("is", Value::Text), test("is-not", Value::Text)];
 
 const fn choice(id: &'static str, choices: &'static [Choice]) -> FieldDecl {
@@ -863,6 +866,8 @@ const TASK: TypeDecl = TypeDecl {
         // What there is to pay for it, in euros, and whether some of it is in cash (`objects::pay_fields`).
         later("amount", NUMBER_TESTS, TO_PAY),
         later("cash", PRESENT, TO_PAY),
+        // The places of yours it can be done at, and « computer » (`objects::DONE_AT`).
+        later(super::objects::DONE_AT, PLACE_TESTS, WHERE),
     ],
     actions: &[
         ActionDecl {
@@ -2021,6 +2026,22 @@ const CLOCK: TypeDecl = TypeDecl {
     actions: &[],
 };
 
+/// One of your places, or elsewhere (`whereabouts`, `wiring::moments`): you
+/// arrive there, you leave it, as your devices see it or as you say it. A
+/// rule on it tells; it makes no task and is nothing to tie, as the clock.
+const PLACE: TypeDecl = TypeDecl {
+    id: "place",
+    feature: None,
+    group: "moments",
+    phase: WHERE,
+    read: Some(super::moments::places_here),
+    happened: Some(super::moments::place_happened),
+    yours: true,
+    events: &[event("you-arrive", WHERE), event("you-leave", WHERE)],
+    fields: &[later("place", SAME_TEXT, WHERE)],
+    actions: &[],
+};
+
 /// A text of one of your phones (`texts::Text`, `wiring::moments`): it
 /// arrives, it is sent. Who it is with reads as a call's, from a whole
 /// number only: a name or a short code reads as nobody. No action of its
@@ -2550,6 +2571,14 @@ pub const HANDED_OVER: u8 = 36;
 /// `PAYMENT_THROUGH`). A Sioul of phase 36 keeps such rules and never runs them.
 pub const PAID_AFTER: u8 = 37;
 
+/// Phase 38: where the person is (`whereabouts`). A type of its own, `place`,
+/// one object per place of theirs and one for elsewhere: they arrive, they
+/// leave. And a task's field `done-at`: the places it can be done at. No
+/// preset uses them. The window leaves both out of what it offers until a
+/// place has a sign a device can recognise (`Place::has_sign`). A Sioul of
+/// phase 37 keeps such rules and never runs them.
+pub const WHERE: u8 = 38;
+
 /// The preset that makes a task from a refused payment, and the one of phase 37 that closes it.
 pub const PAYMENT_REFUSED: &str = "payment-refused-task";
 pub const PAYMENT_THROUGH: &str = "payment-through-closes-task";
@@ -2653,7 +2682,7 @@ pub fn recording(act: &str) -> Option<&'static ActionDecl> {
 }
 
 /// Every type, in the order the editor offers them.
-pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, EXTERNAL_INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, SIOUL];
+pub const TYPES: &[TypeDecl] = &[MESSAGE, TASK, EVENT, NOTE, CONTACT, MOVEMENT, SUPPLY, CALL, TEXT, PAPER, LETTER, CONTRACT, INVOICE, EXTERNAL_INVOICE, BOOKMARK, PROJECT, SITE, CLOCK, PLACE, SIOUL];
 
 /// The type a parameter taken from the trigger names when it is no field
 /// of a condition: an appointment's day (`start`, phase 12), else a message's.
@@ -3550,7 +3579,7 @@ mod tests {
         let by: Vec<(&str, Vec<&str>)> = GROUPS.iter().map(|g| (*g, TYPES.iter().filter(|t| t.group == *g).map(|t| t.id).collect())).collect();
         assert_eq!(
             by,
-            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice", "external-invoice"]), ("moments", vec!["site", "clock"])]
+            [("sent", vec!["message", "call", "text", "letter"]), ("kept", vec!["task", "event", "note", "contact", "paper", "bookmark", "project"]), ("money", vec!["movement", "supply", "contract", "invoice", "external-invoice"]), ("moments", vec!["site", "clock", "place"])]
         );
         let tr = crate::i18n::Translator::new("en");
         let catalogue = catalogue(&tr);
@@ -3655,7 +3684,9 @@ mod tests {
                 ("clock", "moment-begins"),
                 ("clock", "day-comes"),
                 // A moment's end (J.1, J.2: the first meal follows waking, a nap the meal).
-                ("clock", "moment-ends")
+                ("clock", "moment-ends"),
+                ("place", "you-arrive"),
+                ("place", "you-leave")
             ]
         );
         assert!(!offered("call", "rings") && offered("call", "is-missed"), "a call's ring is the screening's alone");

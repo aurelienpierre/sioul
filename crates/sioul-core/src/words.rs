@@ -667,6 +667,8 @@ pub struct TaskKinds {
 pub struct PlaceWords {
     pub home: Vec<String>,
     pub work: Vec<String>,
+    /// « With a computer » (`location::COMPUTER`).
+    pub computer: Vec<String>,
 }
 
 /// Quick capture (`capture`).
@@ -679,7 +681,7 @@ pub struct CaptureWords {
     /// Words after "@" that name a kind.
     pub kind_words: TaskKinds,
     /// Words after "@" that name one of the person's places (places design
-    /// §2.3): home, work. Read after a day and a kind (`@courses` stays a kind).
+    /// §2.3): home, work, or « with a computer ». Read after a day and a kind (`@courses` stays a kind).
     pub place_words: PlaceWords,
     /// A first word that says a kind plainly.
     pub kind_verbs: TaskKinds,

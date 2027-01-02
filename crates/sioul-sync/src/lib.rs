@@ -111,6 +111,7 @@
 //!
 //! - [`disk`]: the room left on a disk.
 //! - [`dnd`]: the desktop's do-not-disturb during Sioul's pauses (Linux and the BSDs).
+//! - [`network`]: the name of the wireless network this computer is on, to recognise one of the person's places.
 //! - [`power`]: on mains power or not, saving power or not, idle or not, a metered connection or not: for the spam filter's training by itself.
 
 // The test feature accepts any server certificate: never in a build made for use.
@@ -191,6 +192,8 @@ pub mod photo;
 pub mod plain;
 // What the computer says of itself (power, saving, idle, a metered connection): the spam filter's training by itself.
 pub mod power;
+// The name of the wireless network, to recognise one of the person's places.
+pub mod network;
 // "Look it up": a product asked of Open Food Facts and its sisters, on the person's press (docs/supplies.md).
 pub mod products;
 // The sharing folder fetched from its server too, beside the sync app (docs/database.md).

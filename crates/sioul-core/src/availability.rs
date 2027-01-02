@@ -1593,7 +1593,7 @@ mod tests {
     #[test]
     fn working_hours_read_as_nextcloud_s_settings_write_them() {
         use crate::window::AdminWindow;
-        let w = |day: &str, start: &str, end: &str, kind: Option<&str>| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(str::to_string) };
+        let w = |day: &str, start: &str, end: &str, kind: Option<&str>| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(str::to_string), place: None };
         let paris = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
         let windows = vec![w("monday", "09:00", "17:00", None), w("tuesday", "09:00", "17:00", None), w("friday", "09:00", "12:00", None), w("saturday", "10:00", "12:00", Some("admin")), w("wednesday", "22:00", "02:00", None)];
         let text = working_hours(&windows, "Europe/Paris", &paris).unwrap();

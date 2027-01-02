@@ -198,6 +198,8 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         entry.reads.insert(sioul_sync::share::PLACES_READS.to_string(), sioul_sync::share::PLACES_SHARED);
         // It reads how long your own ways take: that travels once every device says so.
         entry.reads.insert(sioul_sync::share::TRAVEL_READS.to_string(), sioul_sync::share::TRAVEL_SHARED);
+        // It reads where the person is now: that travels once every device says so.
+        entry.reads.insert(sioul_sync::share::WHERE_READS.to_string(), sioul_sync::share::WHERE_SHARED);
         // It reads the gestures of the day: they travel once every device says so.
         entry.reads.insert(sioul_sync::share::GESTURES_READS.to_string(), sioul_sync::share::GESTURES_SHARED);
         // It reads the medicines' settings and the health supplies: they travel once every device says so.
@@ -449,9 +451,34 @@ pub(crate) fn someone_surely_here() -> bool {
 /// of their own that never answers (`tests::stand_in_bus`): never the
 /// session or the system of whoever runs them.
 pub(crate) fn watch_system() {
+    #[cfg(not(test))]
+    sioul_sync::power::each_reading(where_here);
     #[cfg(test)]
     tests::stand_in_bus();
     sioul_sync::power::watch();
+}
+
+/// When `where_here` last looked, Unix seconds.
+#[cfg_attr(test, allow(dead_code))]
+static LOOKED: AtomicI64 = AtomicI64::new(0);
+
+/// After each reading of the system, on its thread: where the person is, by this computer's
+/// wireless network (`sioul_core::whereabouts::look`), once a minute at most, while someone is
+/// surely at it. The network's name is asked only once a place has one, compared, and dropped.
+#[cfg_attr(test, allow(dead_code))]
+fn where_here(session: sioul_sync::power::Session, network: &mut dyn FnMut() -> Option<String>) {
+    let now = now();
+    let here = active_of(false, Some((session, std::time::Duration::ZERO)), PRESSED.load(Ordering::SeqCst), now);
+    if here != Some(true) || (0..60).contains(&(now - LOOKED.load(Ordering::SeqCst))) {
+        return;
+    }
+    LOOKED.store(now, Ordering::SeqCst);
+    // Places that cannot be read now say nothing: what was seen stays as it was.
+    let Ok(persons) = sioul_core::persons::Persons::read(&sioul_core::persons::Persons::default_path()) else { return };
+    let book = sioul_core::whereabouts::Book::of(&persons.me);
+    if sioul_core::whereabouts::look(&sioul_core::whereabouts::File::default_path(), &book, &sioul_core::everywhere::own_id(), network, None, now).is_err() {
+        eprintln!("sioul: where this computer is could not be written");
+    }
 }
 
 /// Every fact of this computer's (`sioul_sync::power::read`, through

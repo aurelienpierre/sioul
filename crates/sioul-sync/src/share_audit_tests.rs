@@ -299,6 +299,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.reads.insert(READINGS_READS.to_string(), READINGS_SHARED);
         e.reads.insert(PLACES_READS.to_string(), PLACES_SHARED);
         e.reads.insert(TRAVEL_READS.to_string(), TRAVEL_SHARED);
+        e.reads.insert(WHERE_READS.to_string(), WHERE_SHARED);
         e.reads.insert(GESTURES_READS.to_string(), GESTURES_SHARED);
         medicines_read(&mut e.reads);
         e.answers = answers;
@@ -553,6 +554,7 @@ const STORES: &[StoreRow] = &[
     store("state/today.toml", "time", Check::Key),
     store("state/quiet.toml", "time", Check::Key),
     store("state/stopped.toml", "time", Check::Key),
+    store(WHERE, "time", Check::Test("where_the_person_is_waits_for_a_device_that_reads_it")),
     store("state/health-state.toml", "health", Check::Test("doses_are_never_known_wrongly_whatever_carries_them")),
     store("state/health-doses.toml", "health", Check::Test("a_held_doses_part_is_neither_heard_nor_claimed_as_exported")),
     store("state/health-reminders.toml", "health", Check::Test("a_reminders_word_written_after_the_repair_goes_out")),

@@ -731,7 +731,7 @@ mod tests {
 
     /// Monday to Friday, 9:00 to 17:00.
     fn week() -> Vec<AdminWindow> {
-        ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }).collect()
+        ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None, place: None }).collect()
     }
 
     /// Health as first set: breakfast 07:50–08:20, lunch 12:10–13:00, a nap

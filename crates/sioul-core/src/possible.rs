@@ -40,7 +40,8 @@ pub enum Held {
     Waits,
     /// It is someone else's.
     Others,
-    /// Another device is for it, not this one. What a place asks goes here.
+    /// It is done elsewhere than where the person was seen or said to be, or it needs a computer and
+    /// this device is none (`whereabouts::Here::holds_back`); or another device is for it, not this one.
     Elsewhere,
     /// The time of the day is not for its domain.
     Hours,
@@ -201,7 +202,7 @@ pub struct Tie {
     /// Someone else's.
     pub others: bool,
     /// Not negotiable and kept today (`plan::Firm`): no hour and no device
-    /// holds it back, and no day is too full for it.
+    /// holds it back (its place does, when the person is elsewhere), and no day is too full for it.
     pub firm: bool,
     /// The plan gives it no time today, for want of room or of hours.
     pub full: bool,
@@ -266,6 +267,10 @@ pub fn of_tie(task: &Task, tie: &Tie, left: u32, moment: &Moment) -> Possible {
     let own = tie.held(moment.today, &zone);
     if own.held.is_some() {
         return own;
+    }
+    // Its place, before any hour and whatever its firmness: when the person gets there is not known.
+    if moment.offices.here.holds_back(&task.place) {
+        return Possible { held: Some(Held::Elsewhere), back: None };
     }
     let minutes = doable(task, left);
     let held = moment

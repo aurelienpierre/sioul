@@ -605,6 +605,20 @@ pub const TRAVEL_READS: &str = "travel";
 /// What a device's entry says once its Sioul reads them (`devices::Entry::reads["travel"]`).
 pub const TRAVEL_SHARED: u32 = 1;
 
+/// Where the person is now (`sioul_core::whereabouts`): what they said, the stay under way and
+/// what each device sees, each whole, so that a place never travels with another's moment. The
+/// present alone: nothing of before is in it, in any record once the next one is written.
+static WHERE_RULES: Rules = Rules { keyed: &[], whole: &["said", "stay", "seen.*"], local: &[], next: None };
+
+/// Where the person is now, in the state folder, in the time part, which carries what now is for.
+pub const WHERE: &str = "state/where.toml";
+
+/// Its name in a device's entry (`devices::Entry::reads`).
+pub const WHERE_READS: &str = "where";
+
+/// What a device's entry says once its Sioul reads it (`devices::Entry::reads["where"]`).
+pub const WHERE_SHARED: u32 = 1;
+
 /// The gestures of the day (`sioul_core::gestures`): each gesture whole, by
 /// its id, so that two devices merge them one by one, and one taken out
 /// leaves whole, never an empty table behind.
@@ -1980,6 +1994,8 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         file("time", "state/today.toml", s.join("today.toml"), Shape::Toml(&TODAY_RULES)),
         file("time", "state/quiet.toml", s.join("quiet.toml"), Shape::Toml(&QUIET_RULES)),
         file("time", STOPPED, s.join("stopped.toml"), Shape::Toml(&PLAIN_RULES)),
+        // Where the person is now: travels once every other device says it reads the store (`all_read`).
+        file("time", WHERE, s.join(sioul_core::whereabouts::FILE), Shape::Toml(&WHERE_RULES)),
         file("health", "state/health-state.toml", s.join("health-state.toml"), Shape::Toml(&PLAIN_RULES)),
         // Each dose that fell due and the answers your devices captured (docs/health.md,
         // "Doses as records"): a file of its own, which an older Sioul leaves alone.
@@ -5137,6 +5153,11 @@ struct Memory {
     /// back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     travel_open: bool,
+    /// Where the person is now (`WHERE`) travelled from here once every device
+    /// said it reads the store (`all_read`), as `travel_open`. Missing: not
+    /// yet. An older Sioul writes the memory back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    where_open: bool,
     /// The gestures of the day (`GESTURES`) travelled from here once every
     /// device said it reads the store (`all_read`), as `travel_open`.
     /// Missing: not yet. An older Sioul writes the memory back without it.
@@ -9766,6 +9787,10 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if travel && !memory.travel_open && all_read(sharing, &memory, now_ms, TRAVEL_READS, TRAVEL_SHARED) {
         memory.travel_open = true;
     }
+    let whereabouts = stores.iter().any(|s| s.name == WHERE);
+    if whereabouts && !memory.where_open && all_read(sharing, &memory, now_ms, WHERE_READS, WHERE_SHARED) {
+        memory.where_open = true;
+    }
     let gestures = stores.iter().any(|s| s.name == GESTURES);
     if gestures && !memory.gestures_open && all_read(sharing, &memory, now_ms, GESTURES_READS, GESTURES_SHARED) {
         memory.gestures_open = true;
@@ -9811,6 +9836,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == READINGS && !memory.readings_open)
             || (s.name == PLACES && !memory.places_open)
             || (s.name == TRAVEL && !memory.travel_open)
+            || (s.name == WHERE && !memory.where_open)
             || (s.name == GESTURES && !memory.gestures_open)
             || (s.name == MEDICINE_EXTRAS && !memory.medicine_extras_open)
             || ((s.name == HEALTH_SUPPLIES || s.name == HEALTH_SUPPLY_MOVES) && !memory.health_supplies_open)

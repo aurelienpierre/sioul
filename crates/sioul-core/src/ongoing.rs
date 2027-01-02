@@ -663,7 +663,7 @@ mod tests {
         use std::collections::{BTreeMap, BTreeSet};
         let events = stand_ins();
         let now = at("2026-11-02T08:00");
-        let window = |day: &str| AdminWindow { day: day.into(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: Some("work".into()) };
+        let window = |day: &str| AdminWindow { day: day.into(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: Some("work".into()), place: None };
         let hours: Vec<AdminWindow> = ["monday", "tuesday", "wednesday", "thursday", "friday"].into_iter().map(window).collect();
         let settings = Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &events);
         let task = |uid: &str, estimate: u32| crate::tasks::Task { uid: uid.into(), title: uid.into(), estimate, ..crate::tasks::Task::default() };

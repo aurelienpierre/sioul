@@ -1639,3 +1639,5 @@ sioul-core/src/healthsupplies.rs	ensure	1	crate::filelock::replace(&file, format
 # sioul-core/src/ways.rs: the person's own times for a way (notes/sioul-ways.toml, its lock held): no item.
 sioul-core/src/ways.rs	change_in	1	crate::files::write(&temporary, toml::to_string(&ways).map_err(|e| e.to_string())?)
 sioul-core/src/ways.rs	change_in	1	crate::files::rename(&temporary, path)
+# sioul-core/src/whereabouts.rs: where the person is now, its place's name alone (state, where.toml, its lock held): no item.
+sioul-core/src/whereabouts.rs	change_in	1	crate::filelock::replace(path, toml::to_string(&file).map_err(|e| e.to_string())?.as_bytes())

@@ -252,7 +252,7 @@ fn details(person: &Person) -> serde_json::Value {
         rows.sort_by_key(|(id, r)| (r.order, (*id).clone()));
         rows.into_iter().map(|(id, r)| serde_json::json!({ "id": id, "label": r.label, "said": crate::eventplace::label_said(&r.label, kind), "value": r.value })).collect::<Vec<_>>()
     };
-    let mut places: Vec<(&String, &persons::Place)> = person.places.iter().filter(|(_, p)| !p.is_empty()).collect();
+    let mut places: Vec<(&String, &persons::Place)> = person.places.iter().filter(|(_, p)| !p.says_nothing()).collect();
     places.sort_by_key(|(id, p)| (p.order, (*id).clone()));
     let language = tr().language().to_string();
     let home = person.country().unwrap_or_default();
@@ -613,12 +613,9 @@ fn places_of(given: Vec<PlaceEdit>, before: &BTreeMap<String, persons::Place>) -
             let country = p.country.trim();
             let country = sioul_core::clients::country(country).map_or_else(|| country.to_uppercase(), |c| c.code.to_string());
             let place = persons::Place { label: p.label.trim().to_string(), name: p.name.trim().to_string(), lines: p.lines.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(), postcode: p.postcode.trim().to_string(), city: p.city.trim().to_string(), state: p.state.trim().to_string(), country, ..kept.clone() };
-            // Another address is another point: the one an agent gave it goes with the old address.
-            let moved = place.address() != kept.address();
-            let place = if moved { persons::Place { latitude: None, longitude: None, ..place } } else { place };
-            (p.id, place)
+            (p.id, place.moved_from(&kept))
         })
-        .filter(|(_, p)| !p.is_empty())
+        .filter(|(_, p)| !p.says_nothing())
         .collect();
     persons::keyed(given, before, |p, at| p.order = at)
 }
